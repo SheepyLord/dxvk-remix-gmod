@@ -17,6 +17,7 @@ names stay as they are.
 |---|---|
 | `remix.pot` | The English text, extracted from the sources. Generated: do not edit |
 | `zh-CN.po`, `zh-TW.po`, `ja.po`, `ko.po`, `fr.po`, `ru.po` | One UTF-8 file per language: each English `msgid` with its `msgstr` |
+| `glossary/<language>.md` | The style and the term choices each translation follows; keep to them when you edit, so a term reads the same everywhere |
 | `fonts/NotoSans{SC,TC,JP,KR}.otf` | Chinese, Japanese and Korean glyphs (NVIDIA Sans has Latin and Cyrillic); `fonts/OFL.txt` is their licence |
 | `tools/update_strings.py` | Extracts the text into `remix.pot` and merges it into every `.po` |
 | `tools/embed.py` | Run by the build: checks the `.po` files and builds them into the runtime |
