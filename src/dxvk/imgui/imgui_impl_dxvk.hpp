@@ -189,6 +189,13 @@ namespace ImGui_ImplDxvk {
     return id;
   }
 
+  // Drops a registration, persistent ones included (the font atlas when a language change rebuilds it).
+  inline void RemoveTexture(ImTextureID id) {
+    if (g) {
+      g->textures.erase(id);
+    }
+  }
+
   // Optional helper to store the font texture id (if you create one yourself outside this backend)
   inline void SetFontTexture(ImTextureID tex) {
     IM_ASSERT(g); g->fontTexID = tex;

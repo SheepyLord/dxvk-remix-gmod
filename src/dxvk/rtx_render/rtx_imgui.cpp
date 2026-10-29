@@ -20,6 +20,7 @@
 * DEALINGS IN THE SOFTWARE.
 */
 #include "rtx_imgui.h"
+#include "rtx_fork_hooks.h"
 #include <algorithm>
 #include <optional>
 
@@ -153,7 +154,7 @@ namespace RemixGui {
       return "";
     }
 
-    std::string result = impl->getDescription() ? impl->getDescription() : "";
+    std::string result = impl->getDescription() ? dxvk::fork_hooks::translateUiText(impl->getDescription()) : "";
 
     if (!result.empty()) {
       result += "\n\n";
@@ -186,7 +187,7 @@ namespace RemixGui {
       if (!result.empty()) {
         result += "\n\n";
       }
-      result += "Values by layer:\n" + layerInfo;
+      result += std::string(dxvk::fork_hooks::translateUiText("Values by layer:\n")) + layerInfo;
     }
 
     // Check for blocking layers
@@ -206,7 +207,7 @@ namespace RemixGui {
       }, std::nullopt, true);
       
       if (!blockingLayers.empty()) {
-        result += "\n[!] Editing blocked by: " + blockingLayers;
+        result += std::string(dxvk::fork_hooks::translateUiText("\n[!] Editing blocked by: ")) + blockingLayers;
       }
     }
 

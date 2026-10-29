@@ -284,7 +284,7 @@ namespace dxvk {
         if (unsavedChanges) {
           // Only build the expensive tooltip when hovered
           std::string tooltip = OptionLayerUI::renderToString(userLayer, "user.conf");
-          tooltip += "\nSome settings may only take effect on next launch.";
+          tooltip += fork_hooks::translateUiText("\nSome settings may only take effect on next launch.");
           RemixGui::SetTooltipUnformatted(tooltip.c_str());
         } else {
           RemixGui::SetTooltipUnformatted("No unsaved changes in user.conf.\nSome settings may only take effect on next launch.");
@@ -330,6 +330,9 @@ namespace dxvk {
     const bool dlfgSupported = dlfg.supportsDLFG();
     const bool dlssRRSupported = rayReconstruction.supportsRayReconstruction();
     const bool reflexInitialized = reflex.reflexInitialized();
+
+    fork_hooks::showUiLanguageSelector();
+    ImGui::Dummy(ImVec2(0.0f, 5.0f));
 
     // Describe the tab
 
@@ -423,7 +426,7 @@ namespace dxvk {
             dlss.getInputSize(dlssInputWidth, dlssInputHeight);
           }
 
-          ImGui::TextWrapped(str::format("Computed DLSS Mode: ", dlssProfileToString(currentDLSSProfile), ", Render Resolution: ", dlssInputWidth, "x", dlssInputHeight).c_str());
+          ImGui::TextWrapped("Computed DLSS Mode: %s, Render Resolution: %s", fork_hooks::translateUiText(dlssProfileToString(currentDLSSProfile)), str::format(dlssInputWidth, "x", dlssInputHeight).c_str());
 
           break;
         }
@@ -435,7 +438,7 @@ namespace dxvk {
 
           auto resolutionScale = RtxOptions::resolutionScale();
 
-          ImGui::TextWrapped(str::format("NIS Resolution Scale: ", resolutionScale).c_str());
+          ImGui::TextWrapped("NIS Resolution Scale: %s", str::format(resolutionScale).c_str());
 
           break;
         }
@@ -447,7 +450,7 @@ namespace dxvk {
 
           auto resolutionScale = RtxOptions::resolutionScale();
 
-          ImGui::TextWrapped(str::format("TAA-U Resolution Scale: ", resolutionScale).c_str());
+          ImGui::TextWrapped("TAA-U Resolution Scale: %s", str::format(resolutionScale).c_str());
 
           break;
         }
@@ -465,7 +468,7 @@ namespace dxvk {
           uint32_t inputWidth;
           uint32_t inputHeight;
           xess.getInputSize(inputWidth, inputHeight);
-          ImGui::TextWrapped(str::format("Render Resolution: ", inputWidth, "x", inputHeight).c_str());
+          ImGui::TextWrapped("Render Resolution: %s", str::format(inputWidth, "x", inputHeight).c_str());
 
           break;
         }

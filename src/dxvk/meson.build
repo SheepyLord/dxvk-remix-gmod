@@ -240,6 +240,9 @@ dxvk_src = files([
   'rtx_render/rtx_fork_fsr_framegen.h',
   'rtx_render/rtx_fork_game_state.h',
   'rtx_render/rtx_fork_hooks.h',
+  'rtx_render/rtx_fork_i18n.cpp',
+  'rtx_render/rtx_fork_i18n.h',
+  'rtx_render/rtx_fork_i18n_data.h',
   'rtx_render/rtx_fork_light.cpp',
   'rtx_render/rtx_fork_overlay.cpp',
   'rtx_render/rtx_fork_rcas.cpp',
@@ -548,6 +551,32 @@ dxvk_embedded_data_files = files([
 ])
 
 dxvk_generated_embedded_files = embedding_compiler.process(dxvk_embedded_data_files)
+
+# NV-DXVK start: menu translations (i18n/README.md)
+# The .po files are inputs, so an edited translation reaches the next build. A new language is one more entry here.
+rtx_i18n_po_files = files([
+  '../../i18n/zh-CN.po',
+  '../../i18n/zh-TW.po',
+  '../../i18n/ja.po',
+  '../../i18n/ko.po',
+  '../../i18n/fr.po',
+  '../../i18n/ru.po',
+])
+rtx_i18n_font_files = files([
+  '../../i18n/fonts/NotoSansSC.otf',
+  '../../i18n/fonts/NotoSansTC.otf',
+  '../../i18n/fonts/NotoSansJP.otf',
+  '../../i18n/fonts/NotoSansKR.otf',
+])
+rtx_i18n_strings = custom_target('rtx_i18n_strings',
+  input        : [ '../../i18n/tools/embed.py', '../../i18n/remix.pot', '../../external/fonts/NVIDIASans/NVIDIASansMd.ttf' ] + rtx_i18n_po_files,
+  output       : 'rtx_i18n_strings.cpp',
+  depend_files : [ '../../i18n/tools/po.py', '../../i18n/tools/fontcmap.py' ] + rtx_i18n_font_files,
+  command      : [ python_interpreter, '@INPUT0@', '--pot', '@INPUT1@', '--latin-font', '@INPUT2@',
+                   '--fonts-dir', join_paths(meson.current_source_dir(), '../../i18n/fonts'), '--out', '@OUTPUT@', rtx_i18n_po_files ]
+)
+dxvk_generated_embedded_files = [ dxvk_generated_embedded_files, embedding_compiler.process(rtx_i18n_font_files), rtx_i18n_strings ]
+# NV-DXVK end
 
 dxvk_deps = [ thread_dep, vkcommon_dep, dxvk_extradep, usd_dep, lssUsd_dep, nrc_dep, nrd_dep, dlss_dep, submodules_dep, tracy_dep, tracy_dep_dynamic, aftermath_dep, nvapi_dep, reflex_dep, usd_plugin_deps ]
 

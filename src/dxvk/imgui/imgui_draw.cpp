@@ -1605,6 +1605,9 @@ void ImDrawList::AddText(const ImFont* font, float font_size, const ImVec2& pos,
 
 void ImDrawList::AddText(const ImVec2& pos, ImU32 col, const char* text_begin, const char* text_end)
 {
+    // NV-DXVK start: translation of displayed text (ImPlot labels and custom-drawn text; ImGui widgets use the overload with a font)
+    ImGui::TranslateText(&text_begin, &text_end);
+    // NV-DXVK end
     AddText(NULL, 0.0f, pos, col, text_begin, text_end);
 }
 
@@ -3330,6 +3333,34 @@ const ImFontGlyph* ImFont::FindGlyphNoFallback(ImWchar c) const
     return &Glyphs.Data[i];
 }
 
+// NV-DXVK start: line breaks in Chinese and Japanese text, which has no spaces between words
+// A line may break before and after any CJK character, except before closing punctuation
+// and after opening brackets (kinsoku). Hangul is left out: Korean puts spaces between words.
+static bool IsCjkBreakable(unsigned int c)
+{
+    return (c >= 0x2E80 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF00 && c <= 0xFFEF);
+}
+
+static bool IsCjkNoBreakBefore(unsigned int c)
+{
+    // 、。，．：；！？）」』】〕〉》〙〗｝］ー々・… and the small kana
+    static const char16_t kNoBreakBefore[] =
+        u"、。，．：；！？）」』】〕〉》〙〗｝］"
+        u"ー々・…"
+        u"ぁぃぅぇぉっゃゅょゎ"
+        u"ァィゥェォッャュョヮヵヶ";
+    for (const char16_t* p = kNoBreakBefore; *p; p++)
+        if (c == *p)
+            return true;
+    return false;
+}
+
+static bool IsCjkNoBreakAfter(unsigned int c)
+{
+    return c == 0xFF08 || c == 0x300C || c == 0x300E || c == 0x3010 || c == 0x3014 || c == 0x3008 || c == 0x300A || c == 0xFF3B || c == 0xFF5B;
+}
+// NV-DXVK end
+
 const char* ImFont::CalcWordWrapPositionA(float scale, const char* text, const char* text_end, float wrap_width) const
 {
     // Simple word-wrapping for English, not full-featured. Please submit failing cases!
@@ -3355,6 +3386,9 @@ const char* ImFont::CalcWordWrapPositionA(float scale, const char* text, const c
     const char* word_end = text;
     const char* prev_word_end = NULL;
     bool inside_word = true;
+    // NV-DXVK start: line breaks in Chinese and Japanese text
+    unsigned int prev_c = 0;
+    // NV-DXVK end
 
     const char* s = text;
     while (s < text_end)
@@ -3398,6 +3432,15 @@ const char* ImFont::CalcWordWrapPositionA(float scale, const char* text, const c
         }
         else
         {
+            // NV-DXVK start: line breaks in Chinese and Japanese text
+            // A break next to a CJK character works as if a zero-width blank were there.
+            if (inside_word && line_width + word_width > 0.0f && !IsCjkNoBreakBefore(c) && !IsCjkNoBreakAfter(prev_c) && (IsCjkBreakable(c) || IsCjkBreakable(prev_c)))
+            {
+                word_end = s;
+                inside_word = false;
+            }
+            prev_c = c;
+            // NV-DXVK end
             word_width += char_width;
             if (inside_word)
             {

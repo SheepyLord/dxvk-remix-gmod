@@ -2966,6 +2966,39 @@ const char* ImGui::GetStyleColorName(ImGuiCol idx)
 // Also see imgui_draw.cpp for some more which have been reworked to not rely on ImGui:: context.
 //-----------------------------------------------------------------------------
 
+// NV-DXVK start: translation of displayed text
+static ImGui::TextTranslator GTextTranslator = NULL;
+
+void ImGui::SetTextTranslator(TextTranslator translator)
+{
+    GTextTranslator = translator;
+}
+
+void ImGui::TranslateText(const char** text, const char** text_end)
+{
+    if (GTextTranslator == NULL)
+        return;
+    if (*text_end == NULL)
+        *text_end = *text + strlen(*text);
+    const char* out_text;
+    const char* out_text_end;
+    if (*text != *text_end && GTextTranslator(*text, *text_end, false, &out_text, &out_text_end))
+    {
+        *text = out_text;
+        *text_end = out_text_end;
+    }
+}
+
+const char* ImGui::TranslateFormat(const char* fmt)
+{
+    const char* out_text;
+    const char* out_text_end;
+    if (GTextTranslator != NULL && fmt[0] != 0 && GTextTranslator(fmt, fmt + strlen(fmt), true, &out_text, &out_text_end))
+        return out_text;
+    return fmt;
+}
+// NV-DXVK end
+
 const char* ImGui::FindRenderedTextEnd(const char* text, const char* text_end)
 {
     const char* text_display_end = text;
@@ -2996,6 +3029,9 @@ void ImGui::RenderText(ImVec2 pos, const char* text, const char* text_end, bool 
             text_end = text + strlen(text); // FIXME-OPT
         text_display_end = text_end;
     }
+    // NV-DXVK start: translation of displayed text
+    TranslateText(&text, &text_display_end);
+    // NV-DXVK end
 
     if (text != text_display_end)
     {
@@ -3012,6 +3048,9 @@ void ImGui::RenderTextWrapped(ImVec2 pos, const char* text, const char* text_end
 
     if (!text_end)
         text_end = text + strlen(text); // FIXME-OPT
+    // NV-DXVK start: translation of displayed text
+    TranslateText(&text, &text_end);
+    // NV-DXVK end
 
     if (text != text_end)
     {
@@ -3025,6 +3064,10 @@ void ImGui::RenderTextWrapped(ImVec2 pos, const char* text, const char* text_end
 // Handle clipping on CPU immediately (vs typically let the GPU clip the triangles that are overlapping the clipping rectangle edges)
 void ImGui::RenderTextClippedEx(ImDrawList* draw_list, const ImVec2& pos_min, const ImVec2& pos_max, const char* text, const char* text_display_end, const ImVec2* text_size_if_known, const ImVec2& align, const ImRect* clip_rect)
 {
+    // NV-DXVK start: translation of displayed text
+    TranslateText(&text, &text_display_end);
+    // NV-DXVK end
+
     // Perform CPU side clipping for single clipped element to avoid using scissor state
     ImVec2 pos = pos_min;
     const ImVec2 text_size = text_size_if_known ? *text_size_if_known : CalcTextSize(text, text_display_end, false, 0.0f);
@@ -3075,6 +3118,9 @@ void ImGui::RenderTextEllipsis(ImDrawList* draw_list, const ImVec2& pos_min, con
     ImGuiContext& g = *GImGui;
     if (text_end_full == NULL)
         text_end_full = FindRenderedTextEnd(text);
+    // NV-DXVK start: translation of displayed text
+    TranslateText(&text, &text_end_full);
+    // NV-DXVK end
     const ImVec2 text_size = text_size_if_known ? *text_size_if_known : CalcTextSize(text, text_end_full, false, 0.0f);
 
     //draw_list->AddLine(ImVec2(pos_max.x, pos_min.y - 4), ImVec2(pos_max.x, pos_max.y + 4), IM_COL32(0, 0, 255, 255));
@@ -4935,6 +4981,9 @@ ImVec2 ImGui::CalcTextSize(const char* text, const char* text_end, bool hide_tex
         text_display_end = FindRenderedTextEnd(text, text_end);      // Hide anything after a '##' string
     else
         text_display_end = text_end;
+    // NV-DXVK start: translation of displayed text
+    TranslateText(&text, &text_display_end);
+    // NV-DXVK end
 
     ImFont* font = g.Font;
     const float font_size = g.FontSize;

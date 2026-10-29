@@ -185,6 +185,10 @@ void ImGui::TextEx(const char* text, const char* text_end, ImGuiTextFlags flags)
     const char* text_begin = text;
     if (text_end == NULL)
         text_end = text + strlen(text); // FIXME-OPT
+    // NV-DXVK start: translation of displayed text
+    TranslateText(&text_begin, &text_end);
+    text = text_begin;
+    // NV-DXVK end
 
     const ImVec2 text_pos(window->DC.CursorPos.x, window->DC.CursorPos.y + window->DC.CurrLineTextBaseOffset);
     const float wrap_pos_x = window->DC.TextWrapPos;
@@ -299,6 +303,9 @@ void ImGui::TextV(const char* fmt, va_list args)
 
     // FIXME-OPT: Handle the %s shortcut?
     ImGuiContext& g = *GImGui;
+    // NV-DXVK start: translation of displayed text
+    fmt = TranslateFormat(fmt);
+    // NV-DXVK end
     const char* text_end = g.TempBuffer + ImFormatStringV(g.TempBuffer, IM_ARRAYSIZE(g.TempBuffer), fmt, args);
     TextEx(g.TempBuffer, text_end, ImGuiTextFlags_NoWidthForLargeClippedText);
 }
@@ -381,6 +388,9 @@ void ImGui::LabelTextV(const char* label, const char* fmt, va_list args)
     const ImGuiStyle& style = g.Style;
     const float w = CalcItemWidth();
 
+    // NV-DXVK start: translation of displayed text
+    fmt = TranslateFormat(fmt);
+    // NV-DXVK end
     const char* value_text_begin = &g.TempBuffer[0];
     const char* value_text_end = value_text_begin + ImFormatStringV(g.TempBuffer, IM_ARRAYSIZE(g.TempBuffer), fmt, args);
     const ImVec2 value_size = CalcTextSize(value_text_begin, value_text_end, false);
@@ -417,6 +427,9 @@ void ImGui::BulletTextV(const char* fmt, va_list args)
     ImGuiContext& g = *GImGui;
     const ImGuiStyle& style = g.Style;
 
+    // NV-DXVK start: translation of displayed text
+    fmt = TranslateFormat(fmt);
+    // NV-DXVK end
     const char* text_begin = g.TempBuffer;
     const char* text_end = text_begin + ImFormatStringV(g.TempBuffer, IM_ARRAYSIZE(g.TempBuffer), fmt, args);
     const ImVec2 label_size = CalcTextSize(text_begin, text_end, false);

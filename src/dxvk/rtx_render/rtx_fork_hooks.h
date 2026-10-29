@@ -45,6 +45,10 @@ using remixapi_LightHandle = struct remixapi_LightHandle_T*;
 // Only the implementation files that call device-path hooks include it directly.
 namespace dxvk { class D3D9DeviceEx; }
 
+// ImGui font types for the menu-translation hooks.
+struct ImFontAtlas;
+struct ImFontConfig;
+
 // Resources::RaytracingOutput is used by the screen-overlay hooks.
 #include "rtx_resources.h"
 
@@ -525,6 +529,33 @@ namespace dxvk {
     // upscaler; the option itself lives at rtx.sharpening.sharpness.
     // Implementation in rtx_fork_upscaler_ui.cpp.
     void showSharedSharpnessSlider();
+
+    // Menu translations (i18n/README.md). Applies rtx.gui.language before an
+    // ImGui frame; true when the font atlas must be built for a new language,
+    // the first call included.
+    // Implementation in rtx_fork_i18n.cpp.
+    bool updateUiLanguage();
+
+    // Merges the glyphs the selected language and the language names need into
+    // the font just added with baseConfig: more of baseFontData, then the
+    // embedded CJK fonts at NVIDIA Sans' em size.
+    // Implementation in rtx_fork_i18n.cpp.
+    void addUiLanguageFonts(ImFontAtlas* atlas, const ImFontConfig& baseConfig, void* baseFontData, size_t baseFontDataSize);
+
+    // The selected language's translation of a whole text, for text the menus
+    // compose themselves (option tooltips); text itself when there is none.
+    // Implementation in rtx_fork_i18n.cpp.
+    const char* translateUiText(const char* text);
+
+    // The language combo of both menus, a labelled row like the other settings.
+    // Implementation in rtx_fork_i18n.cpp.
+    void showUiLanguageSelector();
+
+    // A section header's label [label, labelEnd) as RemixGui draws it: its
+    // translation in capitals (Latin and Cyrillic letters too, not only ASCII).
+    // The string stays valid until the language changes.
+    // Implementation in rtx_fork_i18n.cpp.
+    const char* uppercaseUiLabel(const char* label, const char* labelEnd);
 
   } // namespace fork_hooks
 

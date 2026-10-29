@@ -1,5 +1,6 @@
 #include "rtx_gui_widgets.h"
 #include "rtx_imgui.h"
+#include "rtx_fork_hooks.h"
 
 #include <vector>
 
@@ -410,15 +411,9 @@ namespace RemixGui {
       const float topPad = 8.0f;
       Dummy(ImVec2(0.0f, topPad));
 
-      // Uppercase copy (render-only)
+      // Uppercase copy (render-only) of the label's translation in the menu language
       const char* labelEnd = FindRenderedTextEnd(label);
-      const int labelLen = (int) (labelEnd - label);
-      ImVector<char> upper;
-      upper.resize(labelLen + 1);
-      for (int i = 0; i < labelLen; i++) {
-        upper[i] = (char) toupper((unsigned char) label[i]);
-      }
-      upper[labelLen] = '\0';
+      const char* upper = dxvk::fork_hooks::uppercaseUiLabel(label, labelEnd);
 
       // Use core for layout/toggle; hide default visuals later
       PushFont(g.IO.Fonts->Fonts[1]);
@@ -457,7 +452,7 @@ namespace RemixGui {
         const ImVec2 padding(style.FramePadding.x, ImMin(window->DC.CurrLineTextBaseOffset, style.FramePadding.y));
         const ImU32 textCol = GetColorU32(ImGuiCol_Text);
         const ImVec2 textPos(frameBb.Min.x + padding.x, frameBb.Min.y + padding.y);
-        RenderText(textPos, upper.Data);
+        RenderText(textPos, upper);
       }
 
       // Custom chevron (right)

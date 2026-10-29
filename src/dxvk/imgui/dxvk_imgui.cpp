@@ -1094,7 +1094,8 @@ namespace dxvk {
 
       ImGui::SameLine();
       RemixGui::Checkbox("Default Menu", &RtxOptions::defaultToAdvancedUIObject());
-      
+      fork_hooks::showUiLanguageSelector();
+
       RemixGui::Separator();
 
       const static ImGuiTabBarFlags tab_bar_flags = ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_NoCloseWithMiddleMouseButton;
@@ -5119,6 +5120,8 @@ namespace dxvk {
       ImGui_ImplWin32_Init(gameHwnd);
     }
 
+    const bool languageChanged = fork_hooks::updateUiLanguage();
+
     if (!m_init) {
       ImGui_ImplDxvk::Init(m_device);
 
@@ -5126,6 +5129,11 @@ namespace dxvk {
       createFontsTexture(ctx);
 
       m_init = true;
+    } else if (languageChanged) {
+      // The atlas holds only the glyphs of the selected language, so a new language needs a new atlas.
+      ImGui_ImplDxvk::RemoveTexture(ImGui::GetIO().Fonts->TexID);
+      ImGui::GetIO().Fonts->Clear();
+      createFontsTexture(ctx);
     }
 
     ImGui_ImplDxvk::NewFrame();
@@ -5188,9 +5196,11 @@ namespace dxvk {
 
       // Add numbers (Roboto-Mono)
       io.Fonts->AddFontFromMemoryTTF(&___RobotoMonoRg[0], robotoMonoLength, 0, &normalFontCfg, numericalRange.Data);
+      fork_hooks::addUiLanguageFonts(io.Fonts, normalFontCfg, &___NVIDIASansMd[0], nvidiaSansLength);
 
       normalFontCfg.MergeMode = false;
       m_boldFont = io.Fonts->AddFontFromMemoryTTF(&___NVIDIASansBd[0], nvidiaSansBdLength, 0, &normalFontCfg, allRange.Data);
+      fork_hooks::addUiLanguageFonts(io.Fonts, normalFontCfg, &___NVIDIASansBd[0], nvidiaSansBdLength);
     }
 
     // Large Size Font
@@ -5208,6 +5218,7 @@ namespace dxvk {
 
       // Add numbers (Roboto-Mono)
       io.Fonts->AddFontFromMemoryTTF(&___RobotoMonoRg[0], robotoMonoLength, 0, &largeFontCfg, numericalRange.Data);
+      fork_hooks::addUiLanguageFonts(io.Fonts, largeFontCfg, &___NVIDIASansBd[0], nvidiaSansBdLength);
     }
 
     // Build the fonts

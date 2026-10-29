@@ -227,6 +227,15 @@ check will enforce it if discipline slips.
 - **Inline tweak** at `ImGUI::showRenderingSettings` "Tonemapping" header — removed the `Tonemapping Mode` combo (Global / Local / Direct) and the standalone "User Brightness" / "User Brightness EV Range" sliders. The header body is now a single always-visible `metaToneMapping().showImguiSettings()` call between two separators. Tuning Mode (tone curve sliders) is also removed from the panel.
   *2026-05-13 tonemap refactor: mode selector removed; operator dropdown is now the primary control. 2026-05-15: local tonemap path removed entirely, so no per-path UI gate remains.*
 
+- **Hook** at `ImGUI::render` (before the first font upload) → `fork_hooks::updateUiLanguage` in `rtx_fork_i18n.cpp`, plus a 4-line inline branch that rebuilds the font atlas when it returns true after init (`ImGui_ImplDxvk::RemoveTexture`, `Fonts->Clear()`, `createFontsTexture`).
+  *Menu translations (`i18n/README.md`): applies `rtx.gui.language` between frames; the atlas holds only the selected language's glyphs, so a language change needs a new one.*
+
+- **Hook** at `ImGUI::createFontsTexture` (after the regular, bold and large fonts) → `fork_hooks::addUiLanguageFonts` in `rtx_fork_i18n.cpp` — 3 one-line calls.
+  *Merges the selected language's extra NVIDIA Sans glyphs (Latin-1, Latin Extended-A, Cyrillic) and the embedded Noto Sans CJK subset into each font.*
+
+- **Hook** at `ImGUI::showMainMenu` (after the "Default Menu" checkbox) → `fork_hooks::showUiLanguageSelector` in `rtx_fork_i18n.cpp` — 1 line.
+  *The language combo at the top of the developer menu, on its own row.*
+
 ---
 
 ## src/dxvk/imgui/dxvk_imgui_about.cpp
@@ -250,6 +259,74 @@ initializer list and can't be lifted into a separate TU.
 
 - **Inline tweak** at `tabNames` array / `kTab_Wrapper` enum (in `ImGUI` class) (~line 112) — 2-line addition for wrapper tab constant and name.
   *Adds `kTab_Wrapper` enumerator and "Plugin" entry to `tabNames[]` to expose the plugin-drawn ImGui tab in the Remix dev menu.*
+
+---
+
+## src/dxvk/imgui/imgui.cpp
+
+**Category:** index-only
+
+**Rationale:** Vendored ImGui 1.88. The translation of displayed text has to happen where ImGui draws and measures text, after IDs are hashed from the original label; there is no ImGui callback for it. Marked with NV-DXVK blocks per the vendored-ImGui convention.
+
+- **Inline tweak** at `[SECTION] RENDER HELPERS` — ~30 LOC: `ImGui::SetTextTranslator`, `ImGui::TranslateText`, `ImGui::TranslateFormat` and the translator pointer (set by `rtx_fork_i18n.cpp`; NULL, the default, leaves ImGui unchanged).
+  *Menu translations (`i18n/README.md`).*
+
+- **Inline tweak** at `RenderText`, `RenderTextWrapped`, `RenderTextClippedEx`, `RenderTextEllipsis`, `CalcTextSize` — one `TranslateText` call each, after the displayed range is known.
+  *Swaps the displayed text for its translation in every widget while IDs keep hashing the English; measuring and drawing see the same text.*
+
+---
+
+## src/dxvk/imgui/imgui_draw.cpp
+
+**Category:** index-only
+
+- **Inline tweak** at `ImDrawList::AddText(pos, col, text_begin, text_end)` — one `ImGui::TranslateText` call (NV-DXVK block).
+  *Translates ImPlot labels and other custom-drawn text; ImGui's own widgets and `InputText` contents use the overload with a font, which is not translated.*
+
+- **Inline tweak** at `ImFont::CalcWordWrapPositionA` — three static helpers before it and two small NV-DXVK blocks in it (~35 LOC): a line may break next to a Chinese or Japanese character, except before closing punctuation and after opening brackets.
+  *ImGui 1.88 wraps only at spaces, so a translated CJK tooltip broke at its one space (after "Remix") and then cut words at the edge, starting lines with "）". Text without CJK characters wraps as before.*
+
+---
+
+## src/dxvk/imgui/imgui_impl_dxvk.hpp
+
+**Category:** index-only
+
+- **Inline tweak** — new `ImGui_ImplDxvk::RemoveTexture(ImTextureID)` (~6 LOC).
+  *Drops the persistent font-atlas registration when a language change rebuilds the atlas.*
+
+---
+
+## src/dxvk/imgui/imgui_internal.h
+
+**Category:** index-only
+
+- **Inline tweak** after `FindRenderedTextEnd` / `RenderMouseCursor` declarations — `ImGui::TextTranslator` typedef and the three translation functions (NV-DXVK block, ~10 LOC).
+  *Declarations for the `imgui.cpp` translation entry points.*
+
+---
+
+## src/dxvk/imgui/imgui_widgets.cpp
+
+**Category:** index-only
+
+- **Inline tweak** at `TextEx` (whole text), `TextV`, `LabelTextV`, `BulletTextV` (format string before formatting) — one call each in NV-DXVK blocks.
+  *Text() family: a format is swapped only for a translation with the same printf conversions (`TranslateFormat`); formatted output and `%s` arguments then go through `TextEx`.*
+
+---
+
+## src/dxvk/imgui/rtx_user_menu.cpp
+
+**Category:** index-only
+
+- **Hook** at `ImGUI::showUserGeneralSettings` (top of the General tab) → `fork_hooks::showUiLanguageSelector` in `rtx_fork_i18n.cpp` — 2 lines.
+  *The language combo of the graphics settings window.*
+
+- **Inline tweak** at the "Save Settings" tooltip — the appended "Some settings may only take effect on next launch." goes through `fork_hooks::translateUiText`.
+  *The tooltip is composed at run time, so the low-level hook cannot match it whole.*
+
+- **Inline tweak** at `showUserGeneralSettings` upscaler readouts (4 lines) — "Computed DLSS Mode", "NIS Resolution Scale", "TAA-U Resolution Scale" and "Render Resolution" are drawn with a printf format and `%s` values instead of a `str::format` sentence; the DLSS profile name goes through `fork_hooks::translateUiText`. English output is unchanged.
+  *A format is translated before formatting; a sentence put together with `str::format` can never match a translation.*
 
 ---
 
@@ -290,6 +367,12 @@ initializer list and can't be lifted into a separate TU.
 
 - **Inline tweak** at `dxvk_src` files list (rtx_render block) — 2-line addition registering weather sources.
   *Registers `'rtx_render/rtx_fork_weather.cpp'` and `'rtx_render/rtx_fork_weather.h'` in the DXVK build source list.*
+
+- **Inline tweak** at `dxvk_src` files list (rtx_render block) — 3 lines registering `rtx_fork_i18n.cpp`, `rtx_fork_i18n.h`, `rtx_fork_i18n_data.h`.
+  *Menu translations (`i18n/README.md`).*
+
+- **Inline tweak** after `dxvk_generated_embedded_files` — NV-DXVK block (~25 LOC): the `i18n/*.po` and `i18n/fonts/*.otf` lists, the `rtx_i18n_strings` custom target (`i18n/tools/embed.py` → `rtx_i18n_strings.cpp`) and the fonts through `embedding_compiler`, appended to `dxvk_generated_embedded_files`.
+  *The .po files are inputs of the target, so an edited translation is in the next build without code changes; a new language is one more list entry.*
 
 ---
 
@@ -520,6 +603,24 @@ initializer list and can't be lifted into a separate TU.
 
 - **Inline tweak** at `RtLight` struct (~line 645) — 1-line addition of `ignoreViewModel` field.
   *Adds `bool ignoreViewModel = false` member to `RtLight` to carry the per-light view-model exclusion flag across the GPU data write.*
+
+---
+
+## src/dxvk/rtx_render/rtx_gui_widgets.cpp
+
+**Category:** index-only
+
+- **Hook** at `RemixGui::CollapsingHeader` (the uppercase label copy) → `fork_hooks::uppercaseUiLabel` in `rtx_fork_i18n.cpp`, replacing the byte-wise `toupper` loop (~8 LOC → 1), plus `#include "rtx_fork_hooks.h"`.
+  *Headers are drawn in capitals from a copy of the label, so the translation must happen before the copy; the hook also capitalises Latin-1, Latin Extended-A and Cyrillic, which `toupper` on UTF-8 bytes left lowercase.*
+
+---
+
+## src/dxvk/rtx_render/rtx_imgui.cpp
+
+**Category:** index-only
+
+- **Hook** at `RemixGui::BuildRtxOptionTooltip` → `fork_hooks::translateUiText` in `rtx_fork_i18n.cpp`: the option description, "Values by layer:" and "[!] Editing blocked by:" (3 call sites), plus `#include "rtx_fork_hooks.h"`.
+  *The tooltip joins the description with the option name and per-layer values, so the description is translated before it is joined.*
 
 ---
 

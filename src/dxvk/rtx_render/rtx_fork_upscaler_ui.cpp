@@ -139,8 +139,7 @@ namespace dxvk {
               ImGui::TextColored(kStatusFault, "Status: selected but inactive.");
             } else {
               const uint32_t frames = std::max(DxvkDLFG::maxInterpolatedFrames(), 1u);
-              ImGui::TextColored(kStatusActive,
-                str::format("Status: active - DLSS Frame Generation, ", frames + 1, "x.").c_str());
+              ImGui::TextColored(kStatusActive, "Status: active - DLSS Frame Generation, %ux.", frames + 1);
             }
             break;
 

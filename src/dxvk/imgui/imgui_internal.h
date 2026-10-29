@@ -2785,6 +2785,16 @@ namespace ImGui
     IMGUI_API const char*   FindRenderedTextEnd(const char* text, const char* text_end = NULL); // Find the optional ## from which we stop displaying text.
     IMGUI_API void          RenderMouseCursor(ImVec2 pos, float scale, ImGuiMouseCursor mouse_cursor, ImU32 col_fill, ImU32 col_border, ImU32 col_shadow);
 
+    // NV-DXVK start: translation of displayed text
+    // The translator swaps the displayed part of a label or text for its translation; IDs keep hashing the original string.
+    // It returns false to keep [text, text_end). With as_format, only a translation that is safe as the same printf format qualifies.
+    // A returned translation must stay valid and be zero-terminated.
+    typedef bool (*TextTranslator)(const char* text, const char* text_end, bool as_format, const char** out_text, const char** out_text_end);
+    IMGUI_API void          SetTextTranslator(TextTranslator translator);   // NULL turns translation off
+    IMGUI_API void          TranslateText(const char** text, const char** text_end); // *text_end may be NULL
+    IMGUI_API const char*   TranslateFormat(const char* fmt);
+    // NV-DXVK end
+
     // Render helpers (those functions don't access any ImGui state!)
     IMGUI_API void          RenderArrow(ImDrawList* draw_list, ImVec2 pos, ImU32 col, ImGuiDir dir, float scale = 1.0f);
     IMGUI_API void          RenderBullet(ImDrawList* draw_list, ImVec2 pos, ImU32 col);
