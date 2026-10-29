@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2022-2025, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2022-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -84,7 +84,9 @@ struct DebugViewArgs {
   VolumeArgs volumeArgs;
   NrdArgs nrd;
   NrcArgs nrcArgs;
+  SharcArgs sharcArgs;
   AccumulationArgs accumulationArgs;
+  SparseRenderingArgs sparseRenderingArgs;
 
   // Fork: atmosphere CB mirror used by cloud-diagnostic debug views
   // (DEBUG_VIEW_CLOUD_GROUND_SHADOW_PRODSHAPE = 875) that need to call

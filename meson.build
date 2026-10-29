@@ -44,16 +44,14 @@ current_build_dir_norm = meson.current_build_dir().replace('\\', '/')
 get_dependencies_script_name = build_machine.system() == 'windows' ? 'update-deps.cmd' : 'update-deps.sh'
 get_dependencies_script_path = join_paths(global_src_root_norm, 'scripts-common', get_dependencies_script_name)
 message('Downloading dependencies...')
-# Note: arm64 deps placed in a separate xml to keep x64 builds functional
-dependencies_file = target_machine.cpu() != 'armv8' ? 'packman-external.xml' : 'packman-external-arm64.xml'
-packman_out = run_command(get_dependencies_script_path, dependencies_file, 'update-deps.log', check: true)
+packman_out = run_command(get_dependencies_script_path, 'packman-external.xml', 'update-deps.log', check: true)
 message(packman_out.stdout().strip())
 if packman_out.returncode() != 0
   message(packman_out.stderr().strip())
   error('Failed to get dependencies.')
 endif
 fetch_packman_target = custom_target('fetch_packman',
-  input            : [dependencies_file, get_dependencies_script_path],
+  input            : ['packman-external.xml', get_dependencies_script_path],
   output           : 'update-deps.log',
   command          : [get_dependencies_script_path, '@INPUT0@', '@OUTPUT0@' ] )
 
@@ -77,6 +75,7 @@ cpp_define_prefix = dxvk_is_msvc ? '/D' : '-D'
 dxvk_is_ninja = meson.backend() == 'ninja'
 dxvk_is_woa = target_machine.cpu() == 'armv8'
 dxvk_is_woa_ec = target_machine.cpu() == 'arm64ec'
+dxvk_is_x64 = not dxvk_is_woa and not dxvk_is_woa_ec
 enable_rtxio = get_option('enable_rtxio')
 
 external_dll_paths = []
@@ -106,6 +105,16 @@ if dxvk_is_msvc
     add_global_link_arguments('/OPT:REF', language : 'cpp')
     add_global_link_arguments('/OPT:ICF', language : 'cpp')
   endif
+
+  # The packaged sentry.lib ships without sentry.pdb. Newer Meson also passes /WX to the linker
+  # under werror, which turns that missing-PDB warning (LNK4099) into a link failure.
+  add_global_link_arguments('/ignore:4099', language : 'cpp')
+endif
+
+# Passed per target because global link arguments do not always reach the VS backend targets (e.g. d3d9, HdRemix).
+dxvk_release_link_args = []
+if dxvk_is_msvc and dxvk_is_woa_ec and get_option('buildtype') == 'release'
+  dxvk_release_link_args = ['/DEBUG', '/OPT:REF', '/OPT:ICF']
 endif
 
 if enable_rtxio == true
@@ -205,7 +214,6 @@ if not dxvk_is_msvc
 endif
 
 remix_api_include_path = include_directories('./public/include')
-add_global_arguments(cpp_define_prefix + 'REMIX_LIBRARY_EXPORTS=1', language : 'cpp')
 
 if dxvk_is_woa
   nrc_include_path = 'external/nrc_arm64/include'
@@ -213,11 +221,20 @@ else
   nrc_include_path = 'submodules/nrc/Include'
 endif
 
+nsight_graphics_capture_supported = (target_machine.cpu_family() == 'x86_64') or dxvk_is_woa_ec
+if nsight_graphics_capture_supported
+  add_project_arguments('-DDXVK_ENABLE_NSIGHT_GRAPHICS_CAPTURE=1', language : 'cpp')
+endif
+
 dxvk_include_dirs = [
   './include',
   './include/vulkan/include',
   nrc_include_path
 ]
+
+if nsight_graphics_capture_supported
+  dxvk_include_dirs += './external/nsight_graphics/include'
+endif
 
 dxvk_include_path = include_directories(dxvk_include_dirs)
 dxvk_shader_include_path = include_directories('./src/dxvk/shaders')
@@ -544,57 +561,16 @@ add_project_arguments('-DVK_ENABLE_BETA_EXTENSIONS', language : 'cpp')
 
 # External dependencies configuration
 # Configures Sentry, USD include/lib paths, MDL includes and the RTX IO dependency.
-# (NVAPI, Reflex, Aftermath, DLSS, DLFG, NRD, NRC and XeSS are configured below,
-#  as they carry Windows-on-Arm specific handling.)
+# (Reflex, NRD, NRC and XeSS are configured below)
 subdir('external-build')
-
-lssusd_include_paths = [nv_usd_include_path, vk_include_path]
 
 # This will be populated by the usd plugin builder
 usd_plugins = []
 usd_plugin_deps = []
 usd_plugin_delay_load_args = []
 
-nvapi_include_paths = include_directories('submodules/nvapi')
-if dxvk_is_woa
-  nvapi_lib_path = join_paths(global_src_root_norm, 'external/nvapi_arm64/arm64')
-  nvapi_lib = dxvk_compiler.find_library('nvapia64', dirs : nvapi_lib_path)
-else
-  nvapi_lib_path = join_paths(global_src_root_norm, 'submodules/nvapi/amd64')
-  nvapi_lib = dxvk_compiler.find_library('nvapi64', dirs : nvapi_lib_path)
-endif
-
 # Cache lib locations
 external_dll_paths += usd_lib_path
-
-nvusd_deplibs_22 = [
-  'ar',
-  'arch',
-  'js',
-  'gf',
-  'kind',
-  'sdf',
-  'sdr',
-  'ndr',
-  'pcp',
-  'tf',
-  'trace',
-  'usd',
-  'usdLux',
-  'usdGeom',
-  'usdRender',
-  'usdShade',
-  'usdSkel',
-  'work',
-  'vt',
-  'python310',
-  'plug',
-  'tbbmalloc',
-  get_option('buildtype') == 'debug' ? 'boost_python310-vc142-mt-gd-x64-1_76' :
-                                       'boost_python310-vc142-mt-x64-1_76',
-  get_option('buildtype') == 'debug' ? 'tbb_debug' :
-                                       'tbb',    # NOTE: remixsdk also depends on tbb.dll, assuming both USD / remixsdk use the same tbb version
-]
 
 nvusd_deplibs = [
   'usd_ar',
@@ -615,24 +591,16 @@ nvusd_deplibs = [
   'usd_usdSkel',
   'usd_work',
   'usd_vt',
-  'usd_python',
   'usd_plug',
   'usd_ts',
 ]
 
 usd_linklibs = []
-if dxvk_is_woa
-  foreach ulib : nvusd_deplibs
-    usd_linklibs += dxvk_compiler.find_library(ulib, dirs: join_paths(usd_lib_path, 'lib'))
-  endforeach
+foreach ulib : nvusd_deplibs
+  usd_linklibs += dxvk_compiler.find_library(ulib, dirs: join_paths(usd_lib_path, 'lib'))
+endforeach
 
-  usd_linklibs += dxvk_compiler.find_library(get_option('buildtype') == 'debug' ? 'tbb12_debug' : 'tbb12', dirs: join_paths(usd_lib_path, 'lib'))
-  usd_linklibs += dxvk_compiler.find_library('python311', dirs: join_paths(usd_lib_path, 'lib'))
-else
-  foreach ulib : nvusd_deplibs_22
-    usd_linklibs += dxvk_compiler.find_library(ulib, dirs: join_paths(usd_lib_path, 'lib'))
-  endforeach
-endif
+usd_linklibs += dxvk_compiler.find_library(get_option('buildtype') == 'debug' ? 'tbb12_debug' : 'tbb12', dirs: join_paths(usd_lib_path, 'lib'))
 
 if dxvk_is_woa
   reflex_lib_path = join_paths(global_src_root_norm, 'external/reflex_arm64/lib')
@@ -644,43 +612,16 @@ endif
 external_dll_paths += reflex_lib_path
 reflex_lib = dxvk_compiler.find_library('NvLowLatencyVk', dirs : reflex_lib_path)
 
-if dxvk_is_woa
-  aftermath_lib_path = join_paths(global_src_root_norm, 'external/aftermath_arm64/lib/arm64/')
-  external_dll_paths += aftermath_lib_path
-  aftermath_lib = dxvk_compiler.find_library('GFSDK_Aftermath_Lib.arm64', dirs : aftermath_lib_path)
-  aftermath_include_path = include_directories( 'external/aftermath_arm64/include')
-else
-  aftermath_lib_path = join_paths(global_src_root_norm, 'external/aftermath/lib/x64/')
-  external_dll_paths += aftermath_lib_path
-  aftermath_lib = dxvk_compiler.find_library('GFSDK_Aftermath_Lib.x64', dirs : aftermath_lib_path)
-  aftermath_include_path = include_directories( 'external/aftermath/include')
-endif
-
-# this is repeated below, since we overwrite dlss_lib_path in src/dxvk/meson.build for some reason
-if dxvk_is_woa
-  dlss_root_path = 'external/ngx_sdk_dldn_arm64'
-  dlfg_root_path = 'external/ngx_sdk_dlfg_arm64'
-  dlss_lib_path = join_paths(global_src_root_norm, dlss_root_path, 'lib/Windows_arm64/rel/')
-  dlfg_lib_path = join_paths(global_src_root_norm, dlfg_root_path, 'lib/Windows_arm64/rel/')
-else
-  dlss_root_path = 'external/ngx_sdk_dldn'
-  dlfg_root_path = 'external/ngx_sdk_dlfg'
-  dlss_lib_path = join_paths(global_src_root_norm, dlss_root_path, 'lib/Windows_x86_64/rel/')
-  dlfg_lib_path = join_paths(global_src_root_norm, dlfg_root_path, 'lib/Windows_x86_64/rel/')
-endif
-
-external_dll_paths += dlss_lib_path
-external_dll_paths += dlfg_lib_path
-
 # Optional fork override: dlss_override/ at repo root, populated by
 # scripts/update-dlss-dlls.ps1 from the dxvk-remix-dlss-bundle releases.
-# Wins over the packman NGX SDK paths above so contributors can pin newer DLLs
-# without editing packman-external.xml or touching the packman cache junctions.
+# Wins over the DLSS SDK DLL paths from external-build/meson.build so
+# contributors can pin newer DLLs without bumping the DLSS submodule or
+# editing packman-external.xml.
 dlss_override_path = join_paths(global_src_root_norm, 'dlss_override')
 if fs.is_file(join_paths(dlss_override_path, 'nvngx_dlss.dll'))
   message('DLSS override active: using dlss_override/ for nvngx_dlss/dlssd/dlssg.dll')
-  dlss_lib_path = dlss_override_path
-  dlfg_lib_path = dlss_override_path
+  dlss_bin_path = dlss_override_path
+  dlfg_bin_path = dlss_override_path
   external_dll_paths += dlss_override_path
 endif
 
@@ -712,16 +653,6 @@ reflex_dep = declare_dependency(
   include_directories : reflex_include_path
 )
 
-aftermath_dep = declare_dependency(
-    dependencies : [ aftermath_lib ],
-    include_directories : aftermath_include_path
-  )
-
-nvapi_dep = declare_dependency(
-    dependencies : [ nvapi_lib ],
-    include_directories : nvapi_include_paths
-  )
-
 embedded_includes = [ mdl_include_dir ]
 
 embedded_dep = declare_dependency(
@@ -736,7 +667,8 @@ if enable_tests
   subdir('tests')
 endif
 
-hdremix_outdir = join_paths(meson.current_source_dir(), 'nv-private', 'hdremix', 'bin', get_option('buildtype'))
+hdremix_arch_outdir = dxvk_is_woa_ec ? 'bin_a64ec' : 'bin'
+hdremix_outdir = join_paths(meson.current_source_dir(), 'nv-private', 'hdremix', hdremix_arch_outdir, get_option('buildtype'))
 
 # dict of "output" targets --- key is an output path, value is an optional executable inside that path,
 # which is used to run that "output" from the IDE
@@ -764,25 +696,6 @@ if dxvk_is_ninja or dxvk_is_woa_ec
   fs.read('vsgen/testcase_project.vcxproj.user.template')
   fs.read('vsgen/testcase_project.args.json.template')
   fs.read('vsgen/vsutil.py')
-
-  # ... and now we do this again, because src/dxvk/meson.build overwrites this for some reason
-  if dxvk_is_woa
-    dlss_root_path = 'external/ngx_sdk_dldn_arm64'
-    dlss_lib_path = join_paths(global_src_root_norm, dlss_root_path, 'lib/Windows_arm64/rel/')
-    dlfg_root_path = 'external/ngx_sdk_dlfg_arm64'
-    dlfg_lib_path = join_paths(global_src_root_norm, dlfg_root_path, 'lib/Windows_arm64/rel/')
-  else
-    dlss_root_path = 'external/ngx_sdk_dldn'
-    dlss_lib_path = join_paths(global_src_root_norm, dlss_root_path, 'lib/Windows_x86_64/rel/')
-    dlfg_root_path = 'external/ngx_sdk_dlfg'
-    dlfg_lib_path = join_paths(global_src_root_norm, dlfg_root_path, 'lib/Windows_x86_64/rel/')
-  endif
-
-  # Re-apply the dlss_override/ swap clobbered by subdir('src') above.
-  if fs.is_file(join_paths(dlss_override_path, 'nvngx_dlss.dll'))
-    dlss_lib_path = dlss_override_path
-    dlfg_lib_path = dlss_override_path
-  endif
 
   # meson seems to force / as the path separator in custom_target
   # ... except in the case where the path separators are inconsistent, in which case it does nothing
@@ -879,21 +792,14 @@ if dxvk_is_ninja or dxvk_is_woa_ec
 
     install_subdir(join_paths(usd_lib_path, 'lib/usd/'), install_dir : output_path, install_tag: target_suffix)  
 
-    if dxvk_is_woa
-      foreach ulib : nvusd_deplibs
-        install_data(join_paths(usd_lib_path, 'lib', ulib + '.dll'), install_dir : output_path, install_tag: target_suffix) 
-      endforeach
 
-      install_data(join_paths(usd_lib_path, 'bin', get_option('buildtype') == 'debug' ? 'tbbmalloc_debug.dll' : 'tbbmalloc.dll'), install_dir : output_path, install_tag: target_suffix)
-      install_data(join_paths(usd_lib_path, 'bin', get_option('buildtype') == 'debug' ? 'tbb12_debug.dll' : 'tbb12.dll'), install_dir : output_path, install_tag: target_suffix)
-      install_data(join_paths(usd_lib_path, 'lib', 'python311.dll'), install_dir : output_path, install_tag: target_suffix)
-      install_subdir(join_paths(usd_lib_path, 'lib/python/'), install_dir : output_path, install_tag: target_suffix)
-    else
-      foreach ulib : nvusd_deplibs_22
-        install_data(join_paths(usd_lib_path, 'lib', ulib + '.dll'), install_dir : output_path, install_tag: target_suffix) 
-      endforeach
-    endif
+    foreach ulib : nvusd_deplibs
+      install_data(join_paths(usd_lib_path, 'lib', ulib + '.dll'), install_dir : output_path, install_tag: target_suffix) 
+    endforeach
 
+    install_data(join_paths(usd_lib_path, 'bin', get_option('buildtype') == 'debug' ? 'tbbmalloc_debug.dll' : 'tbbmalloc.dll'), install_dir : output_path, install_tag: target_suffix)
+    install_data(join_paths(usd_lib_path, 'bin', get_option('buildtype') == 'debug' ? 'tbb12_debug.dll' : 'tbb12.dll'), install_dir : output_path, install_tag: target_suffix)
+    # Python DLL not needed for nopy USD build
     if dxvk_is_msvc and build_os == 'windows'
       install_data(join_paths(global_src_root_norm, 'src', 'usd-plugins', 'plugInfo.json'), install_dir : join_paths(output_path, 'usd', 'plugins'), install_tag: target_suffix)
 
@@ -905,15 +811,13 @@ if dxvk_is_ninja or dxvk_is_woa_ec
       )
     endif
 
+    install_data(join_paths(nrc_dll_path, nrc_dll_name), install_dir : output_path, install_tag: target_suffix)
+    install_data(join_paths(nrc_dll_path, 'cudart64_13.dll'), install_dir : output_path, install_tag: target_suffix)
+    install_data(join_paths(nrc_dll_path, 'nvrtc64_130_0.dll'), install_dir : output_path, install_tag: target_suffix)
+
     if dxvk_is_woa
-      install_data(join_paths(nrc_dll_path, nrc_dll_name), install_dir : output_path, install_tag: target_suffix)
-      install_data(join_paths(nrc_dll_path, 'cudart64_13.dll'), install_dir : output_path, install_tag: target_suffix)
-      install_data(join_paths(nrc_dll_path, 'nvrtc64_130_0.dll'), install_dir : output_path, install_tag: target_suffix)
-      install_data(join_paths(nrc_dll_path, 'nvrtc-builtins64_131.dll'), install_dir : output_path, install_tag: target_suffix)
+      install_data(join_paths(nrc_dll_path, 'nvrtc-builtins64_134.dll'), install_dir : output_path, install_tag: target_suffix)
     else
-      install_data(join_paths(nrc_dll_path, nrc_dll_name), install_dir : output_path, install_tag: target_suffix)
-      install_data(join_paths(nrc_dll_path, 'cudart64_13.dll'), install_dir : output_path, install_tag: target_suffix)
-      install_data(join_paths(nrc_dll_path, 'nvrtc64_130_0.dll'), install_dir : output_path, install_tag: target_suffix)
       install_data(join_paths(nrc_dll_path, 'nvrtc-builtins64_133.dll'), install_dir : output_path, install_tag: target_suffix)
     endif
 
@@ -925,18 +829,14 @@ if dxvk_is_ninja or dxvk_is_woa_ec
 
     install_data(join_paths(fsr3_dll_path, 'amd_fidelityfx_vk.dll'), install_dir : output_path, install_tag: target_suffix)
 
-    install_data(join_paths(dlss_lib_path, 'nvngx_dlss.dll'), install_dir : output_path, install_tag: target_suffix) 
-    install_data(join_paths(dlss_lib_path, 'nvngx_dlssd.dll'), install_dir : output_path, install_tag: target_suffix) 
-
-    install_data(join_paths(dlfg_lib_path, 'nvngx_dlssg.dll'), install_dir : output_path, install_tag: target_suffix) 
+    install_data(join_paths(dlss_bin_path, 'nvngx_dlss.dll'), install_dir : output_path, install_tag: target_suffix) 
+    install_data(join_paths(dlss_bin_path, 'nvngx_dlssd.dll'), install_dir : output_path, install_tag: target_suffix) 
+    install_data(join_paths(dlfg_bin_path, 'nvngx_dlssg.dll'), install_dir : output_path, install_tag: target_suffix)
+    install_data(join_paths(dlnr_bin_path, 'nvngx_dlssnr.dll'), install_dir : output_path, install_tag: target_suffix)
 
     install_data(join_paths(reflex_lib_path, 'NvLowLatencyVk.dll'), install_dir : output_path, install_tag: target_suffix) 
 
-    if dxvk_is_woa
-      install_data(join_paths(aftermath_lib_path, 'GFSDK_Aftermath_Lib.arm64.dll'), install_dir : output_path, install_tag: target_suffix) 
-    else
-      install_data(join_paths(aftermath_lib_path, 'GFSDK_Aftermath_Lib.x64.dll'), install_dir : output_path, install_tag: target_suffix)
-    endif
+    install_data(aftermath_binary, install_dir : output_path, install_tag: target_suffix)
 
     if enable_rtxio == true
       install_data(join_paths(rtxio_bin_path, 'rtxio.dll'), install_dir : output_path, install_tag: target_suffix)
@@ -967,7 +867,7 @@ if dxvk_is_ninja or dxvk_is_woa_ec
     if t != '_output'
       meson.add_install_script(
         install_file_script_path,
-        join_paths(current_build_dir_norm, 'src/d3d9', 'd3d9.dll'), output_path,
+        join_paths(current_build_dir_norm, 'src/d3d9', 'd3d9*.dll'), output_path,
         install_tag: target_suffix
       )
     endif
@@ -976,7 +876,7 @@ if dxvk_is_ninja or dxvk_is_woa_ec
 	  # ensure we copy everything to these special targets, the PDB is important!
       meson.add_install_script(
         install_file_script_path,
-        join_paths(current_build_dir_norm, 'src/d3d9', 'd3d9.*'), output_path,
+        join_paths(current_build_dir_norm, 'src/d3d9', 'd3d9*.*'), output_path,
         install_tag: target_suffix
       )
     endif

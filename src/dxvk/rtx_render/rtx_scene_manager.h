@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2021-2023, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2021-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -37,6 +37,7 @@
 #include "../util/util_hashtable.h"
 
 #include "rtx_globals.h"
+#include "rtx_retained_buffer_table.h"
 #include "rtx_types.h"
 #include "rtx_common_object.h"
 #include "rtx_camera_manager.h"
@@ -71,8 +72,7 @@ public:
   const RtSurfaceMaterial& get(const uint32_t index) const { return m_surfaceMaterialCache.getObjectTable()[index]; }
 
 protected:
-  BufferRefTable<RaytraceBuffer> m_bufferCache;
-  BufferRefTable<Rc<DxvkSampler>> m_materialSamplerCache;
+  RetainedBufferTable<RaytraceBuffer> m_bufferCache;
 
   struct SurfaceMaterialHashFn {
     size_t operator() (const RtSurfaceMaterial& mat) const {
@@ -163,12 +163,14 @@ public:
 
   // Remove an externally created mesh and all associated replacement instances.
   // Note: this is only safe to call from the dxvk-cs thread.
-  void destroyExternalMesh(remixapi_MeshHandle handle);
+  // When the last external mesh goes away, tears the scene down and releases unused
+  // DXVK chunks (see REMIX-5845) because an API client may never present again.
+  void destroyExternalMesh(const Rc<DxvkContext>& ctx, remixapi_MeshHandle handle);
   
   void setExternalStartInMediumMaterial(const MaterialData& translucentMaterial);
   void clearExternalStartInMediumMaterial();
   
-  bool areAllReplacementsLoaded() const;
+  bool hasAnyMods() const;
   std::vector<Mod::State> getReplacementStates() const;
 
   RtxGlobals& getGlobals() { return m_globals; }
@@ -231,6 +233,10 @@ public:
 
   // ISceneManager but not really
   void clear(Rc<DxvkContext> ctx, bool needWfi);
+  // Clears only the ReplacementInstances whose buckets changed; unchanged RIs keep their
+  // RtInstances, RtLights and graphs. Every consumer owns what it points at, so nothing
+  // global needs clearing.
+  void invalidateChangedReplacements(const AssetChanges& changes);
   void garbageCollection();
   void prepareSceneData(Rc<RtxContext> ctx, class DxvkBarrierSet& execBarriers);
 
@@ -249,7 +255,7 @@ public:
                     uint32_t& textureIndex,
                     bool hasTexcoords,
                     bool async = true,
-                    uint16_t samplerFeedbackStamp = SAMPLER_FEEDBACK_INVALID);
+                    uint16_t* inout_samplerFeedbackStamp = nullptr);
   [[nodiscard]] SamplerIndex trackSampler(Rc<DxvkSampler> sampler);
 
   std::optional<XXH64_hash_t> findLegacyTextureHashByObjectPickingValue(uint32_t objectPickingValue);
@@ -278,9 +284,11 @@ public:
   void requestTextureVramFree();
   void requestVramCompaction();
   void manageTextureVram(Rc<DxvkContext> ctx);
+  // Frees cached game textures the game destroyed and marks instances still drawn with one for a rebind.
+  void releaseReplacedGameTextures();
 
-  bool isThinOpaqueMaterialExist() const { return m_thinOpaqueMaterialExist; }
-  bool isSssMaterialExist() const { return m_sssMaterialExist; }
+  bool isThinOpaqueMaterialExist() const { return m_thinOpaqueCount > 0; }
+  bool isSssMaterialExist() const { return m_sssCount > 0; }
 
   bool isAntiCullingSupported() const { return m_isAntiCullingSupported; }
 
@@ -294,7 +302,7 @@ private:
   };
   // Handles conversion of geometry data coming from a draw call, to the data used by the raytracing backend
   template<bool isNew>
-  ObjectCacheState processGeometryInfo(Rc<DxvkContext> ctx, const DrawCallState& drawCallState, RaytraceGeometry& modifiedGeometryData);
+  ObjectCacheState processGeometryInfo(Rc<DxvkContext> ctx, const DrawCallState& drawCallState, BlasEntry* pBlas);
 
   // Consumes a draw call state and updates the scene state accordingly
   RtInstance* processDrawCallState(const Rc<DxvkContext>& ctx, 
@@ -308,20 +316,31 @@ private:
                                                  const DrawCallState& drawCallState,
                                                  uint32_t* out_indexInCache = nullptr);
 
-  // Update per-frame scene-wide aggregates derived from a finalized opaque surface
-  // material (POM count, SSS / thin-opaque existence). These are reset each frame
-  // in onFrameEnd; both the dynamic path (createSurfaceMaterial) and the
-  // preserve path (preserveInstance) must call this so the classification of
-  // SSS-vs-thin-opaque lives in exactly one place.
-  void accumulateOpaqueMaterialAggregates(const RtOpaqueSurfaceMaterial& opaqueMat);
+  // Retain / release all resources associated with the surface material at the given cache index:
+  // texture ref counts (via RtxTextureManager) and scene-wide feature counts (POM, SSS, thin-opaque).
+  // Called when an instance's bound material changes or the instance is destroyed.
+  void retainSurfaceMaterial(uint32_t matIdx);
+  void releaseSurfaceMaterial(uint32_t matIdx);
 
   RtTranslucentSurfaceMaterial createTranslucentSurfaceMaterial(const TranslucentMaterialData& translucentMaterialData,
                                                                 uint32_t samplerIndex,
                                                                 bool hasTexcoords);
   Rc<DxvkSampler> getOrCreateExternalSampler();
 
-  // Updates ref counts for new buffers
-  void updateBufferCache(RaytraceGeometry& newGeoData);
+  // Acquire/update stable buffer-cache slots for all geometry buffers in geo.
+  // Called on the dynamic path (KBuildBVH / kUpdateBVH / kUpdateInstance) only.
+  void updateBufferCache(BlasEntry* pBlas);
+
+  // Propagate the BLAS's current geometry buffer indices/strides/formats to all
+  // currently-linked instances.
+  void syncLinkedInstances(BlasEntry* pBlas);
+
+  // Release all buffer-cache slots held by geo. Called when a BlasEntry is GC'd.
+  void unregisterGeometryBuffers(RaytraceGeometry& geo);
+
+  // Release every BlasEntry's buffer slots and assert the active count reaches zero.
+  // Called from clear() to detect registration/release imbalances before wiping the table.
+  void verifyAndReleaseBufferCache();
 
   // Called whenever a new BLAS scene object is added to the cache
   ObjectCacheState onSceneObjectAdded(Rc<DxvkContext> ctx, const DrawCallState& drawCallState, BlasEntry* pBlas);
@@ -334,7 +353,7 @@ private:
   // Called whenever an instance has been removed from the database
   void onInstanceDestroyed(RtInstance& instance);
 
-  void drawReplacements(Rc<DxvkContext> ctx, const DrawCallState* input, const std::vector<AssetReplacement>* pReplacements, MaterialData& renderMaterialData, ReplacementInstance* replacementInstance);
+  void drawReplacements(Rc<DxvkContext> ctx, const DrawCallState* input, const std::shared_ptr<const ReplacementBucket>& pReplacements, MaterialData& renderMaterialData, ReplacementInstance* replacementInstance);
 
   // Build the per-replacement DrawCallState used by both the dynamic (drawReplacements) and
   // preserve (syncPreservedReplacementMeshesState) paths so they always feed the same input
@@ -345,8 +364,7 @@ private:
       const DrawCallState& input,
       const AssetReplacement& replacement);
 
-  // Minimal per-frame work: refresh buffer-cache indices and touch textures so the instance
-  // still renders after m_bufferCache is cleared (see preserve path for unchanged / anti-culled draws).
+  // Minimal per-frame work for the preserve path (unchanged / anti-culled draws).
   // When pInput is set (preserve replacement draw path), also runs the ray-portal refresh
   // via processRayPortalData on the cached RtSurfaceMaterial.
   void preserveInstance(
@@ -354,14 +372,14 @@ private:
       const DrawCallState* pInput = nullptr);
 
   // Lights and graph prims for mesh replacements (drawReplacements / dynamic path).
-  void processReplacementLights(const DrawCallState* input, const std::vector<AssetReplacement>* pReplacements, ReplacementInstance* replacementInstance);
-  void processReplacementGraphs(Rc<DxvkContext> ctx, const DrawCallState* input, const std::vector<AssetReplacement>* pReplacements, ReplacementInstance* replacementInstance);
+  void processReplacementLights(const DrawCallState* input, const ReplacementBucket* pReplacements, ReplacementInstance* replacementInstance);
+  void processReplacementGraphs(Rc<DxvkContext> ctx, const DrawCallState* input, const ReplacementBucket* pReplacements, ReplacementInstance* replacementInstance);
 
   // Preserve path: minimal work to keep replacement meshes, lights, and graphs alive (buffer cache, textures, light touch, bbox).
   void preserveReplacementInstance(
       Rc<DxvkContext> ctx,
       const DrawCallState& input,
-      const std::vector<AssetReplacement>* pReplacements,
+      const std::shared_ptr<const ReplacementBucket>& pReplacements,
       ReplacementInstance* replacementInstance);
 
   void trackObjectPickingMeta(
@@ -374,7 +392,7 @@ private:
   // DrawCallState wiring).
   void syncPreservedReplacementMeshesState(
       const DrawCallState& input,
-      const std::vector<AssetReplacement>* pReplacements,
+      const ReplacementBucket* pReplacements,
       ReplacementInstance* replacementInstance);
 
   void createEffectLight(Rc<DxvkContext> ctx, const DrawCallState& input, const RtInstance* instance);
@@ -515,8 +533,8 @@ private:
   std::atomic_bool m_forceFreeTextureMemory = false;
   std::atomic_bool m_forceFreeUnusedDxvkAllocatorChunks = false;
 
-  bool m_thinOpaqueMaterialExist = false;
-  bool m_sssMaterialExist = false;
+  uint32_t m_thinOpaqueCount = 0;
+  uint32_t m_sssCount = 0;
 
   bool m_isAntiCullingSupported = true;
 
@@ -524,6 +542,10 @@ private:
   // registrations. Updated once per frame in onFrameEnd (before manageTextureVram). Left
   // stale when manageTextureVram clears the cache so the next frame is all-dynamic.
   uint32_t m_textureCacheGenerationValidForPreserve = 0;
+
+  // Texture cache slots of destroyed game textures whose instances releaseReplacedGameTextures() already
+  // marked for a rebind; the instance scan reruns only when this set changes.
+  std::vector<uint32_t> m_releasedTextureSlotsMarked;
 
   // Replacement material hash tracking for current frame (hash -> count)
   std::unordered_map<XXH64_hash_t, uint32_t> m_currentFrameReplacementMaterialHashes;

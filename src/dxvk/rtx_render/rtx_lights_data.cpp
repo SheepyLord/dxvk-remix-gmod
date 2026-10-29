@@ -21,6 +21,7 @@
 */
 
 #include "rtx_lights_data.h"
+#include "rtx_usd_value.h"
 #include "rtx_light_utils.h"
 #include "rtx_light_manager.h"
 #include "rtx_options.h"
@@ -57,13 +58,14 @@
       { \
         pxr::VtValue val; \
         getLightAttribute(prim, pxr::TfToken(#usd_attr), pxr::TfToken("inputs:"#usd_attr)).Get(&val); \
-        if(!val.IsEmpty()) { \
-          if(val.IsHolding<type>()) { \
-            static_assert(uint32_t(DirtyFlags::k_##name) < 32); \
+        /* rtx.usd.legacyIgnoreColors: left unset as before 1.6.1, so the light keeps its base colour. */ \
+        if(!val.IsEmpty() && !usd_value::legacyIgnored<type>()) { \
+          static_assert(uint32_t(DirtyFlags::k_##name) < 32); \
+          if(usd_value::convert(val, m_##name)) { \
             m_dirty.set(DirtyFlags::k_##name); \
-            m_##name = val.UncheckedGet<type>(); \
           } else { \
-            Logger::warn(str::format("Light attribute ", #usd_attr, " has unexpected type, using default value")); \
+            Logger::warn(str::format("Light attribute ", #usd_attr, " has unsupported type ", val.GetTypeName(), \
+                                     " or an out-of-range value; ignored")); \
           } \
         } \
       }

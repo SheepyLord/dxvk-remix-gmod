@@ -51,6 +51,18 @@ namespace dxvk {
       bool performSRGBConversion = true,
       bool autoExposureEnabled = true);
 
+    void dispatchFastToneMapping(
+      Rc<RtxContext> ctx,
+      Rc<DxvkImageView> exposureView,
+      const Resources::RaytracingOutput& rtOutput,
+      bool autoExposureEnabled);
+
+    void dispatchInverseToneMapping(
+      Rc<RtxContext> ctx,
+      Rc<DxvkImageView> exposureView,
+      const Resources::RaytracingOutput& rtOutput,
+      bool autoExposureEnabled);
+
     bool isEnabled() const { return tonemappingEnabled(); }
 
     // Async shader prewarming (upstream initializer path). Operator-only pipeline,

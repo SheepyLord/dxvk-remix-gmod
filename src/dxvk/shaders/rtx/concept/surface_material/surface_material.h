@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2022-2024, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2022-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -95,18 +95,19 @@ struct OpaqueSurfaceMaterial
 
   // 24-26
   f16vec3 emissiveColorTint;
-  uint16_t _padding_tint;  // Alignment padding
+
+  // 27
+  uint16_t samplerFeedbackStamp;
 
   // 28-29
   uint subsurfaceMaterialIndex;
 
-  // 30
-  uint16_t samplerFeedbackStamp;
+  // 30-31
+  uint dlssControlMask;
 
   // Todo: Fixed function blend state info here in the future (Actually this should go on a Legacy Material, or some sort of non-PBR Legacy Surface)
 
-  // padding (to keep size matching with MemoryPolymorphicSurfaceMaterial)
-  uint16_t data[1];
+  // These fields fill all of MemoryPolymorphicSurfaceMaterial, so no padding is left.
 
   bool hasValidDisplacement() {
     return flags & OPAQUE_SURFACE_MATERIAL_FLAG_HAS_DISPLACEMENT;
@@ -129,7 +130,7 @@ struct TranslucentSurfaceMaterial
   float16_t emissiveIntensity;
   float16_t refractiveIndex;
 
-  // 12-13: Source surface material index (21 bits).  Placed here (byte offset 24)
+  // 12-13: Source material-table index (21 bits).  Placed here (byte offset 24)
   // so the uint32_t is naturally 4-byte aligned — avoids Slang inserting padding
   // that would break reinterpret<> from the 64-byte MemoryPolymorphicSurfaceMaterial.
   uint32_t sourceSurfaceMaterialIndex;
@@ -137,8 +138,11 @@ struct TranslucentSurfaceMaterial
   // 14-16
   f16vec3 emissiveColorConstant;
 
+  // 17
+  uint16_t samplerFeedbackStamp;
+
   // padding (to keep size matching with MemoryPolymorphicSurfaceMaterial)
-  uint16_t data[15];
+  uint16_t data[14];
 };
 
 struct RayPortalSurfaceMaterial
@@ -203,6 +207,7 @@ struct OpaqueSurfaceMaterialInteraction
   SubsurfaceMaterialInteraction subsurfaceMaterialInteraction;
   // Note: A value of 0 in the thin film thickness indicates the thin film is disabled.
   float thinFilmThickness;
+  uint32_t dlssControlMask;
   uint8_t flags;
 };
 
@@ -299,6 +304,7 @@ struct PolymorphicSurfaceMaterialInteraction
 
   uint32_t i32data0;
   uint32_t i32data1;
+  uint32_t dlssControlMask;
 
   uint8_t bdata0;
   uint8_t bdata1;

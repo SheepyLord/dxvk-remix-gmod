@@ -27,11 +27,11 @@ namespace fork_hooks {
   // externalDrawMeshReplacement
   //
   // Checks for a USD mesh/light replacement keyed on the API mesh handle hash,
-  // same as the D3D9 draw-call path. Returns the replacement vector pointer if
+  // same as the D3D9 draw-call path. Returns the replacement bucket if
   // one is found (caller must call determineMaterialData + drawReplacements and
   // then return), or null if no replacement exists.
   // ---------------------------------------------------------------------------
-  std::vector<AssetReplacement>* externalDrawMeshReplacement(
+  std::shared_ptr<const ReplacementBucket> externalDrawMeshReplacement(
       AssetReplacer& replacer, XXH64_hash_t meshHash) {
     // Check for mesh/light replacements keyed on the API mesh handle, same as
     // the D3D9 draw-call path. This lets .usd replacements target API-submitted
@@ -48,9 +48,11 @@ namespace fork_hooks {
   void externalDrawMaterialReplacement(
       AssetReplacer& replacer, const MaterialData*& material) {
     // Check for material replacement (matches the D3D9 draw path behavior).
-    MaterialData* pReplacementMaterial = replacer.getReplacementMaterial(material->getHash());
+    // The live replacement table owns the material and is only swapped at frame end on this
+    // thread, so the raw pointer stays valid for the rest of this draw.
+    const std::shared_ptr<MaterialData> pReplacementMaterial = replacer.getReplacementMaterial(material->getHash());
     if (pReplacementMaterial != nullptr) {
-      material = pReplacementMaterial;
+      material = pReplacementMaterial.get();
     }
   }
 

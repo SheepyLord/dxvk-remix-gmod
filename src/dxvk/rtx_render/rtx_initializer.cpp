@@ -22,6 +22,8 @@
 #pragma once
 
 #include "rtx_initializer.h"
+#include "rtx_scene_manager.h"
+#include "rtx_asset_replacer.h"
 #include "rtx_options.h"
 #include "../../util/thread.h"
 #include "dxvk_context.h"
@@ -40,8 +42,51 @@
 #include "rtx_ray_reconstruction.h"
 
 namespace dxvk {
+  namespace {
+    // Garry's Mod loads Chromium (libcef.dll and its chrome_elf.dll) a few seconds after the
+    // device is created. While chrome_elf initialises it hooks NtMapViewOfSection, and a file
+    // mapping made on another thread inside that window calls a null function pointer: a crash
+    // dump showed this thread dying in MapViewOfFile while reading a mod's DDS texture. Mods
+    // load in the background anyway, so in GMod let Chromium finish loading first (bounded,
+    // so a launch without Chromium only waits once, and given up when the device goes away).
+    template<typename Cancelled>
+    void waitForEmbeddedChromium(const Cancelled& cancelled) {
+      if (env::getExeName() != "gmod.exe") {
+        return;
+      }
+      using clock = std::chrono::steady_clock;
+      const auto deadline = clock::now() + std::chrono::seconds(20);
+      while (!GetModuleHandleW(L"libcef.dll") && clock::now() < deadline && !cancelled()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(25));
+      }
+      // The module is listed as soon as it is mapped; its imports (chrome_elf) initialise after.
+      const auto settled = clock::now() + std::chrono::seconds(2);
+      while (clock::now() < settled && !cancelled()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(25));
+      }
+    }
+  }
+
   RtxInitializer::RtxInitializer(DxvkDevice* device)
-  : CommonDeviceObject(device) { 
+  : CommonDeviceObject(device) {
+  }
+
+  void RtxInitializer::onDestroy() {
+    // Raised before the joins below so the asset loaders abandon their prim walks rather
+    // than running the stage to completion - otherwise quitting while enhancements load
+    // blocks for the whole remaining load and looks like a hang.
+    if (auto& replacer = m_device->getCommon()->getSceneManager().getAssetReplacer()) {
+      replacer->cancelLoading();
+    }
+
+    waitForShaderPrewarm();
+
+    if (m_asyncAssetLoadThread.joinable()) {
+      if (!m_assetsLoaded) {
+        Logger::warn("Async asset loading thread is running while device is being destroyed! Attempting to join...");
+      }
+      m_asyncAssetLoadThread.join();
+    }
   }
 
   void RtxInitializer::initialize() {
@@ -55,6 +100,12 @@ namespace dxvk {
     // start async before starting asset loading
     pCommon->getTextureManager().startAsync();
 #endif
+
+    const VkPhysicalDeviceProperties& gpuProperties = m_device->adapter()->devicePropertiesExt().core.properties;
+    GpuOverrides::setCurrentGpu(gpuProperties.vendorID, gpuProperties.deviceID);
+    GpuProfile::detect(m_device->adapter()->devicePropertiesExt(), m_device->adapter()->memoryProperties(),
+                       m_device->adapter()->getMemoryHeapInfo());
+    GpuOverrides::logInvalidEntries();
 
     // Initialize RTX settings presets
     // Todo: Improve this preset override functionality [REMIX-1482]
@@ -101,6 +152,10 @@ namespace dxvk {
       // Async asset loading (USD)
       m_asyncAssetLoadThread = dxvk::thread([this] {
         env::setThreadName("rtx-initialize-assets");
+        waitForEmbeddedChromium([this] {
+          const auto& replacer = m_device->getCommon()->getSceneManager().getAssetReplacer();
+          return replacer && replacer->isLoadingCancelled();
+        });
         loadAssets();
       });
     } else {

@@ -32,6 +32,9 @@
 #include <optional>
 #include <initializer_list>
 #include <utility>
+#include <map>
+#include <memory>
+#include <vector>
 
 #include "../util/config/config.h"
 #include "../util/xxHash/xxhash.h"
@@ -78,6 +81,9 @@ namespace dxvk {
   // For value types (Bool, Int, Float), this is a no-op.
   void releaseGenericValue(GenericValue& value, OptionType type);
 
+  // Allocates a zero-initialized GenericValue of the given type. Release with releaseGenericValue.
+  GenericValue createGenericValue(OptionType type);
+
   // RtxOptionImpl is the base class for all RtxOption<T> instances.
   // It stores type-erased data and provides non-type-specific operations.
   // RtxOption<T> inherits from this class to add type-specific functionality.
@@ -87,6 +93,8 @@ namespace dxvk {
 
   public:
     using RtxOptionMap = std::map<XXH64_hash_t, RtxOptionImpl*>;  // Raw pointers - everything lives forever
+    // Immutable registry snapshot. Hold it for the duration of an iteration; dynamic options publish a new snapshot.
+    using RtxOptionMapSnapshot = std::shared_ptr<const RtxOptionMap>;
 
     // Static synchronization and initialization state
     // These use function-local statics to avoid static initialization order issues
@@ -96,32 +104,38 @@ namespace dxvk {
       return mutex;
     }
     static bool isInitialized() { return s_isInitialized; }
-    
+
+    // Counts changes to any option's resolved value. Polling it costs one atomic load, so code that keeps its own
+    // copies of resolved values can check it often and take the update mutex only after something changed.
+    static uint64_t getAnyResolvedRevision() { return s_anyResolvedRevision.load(std::memory_order_acquire); }
+
     // Register an option in the global registry (called during construction)
     // Returns true if registration succeeded, false if an option with the same hash already exists
     static bool registerOption(XXH64_hash_t hash, RtxOptionImpl* option);
-    
-    // Get the global option map (for iteration by manager)
-    // Uses function-local static to ensure map exists before any RtxOption<T> registration
-    static RtxOptionMap& getGlobalOptionMap() {
-      static RtxOptionMap map;
-      return map;
-    }
-    
+
+    // Get the current registry snapshot. Safe to call from any thread.
+    static RtxOptionMapSnapshot getGlobalOptionMap();
+
     // Look up an option by its full name (category.name)
     // Returns nullptr if the option doesn't exist
-    static RtxOptionImpl* getOptionByFullName(const std::string& fullName) {
-      const XXH64_hash_t optionHash = StringToXXH64(fullName, 0);
-      auto& optionMap = getGlobalOptionMap();
-      auto it = optionMap.find(optionHash);
-      return (it != optionMap.end()) ? it->second : nullptr;
-    }
+    static RtxOptionImpl* getOptionByFullName(const std::string& fullName);
     
     // Called by RtxOptions during initialization
     static void setInitialized(bool initialized) { s_isInitialized = initialized; }
 
   private:
     static bool s_isInitialized;
+    // Set once any reader has taken a snapshot; after that, registration must copy the map. Guarded by the snapshot mutex.
+    static bool s_registryShared;
+    static std::atomic<uint64_t> s_anyResolvedRevision;
+
+    // Guards replacement of the registry snapshot. Leaf lock.
+    static std::mutex& getRegistrySnapshotMutex();
+    // Serializes registry writers. Only the snapshot mutex may be acquired while holding it.
+    static std::mutex& getRegistryWriteMutex();
+    static std::shared_ptr<RtxOptionMap>& getRegistryStorage();
+    // Publishes options not yet in the registry as one new snapshot. Caller holds the registry write mutex.
+    static void publishOptionsLocked(const std::vector<RtxOptionImpl*>& options);
 
     // Represents a single option value along with its priority and blend strength.
     // Used in the option layer system to resolve final settings when multiple layers are active.
@@ -180,11 +194,27 @@ namespace dxvk {
     const char* getDescription() const { return m_description; }
     const char* getEnvironmentVariable() const { return m_environment; }
     OptionType getType() const { return m_type; }
-    uint32_t getFlags() const { return m_flags; }
+    // True for options created at runtime under a registered dynamic namespace.
+    bool isDynamic() const { return m_isDynamic; }
+    uint32_t getFlags() const { return m_flags.load(std::memory_order_relaxed); }
+
+    // Tags this option with the active RTX_OPTION_INVALIDATION_SCOPE's flags, if any. Call from
+    // every accessor that reads the resolved value (getValue(), containsHash(), etc.) so scope
+    // auto-tagging can't be bypassed by reading the value through a different accessor.
+    void tagInvalidationScope() const {
+      if (const uint32_t scopeFlags = RtxOptionInvalidationScope::getRequiredFlags()) {
+        // Once tagged, m_flags never clears those bits, so skip the atomic RMW when already set.
+        if ((m_flags.load(std::memory_order_relaxed) & scopeFlags) != scopeFlags) {
+          m_flags.fetch_or(scopeFlags, std::memory_order_relaxed);
+        }
+      }
+    }
     
     // Gets the layer that this option will write to if a write function is called.
     // The result depends on the EditTarget for this thread, as well as the option's flags.
     const RtxOptionLayer* getTargetLayer(const RtxOptionLayer* explicitLayer = nullptr) const;
+    // getTargetLayer for an option with the given flags. Caller holds the update mutex.
+    static const RtxOptionLayer* getTargetLayerForFlags(uint32_t flags, const RtxOptionLayer* explicitLayer = nullptr);
     
     bool isDefault() const;
     bool hasValueInLayer(const RtxOptionLayer* layer, std::optional<XXH64_hash_t> hash = std::nullopt) const;
@@ -193,8 +223,10 @@ namespace dxvk {
     const GenericValue* getGenericValue(const RtxOptionLayer* layer) const;
     std::string genericValueToString(const GenericValue& value) const;
     std::string getResolvedValueAsString() const;
-    const GenericValue& getResolvedValue() const { return m_resolvedValue; }
-    
+    const GenericValue& getResolvedValue() const { tagInvalidationScope(); return m_resolvedValue; }
+    // Counts changes to this option's resolved value. Writers increment it under the update mutex.
+    uint64_t getResolvedRevision() const { return m_resolvedRevision.load(std::memory_order_acquire); }
+
     // Min/max values - public for documentation generation
     std::optional<GenericValue> minValue;
     std::optional<GenericValue> maxValue;
@@ -261,8 +293,12 @@ namespace dxvk {
     const char* m_description; // Description string for the option that will get included in documentation
     OptionType m_type;
     GenericValue m_resolvedValue;
-    uint32_t m_flags = 0;
+    std::atomic<uint64_t> m_resolvedRevision{ 0 };
+    // Atomic: getValue() ORs in RTX_OPTION_INVALIDATION_SCOPE flags from any thread, with or without
+    // getUpdateMutex, while getFlags() is read lock-free elsewhere (e.g. RtxOptionManager::applyPendingValues).
+    mutable std::atomic<uint32_t> m_flags{ 0 };
     std::function<void(DxvkDevice* device)> m_onChangeCallback;
+    bool m_isDynamic = false;
     
     std::map<RtxOptionLayerKey, PrioritizedValue> m_optionLayerValueQueue;
 
@@ -274,13 +310,20 @@ namespace dxvk {
     // Returns true if the weaker layers resolve to the same value that the layer contains.
     bool isLayerValueRedundant(const RtxOptionLayer* layer) const;
 
+    // Returns true if a layer weaker than the given one, other than the default layer, takes effect in resolveValue().
+    bool hasEffectiveOpinionBelow(const RtxOptionLayer* layer) const;
+
   protected:
     // Protected methods - used by derived classes and friend classes
     void copyValue(const GenericValue& source, GenericValue& target);
     bool resolveValue(GenericValue& value, const RtxOptionLayer* excludeLayer = nullptr);
+    // Re-resolves m_resolvedValue and bumps the resolved revisions if it changed. Caller holds the update mutex.
+    bool updateResolvedValue();
     void addWeightedValue(const GenericValue& source, const float weight, GenericValue& target);
 
     void readValue(const Config& options, const std::string& fullName, GenericValue& value);
+    // Strict variant of readOptionLayer for dynamic options; invalid values are logged and not installed.
+    void readDynamicLayerValue(const RtxOptionLayer& optionLayer, const std::string& fullName, GenericValue& value);
     void writeOption(Config& options, const RtxOptionLayer* layer, bool changedOptionOnly);
 
     void insertOptionLayerValue(const GenericValue& value, const RtxOptionLayer* layer);
@@ -336,6 +379,7 @@ namespace dxvk {
     // IMPORTANT: Only call this when the mutex is already held by the calling context.
     const T& getValueNoLock() const {
       assert(RtxOptionImpl::isInitialized() && "Trying to access an RtxOption before the config files have been loaded.");
+      tagInvalidationScope();
       return *getResolvedValuePtr<T>();
     }
 
@@ -371,9 +415,24 @@ namespace dxvk {
       targetLayer->onLayerValueChanged();
       
       // Immediately resolve all layers into the resolved value so it's available this frame
-      resolveValue(m_resolvedValue);
+      updateResolvedValue();
       
       // Mark the option as dirty so that the onChange callback is invoked and cleanup happens
+      markDirty();
+    }
+
+    // Removes this option's value from a layer and immediately re-resolves it.
+    void clearImmediately(const RtxOptionLayer* layer) {
+      assert(RtxOptionImpl::isInitialized() && "Trying to access an RtxOption before the config files have been loaded.");
+      std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+
+      if (!layer || !hasValueInLayer(layer)) {
+        return;
+      }
+
+      disableLayerValue(layer);
+      layer->onLayerValueChanged();
+      updateResolvedValue();
       markDirty();
     }
 
@@ -452,6 +511,7 @@ namespace dxvk {
     template<typename U = T, typename = std::enable_if_t<std::is_same_v<U, fast_unordered_set>>>
     bool containsHash(const XXH64_hash_t& value) const {
       std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+      tagInvalidationScope();
       return m_resolvedValue.hashSet->count(value) > 0;
     }
 
@@ -614,22 +674,37 @@ namespace dxvk {
       }
     }
 
+    // Resolved values change under the update mutex: on the dxvk-cs thread at the end of its frame
+    // (RtxOptionManager::applyPendingValues), and in setImmediately()/clearImmediately() on the calling thread,
+    // while other threads keep reading. A trivially copyable value is overwritten in place at a fixed address, and
+    // callers read it through the returned reference after the mutex would be released anyway, so those reads skip it.
+    // Types that own heap memory keep the mutex: re-resolving them reallocates or relinks that memory, and the mutex
+    // stops a read from starting halfway through. For hash lookups on a hot path, use an RtxOptionHashSetCopy.
+    static constexpr bool kLockFreeRead = std::is_trivially_copyable_v<T> && !RTX_OPTION_DEBUG_LOGGING;
+
     const T& getValue() const {
-      std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
-      assert(RtxOptionImpl::isInitialized() && "Trying to access an RtxOption before the config files have been loaded."); 
+      if constexpr (kLockFreeRead) {
+        assert(RtxOptionImpl::isInitialized() && "Trying to access an RtxOption before the config files have been loaded.");
+        tagInvalidationScope();
+        return *getResolvedValuePtr<T>();
+      } else {
+        std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+        assert(RtxOptionImpl::isInitialized() && "Trying to access an RtxOption before the config files have been loaded.");
+        tagInvalidationScope();
 #if RTX_OPTION_DEBUG_LOGGING
-      // Print out a warning whenever a dirty value is accessed.
-      if (isDirty()) {
-        GenericValueWrapper freshValue(type);
-        const_cast<RtxOption*>(this)->resolveValue(freshValue.data);
-        if (!isEqual(m_resolvedValue, freshValue.data)) {
-          Logger::warn(str::format("RtxOption retrieved a dirty value: ", getFullName().c_str(),
-              " has cached value: ", genericValueToString(m_resolvedValue),
-              " but would resolve to: ", genericValueToString(freshValue.data)));
+        // Print out a warning whenever a dirty value is accessed.
+        if (isDirty()) {
+          GenericValueWrapper freshValue(type);
+          const_cast<RtxOption*>(this)->resolveValue(freshValue.data);
+          if (!isEqual(m_resolvedValue, freshValue.data)) {
+            Logger::warn(str::format("RtxOption retrieved a dirty value: ", getFullName().c_str(),
+                " has cached value: ", genericValueToString(m_resolvedValue),
+                " but would resolve to: ", genericValueToString(freshValue.data)));
+          }
         }
-      }
 #endif
-      return *getResolvedValuePtr<T>();
+        return *getResolvedValuePtr<T>();
+      }
     }
 
     template <typename U, std::enable_if_t<std::is_same_v<U, T>, bool> = true>
@@ -786,6 +861,33 @@ namespace dxvk {
       }
     }
 
+  };
+
+  // A private copy of a hash set option's resolved value, for hot-path lookups on a thread other than dxvk-cs.
+  // getValue() on a hash set takes the update mutex, and a lookup through the reference it returns can still race
+  // with dxvk-cs re-resolving the set in place. The owner refreshes the copy at a point where it is not reading it.
+  class RtxOptionHashSetCopy {
+  public:
+    explicit RtxOptionHashSetCopy(const RtxOption<fast_unordered_set>& option) : m_option(option) { }
+
+    // Copies the resolved set again if it changed since the last copy. Caller holds the update mutex.
+    void refreshLocked() {
+      const uint64_t revision = m_option.getResolvedRevision();
+      if (revision != m_revision) {
+        m_hashes = m_option.getValueNoLock();
+        m_revision = revision;
+      }
+    }
+
+    bool contains(XXH64_hash_t hash) const {
+      m_option.tagInvalidationScope();
+      return m_hashes.find(hash) != m_hashes.end();
+    }
+
+  private:
+    const RtxOption<fast_unordered_set>& m_option;
+    uint64_t m_revision = std::numeric_limits<uint64_t>::max();
+    fast_unordered_set m_hashes;
   };
 
   // TODO[REMIX-4105] delete this after refactoring forceRebuildOMMs and hasEnableDebugResolveModeChanged to use an onChange listener instead.

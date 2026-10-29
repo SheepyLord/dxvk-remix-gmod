@@ -35,10 +35,12 @@
 #include "rtx/concept/camera/camera.slangh"
 #include "rtx/concept/surface/alpha_blend_surface.slangh"
 #include "rtx/utility/geometry_flags.slangh"
+#include "rtx/pass/post_fx/post_fx_motion_blur_geometry_flags.slangh"
 
 #include "rtx/algorithm/volume_composite_helpers.slangh"
 #include "rtx/algorithm/accumulate.slangh"
 #include "rtx/pass/atmosphere/atmosphere_common.slangh"
+#include "rtx/algorithm/view_distance.slangh"
 #include "rtx/pass/sparse_rendering/sparse_rendering.slangh"
 #include "rtx/pass/sparse_rendering/compact_active_pixels.slangh"
 
@@ -49,50 +51,33 @@ float3 sampleDomeLightTexture(Sampler2D<float3> DomeLight, float3 worldDirection
   return DomeLight.SampleLevel(sampleUV, 0).xyz;
 }
 
-void preCompositeDebugView(uint2 pixelCoordinate)
+void preCompositeDebugView(uint2 pixelCoordinate, uint2 compactedCoordinate, bool pixelIsActive)
 {
-  // Debug views that need to run before the union-active early-out so they cover every pixel.
+  // Debug views that need to run before the active early-out so they cover every pixel.
   switch(cb.debugViewIdx)
   {
-  case DEBUG_VIEW_SPARSE_RENDERING_DIRECT_PIXEL_SAMPLING_RATE:
-    storeInDebugView(pixelCoordinate, SparseRenderingDirectPixelSamplingRate[pixelCoordinate]);
-    break;
-  case DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_PIXEL_SAMPLING_RATE:
-    storeInDebugView(pixelCoordinate, SparseRenderingIndirectPixelSamplingRate[pixelCoordinate]);
+  case DEBUG_VIEW_SPARSE_RENDERING_PIXEL_SAMPLING_RATE:
+    storeInDebugView(pixelCoordinate, SparseRenderingPixelSamplingRate[pixelCoordinate]);
     break;
   case DEBUG_VIEW_DENOISED_PRIMARY_INDIRECT_DIFFUSE_RADIANCE:
   case DEBUG_VIEW_DENOISED_PRIMARY_INDIRECT_DIFFUSE_HIT_T:
-    if (cb.enableSeparatedDenoisers)
+    // Inactive pixels have no compacted radiance and keep the cleared value.
+    if (cb.enableSeparatedDenoisers && pixelIsActive)
     {
-      storeInDebugView(pixelCoordinate, PrimaryIndirectDiffuseRadianceHitDistance[pixelCoordinate]);
+      storeInDebugView(pixelCoordinate, PrimaryIndirectDiffuseRadianceHitDistance[compactedCoordinate]);
     }
     break;
   case DEBUG_VIEW_DENOISED_PRIMARY_INDIRECT_SPECULAR_RADIANCE:
   case DEBUG_VIEW_DENOISED_PRIMARY_INDIRECT_SPECULAR_HIT_T:
-    if (cb.enableSeparatedDenoisers)
+    if (cb.enableSeparatedDenoisers && pixelIsActive)
     {
-      storeInDebugView(pixelCoordinate, PrimaryIndirectSpecularRadianceHitDistance[pixelCoordinate]);
+      storeInDebugView(pixelCoordinate, PrimaryIndirectSpecularRadianceHitDistance[compactedCoordinate]);
     }
     break;
 
-  case DEBUG_VIEW_SPARSE_RENDERING_DIRECT_ACTIVE_PIXELS_PERCENTAGE:
-    storeInDebugView(pixelCoordinate, SparseRenderingDirectPixelSamplingRate[pixelCoordinate]);
-    break;
-
-  case DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_ACTIVE_PIXELS_PERCENTAGE:
-    storeInDebugView(pixelCoordinate, SparseRenderingIndirectPixelSamplingRate[pixelCoordinate]);
-    break;
-
-  case DEBUG_VIEW_SPARSE_RENDERING_DIRECT_ACTIVE_PIXELS_OUTPUT_SCALE:
+  case DEBUG_VIEW_SPARSE_RENDERING_ACTIVE_PIXELS_OUTPUT_SCALE:
   {
-    const float rate = SparseRenderingDirectPixelSamplingRate[pixelCoordinate];
-    storeInDebugView(pixelCoordinate, rate > 0.f ? 1.0 / rate : 0.f);
-    break;
-  }
-
-  case DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_ACTIVE_PIXELS_OUTPUT_SCALE:
-  {
-    const float rate = SparseRenderingIndirectPixelSamplingRate[pixelCoordinate];
+    const float rate = SparseRenderingPixelSamplingRate[pixelCoordinate];
     storeInDebugView(pixelCoordinate, rate > 0.f ? 1.0 / rate : 0.f);
     break;
   }
@@ -109,14 +94,8 @@ void preCompositeDebugView(uint2 pixelCoordinate)
   case DEBUG_VIEW_NAN:
   {
     bool isValid = true;
-    const float directRate = SparseRenderingDirectPixelSamplingRate[pixelCoordinate];
-    const float indirectRate = SparseRenderingIndirectPixelSamplingRate[pixelCoordinate];
-    // DEBUG_VIEW_SPARSE_RENDERING_DIRECT_PIXEL_SAMPLING_RATE / _DIRECT_ACTIVE_PIXELS_PERCENTAGE
-    // DEBUG_VIEW_SPARSE_RENDERING_DIRECT_ACTIVE_PIXELS_OUTPUT_SCALE
-    isValid &= isValidValue(directRate);
-    // DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_PIXEL_SAMPLING_RATE / _INDIRECT_ACTIVE_PIXELS_PERCENTAGE
-    // DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_ACTIVE_PIXELS_OUTPUT_SCALE
-    isValid &= isValidValue(indirectRate);
+    // DEBUG_VIEW_SPARSE_RENDERING_PIXEL_SAMPLING_RATE / _ACTIVE_PIXELS_OUTPUT_SCALE
+    isValid &= isValidValue(SparseRenderingPixelSamplingRate[pixelCoordinate]);
     // DEBUG_VIEW_SPARSE_RENDERING_ACTIVE_PIXELS_MASK
     isValid &= isValidValue(float(isActivePixelFromMask(SparseRenderingActivePixelMask, pixelCoordinate)));
 
@@ -151,10 +130,7 @@ void updateAlphaBlendDebugView(
 void postCompositeDebugView(
   uint2 pixelCoordinate,
   GeometryFlags geometryFlags,
-  vec4 particleLayer,
-  bool pixelIsActive,
-  bool isDirectActive,
-  bool isIndirectActive)
+  bool pixelIsActive)
 {
   // Output Debug Information
   switch(cb.debugViewIdx)
@@ -162,32 +138,14 @@ void postCompositeDebugView(
   case DEBUG_VIEW_GEOMETRY_FLAGS_FIRST_SAMPLED_LOBE_IS_SPECULAR:
     storeInDebugView(pixelCoordinate, geometryFlags.firstSampledLobeIsSpecular);
     break;
-  case DEBUG_VIEW_RAY_RECONSTRUCTION_PARTICLE_LAYER:
-    storeInDebugView(pixelCoordinate, particleLayer);
-    break;
-  case DEBUG_VIEW_RAY_RECONSTRUCTION_PARTICLE_LAYER_ALPHA:
-    storeInDebugView(pixelCoordinate, 1.0 - particleLayer.w);
-    break;
   case DEBUG_VIEW_RAY_RECONSTRUCTION_HIT_DISTANCE:
     if (cb.writeRayReconstructionHitDistance)
     {
       storeInDebugView(pixelCoordinate, RayReconstructionHitDistanceOutput[pixelCoordinate] / 1000.0);
     }
     break;
-  case DEBUG_VIEW_SPARSE_RENDERING_UNION_ACTIVE_THREADS:
+  case DEBUG_VIEW_SPARSE_RENDERING_ACTIVE_THREADS:
     if (pixelIsActive)
-    {
-      storeInDebugView(pixelCoordinate, 1.0);
-    }
-    break;
-  case DEBUG_VIEW_SPARSE_RENDERING_DIRECT_ACTIVE_THREADS:
-    if (pixelIsActive && isDirectActive)
-    {
-      storeInDebugView(pixelCoordinate, 1.0);
-    }
-    break;
-  case DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_ACTIVE_THREADS:
-    if (pixelIsActive && isIndirectActive)
     {
       storeInDebugView(pixelCoordinate, 1.0);
     }
@@ -198,8 +156,6 @@ void postCompositeDebugView(
     bool isValid = true;
     // DEBUG_VIEW_GEOMETRY_FLAGS_FIRST_SAMPLED_LOBE_IS_SPECULAR
     isValid &= isValidValue(float(geometryFlags.firstSampledLobeIsSpecular));
-    // DEBUG_VIEW_RAY_RECONSTRUCTION_PARTICLE_LAYER / _ALPHA
-    isValid &= isValidValue(particleLayer);
     // DEBUG_VIEW_RAY_RECONSTRUCTION_HIT_DISTANCE
     if (cb.writeRayReconstructionHitDistance)
     {
@@ -212,11 +168,10 @@ void postCompositeDebugView(
   }
 }
 
-// Loads and remodulates the secondary (PSR) radiance contribution.
-// Runs unconditionally on PSR pixels regardless of the active-pixel mask so the RR particle
-// layer matches SR-off behavior even when the pixel is sparse-inactive.
+// Loads the secondary (PSR) radiance contribution. RR consumes the raw combined signal directly;
+// other upscalers retain the NRD unpack and remodulation path.
 vec3 loadSecondaryRadiance(
-  uint2 pixelCoordinate,
+  uint2 compactedCoordinate,
   GeometryFlags geometryFlags,
   vec3 secondaryAlbedo,
   vec3 secondarySpecularAlbedo,
@@ -227,11 +182,8 @@ vec3 loadSecondaryRadiance(
     return vec3(0);
   }
 
-  vec3 secondaryCombinedDiffuseRadiance = SecondaryCombinedDiffuseRadianceHitDistance[pixelCoordinate].xyz;
-  vec3 secondaryCombinedSpecularRadiance = SecondaryCombinedSpecularRadianceHitDistance[pixelCoordinate].xyz;
-
-  unpackDenoiserRadiance(secondaryCombinedDiffuseRadiance, cb.secondaryCombinedDenoiser);
-  unpackDenoiserRadiance(secondaryCombinedSpecularRadiance, cb.secondaryCombinedDenoiser);
+  vec3 secondaryCombinedDiffuseRadiance = SecondaryCombinedDiffuseRadianceHitDistance[compactedCoordinate].xyz;
+  vec3 secondaryCombinedSpecularRadiance = SecondaryCombinedSpecularRadianceHitDistance[compactedCoordinate].xyz;
 
   if (!cb.compositeSecondaryCombinedDiffuse)
   {
@@ -242,40 +194,40 @@ vec3 loadSecondaryRadiance(
     secondaryCombinedSpecularRadiance = vec3(0);
   }
 
+  if (cb.useRayReconstruction)
+  {
+    return (secondaryCombinedDiffuseRadiance + secondaryCombinedSpecularRadiance) * secondaryAttenuation;
+  }
+
+  unpackDenoiserRadiance(secondaryCombinedDiffuseRadiance, cb.secondaryCombinedDenoiser);
+  unpackDenoiserRadiance(secondaryCombinedSpecularRadiance, cb.secondaryCombinedDenoiser);
+
   return (secondaryCombinedDiffuseRadiance * secondaryAlbedo +
           secondaryCombinedSpecularRadiance * secondarySpecularAlbedo) * secondaryAttenuation;
 }
 
 // Loads, combines, and remodulates the primary direct + indirect radiance contribution.
-// Caller must gate this on pixelIsActive — direct/indirect inputs are only valid on active pixels.
+// Caller must gate this on pixelIsActive — the radiance inputs are only valid on active pixels.
 vec3 loadPrimaryRadiance(
   uint2 pixelCoordinate,
-  bool isDirectActive,
-  bool isIndirectActive,
+  uvec2 compactedCoordinate,
   vec3 primaryAlbedo,
   vec3 primarySpecularAlbedo,
   vec3 primaryAttenuation,
   float perceptualRoughness,
   bool primaryMiss)
 {
-  vec3 primaryDirectDiffuseRadiance = vec3(0);
-  vec3 primaryDirectSpecularRadiance = vec3(0);
+  // In combined-denoiser mode the indirect radiance is combined in the direct buffer.
+  vec3 primaryDirectDiffuseRadiance = PrimaryDirectDiffuseRadianceHitDistance[compactedCoordinate].xyz;
+  vec3 primaryDirectSpecularRadiance = PrimaryDirectSpecularRadianceHitDistance[compactedCoordinate].xyz;
 
-  // In combined-denoiser mode the indirect radiance is combined in the direct buffer 
-  const bool readPrimaryDirect = isDirectActive || (!cb.enableSeparatedDenoisers && isIndirectActive);
-  if (readPrimaryDirect)
-  {
-    primaryDirectDiffuseRadiance = PrimaryDirectDiffuseRadianceHitDistance[pixelCoordinate].xyz;
-    primaryDirectSpecularRadiance = PrimaryDirectSpecularRadianceHitDistance[pixelCoordinate].xyz;
-
-    unpackDenoiserRadiance(primaryDirectDiffuseRadiance, cb.primaryDirectDenoiser);
-    unpackDenoiserRadiance(primaryDirectSpecularRadiance, cb.primaryDirectDenoiser);
-  }
+  unpackDenoiserRadiance(primaryDirectDiffuseRadiance, cb.primaryDirectDenoiser);
+  unpackDenoiserRadiance(primaryDirectSpecularRadiance, cb.primaryDirectDenoiser);
 
   vec3 primaryIndirectDiffuseRadiance = vec3(0);
   vec3 primaryIndirectSpecularRadiance = vec3(0);
 
-  if (cb.enableSeparatedDenoisers && isIndirectActive)
+  if (cb.enableSeparatedDenoisers)
   {
     if (cb.usePostFilter)
     {
@@ -284,8 +236,8 @@ vec3 loadPrimaryRadiance(
     }
     else
     {
-      primaryIndirectDiffuseRadiance = PrimaryIndirectDiffuseRadianceHitDistance[pixelCoordinate].xyz;
-      primaryIndirectSpecularRadiance = PrimaryIndirectSpecularRadianceHitDistance[pixelCoordinate].xyz;
+      primaryIndirectDiffuseRadiance = PrimaryIndirectDiffuseRadianceHitDistance[compactedCoordinate].xyz;
+      primaryIndirectSpecularRadiance = PrimaryIndirectSpecularRadianceHitDistance[compactedCoordinate].xyz;
 
       unpackDenoiserRadiance(primaryIndirectDiffuseRadiance, cb.primaryIndirectDenoiser);
       unpackDenoiserRadiance(primaryIndirectSpecularRadiance, cb.primaryIndirectDenoiser);
@@ -309,14 +261,23 @@ vec3 loadPrimaryRadiance(
     primaryIndirectSpecularRadiance = vec3(0);
   }
 
-  vec2 bsdfFactor = cb.enableRtxdi ? BSDFFactor[pixelCoordinate].xy : vec2(1);
-  vec2 bsdfFactor2 = cb.enableReSTIRGI ? BSDFFactor2[pixelCoordinate].xy : vec2(1);
+  vec2 bsdfFactor = vec2(1);
+  if (cb.enableRtxdi)
+  {
+    bsdfFactor = BSDFFactor[compactedCoordinate].xy;
+  }
+
+  vec2 bsdfFactor2 = vec2(1);
+  if (cb.enableReSTIRGI)
+  {
+    bsdfFactor2 = BSDFFactor2[pixelCoordinate].xy;
+  }
 
   if (cb.enhanceAlbedo && cb.enableReSTIRGI)
   {
     // Note: this is not a reachable path when Sparse Rendering is enabled (bsdfFactor2.x == 1.0f),
     // since only NRC path is supported. Otherwise, this would have to be done for inactive pixels as well.
-    PrimaryAlbedo[pixelCoordinate].xyz = primaryAlbedo * sqrt(bsdfFactor2.x);
+    PrimaryAlbedo[compactedCoordinate].xyz = primaryAlbedo * sqrt(bsdfFactor2.x);
   }
 
   vec3 primaryCombinedDiffuseRadiance;
@@ -358,10 +319,9 @@ vec3 loadPrimaryRadiance(
 
 void loadInputRadiance(
   uint2 pixelCoordinate,
+  uvec2 compactedCoordinate,
   GeometryFlags geometryFlags,
   bool pixelIsActive,
-  bool isDirectActive,
-  bool isIndirectActive,
   vec3 primaryAlbedo,
   vec3 primarySpecularAlbedo,
   vec3 primaryAttenuation,
@@ -374,12 +334,12 @@ void loadInputRadiance(
   out vec3 remodulatedTotalPrimaryRadiance,
   out vec3 remodulatedTotalSecondaryRadiance)
 {
+  // Shared radiance (emissive + pre-attenuated layers) is addressed by pixel in every mode.
   sharedRadiance = vec3(SharedRadianceRG[pixelCoordinate].xy, SharedRadianceB[pixelCoordinate]);
 
-  // Secondary always runs on PSR pixels (independent of active-pixel mask) so RR particle
-  // layer matches SR-off behavior.
+  // Inactive pixels take default flags with no secondary surface, so this returns zero there.
   remodulatedTotalSecondaryRadiance = loadSecondaryRadiance(
-    pixelCoordinate, geometryFlags,
+    compactedCoordinate, geometryFlags,
     secondaryAlbedo, secondarySpecularAlbedo, secondaryAttenuation);
 
   remodulatedTotalPrimaryRadiance = vec3(0);
@@ -387,10 +347,83 @@ void loadInputRadiance(
   {
     remodulatedTotalPrimaryRadiance = loadPrimaryRadiance(
       pixelCoordinate,
-      isDirectActive, isIndirectActive,
+      compactedCoordinate,
       primaryAlbedo, primarySpecularAlbedo, primaryAttenuation,
       perceptualRoughness, primaryMiss);
   }
+}
+
+vec3 integrateVolumetricTransmittance(
+  inout RNG randomState,
+  const VolumeArgs volumeArgs,
+  const float timeMS,
+  const bool primaryMiss,
+  const vec3 startPosition,
+  const float hitDistance,
+  const vec3 viewDir)
+{
+  if (!volumeArgs.enable)
+  {
+    return vec3(1.0f);
+  }
+
+  const VolumeDefinitionCamera camera = volumeArgs.cameras[froxelVolumeMain];
+  float maxPathDistance = primaryMiss
+    ? volumeArgs.froxelMaxDistance
+    : hitDistance - (volumeArgs.froxelMaxDistance / volumeArgs.froxelDepthSlices) * volumeArgs.depthOffset;
+  maxPathDistance = clamp(maxPathDistance, 0.0f, volumeArgs.froxelMaxDistance);
+
+  const vec3 targetPosition = startPosition + viewDir * maxPathDistance;
+  const vec3 startPositionTranslated = worldToTranslatedWorld(camera, startPosition);
+  const vec3 targetPositionTranslated = worldToTranslatedWorld(camera, targetPosition);
+  const vec3 targetVector = targetPositionTranslated - startPositionTranslated;
+  const uint numSteps = volumeArgs.froxelDepthSlices / 4;
+
+  vec3 previousTranslatedWorldPosition = startPositionTranslated;
+  vec3 accumulatedTransmittance = vec3(1.0f);
+
+  for (uint z = 0; z < numSteps; z++)
+  {
+    const float t = (float(z + 1) + getNextSampleBlueNoise(randomState)) / float(numSteps + 1);
+    const float nonlinearT = pow(t, volumeArgs.froxelDepthSliceDistributionExponent);
+    const vec3 currentTranslatedWorldPosition = startPositionTranslated + targetVector * nonlinearT;
+    const float stepSize = length(currentTranslatedWorldPosition - previousTranslatedWorldPosition);
+    const float density = sampleDensityField(
+      volumeArgs,
+      camera,
+      previousTranslatedWorldPosition,
+      currentTranslatedWorldPosition,
+      stepSize,
+      timeMS);
+
+    accumulatedTransmittance *= calcVolumetricAttenuation(
+      volumeArgs,
+      camera,
+      false,
+      stepSize,
+      previousTranslatedWorldPosition,
+      viewDir,
+      density);
+    previousTranslatedWorldPosition = currentTranslatedWorldPosition;
+  }
+
+  if (primaryMiss)
+  {
+    accumulatedTransmittance *= calcVolumetricAttenuation(
+      volumeArgs, camera, true, 0.0f, previousTranslatedWorldPosition, viewDir);
+  }
+  else if (hitDistance > volumeArgs.froxelMaxDistance)
+  {
+    accumulatedTransmittance *= calcVolumetricAttenuation(
+      volumeArgs,
+      camera,
+      false,
+      hitDistance - volumeArgs.froxelMaxDistance,
+      previousTranslatedWorldPosition,
+      viewDir);
+  }
+
+  return accumulatedTransmittance;
 }
 
 void applyVolumetricLighting(
@@ -406,10 +439,10 @@ void applyVolumetricLighting(
   vec3 sharedRadiance,
   out vec3 volumetricPreintegratedRadiance,
   out vec3 volumeAttenuation,
+  out vec3 controlMaskVolumeAttenuation,
   out vec3 alphaBlendOutput,
   out float backgroundAlpha,
-  out vec3 radianceOutput,
-  out vec4 particleLayerOutput)
+  out vec3 radianceOutput)
 {
   // Override the default volume sampling RNG seed offset
   setVolumeSamplingRngSeed(1);
@@ -418,6 +451,7 @@ void applyVolumetricLighting(
 
   volumetricPreintegratedRadiance = vec3(0);
   volumeAttenuation = vec3(1);
+  controlMaskVolumeAttenuation = vec3(1);
   alphaBlendOutput = vec3(0);
   backgroundAlpha = 1.0f;
 
@@ -439,6 +473,30 @@ void applyVolumetricLighting(
       randomState, VolumeFilteredRadianceAge, VolumeFilteredRadianceY, VolumeFilteredRadianceCoCg,
       cb.volumeArgs, cb.timeSinceStartMS, pixelCoordinate, volumeUV, primaryMiss, cameraGetWorldPosition(cb.camera), viewDistance, primaryRayDirections.worldDirection,
       volumetricPreintegratedRadiance, volumeAttenuation);
+    controlMaskVolumeAttenuation = volumeAttenuation;
+  }
+  else
+  {
+    // The control mask remains dense when volumetric radiance integration uses sparse pixels.
+    // Dense sky composition also needs the transmittance at inactive misses, since the sky is attenuated by it.
+    const bool denseSky = primaryMiss && !cb.sparseRenderingArgs.enableSparsePrimaryRayMissComposition;
+    if (cb.enableDlssNrVolumetricControlMask || denseSky)
+    {
+      RNG transmittanceRandomState = randomState;
+      const vec3 transmittance = integrateVolumetricTransmittance(
+        transmittanceRandomState,
+        cb.volumeArgs,
+        cb.timeSinceStartMS,
+        primaryMiss,
+        cameraGetWorldPosition(cb.camera),
+        viewDistance,
+        primaryRayDirections.worldDirection);
+      controlMaskVolumeAttenuation = transmittance;
+      if (denseSky)
+      {
+        volumeAttenuation = transmittance;
+      }
+    }
   }
 
   // Stochastic alpha blend
@@ -447,7 +505,14 @@ void applyVolumetricLighting(
   {    
     AlphaBlendSurface surface = AlphaBlendSurface.createFromPacked(AlphaBlendGBuffer[pixelCoordinate], cb.alphaBlendSurfacePackMult);
     vec3 cameraPosition = cameraGetWorldPosition(cb.camera);
-    vec4 centerLight = AlphaBlendRadiance[pixelCoordinate];
+
+    // composite_alpha_blend only writes the radiance where the surface is valid.
+    vec4 centerLight = vec4(0.0f);
+    if (surface.isValid())
+    {
+      centerLight = AlphaBlendRadiance[pixelCoordinate];
+    }
+
     bool discardPixel = cb.stochasticAlphaBlendDiscardBlackPixel && all(centerLight.xyz == 0);
 
     if (!discardPixel && surface.isValid())
@@ -525,8 +590,8 @@ void applyVolumetricLighting(
       }
 
       // No sparse compensation scaling: alphaBlendOutput is already a dense per-pixel signal.
-      // composite_alpha_blend writes AlphaBlendRadiance at every pixel, sampling the denoised
-      // (dense) primary radiance buffers, so there are no sparse holes to compensate for.
+      // composite_alpha_blend writes AlphaBlendRadiance at every valid surface,
+      // and it undoes the sparse scale of the neighbor radiance it samples, so there are no sparse holes to compensate for.
       // Applying radianceScale here would over-count active pixels and amplify surfaces seen
       // through alpha-blended particles.
 
@@ -539,32 +604,8 @@ void applyVolumetricLighting(
     updateAlphaBlendDebugView(pixelCoordinate, surface);
   }
 
-  particleLayerOutput = vec4(0);
-  radianceOutput = vec3(0);
-  if (cb.outputParticleLayer)
-  {
-    // Volumetric light composition is independent of secondary signal routing.
-    if (cb.compositeVolumetricLight)
-    {
-      radianceOutput += volumetricPreintegratedRadiance * volumetricRadianceScale;
-    }
-
-    if (cb.outputSecondarySignalToParticleLayer)
-    {
-      // Note: secondary radiance is pre-scaled in the demodulate pass before NRD,
-      // so the denoised output is already at the correct dense level.
-      particleLayerOutput.xyz += remodulatedTotalSecondaryRadiance * volumeAttenuation;
-    }
-    else
-    {
-      radianceOutput += remodulatedTotalSecondaryRadiance * volumeAttenuation;
-    }
-  }
-  else
-  {
-    radianceOutput += volumetricPreintegratedRadiance * volumetricRadianceScale;
-    radianceOutput += remodulatedTotalSecondaryRadiance * volumeAttenuation;
-  }
+  radianceOutput = volumetricPreintegratedRadiance * volumetricRadianceScale;
+  radianceOutput += remodulatedTotalSecondaryRadiance * volumeAttenuation;
 }
 
 void applySkyContribution(
@@ -575,7 +616,8 @@ void applySkyContribution(
   vec3 volumeAttenuation,
   inout vec3 radianceOutput)
 {
-  if (!primaryMiss)
+  // A zero scale marks an inactive sparse miss, whose sky comes from ray reconstruction.
+  if (!primaryMiss || radianceScale == 0.f)
   {
     return;
   }
@@ -661,15 +703,14 @@ void applyAerialPerspective(
   radianceOutput = radianceOutput * transmittance + inScatter;
 }
 
-void applyFog(
+float applyFog(
   float viewDistance,
   float radianceScale,
-  inout vec3 radianceOutput,
-  inout vec4 particleLayerOutput)
+  inout vec3 radianceOutput)
 {
   if (cb.volumeArgs.enable)
   {
-    return; // Volumetric fog is applied in volume integration
+    return 1.0f; // Volumetric fog is applied in volume integration
   }
 
   // Todo: Using view distance is a bit of a hack here, the primary emissive contribution will not be fully weighted correctly
@@ -683,57 +724,59 @@ void applyFog(
 
   // Blend fog over output
   radianceOutput = lerp(radianceOutput, fogColor.rgb, fogColor.a);
-  
-  // TODO: Disable fog for particle layer to avoid flickering, need to find a proper way to apply fog to particles
-  // particleLayerOutput.rgb = lerp(particleLayerOutput.rgb, fogColor.rgb, fogColor.a);
+
+  return 1.0f - fogColor.a;
 }
 
-void demodulateAttenuation(
-  uint2 pixelCoordinate,
-  vec3 primaryAttenuation,
-  inout vec4 finalOutput,
-  inout vec4 particleLayerOutput)
+// Sparse rendering scale for sky and fog in-scatter: 1 / rate at active sparse misses, 0 at inactive ones, otherwise 1.
+float calculateRadianceScale(uint2 pixelCoordinate, bool pixelIsActive, bool primaryMiss)
 {
-  // Filter attenuation to avoid abrupt change and improve stability.
-  vec3 neighborAttenuation = 0;
-  neighborAttenuation += r11g11b10ToColor(PrimaryAttenuation[clampPixelCoordinate(pixelCoordinate, int2(1, 0))]);
-  neighborAttenuation += r11g11b10ToColor(PrimaryAttenuation[clampPixelCoordinate(pixelCoordinate, int2(-1, 0))]);
-  neighborAttenuation += r11g11b10ToColor(PrimaryAttenuation[clampPixelCoordinate(pixelCoordinate, int2(0, 1))]);
-  neighborAttenuation += r11g11b10ToColor(PrimaryAttenuation[clampPixelCoordinate(pixelCoordinate, int2(0, -1))]);
-
-  const float neighborWeight = 0.5;
-  const vec3 blurredAttenuation = (primaryAttenuation + neighborAttenuation * neighborWeight) / (1.0 + neighborWeight * 4.0);
-
-  // Output particles to a separate layer for DLSS-RR.
-  // Demodulate attenuation
-  if (cb.enableDemodulateAttenuation)
+  // Hits blend fog at every pixel, so only sparse misses need a scale.
+  if (cb.sparseRenderingArgs.mode == SparseRenderingMode::Off ||
+      !primaryMiss ||
+      !cb.sparseRenderingArgs.enableSparsePrimaryRayMissComposition)
   {
-    float primaryAlpha = max(blurredAttenuation.r, max(blurredAttenuation.g, blurredAttenuation.b));
-    float minAlpha = 0.3;
-    primaryAlpha = max(primaryAlpha, minAlpha);
-    finalOutput.xyz /= primaryAlpha;
-    particleLayerOutput.w = 1 - primaryAlpha;
+    return 1.f;
   }
+
+  if (!pixelIsActive)
+  {
+    // Inactive misses get no sky or fog in-scatter; active misses carry both at 1 / rate for ray reconstruction.
+    return 0.f;
+  }
+
+  return calculateRadianceScaleFromSamplingRate(SparseRenderingPixelSamplingRate[pixelCoordinate]);
+}
+
+// Volumetric in-scatter is integrated at active pixels independently of sparse sky composition; full-rate volumetrics need no scale.
+float calculateVolumetricRadianceScale(uint2 pixelCoordinate, bool pixelIsActive, bool primaryMiss)
+{
+  const bool sparseVolumetrics = primaryMiss
+    ? bool(cb.sparseRenderingArgs.enableSparseVolumetricsPrimaryMiss)
+    : bool(cb.sparseRenderingArgs.enableSparseVolumetricsPrimaryHit);
+  if (!pixelIsActive || cb.sparseRenderingArgs.mode == SparseRenderingMode::Off || !sparseVolumetrics)
+  {
+    return 1.f;
+  }
+
+  return calculateRadianceScaleFromSamplingRate(SparseRenderingPixelSamplingRate[pixelCoordinate]);
 }
 
 vec4 compositeResult(
   uint2 pixelCoordinate,
+  uvec2 compactedCoordinate,
   bool pixelIsActive,
-  bool isDirectActive,
-  bool isIndirectActive,
   GeometryFlags geometryFlags,
   float primaryLinearViewZ,
   bool primaryMiss,
-  out vec4 particleLayerOutput)
+  out float controlMaskTransmittance)
 {
   RNG randomState = createRNG(pixelCoordinate, cb.frameIdx, 0);
 
   // Load GBuffer Information.
-  // PrimaryAttenuation and secondary GBuffer data are needed at every PSR pixel so the secondary
-  // remodulation path in loadInputRadiance produces correct results regardless of sparse active
-  // state — keeps the RR particle layer dense. Primary GBuffer reads stay gated since
-  // loadPrimaryRadiance is skipped on sparse-inactive pixels.
-  const vec3 primaryAttenuation = r11g11b10ToColor(PrimaryAttenuation[pixelCoordinate]);
+  // Inactive pixels have no compacted slot.
+  // The primary reads are therefore gated on activity, and the default flags of inactive pixels skip the secondary reads.
+  vec3 primaryAttenuation = vec3(0);
   vec3 primaryAlbedo = vec3(0);
   vec3 primarySpecularAlbedo = vec3(0);
   float perceptualRoughness = 0.0f;
@@ -742,15 +785,16 @@ vec4 compositeResult(
   vec3 secondarySpecularAlbedo = vec3(0);
   if (geometryFlags.secondarySurfaceMask)
   {
-    secondaryAttenuation = r11g11b10ToColor(imageLoad(SecondaryAttenuation, pixelCoordinate));
-    secondaryAlbedo = SecondaryAlbedo[pixelCoordinate].xyz;
-    secondarySpecularAlbedo = SecondarySpecularAlbedo[pixelCoordinate].xyz;
+    secondaryAttenuation = r11g11b10ToColor(imageLoad(SecondaryAttenuation, ivec2(compactedCoordinate)));
+    secondaryAlbedo = SecondaryAlbedo[compactedCoordinate].xyz;
+    secondarySpecularAlbedo = SecondarySpecularAlbedo[compactedCoordinate].xyz;
   }
   if (pixelIsActive)
   {
-    primaryAlbedo = PrimaryAlbedo[pixelCoordinate].xyz;
-    primarySpecularAlbedo = PrimarySpecularAlbedo[pixelCoordinate].xyz;
-    perceptualRoughness = PrimaryVirtualWorldNormalPerceptualRoughness[pixelCoordinate].w;
+    primaryAttenuation = r11g11b10ToColor(PrimaryAttenuation[compactedCoordinate]);
+    primaryAlbedo = PrimaryAlbedo[compactedCoordinate].xyz;
+    primarySpecularAlbedo = PrimarySpecularAlbedo[compactedCoordinate].xyz;
+    perceptualRoughness = PrimaryVirtualWorldNormalPerceptualRoughness[compactedCoordinate].w;
   }
 
   // Reconstruct the primary ray direction and view hit distance for the current pixel
@@ -767,54 +811,18 @@ vec4 compositeResult(
 
   vec3 volumetricPreintegratedRadiance;
   vec3 volumeAttenuation;
+  vec3 controlMaskVolumeAttenuation;
   vec3 alphaBlendOutput;
   float backgroundAlpha;
   vec3 radianceOutput;
   vec3 sharedFinalOutput;
 
-  // Determine radiance scales for sparse rendering. Scaling only applies at union-active pixels;
-  // at inactive pixels the contributions that would be scaled (alpha blend, fog, sky) come from
-  // dense buffers and should not be amplified.
-  //   Note: if we reach this point for a primary ray miss when sparse primary ray misses are disabled
-  //   then do not scale up the result (i.e. keep radianceScale = 1).
-  const bool sparseScalingActive = pixelIsActive &&
-                                   cb.sparseRenderingArgs.mode != SparseRenderingMode::Off &&
-                                   (!primaryMiss || cb.sparseRenderingArgs.enableSparsePrimaryRayMissComposition);
-
-  float radianceScale = 1.f;
-  // Volumetric in-scatter is integrated at any union-active pixel (independent of primaryMiss / sky
-  // sparse-composition), so its compensation scale must be computed independently of sparseScalingActive.
-  // When sparse volumetrics is disabled for this pixel's primary classification, volumetrics run at every pixel and need no compensation.
-  float volumetricRadianceScale = 1.f;
-  if (sparseScalingActive)
-  {
-    const float directRate = SparseRenderingDirectPixelSamplingRate[pixelCoordinate];
-    const float indirectRate = SparseRenderingIndirectPixelSamplingRate[pixelCoordinate];
-
-    // Sky / fog / volumetrics run for any union-active pixel and are not refilled by the
-    // transparency-layer blur pass, so they need to compensate for union inactivity.
-    // Direct/indirect activations are independent (decorrelated noise channels), so:
-    //   P(union active) = 1 - (1 - directRate) * (1 - indirectRate)
-    const float unionActiveProbability = 1.f - (1.f - directRate) * (1.f - indirectRate);
-    radianceScale = calculateRadianceScaleFromSamplingRate(unionActiveProbability);
-  }
-  const bool sparseVolumetricsForThisPixel = primaryMiss
-    ? bool(cb.sparseRenderingArgs.enableSparseVolumetricsPrimaryMiss)
-    : bool(cb.sparseRenderingArgs.enableSparseVolumetricsPrimaryHit);
-  if (pixelIsActive &&
-      cb.sparseRenderingArgs.mode != SparseRenderingMode::Off &&
-      sparseVolumetricsForThisPixel)
-  {
-    const float directRate = SparseRenderingDirectPixelSamplingRate[pixelCoordinate];
-    const float indirectRate = SparseRenderingIndirectPixelSamplingRate[pixelCoordinate];
-    const float unionActiveProbability = 1.f - (1.f - directRate) * (1.f - indirectRate);
-    volumetricRadianceScale = calculateRadianceScaleFromSamplingRate(unionActiveProbability);
-  }
+  const float radianceScale = calculateRadianceScale(pixelCoordinate, pixelIsActive, primaryMiss);
+  const float volumetricRadianceScale = calculateVolumetricRadianceScale(pixelCoordinate, pixelIsActive, primaryMiss);
 
   // Load Input Radiance
   loadInputRadiance(
-    pixelCoordinate, geometryFlags, pixelIsActive,
-    isDirectActive, isIndirectActive,
+    pixelCoordinate, compactedCoordinate, geometryFlags, pixelIsActive,
     primaryAlbedo, primarySpecularAlbedo, primaryAttenuation,
     secondaryAlbedo, secondarySpecularAlbedo, secondaryAttenuation,
     perceptualRoughness, primaryMiss,
@@ -825,8 +833,8 @@ vec4 compositeResult(
   applyVolumetricLighting(
     pixelCoordinate, randomState, primaryRayDirections, pixelIsActive, primaryMiss, viewDistance,
     radianceScale, volumetricRadianceScale, remodulatedTotalSecondaryRadiance, sharedRadiance,
-    volumetricPreintegratedRadiance, volumeAttenuation, alphaBlendOutput, backgroundAlpha,
-    radianceOutput, particleLayerOutput);
+    volumetricPreintegratedRadiance, volumeAttenuation, controlMaskVolumeAttenuation,
+    alphaBlendOutput, backgroundAlpha, radianceOutput);
 
   // Calculate final combined radiance output
   // Note: The primary hit accumulated radiance value is not affected by the throughput (rather takes attenuation into account
@@ -842,79 +850,98 @@ vec4 compositeResult(
   // Add sky radiance
   applySkyContribution(pixelCoordinate, primaryRayDirections, primaryMiss, radianceScale, volumeAttenuation, radianceOutput);
 
-  // Apply fog 
-  applyFog(viewDistance, radianceScale, radianceOutput, particleLayerOutput);
-
-  // DLSS-RR needs to do alpha blending using the backgroundAlpha, so the input is untouched here.
-  // Output final composite result for NRD denoiser.
-  vec4 finalOutput = vec4(radianceOutput * backgroundAlpha + alphaBlendOutput, 1.f);
-
-  if (cb.outputParticleLayer)
+  // Blend distant primary surfaces into the sky, keeping the volumetric inscattering in front of them
+  // WARN: 'rtx.sparseRendering.enableSparsePrimaryRayMissComposition' ON makes the fade end shimmer against the sky
+  if (cb.viewDistanceArgs.distanceMode == viewDistanceModeCoherentNoiseSmoothPrimary && !primaryMiss)
   {
-    demodulateAttenuation(pixelCoordinate, primaryAttenuation, finalOutput, particleLayerOutput);
-
-    particleLayerOutput.xyz += RayReconstructionParticleOutput[pixelCoordinate].xyz;
-    RayReconstructionParticleOutput[pixelCoordinate] = sanitize(particleLayerOutput, 0.f);
+    const vec3 worldPosition = cameraGetWorldPosition(cb.camera) + primaryRayDirections.worldDirection * viewDistance;
+    vec3 skyRadiance = volumetricPreintegratedRadiance * volumetricRadianceScale;
+    // The sky is attenuated as infinitely distant, as at primary misses.
+    const VolumeDefinitionCamera volumeCamera = cb.volumeArgs.cameras[froxelVolumeMain];
+    const vec3 skyVolumeAttenuation = volumeAttenuation * calcVolumetricAttenuation(
+      cb.volumeArgs, volumeCamera, true, 0.0f, worldToTranslatedWorld(volumeCamera, worldPosition), primaryRayDirections.worldDirection);
+    applySkyContribution(pixelCoordinate, primaryRayDirections, true, radianceScale, skyVolumeAttenuation, skyRadiance);
+    radianceOutput = lerp(radianceOutput, skyRadiance, calcViewDistanceFade(cb.viewDistanceArgs, cb.isZUp, cb.camera, worldPosition));
   }
 
-  return finalOutput;
+  // Apply fog
+  const float fogTransmittance = applyFog(viewDistance, radianceScale, radianceOutput);
+  controlMaskTransmittance = calcBt709Luminance(saturate(controlMaskVolumeAttenuation));
+  controlMaskTransmittance *= fogTransmittance * backgroundAlpha;
+
+  // Combine the alpha-blended foreground with the background before upscaling.
+  return vec4(radianceOutput * backgroundAlpha + alphaBlendOutput, 1.f);
 }
 
 [shader("compute")]
 [numthreads(COMPOSITE_THREAD_GROUP_WIDTH, COMPOSITE_THREAD_GROUP_HEIGHT, 1)]
 void main(uint2 threadIndex : SV_DispatchThreadID, uint2 localIndex : SV_GroupThreadID)
 {
+  // Launched over the screen grid even with sparse rendering on,
+  // because inactive pixels are still composited and the debug views below need every pixel.
   if (any(threadIndex >= cb.camera.resolution))
   {
     return;
   }
 
-  preCompositeDebugView(threadIndex);
-
   uvec2 pixelCoordinate;
+  uvec2 compactedCoordinate;
   const bool pixelIsActive = loadPixelCoordinate(
-    threadIndex, UnionActiveLocalPixelCoords,
-    cb.camera.resolution, cb.sparseRenderingArgs, pixelCoordinate);
+    threadIndex, ActiveLocalPixelCoords, TileActiveCounts,
+    cb.camera.resolution, cb.sparseRenderingArgs,
+    pixelCoordinate, compactedCoordinate);
+
+  // Takes the resolved coordinates rather than the dispatch index, because the compaction table permutes pixels within each tile.
+  preCompositeDebugView(pixelCoordinate, compactedCoordinate, pixelIsActive);
 
   // Load GBuffer Information.
-  // Always loaded (even at union-inactive pixels) because compositeResult uses primaryLinearViewZ
-  // to compute viewDistance for fog and the alpha-blend volumetric path, and consults geometryFlags
-  // for secondarySurfaceMask / firstSampledLobeIsSpecular.
-  const GeometryFlags geometryFlags = geometryFlagsReadFromGBuffer(pixelCoordinate, SharedFlags);
+  // Linear view Z is per pixel.
+  // SharedFlags is compacted, so inactive pixels take default flags,
+  // which have no PSR and no secondary surface and therefore also skip the secondary reads below.
+  GeometryFlags geometryFlags = geometryFlagsDecode(uint16_t(0));
+  if (pixelIsActive)
+  {
+    geometryFlags = geometryFlagsReadFromGBuffer(compactedCoordinate, SharedFlags);
+  }
   const float primaryLinearViewZ = PrimaryLinearViewZ[pixelCoordinate];
   // Note: Relying on the same sentinel value outputted to the linear view Z which NRD relies on, so this is safe (and lets us not have to read
   // in the cone radius texture which typically contains the flag we use to determine this).
-  const bool primaryMiss = primaryLinearViewZ == cb.primaryDirectMissLinearViewZ
-                           && !geometryFlags.performedAnyPSR();  // must not be PSR
+  bool primaryMiss = primaryLinearViewZ == cb.primaryDirectMissLinearViewZ
+                     && !geometryFlags.performedAnyPSR();  // must not be PSR
 
-  // Per-signal active flags: direct/indirect masks are independent. When sparse rendering is off,
-  // both signals run at full rate so treat every pixel as active for both.
-  // Computed before the inactive early-out so the RR hit distance write below sees the correct gates.
-  bool isDirectActive = true;
-  bool isIndirectActive = true;
-  if (cb.sparseRenderingArgs.mode != SparseRenderingMode::Off)
+  // Inactive pixels take default flags, so a PSR lobe that missed would pass the check above.
+  if (primaryMiss && !pixelIsActive && usesPrimaryRayMissFlag(cb.sparseRenderingArgs))
   {
-    isDirectActive = isActivePixelFromMask(SparseRenderingDirectActivePixelMask, pixelCoordinate);
-    isIndirectActive = isActivePixelFromMask(SparseRenderingIndirectActivePixelMask, pixelCoordinate);
+    primaryMiss = packedFlagGet(PrimarySurfaceFlags[pixelCoordinate], kPrimarySurfaceFlagPrimaryRayMiss);
   }
 
-  // Written from composite (rather than the prepare RR pass) so the value is gated by sparse-indirect activity
+  // Written from composite (rather than the prepare RR pass) so the value is gated by sparse activity
   if (cb.writeRayReconstructionHitDistance)
   {
     float hitDistance = 0;
-    if (isIndirectActive && !primaryMiss &&
+    if (pixelIsActive && !primaryMiss &&
         (cb.enableReSTIRGI || geometryFlags.firstSampledLobeIsSpecular))
     {
-      hitDistance = PrimaryIndirectSpecularRadianceHitDistance[pixelCoordinate].a;
+      hitDistance = PrimaryIndirectSpecularRadianceHitDistance[compactedCoordinate].a;
     }
     RayReconstructionHitDistanceOutput[pixelCoordinate] = hitDistance;
   }
 
-  vec4 particleLayerOutput;
-  vec4 finalOutput = compositeResult(pixelCoordinate, pixelIsActive, isDirectActive, isIndirectActive, geometryFlags, primaryLinearViewZ, primaryMiss, particleLayerOutput);
+  float controlMaskTransmittance;
+  vec4 finalOutput = compositeResult(
+    pixelCoordinate, compactedCoordinate, pixelIsActive, geometryFlags, primaryLinearViewZ, primaryMiss,
+    controlMaskTransmittance);
+
+  if (cb.enableDlssNrVolumetricControlMask)
+  {
+    // Fog and alpha-blended volumetrics carry no stable surface detail for DLSS-NR to enhance.
+    // Transmittance preserves the surface controls in clear regions and suppresses them as fog becomes opaque.
+    const vec4 surfaceControlMask = DlssNrControlMask[pixelCoordinate];
+    DlssNrControlMask[pixelCoordinate] = vec4(surfaceControlMask.rgb * controlMaskTransmittance, 1.f);
+  }
 
   FinalOutput[pixelCoordinate] = accumulate(pixelCoordinate, finalOutput, cb.accumulationArgs, true, AccumulatedFinalOutput);
 
   // Note: we only debug output for active pixels
-  postCompositeDebugView(pixelCoordinate, geometryFlags, particleLayerOutput, pixelIsActive, isDirectActive, isIndirectActive);
+  postCompositeDebugView(pixelCoordinate, geometryFlags, pixelIsActive);
 }

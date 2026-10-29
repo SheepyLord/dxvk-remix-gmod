@@ -91,13 +91,22 @@ SssTracingResult traceSssRay(
   // Construct hit info from the hit
   RAY_HIT_INFO_CREATE_RAY_QUERY_COMMITTED(rayHitInfo, rayQuery)
 
+  if (!rayHitInfo.hasHit)
+  {
+    SssTracingResult missResult = (SssTracingResult)0;
+    missResult.hasHit = false;
+    missResult.hitDistance = -1.0f;
+    missResult.subsurfaceMaterialIndex = SURFACE_INDEX_INVALID;
+    return missResult;
+  }
+
   // Resolve normal and TexCoord
   RayInteraction sssRayInteraction = rayInteractionCreate(sssSampleRay, rayHitInfo);
   Surface sssSampleSurface = surfaces[sssRayInteraction.surfaceIndex];
   SurfaceInteraction surfaceInteraction =
     surfaceInteractionCreate<SurfaceGenerateTangents>(sssSampleSurface, sssRayInteraction, sssSampleRay);
 
-  const OpaqueSurfaceMaterial sssOpaqueSurfaceMaterial = opaqueSurfaceMaterialCreate(surfaceMaterials[sssRayInteraction.surfaceIndex]);
+  const OpaqueSurfaceMaterial sssOpaqueSurfaceMaterial = opaqueSurfaceMaterialCreate(surfaceMaterials[sssSampleSurface.surfaceMaterialIndex]);
 
   // Construct sss tracing result
   SssTracingResult sssTracingResult;
@@ -125,6 +134,7 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
   const Ray viewRay,
   const uint primarySurfaceIndex,
   ivec2 pixelCoordinate,
+  ivec2 compactedCoordinate,
   Texture2D<uint> worldShadingNormal,
   inout RNG randomState)
 {
@@ -140,8 +150,12 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
   RTXCR_SubsurfaceMaterialData subsurfaceMaterialData = RTXCR_CreateDefaultSubsurfaceMaterialData();
   subsurfaceMaterialData.transmissionColor = float3(subsurfaceMaterial.volumetricAttenuationCoefficient);
   subsurfaceMaterialData.scatteringColor = float3(subsurfaceMaterial.singleScatteringAlbedo);
+  // For diffusion-profile materials, measurementDistance is a reused field containing the radius scale,
+  // rather than a physical measurement distance; increasing it produces deeper subsurface scattering.
   subsurfaceMaterialData.scale = subsurfaceMaterial.measurementDistance * cb.sssArgs.diffusionProfileScale;
   subsurfaceMaterialData.g = subsurfaceMaterial.volumetricAnisotropy;
+
+  const float maxSampleRadius = float(subsurfaceMaterial.maxSampleRadius) * cb.metersToWorldUnitScale;
 
   /// Create interaction
 
@@ -153,7 +167,7 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
 
   uint16_t validSampleCount = 0;
 
-  const uint primarySubsurfaceMaterialIndex = opaqueSurfaceMaterialCreate(surfaceMaterials[primarySurfaceIndex]).subsurfaceMaterialIndex;
+  const uint primarySubsurfaceMaterialIndex = opaqueSurfaceMaterialCreate(surfaceMaterials[surfaces[primarySurfaceIndex].surfaceMaterialIndex]).subsurfaceMaterialIndex;
 
   // Randomly sample N positions on the surface near the center, evaluate the diffusion profile weight and BSSRDF, and do intergration to calculate the scattered radiance
   [unroll]
@@ -164,7 +178,7 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
     RTXCR_SubsurfaceSample subsurfaceSample;
     RTXCR_EvalBurleyDiffusionProfile(subsurfaceMaterialData,
                                      subsurfaceInteraction,
-                                     subsurfaceMaterial.maxSampleRadius,
+                                     maxSampleRadius,
                                      cb.enableSssTransmission && cb.enableTransmissionDiffusionProfileCorrection,
                                      rand2,
                                      subsurfaceSample);
@@ -173,7 +187,7 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
     Ray sssSampleRay;
     sssSampleRay.origin = subsurfaceSample.samplePosition;
     sssSampleRay.direction = -diskNormalWorldSpace; // Shooting a ray from sample disk towards the surface
-    sssSampleRay.tMax = max(subsurfaceMaterial.maxSampleRadius * subsurfaceMaterialData.scale * 2.0f, 0.1f);
+    sssSampleRay.tMax = max(maxSampleRadius * 2.0f, 0.1f);
 
     const SssTracingResult sssTracingResult = traceSssRay(sssSampleRay, OBJECT_MASK_OPAQUE, RAY_FLAG_CULL_BACK_FACING_TRIANGLES);
 
@@ -252,7 +266,7 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
       sssLightSample.position, rayMask,
       sampledTransportPortalIndex, geometryFlags.portalSpace, geometryFlags.pomOpaqueSurfaceEncountered,
       minimalRayInteraction.coneRadius, viewRay.spreadAngle, 1.0, geometryFlags.isViewModel, false,
-      primarySurfaceIndex, SharedTextureCoord[pixelCoordinate],
+      primarySurfaceIndex, SharedTextureCoord[compactedCoordinate],
       false,
       opaqueSurfaceMaterialInteraction.shadingNormal);
 
@@ -294,7 +308,7 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
     subsurfaceMaterialData, subsurfaceInteraction,
     cb.sssTransmissionBsdfSampleCount,
     cb.sssTransmissionSingleScatteringSampleCount,
-    pixelCoordinate, randomState) : 0.0f.rrr;
+    compactedCoordinate, randomState) : 0.0f.rrr;
 
   SssDiffusionProfileResult sssDiffusionProfileResult;
   sssDiffusionProfileResult.scatteringWeight = sssScatteringWeight / (float)(MAX_SSS_SAMPLE_COUNT) + singleScatteringTransmission;
@@ -316,7 +330,7 @@ float3 evalSingleScatteringTransmission(
   RTXCR_SubsurfaceInteraction subsurfaceInteraction,
   const int bsdfSampleCount,
   const int perBsdfScatteringSampleCount,
-  ivec2 pixelCoordinate,
+  ivec2 compactedCoordinate,
   inout RNG randomState)
 {
 
@@ -387,7 +401,7 @@ float3 evalSingleScatteringTransmission(
         transmissionLightSample.position, rayMask,
         sampledTransportPortalIndex, geometryFlags.portalSpace, geometryFlags.pomOpaqueSurfaceEncountered,
         minimalRayInteraction.coneRadius, viewRay.spreadAngle, 1.0, geometryFlags.isViewModel, false,
-        primarySurfaceIndex, SharedTextureCoord[pixelCoordinate],
+        primarySurfaceIndex, SharedTextureCoord[compactedCoordinate],
         false,
         opaqueSurfaceMaterialInteraction.shadingNormal);
 
@@ -489,7 +503,7 @@ float3 evalSingleScatteringTransmission(
         singleScatteringLightSample.position, rayMask,
         sampledTransportPortalIndex, geometryFlags.portalSpace, geometryFlags.pomOpaqueSurfaceEncountered,
         minimalRayInteraction.coneRadius, viewRay.spreadAngle, 1.0, geometryFlags.isViewModel, false,
-        primarySurfaceIndex, SharedTextureCoord[pixelCoordinate],
+        primarySurfaceIndex, SharedTextureCoord[compactedCoordinate],
         false,
         opaqueSurfaceMaterialInteraction.shadingNormal);
 

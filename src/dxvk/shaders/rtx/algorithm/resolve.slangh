@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2023-2024, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2023-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -361,11 +361,6 @@ void resolveVertex<T: IBasePayloadState>(
   inout Surface surface, inout SurfaceInteraction surfaceInteraction,
   inout PolymorphicSurfaceMaterialInteraction polymorphicSurfaceMaterialInteraction,
   inout vec3 radianceAttenuation, inout vec3 emissiveRadiance,
-  // Emissive radiance produced by surfaces that should be composited as a separate
-  // transparency layer overlay (e.g. RayPortal ring), pre-multiplied by the local
-  // radianceAttenuation at the point of emission. The caller decides where this goes
-  // (particle buffer for primary/PSR, or merged back into emissiveRadiance for indirect).
-  inout vec3 transparencyLayerEmissive,
   uint4 decalMemory,
   vec3 decalEmissiveRadiance,
   float coneSpreadAngle,
@@ -444,7 +439,7 @@ void resolveVertex<T: IBasePayloadState>(
 
   // Create a Surface Material and Surface Material Interaction from the Surface
 
-  const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[uint(rayInteraction.surfaceIndex)];
+  const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[surface.surfaceMaterialIndex];
   
   const uint8_t polymorphicType = rayInteraction.materialType;
 
@@ -627,7 +622,7 @@ void resolveVertex<T: IBasePayloadState>(
   else if ((SURFACE_MATERIAL_RESOLVE_TYPE_ACTIVE_MASK & SURFACE_MATERIAL_RESOLVE_TYPE_RAY_PORTAL || forceEnableResolveRayPortal) &&
            polymorphicType == surfaceMaterialTypeRayPortal)
   {
-    const RayPortalSurfaceMaterial rayPortalSurfaceMaterial = rayPortalSurfaceMaterialCreate(uint(rayInteraction.surfaceIndex), memoryPolymorphicSurfaceMaterial);
+    const RayPortalSurfaceMaterial rayPortalSurfaceMaterial = rayPortalSurfaceMaterialCreate(memoryPolymorphicSurfaceMaterial);
 
     const RayPortalSurfaceMaterialInteraction rayPortalSurfaceMaterialInteraction =
       rayPortalSurfaceMaterialInteractionCreate(rayPortalSurfaceMaterial, surface, surfaceInteraction);
@@ -646,12 +641,7 @@ void resolveVertex<T: IBasePayloadState>(
       // Portal RTX, but this should be removed some day.
       const float hackPortalEmissiveIntensity = 0.5f;
 
-      // Route the ring contribution to the transparency layer so it is composited as a stable additive overlay by DLSS-RR, 
-      // rather than being mixed into the per-frame composited primary radiance (which causes silhouette shimmer
-      // when sparse direct/indirect sampling is enabled). Mathematically equivalent to
-      // an alpha-blended overlay: through-portal scaled by ringTransparency stays in the
-      // primary path; ring contribution scaled by (1 - ringTransparency) goes here.
-      transparencyLayerEmissive +=
+      emissiveRadiance +=
         (rayPortalSurfaceMaterialInteraction.mask.rgb * (1.0f - ringTransparency) * hackPortalEmissiveIntensity) * radianceAttenuation;
       radianceAttenuation *= ringTransparency;
     }
@@ -847,7 +837,7 @@ float oitDepthWeight(float hitT, float tMax)
 }
 
 void resolveVertexUnorderedParticles<
-  let RAY_FLAGS : uint8_t>(
+  let RAY_FLAGS : uint>(
   uint8_t resolveMode, Ray ray, uint rayMask,
   PortalSpace2BitsType portalSpace,
   bool useIntersectionBillboards,
@@ -859,7 +849,8 @@ void resolveVertexUnorderedParticles<
   float pathSelectionProbability,
   inout vec3 radianceAttenuation, inout vec3 emissiveRadiance,
   out uint numInteractions,
-  out int surfaceIndex)
+  out int surfaceIndex,
+  inout bool decalCandidateSeen)
 {
   surfaceIndex = -1;
 
@@ -912,7 +903,8 @@ void resolveVertexUnorderedParticles<
   const uint kMaxUnorderedResolveSteps = 32;
 #endif
 
-  for (uint step = 0; step < kMaxUnorderedResolveSteps && rayQuery.Proceed(); step++)
+  uint step = 0;
+  for (; step < kMaxUnorderedResolveSteps && rayQuery.Proceed(); step++)
   {
     RayHitInfo rayHitInfo;
     RayInteraction rayInteraction;
@@ -1031,14 +1023,16 @@ void resolveVertexUnorderedParticles<
 
     const Surface surface = surfaces[uint(rayInteraction.surfaceIndex)];
 
+    // Decals are left to the deferred decal pass, which only needs to know one may cover the surface.
+    if (isTriangle && surfaceIsDecal(surface))
+    {
+      decalCandidateSeen = true;
+      continue;
+    }
+
     if (isTriangle)
     {
       surfaceInteraction = surfaceInteractionCreate<SurfaceGenerateTangents>(surface, rayInteraction, ray);
-    }
-
-    if (isTriangle && surfaceIsDecal(surface))
-    {
-      continue;
     }
 
     if (!evalViewDistance(cb.viewDistanceArgs, cb.isZUp, cb.camera, surfaceInteraction.position) || isSurfaceClipped(surface, surfaceInteraction))
@@ -1046,7 +1040,7 @@ void resolveVertexUnorderedParticles<
       continue;
     }
 
-    const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[uint(rayInteraction.surfaceIndex)];
+    const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[surface.surfaceMaterialIndex];
     const uint8_t polymorphicType = rayInteraction.materialType;
 
     float currentRadianceAttenuation = 1.0f;
@@ -1130,7 +1124,8 @@ void resolveVertexUnorderedParticles<
 
 #ifdef RAY_TRACING_PRIMARY_RAY
 #ifndef GBUFFER_PSR
-    if (GBUFFER_FEATURE_OBJECT_PICKING && numInteractions == 0 && cb.enableObjectPicking != 0)
+#if GBUFFER_FEATURE_OBJECT_PICKING
+    if (numInteractions == 0 && cb.enableObjectPicking)
     {
       InterlockedCompareStore(
         PrimaryObjectPicking[pixelCoordinate],
@@ -1139,8 +1134,15 @@ void resolveVertexUnorderedParticles<
     }
 #endif
 #endif
+#endif
 
     numInteractions += 1;
+  }
+
+  // Candidates past the step budget went unvisited, so one of them may be a decal.
+  if (step == kMaxUnorderedResolveSteps)
+  {
+    decalCandidateSeen = true;
   }
 
   if (numInteractions == 0)
@@ -1184,7 +1186,7 @@ void resolveVertexUnorderedParticles<
 // Handles unordered Resolve operations within the resolve loop which do not depend on the typical ordered execution
 // for the resolve logic.
 void resolveVertexUnordered<
-  let RAY_FLAGS : uint8_t,
+  let RAY_FLAGS : uint,
   let ENABLE_DECALS : bool,
   let ENABLE_PARTICLES : bool>(
   uint8_t resolveMode, Ray ray, uint rayMask,
@@ -1400,7 +1402,9 @@ void resolveVertexUnordered<
     const Surface surface = surfaces[uint(rayInteraction.surfaceIndex)]; 
 
     if (isTriangle)
+    {
       surfaceInteraction = surfaceInteractionCreate<SurfaceGenerateTangents>(surface, rayInteraction, ray);
+    }
 
     // Test the hit surface against view distance and ignored surface clipping
 
@@ -1414,7 +1418,7 @@ void resolveVertexUnordered<
 
     // Create a Surface Material and Surface Material Interaction from the Surface
 
-    const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[uint(rayInteraction.surfaceIndex)];
+    const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[surface.surfaceMaterialIndex];
     
     const uint8_t polymorphicType = rayInteraction.materialType;
 
@@ -1582,7 +1586,8 @@ void resolveVertexUnordered<
 
 #ifdef RAY_TRACING_PRIMARY_RAY
 #ifndef GBUFFER_PSR
-    if (GBUFFER_FEATURE_OBJECT_PICKING && numInteractions == 0 && cb.enableObjectPicking != 0)
+#if GBUFFER_FEATURE_OBJECT_PICKING
+    if (numInteractions == 0 && cb.enableObjectPicking)
     {
       // Write only if was OBJECT_PICKING_INVALID, i.e. write the very first resolveVertexUnordered
       // Object picking for alpha blended
@@ -1592,6 +1597,7 @@ void resolveVertexUnordered<
         surface.objectPickingValue // value to write, if equal
       );
     }
+#endif
 #endif
 #endif
 

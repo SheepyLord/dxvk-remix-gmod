@@ -76,6 +76,7 @@ namespace dxvk {
     }
   }
 
+  template<>
   NVSDK_NGX_PerfQuality_Value DxvkDLSS::profileToQuality(DLSSProfile profile) {
     NVSDK_NGX_PerfQuality_Value perfQuality = NVSDK_NGX_PerfQuality_Value_Balanced;
     switch (profile)
@@ -100,6 +101,11 @@ namespace dxvk {
   }
 
   DLSSProfile DxvkDLSS::getAutoProfile(uint32_t displayWidth, uint32_t displayHeight) {
+    // A per-GPU override or the RTX Spark default is final and skips the preset bias below.
+    if (const std::optional<DLSSProfile> hardwareProfile = selectAutoDlssMode(GpuOverrides::getDlssMode(), GpuProfile::isRtxSpark())) {
+      return *hardwareProfile;
+    }
+
     DLSSProfile desiredProfile = DLSSProfile::UltraPerf;
 
     // Standard display resolution based DLSS config
@@ -151,7 +157,7 @@ namespace dxvk {
     // Update our requested profile
     mProfile = profile;
 
-    const NVSDK_NGX_PerfQuality_Value perfQuality = profileToQuality(mActualProfile);
+    const NVSDK_NGX_PerfQuality_Value perfQuality = profileToQuality<NVSDK_NGX_PerfQuality_Value>(mActualProfile);
     if (!m_dlssContext) {
       m_dlssContext = m_device->getCommon()->metaNGXContext().createDLSSContext();
     }
@@ -201,8 +207,10 @@ namespace dxvk {
     ctx->setFramePassStage(RtxFramePassStage::DLSS);
 
     bool dlssAutoExposure = useDlssAutoExposure();
-    mRecreate |= (mAutoExposure != dlssAutoExposure);
+    mRecreate |= (mAutoExposure != dlssAutoExposure)
+      || m_prevPreset != preset();
     mAutoExposure = dlssAutoExposure;
+    m_prevPreset = preset();
 
     if (mRecreate) {
       initializeDLSS(ctx);
@@ -335,8 +343,23 @@ namespace dxvk {
 
     // Note: Use "actual profile" here not the set profile as this value should have any auto profiles resolved to an actual DLSS profile which is
     // required for initializing DLSS.
-    const NVSDK_NGX_PerfQuality_Value perfQuality = profileToQuality(mActualProfile);
+    const NVSDK_NGX_PerfQuality_Value perfQuality = profileToQuality<NVSDK_NGX_PerfQuality_Value>(mActualProfile);
 
-    m_dlssContext->initialize(renderContext, mInputSize, mDLSSOutputSize, mIsHDR, mInverseDepth, mAutoExposure, false, perfQuality);
+    // DLSSPreset enum values match the NGX preset enum, so a direct cast is valid.
+    // Fall back to the default preset for any unexpected/out-of-range value.
+    NVSDK_NGX_DLSS_Hint_Render_Preset dlssPreset;
+    switch (preset()) {
+    case DLSSPreset::J:
+    case DLSSPreset::K:
+    case DLSSPreset::L:
+    case DLSSPreset::M:
+      dlssPreset = static_cast<NVSDK_NGX_DLSS_Hint_Render_Preset>(preset());
+      break;
+    default:
+      dlssPreset = NVSDK_NGX_DLSS_Hint_Render_Preset_Default;
+      break;
+    }
+
+    m_dlssContext->initialize(renderContext, mInputSize, mDLSSOutputSize, mIsHDR, mInverseDepth, mAutoExposure, false, dlssPreset, perfQuality);
   }
 }

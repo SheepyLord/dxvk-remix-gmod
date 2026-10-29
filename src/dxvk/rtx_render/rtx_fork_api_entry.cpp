@@ -269,6 +269,13 @@ namespace fork_hooks {
         return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
     }
 
+    // The overlay image is created later on the render thread, where a DxvkError
+    // for an unsupported size ends the process; reject such sizes here.
+    const uint32_t maxDim = remixDevice->GetDXVKDevice()->adapter()->deviceProperties().limits.maxImageDimension2D;
+    if (width > maxDim || height > maxDim) {
+      return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+    }
+
     // 4 bytes per pixel for RGBA8/BGRA8.
     const uint64_t dataSize = static_cast<uint64_t>(width) * height * 4;
 
@@ -479,6 +486,16 @@ namespace fork_hooks {
       case REMIXAPI_FORMAT_BC7_SRGB:       vkFormat = VK_FORMAT_BC7_SRGB_BLOCK;        break;
       default:
         return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+    }
+
+    // Sizes the device cannot back make createImage throw; reject them as arguments.
+    const uint32_t maxDim = remixDevice->GetDXVKDevice()->adapter()->deviceProperties().limits.maxImageDimension2D;
+    uint32_t maxMipLevels = 1;
+    for (uint32_t d = std::max(info->width, info->height); d > 1; d >>= 1) {
+      ++maxMipLevels;
+    }
+    if (info->width > maxDim || info->height > maxDim || info->mipLevels > maxMipLevels) {
+      return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
     }
 
     // Create VkImage.

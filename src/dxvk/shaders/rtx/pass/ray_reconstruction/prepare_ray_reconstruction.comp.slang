@@ -31,9 +31,6 @@
 layout(binding = RAY_RECONSTRUCTION_CONSTANTS_INPUT)
 ConstantBuffer<RayReconstructionArgs> cb;
 
-layout(rgba16f, binding = RAY_RECONSTRUCTION_PRIMARY_INDIRECT_SPECULAR_INPUT)
-Texture2D<float4> PrimaryIndirectSpecular;
-
 layout(binding = RAY_RECONSTRUCTION_PRIMARY_ATTENUATION_INPUT)
 Texture2D<uint> PrimaryAttenuation;
 
@@ -64,8 +61,9 @@ Texture2D<float> InDepth;
 layout(rg16f, binding = RAY_RECONSTRUCTION_MOTION_VECTOR_INPUT)
 Texture2D<float2> InMotionVector;
 
-layout(r16f, binding = RAY_RECONSTRUCTION_PRIMARY_CONE_RADIUS_INPUT)
-Texture2D<float> PrimaryConeRadius;
+// Color fed into DLSS-RR (composite output); used for the input-color debug view.
+layout(binding = RAY_RECONSTRUCTION_INPUT_COLOR_INPUT)
+Texture2D<float4> InputColor;
 
 layout(r16f, binding = RAY_RECONSTRUCTION_PRIMARY_DISOCCLUSION_MASK_INPUT)
 Texture2D<float> DisocclusionMask;
@@ -200,13 +198,21 @@ void writeDebugViewOutputs(uint2 pixelCoordinate)
   case DEBUG_VIEW_RAY_RECONSTRUCTION_PRIMARY_SCREEN_SPACE_MOTION_VECTOR:
     storeInDebugView(pixelCoordinate, InMotionVector[pixelCoordinate]);
     break;
+  case DEBUG_VIEW_RAY_RECONSTRUCTION_INPUT_COLOR:
+    storeInDebugView(pixelCoordinate, InputColor[pixelCoordinate].rgb);
+    break;
   case DEBUG_VIEW_NAN:
     bool isValid = true;
 
     // DEBUG_VIEW_RAY_RECONSTRUCTION_PRIMARY_DISOCCLUSION_MASK
-    isValid &= cb.enableDisocclusionMaskBlur
-      ? isValidValue(DisocclusionMaskOutput[pixelCoordinate])
-      : isValidValue(DisocclusionMask[pixelCoordinate]);
+    if (cb.enableDisocclusionMaskBlur)
+    {
+      isValid &= isValidValue(DisocclusionMaskOutput[pixelCoordinate]);
+    }
+    else
+    {
+      isValid &= isValidValue(DisocclusionMask[pixelCoordinate]);
+    }
 
     // DEBUG_VIEW_RAY_RECONSTRUCTION_DIFFUSE_ALBEDO
     isValid &= isValidValue(PrimaryAlbedo[pixelCoordinate]);
@@ -223,6 +229,9 @@ void writeDebugViewOutputs(uint2 pixelCoordinate)
     // DEBUG_VIEW_RAY_RECONSTRUCTION_PRIMARY_SCREEN_SPACE_MOTION_VECTOR
     isValid &= isValidValue(InMotionVector[pixelCoordinate]);
 
+    // DEBUG_VIEW_RAY_RECONSTRUCTION_INPUT_COLOR
+    isValid &= isValidValue(InputColor[pixelCoordinate]);
+
     accumulateInDebugViewAnd(pixelCoordinate, isValid);
   }
 }
@@ -236,7 +245,11 @@ void preprocessInputsForRR(uint2 pixelCoordinate)
     bool hasSecondarySurface = geometryFlags.hasSecondarySurface();
 
     vec4 primaryAttenuation = vec4(r11g11b10ToColor(PrimaryAttenuation[pixelCoordinate]), 1.0);
-    vec4 secondaryAttenuation = hasSecondarySurface ? vec4(r11g11b10ToColor(SecondaryAttenuation[pixelCoordinate]), 1.0) : vec4(0,0,0,1);
+    vec4 secondaryAttenuation = vec4(0, 0, 0, 1);
+    if (hasSecondarySurface)
+    {
+      secondaryAttenuation = vec4(r11g11b10ToColor(SecondaryAttenuation[pixelCoordinate]), 1.0);
+    }
 
     // Normalize attenuation to get the color tinting without any dimmming
     const float maxPrimaryAttenuation = max3(primaryAttenuation.r, primaryAttenuation.g, primaryAttenuation.b);
@@ -248,17 +261,17 @@ void preprocessInputsForRR(uint2 pixelCoordinate)
     vec4 primaryAlbedo          = PrimaryAlbedo[pixelCoordinate] * primaryAttenuation;
     vec4 primarySpecularAlbedo  = PrimarySpecularAlbedo[pixelCoordinate] * primaryAttenuation;
 
-    vec4 secondaryAlbedo         = vec4(SecondaryAlbedo[pixelCoordinate].xyz, 0.0) * secondaryAttenuation;
-    vec4 secondarySpecularAlbedo = vec4(SecondarySpecularAlbedo[pixelCoordinate].xyz, 0.0) * secondaryAttenuation;
-
     const float primaryPerceptualRoughness = PrimaryVirtualWorldNormalPerceptualRoughness[pixelCoordinate].w;
-    const float secondaryPerceptualRoughness = SecondaryVirtualWorldNormalPerceptualRoughness[pixelCoordinate].w;
 
     primarySpecularAlbedo *= getRoughnessFactor(primaryPerceptualRoughness);
 
     // Combine secondary albedo to improve reflection quality.
     if (hasSecondarySurface)
     {
+      const vec4 secondaryAlbedo         = vec4(SecondaryAlbedo[pixelCoordinate].xyz, 0.0) * secondaryAttenuation;
+      const vec4 secondarySpecularAlbedo = vec4(SecondarySpecularAlbedo[pixelCoordinate].xyz, 0.0) * secondaryAttenuation;
+      const float secondaryPerceptualRoughness = SecondaryVirtualWorldNormalPerceptualRoughness[pixelCoordinate].w;
+
       primaryAlbedo += secondaryAlbedo;
       primarySpecularAlbedo += secondarySpecularAlbedo * getRoughnessFactor(secondaryPerceptualRoughness);
     }
@@ -274,8 +287,6 @@ void preprocessInputsForRR(uint2 pixelCoordinate)
 
     PrimarySpecularAlbedo[pixelCoordinate] = primarySpecularAlbedo;
   }
-
-  blurDisocclusionMask(pixelCoordinate);
 }
 
 [shader("compute")]
@@ -290,7 +301,14 @@ void main(uint2 threadId : SV_DispatchThreadID)
 
   uvec2 pixelCoordinate = threadId;
 
-  preprocessInputsForRR(pixelCoordinate);
+  // With sparse rendering on, the GBuffer writes the albedo guides instead, zeroing near-black albedo the same way.
+  if (cb.sparseRenderingArgs.mode == SparseRenderingMode::Off)
+  {
+    preprocessInputsForRR(pixelCoordinate);
+  }
+
+  // Reads only the dense disocclusion threshold mix, which every GBuffer pass writes.
+  blurDisocclusionMask(pixelCoordinate);
 
   writeDebugViewOutputs(pixelCoordinate);
 }

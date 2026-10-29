@@ -24,18 +24,19 @@
 //!> common RAY_TRACING_PRIMARY_RAY
 //!> axis features - GBUFFER_FEATURE_OBJECT_PICKING=0
 //!> axis features debug GBUFFER_FEATURE_DEBUG_VIEW=1 GBUFFER_FEATURE_OBJECT_PICKING=1
-//!> axis features lean_psr GBUFFER_FEATURE_DLSSRR=0 GBUFFER_FEATURE_OBJECT_PICKING=0 GBUFFER_FEATURE_PARTICLE_LAYER=0 GBUFFER_FEATURE_RAYTRACED_RENDER_TARGET=0 GBUFFER_FEATURE_STOCHASTIC_ALPHA=0 GBUFFER_FEATURE_PSR_REPLACEMENT=1
-//!> axis features lean_no_psr GBUFFER_FEATURE_DLSSRR=0 GBUFFER_FEATURE_OBJECT_PICKING=0 GBUFFER_FEATURE_PARTICLE_LAYER=0 GBUFFER_FEATURE_RAYTRACED_RENDER_TARGET=0 GBUFFER_FEATURE_STOCHASTIC_ALPHA=0 GBUFFER_FEATURE_PSR_REPLACEMENT=0
+//!> axis features lean_psr GBUFFER_FEATURE_DLSSRR=0 GBUFFER_FEATURE_OBJECT_PICKING=0 GBUFFER_FEATURE_RAYTRACED_RENDER_TARGET=0 GBUFFER_FEATURE_STOCHASTIC_ALPHA=0 GBUFFER_FEATURE_PSR_REPLACEMENT=1
+//!> axis features lean_no_psr GBUFFER_FEATURE_DLSSRR=0 GBUFFER_FEATURE_OBJECT_PICKING=0 GBUFFER_FEATURE_RAYTRACED_RENDER_TARGET=0 GBUFFER_FEATURE_STOCHASTIC_ALPHA=0 GBUFFER_FEATURE_PSR_REPLACEMENT=0
 //!> axis psr -
 //!> axis psr psr GBUFFER_PSR
 //!> axis pipeline raygen.rgen RT_TRACE_RAY RAY_PIPELINE
 //!> axis pipeline raygen_ser.rgen RT_TRACE_RAY RAY_PIPELINE RT_SHADER_EXECUTION_REORDERING
 //!> axis pipeline rayquery_raygen.rgen RAY_PIPELINE ATMOSPHERE_AVAILABLE
-//!> axis nrc -
-//!> axis nrc nrc ENABLE_NRC=1
+//!> axis radiance_cache -
+//!> axis radiance_cache nrc ENABLE_NRC=1
+//!> axis radiance_cache sharc SHARC_UPDATE=1
 //!> axis wboit -
 //!> axis wboit wboit UNORDERED_RESOLVE_WBOIT
-//!> order features psr pipeline nrc wboit
+//!> order features psr pipeline radiance_cache wboit
 //!end-variants
 
 // Note: Opacity lighting approximation used in the GBuffer pass due to it being most visually
@@ -77,7 +78,7 @@ void main()
   uvec2 pixelCoordinate = threadIndex;
 
   #ifdef GBUFFER_PSR
-  geometryPSRResolverPass(pixelCoordinate);
+  geometryPSRResolverPasses(pixelCoordinate);
   #else
   geometryResolver(pixelCoordinate);
   #endif
@@ -95,7 +96,7 @@ void main(uint2 threadIndex : SV_DispatchThreadID)
   uvec2 pixelCoordinate = threadIndex;
 
   #ifdef GBUFFER_PSR
-  geometryPSRResolverPass(pixelCoordinate);
+  geometryPSRResolverPasses(pixelCoordinate);
   #else
   geometryResolver(pixelCoordinate);
   #endif

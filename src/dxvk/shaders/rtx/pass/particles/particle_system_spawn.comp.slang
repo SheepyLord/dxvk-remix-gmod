@@ -132,11 +132,19 @@ SpawnSample sampleSpawnPoint(const GpuSpawnContext spawnCtx, const GpuParticleSy
       color += unorm4x8ToFloat4x32(colorBits).zyxw * randomBary[i];
     }
     
-    const uint baseSrcTexcoordOffset = (spawnCtx.spawnMeshTexcoordsOffset + index * spawnCtx.spawnMeshTexcoordsStride) / 4;
-    float2 texcoord = float2(BUFFER_ARRAY(geometries, (uint)spawnCtx.spawnMeshTexcoordsIdx, baseSrcTexcoordOffset + 0),
-                             BUFFER_ARRAY(geometries, (uint)spawnCtx.spawnMeshTexcoordsIdx, baseSrcTexcoordOffset + 1));
+    // Only fetch emitter UVs when a valid texcoord buffer is bound. For a mesh without UVs,
+    // spawnMeshTexcoordsIdx == BINDING_INDEX_INVALID (0xFFFF); reading geometries[0xFFFF] is an
+    // out-of-range bindless descriptor access and faults the GPU (device loss). Mirrors the
+    // existing guards on the color and prev-position reads above.
+    float2 texcoord = float2(0.0f, 0.0f);
+    if (spawnCtx.spawnMeshTexcoordsIdx != BINDING_INDEX_INVALID)
+    {
+      const uint baseSrcTexcoordOffset = (spawnCtx.spawnMeshTexcoordsOffset + index * spawnCtx.spawnMeshTexcoordsStride) / 4;
+      texcoord = float2(BUFFER_ARRAY(geometries, (uint)spawnCtx.spawnMeshTexcoordsIdx, baseSrcTexcoordOffset + 0),
+                        BUFFER_ARRAY(geometries, (uint)spawnCtx.spawnMeshTexcoordsIdx, baseSrcTexcoordOffset + 1));
+    }
     
-    if (particleSystem.desc.useSpawnTexcoords)
+    if (particleSystem.desc.useSpawnTexcoords && spawnCtx.spawnMeshTexcoordsIdx != BINDING_INDEX_INVALID)
     {
       if (i == 0)
       {
@@ -159,8 +167,9 @@ SpawnSample sampleSpawnPoint(const GpuSpawnContext spawnCtx, const GpuParticleSy
   
   float3 worldSpawnVelocity = (worldPosition - prevWorldPosition) * particleCb.invDeltaTimeSecs;
   
-  float3 localNormal = cross(normalize(positions[1] - positions[0]), normalize(positions[2] - positions[0]));
-  float3 worldNormal = mul(spawnCtx.spawnObjectToWorld, float4(localNormal, 0.f));
+  const float3 kFallbackNormal = float3(0.f, 0.f, 1.f);
+  float3 localNormal = cross(positions[1] - positions[0], positions[2] - positions[0]);
+  float3 worldNormal = safeNormalize(mul(spawnCtx.spawnObjectToWorld, float4(localNormal, 0.f)), kFallbackNormal);
   
   float cosCone = cos(radians(particleSystem.desc.initialVelocityConeAngleDegrees));
   f16vec3 dir = sampleDirectionInCone(worldNormal, cosCone, float2(randomFloat(uint2(randomSeed++, particleCb.frameIdx)), randomFloat(uint2(randomSeed++, particleCb.frameIdx))));

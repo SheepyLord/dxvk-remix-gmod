@@ -26,7 +26,10 @@
 #include <string>
 #include <filesystem>
 #include <cassert>
+#include <cstring>
 #include <array>
+
+#include "util_process.h"
 
 namespace version {
   static constexpr uint64_t fileSysV = 1;
@@ -61,12 +64,14 @@ private:
   };
 
   static bool s_bInit;
-  static fspath s_rootPath;
+  static fspath s_rootPath;    // Main game executable path
+  static fspath s_remixPath;   // A path where Bridge client is located
+  static fspath s_runtimePath; // A path where Remix runtime is located
   using PathArray = std::array<fspath, kNumIds>;
   static PathArray s_paths;
 
 public:
-  static void init(const std::string rootPath);
+  static void init(const std::string rootPath, const std::string remixPath);
   static bool isInitialized() {
     return s_bInit;
   }
@@ -74,12 +79,30 @@ public:
     assert(s_bInit && "[RtxFileSys] Not yet init.");
     return s_rootPath;
   }
+  static inline const fspath& remixPath() {
+    assert(s_bInit && "[RtxFileSys] Not yet init.");
+    return s_remixPath;
+  }
   static inline const fspath path(const Id id) {
     assert(s_bInit && "[RtxFileSys] Not yet init.");
     return s_paths[id];
   }
   static void print();
   static void mkDirs(const fspath& path);
+
+  // Returns Remix runtime folder name for the known archs.
+  // If the arch is a nullptr or not known returns the default runtime dir name.
+  static inline const char* runtimeDirName(const char* arch) {
+    if (arch && 0 == std::strcmp(arch, bridge_util::RTX_ARCH_ARM64)) {
+      return ".trex_arm64";
+    }
+    return ".trex";
+  }
+
+  static inline fspath runtimePath() {
+    assert(s_bInit && "[RtxFileSys] Not yet init.");
+    return s_runtimePath;
+  }
 };
 
 }

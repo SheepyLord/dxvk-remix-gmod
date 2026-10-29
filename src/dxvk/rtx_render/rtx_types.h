@@ -51,6 +51,7 @@ struct D3D9FixedFunctionVS;
 struct D3D9FixedFunctionPS;
 struct DrawCallState;
 struct AssetReplacement;
+struct ReplacementBucket;
 struct ReplacementInstance;
 
 struct MeshReplacementLookupDebug {
@@ -162,6 +163,7 @@ struct ReplacementInstance {
     // so they don't churn dirty flags.
     Matrix4 textureTransform = Matrix4();
     TexGenMode texgenMode = TexGenMode::None;
+    const void* sourceVertexBufferAddress = nullptr;
   };
 
   ReplacementInstance() = delete;
@@ -184,6 +186,7 @@ struct ReplacementInstance {
     
     // These bits indicate that something in the previous frame's update required the next frame to be dynamic.
     ParticleSystem,
+    TextureReleased, // The game destroyed a texture the bound material samples; rebind to the one it draws with now.
   };
   using DirtyFlags = Flags<DirtyFlag>;
   inline static const DirtyFlags kLookupDriftMask{
@@ -194,6 +197,7 @@ struct ReplacementInstance {
   };
   inline static const DirtyFlags kDynamicFeatureMask{
     DirtyFlag::ParticleSystem,
+    DirtyFlag::TextureReleased,
   };
   inline static const DirtyFlags kAllDirtyFlags = kLookupDriftMask | kDynamicFeatureMask;
 
@@ -207,13 +211,13 @@ struct ReplacementInstance {
   std::vector<PrimInstance> prims;
   PrimInstance root;
 
-  // Reset the RI and re-initialize it with the given root, prim count, and
-  // tracking pointer to the replacement vector that owns those prims (pass
-  // nullptr for non-replacement contexts -- e.g. standalone draws or external
-  // mesh submissions). The stored pointer is used by drawReplacements to
-  // detect when the underlying replacement data has changed across frames.
+  // Reset the RI and re-initialize it with the given root, prim count, and a
+  // reference to the replacement bucket that owns those prims (pass nullptr for
+  // non-replacement contexts -- e.g. standalone draws or external mesh
+  // submissions). The stored bucket is used by drawReplacements to detect when
+  // the underlying replacement data has changed across frames.
   void setup(PrimInstance newRoot, size_t numPrims,
-             const std::vector<AssetReplacement>* replacements);
+             std::shared_ptr<const ReplacementBucket> replacements);
 
   // Frame-to-frame tracking fields (used by SceneManager two-level lookup)
   uint32_t id = 0;
@@ -223,17 +227,17 @@ struct ReplacementInstance {
   XXH64_hash_t legacyMaterialIdentityHash = kEmptyHash;
   XXH64_hash_t vertexPositionHash = kEmptyHash;
   Vector3 centroid = Vector3(0.f);
+  Vector3 prevCentroid = Vector3(0.f);
+  const void* sourceVertexBufferAddress = nullptr; // Address of DXVK buffer object mapped to source D3D9 VB (L2 match key)
   uint32_t frameCreated = 0;
-  uint32_t frameLastSeen = 0;
+  uint32_t frameLastSeen = UINT32_MAX;
   XXH64_hash_t spatialCacheTransformHash = kEmptyHash;
 
-  // Pointer to the replacement data this RI was set up with. Used to detect when
-  // replacements change (async load, hot reload, variant toggle) and the RI needs reinitialization.
-  // Comparing this against getReplacementsForMesh's return value is sufficient for all transitions:
-  // first-time publishes go nullptr → live ptr, and variant toggles produce a different lookup key
-  // (assetHash + variantId), which returns a different vector pointer. drawReplacements clears and
-  // rebuilds prims when this mismatches.
-  const std::vector<AssetReplacement>* activeReplacements = nullptr;
+  // The replacement data this RI was set up with. Used to detect when replacements
+  // change (async load, hot reload, variant toggle) and the RI needs reinitialization.
+  // Anti-culled RIs keep this reference between submissions; recalculateBoundingBox
+  // dereferences it, and the stale flag on it is checked by invalidateChangedReplacements.
+  std::shared_ptr<const ReplacementBucket> activeReplacements;
 
   // Populated only while rtx.gmod.enableInstrumentation is enabled. Keeping
   // lookup provenance on the source ReplacementInstance lets object picking
@@ -462,6 +466,9 @@ struct RasterGeometry {
   RasterBuffer indexBuffer;
   RasterBuffer blendWeightBuffer;
   RasterBuffer blendIndicesBuffer;
+
+  // Address of DXVK buffer object mapped to source D3D9 VB (L2 match key) that is captured from drawCallState.Used in instance matching.
+  const void* sourceVertexBufferAddress = nullptr;
 
   AxisAlignedBoundingBox boundingBox;
   Future<AxisAlignedBoundingBox> futureBoundingBox;
@@ -723,7 +730,6 @@ enum class InstanceCategories : uint32_t {
   ThirdPersonPlayerModel,
   ThirdPersonPlayerBody,
   IgnoreBakedLighting,
-  IgnoreTransparencyLayer,
   ParticleEmitter,
   SmoothNormals,
   HairCards,
@@ -740,6 +746,7 @@ using CategoryFlags = Flags<InstanceCategories>;
 // to private setCategory. See docs/fork-touchpoints.md.
 struct MaterialData;
 struct DrawCallState;
+struct TextureCategorySets;
 namespace fork_hooks {
   void externalDrawTextureCategories(const MaterialData* material,
                                      DrawCallState& drawCall,
@@ -855,9 +862,10 @@ struct DrawCallState {
   // in the replacement asset already provides an authored emission texture.
   bool suppressLegacyEmissiveOutput = false;
 
-  void setupCategoriesForTexture();
+  void setupCategoriesForTexture(const TextureCategorySets& sets);
   void setupCategoriesForGeometry();
-  void setupCategoriesForHeuristics(uint32_t prevFrameSeenCamerasCount,
+  void setupCategoriesForHeuristics(const TextureCategorySets& sets,
+                                    uint32_t prevFrameSeenCamerasCount,
                                     std::vector<Vector3>& seenCameraPositions);
 
   template<typename... InstanceCategories>
@@ -926,8 +934,8 @@ struct DrawCallState {
 #endif
   }
 
-  void overrideGeometryData(const RasterGeometry* overriddenGeometryData) {
-    overrides.geometryData = overriddenGeometryData;
+  void overrideGeometryData(std::shared_ptr<const RasterGeometry> overriddenGeometryData) {
+    overrides.geometryData = std::move(overriddenGeometryData);
   }
 
   void overrideCullMode(VkCullModeFlags overriddenCullMode) {
@@ -967,9 +975,11 @@ private:
 
   CategoryFlags categories = 0;
 
-  // Overridden geometry (replaced or external) and states
+  // Overridden geometry (replaced or external) and states.
+  // geometryData is an aliased shared pointer, and keeps the source MeshReplacement
+  // alive until the DrawCallState is released.
   struct {
-    const RasterGeometry* geometryData = nullptr; // TBD: use a shared ptr?
+    std::shared_ptr<const RasterGeometry> geometryData;
     VkCullModeFlags cullMode = VK_CULL_MODE_FLAG_BITS_MAX_ENUM;
   } overrides;
 };
@@ -1145,16 +1155,17 @@ enum class RtxFramePassStage {
   VolumeIntegrateRestirSpatialResampling,
   VolumeIntegrateRaytracing,
   GBufferPrimaryRays,
-  ReflectionPSR,
-  TransmissionPSR,
+  PSR,
   RTXDI_InitialTemporalReuse,
   RTXDI_SpatialReuse,
   NEE_Cache,
   DirectIntegration,
   RTXDI_ComputeGradients,
+  IndirectIntegrationUpdate,
   IndirectIntegration,
   NEE_Integration,
   NRC,
+  SHaRCUpdate,
   RTXDI_FilterGradients,
   RTXDI_ComputeConfidence,
   ReSTIR_GI_TemporalReuse,
@@ -1166,6 +1177,7 @@ enum class RtxFramePassStage {
   Composition,
   DLSS,
   DLSSRR,
+  DLSSNR,
   NIS,
   XeSS,
   FSR,

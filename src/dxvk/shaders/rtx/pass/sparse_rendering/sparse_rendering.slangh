@@ -36,15 +36,10 @@ bool isActivePixelFromMask(Texture2D<uint> ActivePixelMask, uvec2 pixelCoordinat
   return ((maskValue >> bitIndex) & 1) != 0;
 }
 
-// Expects: input pixelCoordinate is within the ray tracing resolution
-bool isActivePixelFromMask(SparseRenderingArgs args, Texture2D<uint> ActivePixelMask, uvec2 pixelCoordinate)
+// Returns the sampling rate that the radiance scale divides by. The clamp keeps a rate that quantizes to 0 finite.
+float clampSamplingRateForRadianceScale(float samplingRate)
 {
-  if (args.mode == SparseRenderingMode::Off)
-  {
-    return true;
-  }
-
-  return isActivePixelFromMask(ActivePixelMask, pixelCoordinate);
+  return max(samplingRate, 1.f / 255.f);
 }
 
 // Returns the radiance scale (inverse sampling rate) corresponding to a per-pixel
@@ -53,5 +48,13 @@ bool isActivePixelFromMask(SparseRenderingArgs args, Texture2D<uint> ActivePixel
 // needs guarding here to avoid division by zero when the stored value quantizes to 0.
 float calculateRadianceScaleFromSamplingRate(float samplingRate)
 {
-  return 1.f / max(samplingRate, 1.f / 255.f);
+  return 1.f / clampSamplingRateForRadianceScale(samplingRate);
+}
+
+// Returns whether composite may keep an inactive primary miss rather than leave it to ray reconstruction.
+// In that case composite needs kPrimarySurfaceFlagPrimaryRayMiss to tell the primary miss from a PSR lobe that missed.
+bool usesPrimaryRayMissFlag(SparseRenderingArgs args)
+{
+  return args.mode != SparseRenderingMode::Off &&
+         (!bool(args.enableSparsePrimaryRayMissComposition) || !bool(args.enableSparseVolumetricsPrimaryMiss));
 }

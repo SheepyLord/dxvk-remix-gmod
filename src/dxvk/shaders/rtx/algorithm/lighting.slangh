@@ -48,12 +48,23 @@ bool sampleLightRTXDI(
 {
   // Load the reservoir for this pixel from RTXDI
 
-  const RTXDI_Reservoir reservoir = RAB_LoadReservoir(
+  RTXDI_Reservoir reservoir = RAB_LoadReservoir(
     pixelCoordinate, RTXDI_GetSpatialOutputPage());
 
   if (!RTXDI_IsValidReservoir(reservoir))
   {
     return false;
+  }
+
+  // Under sparse rendering without inactive-pixel reuse, inactive pixels retain reservoirs whose
+  // light index can be several renumbers out of date; resolve the stored index to the current
+  // frame via the reservoir's stable identity.
+  if (RAB_UseLightIdentityResolution())
+  {
+    if (!RAB_ResolveReservoirLightIndex(reservoir))
+    {
+      return false;
+    }
   }
 
   // When sampling for a view model context, skip lights flagged as ignoreViewModel.
@@ -74,7 +85,8 @@ bool sampleLightRTXDI(
     reservoir.portalIdx, primarySurfaceInteraction);
   
   inverseSelectionPdf = reservoir.weightSum;
-  portalID = reservoir.portalIdx;
+  // The caller traces the NEE ray with this index, so it has to be in the ray code's convention.
+  portalID = RAB_ToRayPortalIndex(reservoir.portalIdx);
   lightIdx = reservoir.lightIdx;
 
   // Check if the light sample has a valid PDF

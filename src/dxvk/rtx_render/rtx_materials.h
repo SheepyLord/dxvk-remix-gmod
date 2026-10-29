@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2021-2024, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2021-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -21,6 +21,7 @@
 */
 #pragma once
 
+#include <algorithm>
 #include <memory>
 #include <variant>
 
@@ -28,6 +29,8 @@
 #include "rtx_option.h"
 #include "../../util/util_color.h"
 #include "../../util/util_macro.h"
+#include "../../util/util_pack.h"
+#include "../../util/util_struct_hash.h"
 #include "rtx/utility/shared_constants.h"
 #include "rtx/concept/surface/surface_shared.h"
 #include "rtx/pass/common_binding_indices.h"
@@ -87,12 +90,15 @@ float getDisplacementFactor();
 float getDisplacementInFactor();
 float getDisplacementOutFactor();
 
+// Decoded from the game's per-draw-call eye data; see the texTransform layout comment in
+// InstanceManager::updateInstance (rtx_instance_manager.cpp) for what the game actually sends.
 struct RtEyeParams {
-  // origin of eyeball in world space
-  // used to calculate eye normals
+  // Eye center in world space. Only its position within the eyeRightU/eyeUpV plane is meaningful; its
+  // depth along their shared normal is arbitrary (see the texTransform layout comment in
+  // InstanceManager::updateInstance).
   Vector3 eyeballOrigin = Vector3{ 0, 0, 0 };
   // right/up vectors that define an eye orientation
-  // NOTE: vectors can be unnormalized, and that scale denotes an iris size 
+  // NOTE: vectors can be unnormalized, and that scale denotes an iris size
   Vector3 eyeRightU = Vector3{ 1, 0, 0 };
   Vector3 eyeUpV = Vector3{ 0, 1, 0 };
 };
@@ -101,7 +107,9 @@ struct RtSurface {
   RtSurface() {
   }
 
-  void writeGPUData(unsigned char* data, std::size_t& offset, size_t surfaceIndex = SIZE_MAX) const {
+  void writeGPUData(unsigned char* data, std::size_t& offset,
+      size_t surfaceIndex = SIZE_MAX,
+      uint32_t gpuMaterialIndex = MATERIAL_INDEX_INVALID) const {
     [[maybe_unused]] const std::size_t oldOffset = offset;
 
     // Note: Position buffer and surface material index are required for proper
@@ -172,8 +180,7 @@ struct RtSurface {
     flags1 |= isTextureFactorBlend ?          (1 << 27) : 0;
     flags1 |= isMotionBlurMaskOut ?           (1 << 28) : 0;
     flags1 |= skipSurfaceInteractionSpritesheetAdjustment ? (1 << 29) : 0;
-    flags1 |= ignoreTransparencyLayer ?       (1 << 30) : 0;
-    flags1 |= isPreservePath ?                (1u << 31) : 0;
+    flags1 |= isPreservePath ?                (1u << 30) : 0;
 
     writeGPUHelper(data, offset, flags1);
 
@@ -301,7 +308,8 @@ struct RtSurface {
       writeGPUHelper(data, offset, uint32_t{});
       writeGPUHelper(data, offset, uint32_t{});
     }
-    writeGPUHelper(data, offset, uint32_t{});
+    assert(gpuMaterialIndex == MATERIAL_INDEX_INVALID || gpuMaterialIndex < MATERIAL_INDEX_MAX_VALUE);
+    writeGPUHelper(data, offset, gpuMaterialIndex < MATERIAL_INDEX_MAX_VALUE ? gpuMaterialIndex : MATERIAL_INDEX_INVALID);
 
     assert(offset - oldOffset == kSurfaceGPUSize);
   }
@@ -344,7 +352,6 @@ struct RtSurface {
   // zenith gate that consumed it.
   bool isMotionBlurMaskOut = false;
   bool skipSurfaceInteractionSpritesheetAdjustment = false;
-  bool ignoreTransparencyLayer = false;
   // EyeRefract stores cornea noise rather than an iris mask in iris alpha.
   bool eyeUseRadialIrisMask = false;
 
@@ -414,8 +421,7 @@ struct RtSurface {
       "  isClipPlaneEnabled: ", isClipPlaneEnabled, "\n",
       "  isTextureFactorBlend: ", isTextureFactorBlend, "\n",
       "  isMotionBlurMaskOut: ", isMotionBlurMaskOut, "\n",
-      "  skipSurfaceInteractionSpritesheetAdjustment: ", skipSurfaceInteractionSpritesheetAdjustment, "\n",
-      "  ignoreTransparencyLayer: ", ignoreTransparencyLayer));
+      "  skipSurfaceInteractionSpritesheetAdjustment: ", skipSurfaceInteractionSpritesheetAdjustment));
     
     // Print alpha state
     Logger::warn("=== Alpha State ===");
@@ -502,57 +508,44 @@ struct RtSurface {
 
 struct LegacyMaterialDefaults {
   friend class ImGUI;
-  RTX_OPTION_ARGS("rtx.legacyMaterial", float, anisotropy, 0.f,
+  RTX_OPTION("rtx.legacyMaterial", float, anisotropy, 0.f,
                   "The default roughness anisotropy to use for non-replaced \"legacy\" materials. "
-                  "Should be in the range -1 to 1, where 0 is isotropic.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", float, emissiveIntensity, 0.f,
-                  "The default emissive intensity to use for non-replaced \"legacy\" materials.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", bool, useAlbedoTextureIfPresent, true,
+                  "Should be in the range -1 to 1, where 0 is isotropic.");
+  RTX_OPTION("rtx.legacyMaterial", float, emissiveIntensity, 0.f,
+                  "The default emissive intensity to use for non-replaced \"legacy\" materials.");
+  RTX_OPTION("rtx.legacyMaterial", bool, useAlbedoTextureIfPresent, true,
                   "A flag to determine if an \"albedo\" texture (a qualifying color texture) from the original application "
-                  "should be used if present on non-replaced \"legacy\" materials.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", Vector3, albedoConstant, Vector3(1.0f, 1.0f, 1.0f),
+                  "should be used if present on non-replaced \"legacy\" materials.");
+  RTX_OPTION("rtx.legacyMaterial", Vector3, albedoConstant, Vector3(1.0f, 1.0f, 1.0f),
                   "The default albedo constant to use for non-replaced \"legacy\" materials. "
-                  "Should be a color in sRGB colorspace with gamma encoding.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", float, opacityConstant, 1.f,
+                  "Should be a color in sRGB colorspace with gamma encoding.");
+  RTX_OPTION("rtx.legacyMaterial", float, opacityConstant, 1.f,
                   "The default opacity constant to use for non-replaced \"legacy\" materials. "
-                  "Should be in the range 0 to 1.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
+                  "Should be in the range 0 to 1.");
   RTX_OPTION_ARGS("rtx.legacyMaterial", float, roughnessConstant, 0.7f,
                   "The default perceptual roughness constant to use for non-replaced \"legacy\" materials. "
                   "Should be in the range 0 to 1.",
-                  args.environment = "DXVK_LEGACY_MATERIAL_DEFAULT_ROUGHNESS",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", float, metallicConstant, 0.1f,
+                  args.environment = "DXVK_LEGACY_MATERIAL_DEFAULT_ROUGHNESS");
+  RTX_OPTION("rtx.legacyMaterial", float, metallicConstant, 0.1f,
                   "The default metallic constant to use for non-replaced \"legacy\" materials. "
-                  "Should be in the range 0 to 1.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", Vector3, emissiveColorConstant, Vector3(0.0f, 0.0f, 0.0f),
+                  "Should be in the range 0 to 1.");
+  RTX_OPTION("rtx.legacyMaterial", Vector3, emissiveColorConstant, Vector3(0.0f, 0.0f, 0.0f),
                   "The default emissive color constant to use for non-replaced \"legacy\" materials. "
-                  "Should be a color in sRGB colorspace with gamma encoding.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", bool, enableEmissive, false,
-                  "A flag to determine if emission should be used on non-replaced \"legacy\" materials.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", bool, ignoreAlphaChannel, false,
-                  "A flag to determine if the albedo alpha channel should be ignored on non-replaced \"legacy\" materials.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", bool, enableThinFilm, false,
-                  "A flag to determine if a thin-film layer should be used on non-replaced \"legacy\" materials.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
-  RTX_OPTION_ARGS("rtx.legacyMaterial", bool, alphaIsThinFilmThickness, false,
+                  "Should be a color in sRGB colorspace with gamma encoding.");
+  RTX_OPTION("rtx.legacyMaterial", bool, enableEmissive, false,
+                  "A flag to determine if emission should be used on non-replaced \"legacy\" materials.");
+  RTX_OPTION("rtx.legacyMaterial", bool, ignoreAlphaChannel, false,
+                  "A flag to determine if the albedo alpha channel should be ignored on non-replaced \"legacy\" materials.");
+  RTX_OPTION("rtx.legacyMaterial", bool, enableThinFilm, false,
+                  "A flag to determine if a thin-film layer should be used on non-replaced \"legacy\" materials.");
+  RTX_OPTION("rtx.legacyMaterial", bool, alphaIsThinFilmThickness, false,
                   "A flag to determine if the alpha channel from the albedo source should be treated as thin film thickness "
-                  "on non-replaced \"legacy\" materials.",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
+                  "on non-replaced \"legacy\" materials.");
   // Note: Should be something non-zero as 0 is an invalid thickness to have (even if this is just unused).
-  RTX_OPTION_ARGS("rtx.legacyMaterial", float, thinFilmThicknessConstant, 200.f,
+  RTX_OPTION("rtx.legacyMaterial", float, thinFilmThicknessConstant, 200.f,
                   "The thickness (in nanometers) of the thin-film layer assuming it is enabled on non-replaced \"legacy\" materials.\n"
                   "Should be any value larger than 0, typically within the wavelength of light, but must be less than or equal to "
-                  "OPAQUE_SURFACE_MATERIAL_THIN_FILM_MAX_THICKNESS (" STRINGIFY(OPAQUE_SURFACE_MATERIAL_THIN_FILM_MAX_THICKNESS) " nm).",
-                  args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
+                  "OPAQUE_SURFACE_MATERIAL_THIN_FILM_MAX_THICKNESS (" STRINGIFY(OPAQUE_SURFACE_MATERIAL_THIN_FILM_MAX_THICKNESS) " nm).");
 };
 
 // Surface Materials
@@ -591,6 +584,8 @@ struct RtOpaqueSurfaceMaterial {
     const Vector3& emissiveColorConstant, bool enableEmission, bool emissiveAlphaMask, bool emissiveAlphaInvert,
     const Vector3& emissiveColorTint, bool ignoreAlphaChannel, bool enableThinFilm, bool alphaIsThinFilmThickness, float thinFilmThicknessConstant,
     uint32_t samplerIndex, float displaceIn, float displaceOut,
+    bool enableDlssControlMask, float dlssControlMaskIntensity, float dlssControlMaskToneStrength,
+    float dlssControlMaskStructuralStrength,
     uint32_t subsurfaceMaterialIndex, bool isRaytracedRenderTarget, bool isHairCard,
     uint16_t samplerFeedbackStamp,
     uint32_t secondaryTextureIndex = 0,
@@ -606,7 +601,12 @@ struct RtOpaqueSurfaceMaterial {
     m_emissiveColorConstant{ emissiveColorConstant }, m_enableEmission{ enableEmission }, m_emissiveAlphaMask{ emissiveAlphaMask }, m_emissiveAlphaInvert{ emissiveAlphaInvert },
     m_emissiveColorTint{ emissiveColorTint }, m_ignoreAlphaChannel { ignoreAlphaChannel }, m_enableThinFilm { enableThinFilm }, m_alphaIsThinFilmThickness { alphaIsThinFilmThickness },
     m_thinFilmThicknessConstant { thinFilmThicknessConstant }, m_samplerIndex{ samplerIndex }, m_displaceIn{ displaceIn },
-    m_displaceOut{ displaceOut }, m_subsurfaceMaterialIndex(subsurfaceMaterialIndex), m_isRaytracedRenderTarget(isRaytracedRenderTarget),
+    m_displaceOut{ displaceOut },
+    m_enableDlssControlMask{ enableDlssControlMask },
+    m_dlssControlMaskIntensity{ dlssControlMaskIntensity },
+    m_dlssControlMaskToneStrength{ dlssControlMaskToneStrength },
+    m_dlssControlMaskStructuralStrength{ dlssControlMaskStructuralStrength },
+    m_subsurfaceMaterialIndex(subsurfaceMaterialIndex), m_isRaytracedRenderTarget(isRaytracedRenderTarget),
     m_isHairCard(isHairCard), m_samplerFeedbackStamp{ samplerFeedbackStamp },
     m_albedoTextureIsSrgb{ albedoTextureIsSrgb }, m_emissiveTextureIsSrgb{ emissiveTextureIsSrgb },
     m_skyLitParticle{ skyLitParticle }
@@ -684,7 +684,7 @@ struct RtOpaqueSurfaceMaterial {
     assert(displaceIn <= FLOAT16_MAX);
     assert(displaceOut <= FLOAT16_MAX);
 
-    assert(m_subsurfaceMaterialIndex <= SURFACE_INDEX_MAX_VALUE);
+    assert(m_subsurfaceMaterialIndex == MATERIAL_INDEX_INVALID || m_subsurfaceMaterialIndex < MATERIAL_INDEX_MAX_VALUE);
 
     // data[0 - 3]
     writeGPUHelper(data, offset, flags);
@@ -727,15 +727,15 @@ struct RtOpaqueSurfaceMaterial {
     writeGPUHelper(data, offset, glm::packHalf1x16(m_emissiveColorTint.x));
     writeGPUHelper(data, offset, glm::packHalf1x16(m_emissiveColorTint.y));
     writeGPUHelper(data, offset, glm::packHalf1x16(m_emissiveColorTint.z));
-    writeGPUPadding<2>(data, offset);  // Padding for tint alignment
 
-    // data[28 - 29]
-    writeGPUHelper(data, offset, m_subsurfaceMaterialIndex);
-
-    // data[30]
+    // data[27]
     writeGPUHelperExplicit<2>(data, offset, m_samplerFeedbackStamp);
 
-    writeGPUPadding<2>(data, offset);
+    // data[28 - 29]
+    writeGPUHelper(data, offset, m_subsurfaceMaterialIndex < MATERIAL_INDEX_MAX_VALUE ? m_subsurfaceMaterialIndex : MATERIAL_INDEX_INVALID);
+
+    // data[30 - 31]
+    writeGPUHelper(data, offset, m_cachedDLSSControlMask);
     assert(offset - oldOffset == kSurfaceMaterialGPUSize);
   }
 
@@ -851,7 +851,7 @@ struct RtOpaqueSurfaceMaterial {
 private:
   void updateCachedHash() {
     static_assert(
-      sizeof(*this) == 144,
+      sizeof(*this) == 168,
       "add new member for hashing if needed: add a MEMBER into the struct + add a VALUE into the list-init"
     );
     struct HashStruct {
@@ -879,6 +879,7 @@ private:
       uint32_t samplerIndex;
       float displaceIn;
       float displaceOut;
+      uint32_t cachedDLSSControlMask;
       uint32_t subsurfaceMaterialIndex;
       uint32_t isRaytracedRenderTarget;   // NOTE: uint32_t to avoid padding
       uint32_t isHairCard;                // NOTE: uint32_t to avoid padding
@@ -889,7 +890,6 @@ private:
       uint32_t skyLitParticle;            // NOTE: uint32_t to avoid padding
       // NOTE: There must be NO padding between members, as the struct is used for hashing
     };
-    static_assert(alignof(HashStruct) == 4 && sizeof(HashStruct) % 4 == 0);
     HashStruct hashData = HashStruct{
       m_albedoOpacityTextureIndex,
       m_normalTextureIndex,
@@ -915,6 +915,7 @@ private:
       m_samplerIndex,
       m_displaceIn,
       m_displaceOut,
+      m_cachedDLSSControlMask,
       m_subsurfaceMaterialIndex,
       m_isRaytracedRenderTarget,
       m_isHairCard,
@@ -924,7 +925,40 @@ private:
       m_emissiveTextureIsSrgb,
       m_skyLitParticle,
     };
-    m_cachedHash = XXH3_64bits(&hashData, sizeof(hashData));
+    m_cachedHash = hashStructByMemory<HashStruct,
+      &HashStruct::albedoOpacityTextureIndex,
+      &HashStruct::normalTextureIndex,
+      &HashStruct::tangentTextureIndex,
+      &HashStruct::heightTextureIndex,
+      &HashStruct::roughnessTextureIndex,
+      &HashStruct::metallicTextureIndex,
+      &HashStruct::emissiveColorTextureIndex,
+      &HashStruct::anisotropy,
+      &HashStruct::emissiveIntensity,
+      &HashStruct::albedoOpacityConstant,
+      &HashStruct::roughnessConstant,
+      &HashStruct::metallicConstant,
+      &HashStruct::emissiveColorConstant,
+      &HashStruct::enableEmission,
+      &HashStruct::emissiveAlphaMask,
+      &HashStruct::emissiveAlphaInvert,
+      &HashStruct::emissiveColorTint,
+      &HashStruct::ignoreAlphaChannel,
+      &HashStruct::enableThinFilm,
+      &HashStruct::alphaIsThinFilmThickness,
+      &HashStruct::thinFilmThicknessConstant,
+      &HashStruct::samplerIndex,
+      &HashStruct::displaceIn,
+      &HashStruct::displaceOut,
+      &HashStruct::cachedDLSSControlMask,
+      &HashStruct::subsurfaceMaterialIndex,
+      &HashStruct::isRaytracedRenderTarget,
+      &HashStruct::isHairCard,
+      &HashStruct::samplerFeedbackStamp,
+      &HashStruct::secondaryTextureIndex,
+      &HashStruct::albedoTextureIsSrgb,
+      &HashStruct::emissiveTextureIsSrgb,
+      &HashStruct::skyLitParticle>(hashData);
   }
 
   void updateCachedData() {
@@ -936,6 +970,11 @@ private:
     m_cachedEmissiveIntensity = std::min(m_enableEmission ? m_emissiveIntensity : 0.0f, FLOAT16_MAX);
     // Note: Pre-normalize thickness constant so that it does not need to be done on the GPU.
     m_cachedThinFilmNormalizedThicknessConstant = m_thinFilmThicknessConstant / OPAQUE_SURFACE_MATERIAL_THIN_FILM_MAX_THICKNESS;
+    m_cachedDLSSControlMask = m_enableDlssControlMask ?
+      (uint32_t(packUnorm<8, uint8_t>(std::clamp(m_dlssControlMaskIntensity, 0.f, 1.f))) << 0) |
+      (uint32_t(packUnorm<8, uint8_t>(std::clamp(m_dlssControlMaskToneStrength, 0.f, 1.f))) << 8) |
+      (uint32_t(packUnorm<8, uint8_t>(std::clamp(m_dlssControlMaskStructuralStrength, 0.f, 1.f))) << 16) |
+      0xff000000u : 0xff000000u;
   }
 
   uint32_t m_albedoOpacityTextureIndex;
@@ -970,6 +1009,10 @@ private:
   float m_displaceIn;
   // How far outwards a height_texture value of 1 maps to.
   float m_displaceOut;
+  bool m_enableDlssControlMask;
+  float m_dlssControlMaskIntensity;
+  float m_dlssControlMaskToneStrength;
+  float m_dlssControlMaskStructuralStrength;
 
   uint32_t m_subsurfaceMaterialIndex;
 
@@ -991,6 +1034,7 @@ private:
   // Note: Cached values are not involved in the hash as they are derived from the input data
   float m_cachedEmissiveIntensity;
   float m_cachedThinFilmNormalizedThicknessConstant;
+  uint32_t m_cachedDLSSControlMask;
 };
 
 struct RtTranslucentSurfaceMaterial {
@@ -1001,7 +1045,8 @@ struct RtTranslucentSurfaceMaterial {
     float refractiveIndex,
     float transmittanceMeasurementDistance, const Vector3& transmittanceColor,
     bool enableEmission, float emissiveIntensity, const Vector3& emissiveColorConstant,
-    bool isThinWalled, float thinWallThickness, bool useDiffuseLayer, bool enableTransmissionMask, uint32_t samplerIndex) :
+    bool isThinWalled, float thinWallThickness, bool useDiffuseLayer, bool enableTransmissionMask, uint32_t samplerIndex,
+    uint16_t samplerFeedbackStamp = SAMPLER_FEEDBACK_INVALID) :
     m_normalTextureIndex(normalTextureIndex),
     m_transmittanceTextureIndex(transmittanceTextureIndex),
     m_emissiveColorTextureIndex(emissiveColorTextureIndex),
@@ -1009,13 +1054,14 @@ struct RtTranslucentSurfaceMaterial {
     m_transmittanceMeasurementDistance(transmittanceMeasurementDistance), m_transmittanceColor(transmittanceColor),
     m_enableEmission(enableEmission), m_emissiveIntensity(emissiveIntensity), m_emissiveColorConstant(emissiveColorConstant),
     m_isThinWalled(isThinWalled), m_thinWallThickness(thinWallThickness), m_useDiffuseLayer(useDiffuseLayer),
-    m_enableTransmissionMask(enableTransmissionMask), m_samplerIndex(samplerIndex)
+    m_enableTransmissionMask(enableTransmissionMask), m_samplerIndex(samplerIndex),
+    m_samplerFeedbackStamp(samplerFeedbackStamp)
   {
     updateCachedData();
     updateCachedHash();
   }
 
-  void writeGPUData(unsigned char* data, std::size_t& offset, uint32_t surfaceIndex) const {
+  void writeGPUData(unsigned char* data, std::size_t& offset, uint32_t materialIndex) const {
     [[maybe_unused]] const std::size_t oldOffset = offset;
 
     // For decode process, see surface_material.h
@@ -1056,17 +1102,20 @@ struct RtTranslucentSurfaceMaterial {
     assert(m_refractiveIndex >= 1.0f && m_refractiveIndex <= 3.0f);
     writeGPUHelper(data, offset, glm::packHalf1x16(m_refractiveIndex));
 
-    // data[12-13]: sourceSurfaceMaterialIndex
-    assert(surfaceIndex <= SURFACE_INDEX_MAX_VALUE && "Surface index exceeds SURFACE_INDEX_MAX_VALUE for TranslucentSurfaceMaterial");
-    writeGPUHelperExplicit<4>(data, offset, static_cast<uint32_t>(surfaceIndex));
+    // data[12-13]: source material-table index
+    assert(materialIndex < MATERIAL_INDEX_MAX_VALUE);
+    writeGPUHelperExplicit<4>(data, offset, materialIndex < MATERIAL_INDEX_MAX_VALUE ? materialIndex : MATERIAL_INDEX_INVALID);
 
     // data[14-16]: emissiveColorConstant
     writeGPUHelper(data, offset, glm::packHalf1x16(m_emissiveColorConstant.x));
     writeGPUHelper(data, offset, glm::packHalf1x16(m_emissiveColorConstant.y));
     writeGPUHelper(data, offset, glm::packHalf1x16(m_emissiveColorConstant.z));
-    
-    // data[17 - 31]
-    writeGPUPadding<30>(data, offset);
+
+    // data[17]: samplerFeedbackStamp
+    writeGPUHelperExplicit<2>(data, offset, m_samplerFeedbackStamp);
+
+    // data[18 - 31]
+    writeGPUPadding<28>(data, offset);
 
     assert(offset - oldOffset == kSurfaceMaterialGPUSize);
   }
@@ -1115,6 +1164,7 @@ private:
       uint32_t useDiffuseLayer; // NOTE: uint32_t to avoid padding
       uint32_t enableTransmissionMask; // NOTE: uint32_t to avoid padding
       uint32_t samplerIndex;
+      uint32_t samplerFeedbackStamp; // NOTE: uint32_t to avoid padding
       // NOTE: There must be NO padding between members, as the struct is used for hashing
     };
     static_assert(alignof(HashStruct) == 4 && sizeof(HashStruct) % 4 == 0);
@@ -1133,6 +1183,7 @@ private:
       m_useDiffuseLayer,
       m_enableTransmissionMask,
       m_samplerIndex,
+      m_samplerFeedbackStamp,
     };
     m_cachedHash = XXH3_64bits(&hashData, sizeof(hashData));
   }
@@ -1173,6 +1224,7 @@ private:
   float m_thinWallThickness;
   bool m_useDiffuseLayer;
   bool m_enableTransmissionMask;
+  uint16_t m_samplerFeedbackStamp;
 
   XXH64_hash_t m_cachedHash;
 
@@ -1585,7 +1637,7 @@ struct RtSurfaceMaterial {
     }
   }
 
-  void writeGPUData(unsigned char* data, std::size_t& offset, uint32_t surfaceIndex) const {
+  void writeGPUData(unsigned char* data, std::size_t& offset, uint32_t materialIndex) const {
     switch (m_type) {
     default:
       assert(false);
@@ -1595,7 +1647,7 @@ struct RtSurfaceMaterial {
       m_opaqueSurfaceMaterial.writeGPUData(data, offset);
       break;
     case RtSurfaceMaterialType::Translucent:
-      m_translucentSurfaceMaterial.writeGPUData(data, offset, surfaceIndex);
+      m_translucentSurfaceMaterial.writeGPUData(data, offset, materialIndex);
       break;
     case RtSurfaceMaterialType::RayPortal:
       m_rayPortalSurfaceMaterial.writeGPUData(data, offset);

@@ -24,6 +24,7 @@
 #include "rtx_types.h"
 #include "rtx_asset_replacer.h"
 #include "rtx_options.h"
+#include "rtx_texture_category_sets.h"
 #include "rtx_terrain_baker.h"
 #include "rtx_instance_manager.h"
 #include "rtx_light_manager.h"
@@ -131,7 +132,7 @@ namespace dxvk {
     }
     prims.clear();
     root = PrimInstance();
-    activeReplacements = nullptr;
+    activeReplacements.reset();
     legacyMaterialIdentityHash = kEmptyHash;
     geometryBoundingBox.invalidate();
     lightBoundingBox.invalidate();
@@ -146,6 +147,7 @@ namespace dxvk {
       , materialHash(key.materialHash)
       , vertexPositionHash(key.vertexPositionHash)
       , centroid(key.worldPos)
+      , prevCentroid(key.worldPos)
       , frameCreated(frameId)
       , textureTransform(key.textureTransform)
       , texgenMode(key.texgenMode) {
@@ -156,11 +158,11 @@ namespace dxvk {
   }
 
   void ReplacementInstance::setup(PrimInstance newRoot, size_t numPrims,
-                                  const std::vector<AssetReplacement>* replacements) {
+                                  std::shared_ptr<const ReplacementBucket> replacements) {
     clear();
     prims.resize(numPrims);
     root = newRoot;
-    activeReplacements = replacements;
+    activeReplacements = std::move(replacements);
   }
 
   void ReplacementInstance::recalculateBoundingBox(
@@ -178,7 +180,7 @@ namespace dxvk {
     if (activeReplacements == nullptr) {
       geoBBox = *originalGeometryBBox;
     } else {
-      for (const auto& replacement : *activeReplacements) {
+      for (const auto& replacement : activeReplacements->replacements) {
         if (replacement.includeOriginal && originalGeometryBBox != nullptr) {
           geoBBox.unionWith(*originalGeometryBBox);
         } else if (replacement.type == AssetReplacement::eMesh && replacement.geometry != nullptr) {
@@ -387,50 +389,49 @@ namespace dxvk {
     categories.clr(category);
   }
 
-  void DrawCallState::setupCategoriesForTexture() {
+  void DrawCallState::setupCategoriesForTexture(const TextureCategorySets& sets) {
     // TODO (REMIX-231): It would probably be much more efficient to use a map of texture hash to category flags, rather
     //                   than doing N lookups per texture hash for each category.
     const XXH64_hash_t& textureHash = materialData.getColorTexture().getImageHash();
 
-    setCategory(InstanceCategories::WorldUI, lookupHash(RtxOptions::worldSpaceUiTextures(), textureHash));
-    setCategory(InstanceCategories::WorldMatte, lookupHash(RtxOptions::worldSpaceUiBackgroundTextures(), textureHash));
-    setCategory(InstanceCategories::LegacyEmissive, lookupHash(RtxOptions::legacyEmissiveTextures(), textureHash));
+    setCategory(InstanceCategories::WorldUI, sets.worldSpaceUiTextures.contains(textureHash));
+    setCategory(InstanceCategories::WorldMatte, sets.worldSpaceUiBackgroundTextures.contains(textureHash));
+    setCategory(InstanceCategories::LegacyEmissive, sets.legacyEmissiveTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::Ignore, lookupHash(RtxOptions::ignoreTextures(), textureHash));
-    setCategory(InstanceCategories::IgnoreLights, lookupHash(RtxOptions::ignoreLights(), textureHash));
-    setCategory(InstanceCategories::IgnoreAntiCulling, lookupHash(RtxOptions::antiCullingTextures(), textureHash));
-    setCategory(InstanceCategories::IgnoreMotionBlur, lookupHash(RtxOptions::motionBlurMaskOutTextures(), textureHash));
-    setCategory(InstanceCategories::IgnoreOpacityMicromap, lookupHash(RtxOptions::opacityMicromapIgnoreTextures(), textureHash) || isUsingRaytracedRenderTarget);
-    setCategory(InstanceCategories::IgnoreAlphaChannel, lookupHash(RtxOptions::ignoreAlphaOnTextures(), textureHash));
+    setCategory(InstanceCategories::Ignore, sets.ignoreTextures.contains(textureHash));
+    setCategory(InstanceCategories::IgnoreLights, sets.ignoreLights.contains(textureHash));
+    setCategory(InstanceCategories::IgnoreAntiCulling, sets.antiCullingTextures.contains(textureHash));
+    setCategory(InstanceCategories::IgnoreMotionBlur, sets.motionBlurMaskOutTextures.contains(textureHash));
+    setCategory(InstanceCategories::IgnoreOpacityMicromap, sets.opacityMicromapIgnoreTextures.contains(textureHash) || isUsingRaytracedRenderTarget);
+    setCategory(InstanceCategories::IgnoreAlphaChannel, sets.ignoreAlphaOnTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::Hidden, lookupHash(RtxOptions::hideInstanceTextures(), textureHash));
+    setCategory(InstanceCategories::Hidden, sets.hideInstanceTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::Particle, lookupHash(RtxOptions::particleTextures(), textureHash));
-    setCategory(InstanceCategories::Beam, lookupHash(RtxOptions::beamTextures(), textureHash));
-    setCategory(InstanceCategories::IgnoreTransparencyLayer, lookupHash(RtxOptions::ignoreTransparencyLayerTextures(), textureHash));
+    setCategory(InstanceCategories::Particle, sets.particleTextures.contains(textureHash));
+    setCategory(InstanceCategories::Beam, sets.beamTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::DecalStatic, lookupHash(RtxOptions::decalTextures(), textureHash));
-    setCategory(InstanceCategories::DecalDynamic, lookupHash(RtxOptions::dynamicDecalTextures(), textureHash));
-    setCategory(InstanceCategories::DecalSingleOffset, lookupHash(RtxOptions::singleOffsetDecalTextures(), textureHash));
-    setCategory(InstanceCategories::DecalNoOffset, lookupHash(RtxOptions::nonOffsetDecalTextures(), textureHash));
+    setCategory(InstanceCategories::DecalStatic, sets.decalTextures.contains(textureHash));
+    setCategory(InstanceCategories::DecalDynamic, sets.dynamicDecalTextures.contains(textureHash));
+    setCategory(InstanceCategories::DecalSingleOffset, sets.singleOffsetDecalTextures.contains(textureHash));
+    setCategory(InstanceCategories::DecalNoOffset, sets.nonOffsetDecalTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::AnimatedWater, lookupHash(RtxOptions::animatedWaterTextures(), textureHash));
+    setCategory(InstanceCategories::AnimatedWater, sets.animatedWaterTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::ThirdPersonPlayerModel, lookupHash(RtxOptions::playerModelTextures(), textureHash));
-    setCategory(InstanceCategories::ThirdPersonPlayerBody, lookupHash(RtxOptions::playerModelBodyTextures(), textureHash));
+    setCategory(InstanceCategories::ThirdPersonPlayerModel, sets.playerModelTextures.contains(textureHash));
+    setCategory(InstanceCategories::ThirdPersonPlayerBody, sets.playerModelBodyTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::Terrain, lookupHash(RtxOptions::terrainTextures(), textureHash));
-    setCategory(InstanceCategories::Sky, lookupHash(RtxOptions::skyBoxTextures(), textureHash));
+    setCategory(InstanceCategories::Terrain, sets.terrainTextures.contains(textureHash));
+    setCategory(InstanceCategories::Sky, sets.skyBoxTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::ParticleEmitter, lookupHash(RtxOptions::particleEmitterTextures(), textureHash));
-    setCategory(InstanceCategories::HairCards, lookupHash(RtxOptions::hairCardTextures(), textureHash));
+    setCategory(InstanceCategories::ParticleEmitter, sets.particleEmitterTextures.contains(textureHash));
+    setCategory(InstanceCategories::HairCards, sets.hairCardTextures.contains(textureHash));
 
     // Set baked lighting category - automatically allow baked lighting for decal textures
     // since they need proper vertex color/weighting to blend correctly
     const bool isDecalTexture = testCategoryFlags(DECAL_CATEGORY_FLAGS);
     // Also automatically allow baked lighting for particle textures since they need proper vertex color/weighting for effects
     const bool isParticleTexture = testCategoryFlags(InstanceCategories::Particle);
-    const bool isExplicitlyAllowed = lookupHash(RtxOptions::allowBakedLightingTextures(), textureHash);
+    const bool isExplicitlyAllowed = sets.allowBakedLightingTextures.contains(textureHash);
 
     setCategory(InstanceCategories::IgnoreBakedLighting, !(isExplicitlyAllowed || isDecalTexture || isParticleTexture));
   }
@@ -545,6 +546,7 @@ namespace dxvk {
   };
 
   SkyDetectionSource shouldBakeSky(const DrawCallState& drawCallState,
+                     const TextureCategorySets& sets,
                      bool hasSkinning,
                      uint32_t prevFrameSeenCamerasCount,
                      std::vector<Vector3>& seenCameraPositions) {           
@@ -580,7 +582,7 @@ namespace dxvk {
     assert(drawCallState.getMaterialData().getColorTexture().getImageHash() == drawCallState.getMaterialData().getHash() && "Texture or material hash method changed!");
 
     if (drawCallState.getMaterialData().usesTexture()) {
-      if (lookupHash(RtxOptions::skyBoxTextures(), drawCallState.getMaterialData().getHash())) {
+      if (sets.skyBoxTextures.contains(drawCallState.getMaterialData().getHash())) {
         return SkyDetectionSource::Explicit;
       }
     } else {
@@ -602,23 +604,25 @@ namespace dxvk {
     return SkyDetectionSource::None;
   }
 
-  bool shouldBakeTerrain(const DrawCallState& drawCallState) {
+  bool shouldBakeTerrain(const DrawCallState& drawCallState, const TextureCategorySets& sets) {
     if (!TerrainBaker::needsTerrainBaking())
       return false;
 
-    return lookupHash(RtxOptions::terrainTextures(), drawCallState.getMaterialData().getHash());
+    return sets.terrainTextures.contains(drawCallState.getMaterialData().getHash());
   }
 
-  void DrawCallState::setupCategoriesForHeuristics(uint32_t prevFrameSeenCamerasCount,
+  void DrawCallState::setupCategoriesForHeuristics(const TextureCategorySets& sets,
+                                                   uint32_t prevFrameSeenCamerasCount,
                                                    std::vector<Vector3>& seenCameraPositions) {
     const SkyDetectionSource skySource = shouldBakeSky(*this,
+                                                       sets,
                                                        futureSkinningData.valid(),
                                                        prevFrameSeenCamerasCount,
                                                        seenCameraPositions);
     setCategory(InstanceCategories::Sky, skySource != SkyDetectionSource::None);
     skyAutoDetected = (skySource == SkyDetectionSource::AutoDetect);
 
-    setCategory(InstanceCategories::Terrain, shouldBakeTerrain(*this));
+    setCategory(InstanceCategories::Terrain, shouldBakeTerrain(*this, sets));
   }
 
   BlasEntry::BlasEntry(const DrawCallState& input_)

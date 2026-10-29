@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2021-2023, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2021-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -24,6 +24,8 @@
 #include "../../lssusd/mdl_helpers.h"
 #include "../../util/log/log.h"
 #include "../../util/util_string.h"
+
+#include "rtx_usd_value.h"
 
 #include "../../lssusd/usd_include_begin.h"
 #include <pxr/base/vt/value.h>
@@ -94,7 +96,11 @@
   /* Sampler State */ \
   X(FilterMode,                       filter_mode,                            uint8_t,        lss::Mdl::Filter::Nearest,  lss::Mdl::Filter::Linear,  lss::Mdl::Filter::Linear)  \
   X(WrapModeU,                        wrap_mode_u,                            uint8_t,        lss::Mdl::WrapMode::Clamp,  lss::Mdl::WrapMode::Clip,  lss::Mdl::WrapMode::Repeat) \
-  X(WrapModeV,                        wrap_mode_v,                            uint8_t,        lss::Mdl::WrapMode::Clamp,  lss::Mdl::WrapMode::Clip,  lss::Mdl::WrapMode::Repeat)
+  X(WrapModeV,                        wrap_mode_v,                            uint8_t,        lss::Mdl::WrapMode::Clamp,  lss::Mdl::WrapMode::Clip,  lss::Mdl::WrapMode::Repeat) \
+  X(EnableDLSSControlMask,            enable_dlss_control_mask,               bool,           false,                      true,                       true) \
+  X(DLSSControlMaskIntensity,         dlss_control_mask_intensity,            float,          0.f,                        1.f,                        1.f) \
+  X(DLSSControlMaskToneStrength,      dlss_control_mask_tone_strength,        float,          0.f,                        1.f,                        0.3f) \
+  X(DLSSControlMaskStructuralStrength, dlss_control_mask_structural_strength, float,          0.f,                        1.f,                        0.7f)
 
 #define LIST_OPAQUE_MATERIAL_PARAMS(X)\
   LIST_OPAQUE_MATERIAL_TEXTURES(X) \
@@ -185,15 +191,17 @@
 #define WRITE_CONSTANT_DESERIALIZER(name, usd_attr, type, minVal, maxVal, defaultVal) \
       if(shader.HasAttribute(get##name##Token())) { \
         static_assert(uint64_t(DirtyFlags::k_##name) < 64); \
-        target.m_dirty.set(DirtyFlags::k_##name); \
         pxr::VtValue val; \
         shader.GetAttribute(get##name##Token()).Get(&val); \
-        if(!val.IsEmpty()) { \
-          if(val.IsHolding<type>()) { \
-            target.m_##name = val.UncheckedGet<type>(); \
-          } else { \
-            Logger::warn(str::format("Material attribute ", #usd_attr, " has unexpected type, using default value")); \
-          } \
+        /* A value that cannot be read is not marked as set, so a weaker layer's value still applies. */ \
+        if(usd_value::legacyIgnored<type>()) { \
+          /* rtx.usd.legacyIgnoreColors: authored, so marked set, but left at its default as before 1.6.1. */ \
+          target.m_dirty.set(DirtyFlags::k_##name); \
+        } else if(val.IsEmpty() || usd_value::convertAttribute(#usd_attr, val, target.m_##name)) { \
+          target.m_dirty.set(DirtyFlags::k_##name); \
+        } else { \
+          Logger::warn(str::format("Material attribute ", #usd_attr, " has unsupported type ", val.GetTypeName(), \
+                                   " or an out-of-range value; ignored")); \
         } \
       }
 

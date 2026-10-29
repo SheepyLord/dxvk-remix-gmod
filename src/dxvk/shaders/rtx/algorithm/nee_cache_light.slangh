@@ -23,7 +23,8 @@
 
 #include "rtx/concept/light/light_helper.slangh"
 #include "rtx/concept/light/light.slangh"
-#define NEE_CACHE_INVALID_ID 0xffffff
+#include "rtx/pass/instance_definitions.h"
+#define NEE_CACHE_INVALID_ID PRIMITIVE_INDEX_MAX_VALUE
 
 struct NEECacheUtils
 {
@@ -149,7 +150,7 @@ struct NEECacheUtils
 
   static LightSample calculateLightSample(Surface surface, SurfaceInteraction surfaceInteraction, RayInteraction rayInteracton, vec3 shadingPosition, float trianglePdf, out float triangleArea, bool useSolidAnglePdf, int footprintMode)
   {
-    const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[uint(rayInteracton.surfaceIndex)];
+    const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[surface.surfaceMaterialIndex];
 
     LightSample lightSample = {};
     lightSample.position = surfaceInteraction.position;
@@ -241,7 +242,7 @@ struct NEECacheUtils
     {
       trianglePdf /= float(range);
       float triangleExplorationProbability = cb.neeCacheArgs.triangleExplorationProbability;
-      if (uvw.z < triangleExplorationProbability && range < 255)
+      if (uvw.z < triangleExplorationProbability && range < NEE_RANGE_MAX)
       {
         // Sample a triangle outside the given range with a low probability to search potential emissive triangles.
         // The code here is slightly biased because we use the probability for triangles inside the range,
@@ -316,7 +317,7 @@ struct NEECacheUtils
     triangleNormal = surfaceInteraction.geometryNormal;
     lightIntensity = vec3(0);
 
-    const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[surfaceIndex];
+    const MemoryPolymorphicSurfaceMaterial memoryPolymorphicSurfaceMaterial = surfaceMaterials[surface.surfaceMaterialIndex];
 
     if (memoryPolymorphicSurfaceMaterial.isOpaque())
     {
@@ -332,7 +333,7 @@ struct NEECacheUtils
   {
     vec3 offset = samplePosition - surfacePosition;
     float cellDistance = length(offset);
-    float cosTheta = lerp(1.0, abs(dot(sampleNormal, normalize(offset))), saturate(cellDistance / cellSize - 1));
+    float cosTheta = lerp(1.0, abs(dot(sampleNormal, offset)) / cellDistance, saturate(cellDistance / cellSize - 1));
     cellDistance = max(cellDistance, cellSize);
     return cosTheta / (cellDistance * cellDistance);
   }
@@ -355,7 +356,6 @@ struct NEECacheUtils
       vec3 triangleNormal;
       NEECacheUtils.calculateTriangleLightIntensity(surfaceIndex, primitiveIndex, triangleCenter, triangleNormal, lightFlux);
 
-      vec3 offset = triangleCenter - cellCenter;
       float g = 0;
       g += calculateGeometricTerm(cellCenter + vec3(halfCellSize, 0, 0), triangleCenter, triangleNormal, halfCellSize);
       g += calculateGeometricTerm(cellCenter + vec3(-halfCellSize, 0, 0), triangleCenter, triangleNormal, halfCellSize);
@@ -398,8 +398,8 @@ struct NEECacheUtils
       VolumeInteraction volumeInteraction;
       volumeInteraction.position = cellCenter + cellOffset;
 
-      LightSample sample = memoryPolymorphicLightSampleArea(
-        memoryPolymorphicLight, uv,
+      LightSample sample = decodedPolymorphicLightSampleArea(
+        decodedPolymorphicLight, uv,
         volumeInteraction);
 
       float r = sample.solidAnglePdf > 0.0f ? min(calcBt709Luminance(sample.radiance) / sample.solidAnglePdf, float16Max) : 0.0;

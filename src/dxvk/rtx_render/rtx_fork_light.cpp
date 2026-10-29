@@ -127,6 +127,9 @@ namespace fork_hooks {
       uint64_t externalId) {
 
     const uint16_t bufferIdx = light->getBufferIdx();
+    // RTXDI resolves reservoirs from earlier frames through this identity, so it has to
+    // survive the light being overwritten.
+    const uint32_t stableIdentity = light->getStableIdentity();
 
     if (!newLight.isDynamic && !LightManager::suppressLightKeeping()) {
       const uint32_t isStaticCount = light->isStaticCount;
@@ -136,6 +139,7 @@ namespace fork_hooks {
       if (isStaticCount < RtxOptions::getNumFramesToPutLightsToSleep()) {
         *light = newLight;
         light->setBufferIdx(bufferIdx);
+        light->setStableIdentity(stableIdentity);
         if (externalId != kInvalidExternallyTrackedLightId) {
           light->setExternallyTrackedLightId(externalId);
         }
@@ -148,6 +152,7 @@ namespace fork_hooks {
       // Dynamic lights always update
       *light = newLight;
       light->setBufferIdx(bufferIdx);
+      light->setStableIdentity(stableIdentity);
       if (externalId != kInvalidExternallyTrackedLightId) {
         light->setExternallyTrackedLightId(externalId);
       }

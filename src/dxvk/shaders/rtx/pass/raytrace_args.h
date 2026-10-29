@@ -32,6 +32,7 @@
 
 #include "rtx/pass/nrd_args.h"
 #include "rtx/pass/nrc_args.h"
+#include "rtx/pass/sharc_args.h"
 #include "rtx/pass/volume_args.h"
 #include "rtx/pass/material_args.h"
 #include "rtx/pass/view_distance_args.h"
@@ -161,6 +162,7 @@ struct RaytraceArgs {
   NeeCacheArgs neeCacheArgs;
   DomeLightArgs domeLightArgs;
   NrcArgs nrcArgs;
+  SharcArgs sharcArgs;
   SssArgs sssArgs;
   EyeArgs eyeArgs;
   ShadowTerminatorArgs shadowTerminatorArgs;
@@ -206,7 +208,7 @@ struct RaytraceArgs {
   // The number of active Ray Portals (Used for Ray Portal sampling). Always <= RAY_PORTAL_MAX_COUNT
   uint8_t numActiveRayPortals;
   float secondarySpecularFireflyFilteringThreshold;
-  uint  outputParticleLayer;
+  float primaryIndirectSpecularFireflyFilteringThreshold;
 
   // Note: Packed as float16, uses uint16_t due to being shared on C++ side
   uint16_t emissiveBlendOverrideEmissiveIntensity;
@@ -243,6 +245,7 @@ struct RaytraceArgs {
 
   // NOTE: Variables need to be in groups of 4x32 bits above this comment.
 
+  uint invalidateHistoryForAnimatedWater;
   uint uniformRandomNumber;
   uint16_t opaqueDiffuseLobeSamplingProbabilityZeroThreshold;
   uint16_t minOpaqueDiffuseLobeSamplingProbability;
@@ -268,6 +271,7 @@ struct RaytraceArgs {
   uint enableSecondaryBounces;
   uint enableSeparateUnorderedApproximations;
   uint enableStochasticAlphaBlend;
+  uint forceStaticSceneMotionVectors;
   uint16_t enableDirectTranslucentShadows;
   uint16_t enableDirectAlphaBlendShadows;
   uint16_t enableIndirectTranslucentShadows;
@@ -300,6 +304,8 @@ struct RaytraceArgs {
   uint enableRtxdiDiscardEnlargedPixels;
   uint enableDirectLightBoilingFilter;
   uint enableRtxdiBestLightSampling;
+  uint rtxdiGradientResourcesAllocated;
+  uint rtxdiIlluminanceAllocated;
   float directLightBoilingThreshold;
   float rtxdiDisocclusionFrames;
 
@@ -356,7 +362,6 @@ struct RaytraceArgs {
   uint enableReSTIRGIDiscardEnlargedPixels;
   float reSTIRGIHistoryDiscardStrength;
   uint enableReSTIRGITemporalJacobian;
-  float reSTIRGIFireflyThreshold;
   float reSTIRGIRoughnessClamp;
   float reSTIRGIMISRoughness;
   float reSTIRGIMISParallaxAmount;
@@ -399,11 +404,14 @@ struct RaytraceArgs {
   uint sssTransmissionBsdfSampleCount;
   uint sssTransmissionSingleScatteringSampleCount;
   uint enableTransmissionDiffusionProfileCorrection;
+  float metersToWorldUnitScale;
   float totalMipBias;
   float hairCardMipBias;
   float hairCardRoughnessScale;
 
   uint forceFirstHitInGBufferPass;
+  uint enableDlssNrControlMask;
+  uint enableDlssNrVolumetricControlMask;
 
   uint enableRaytracedRenderTarget;
   // NRC enablement is controlled by global macros being defined.
@@ -413,6 +421,10 @@ struct RaytraceArgs {
   // Debug override to disallow NRC training when it is enabled in the first place,
   // hence why it is not named enableNrcTraining here
   uint allowNrcTraining;
+
+  // SHaRC enablement is controlled by global macros being defined.
+  // When macros are not used (i.e. in some passes) this variable controls the SHaRC enablement
+  uint enableSharc;
 
   float vertexColorStrength;
   float alphaBlendSurfacePackMult; // for packing/unpacking hitT into Float16 in AlphaBlendSurface
@@ -426,6 +438,12 @@ struct RaytraceArgs {
   // (weather precipitation). 0 disables the term entirely. Appended at the
   // END of the struct so no existing field offsets move.
   float particleSkyAmbientScale;
+
+  // True only when NRD will actually consume these this frame; the GBuffer skips the writes otherwise.
+  uint writePrimaryDenoisingNormal;
+  // Also gate secondary normal and virtual motion vector, which NRD is the only consumer of.
+  uint writeSecondaryDenoisingGuides;
+  uint writePrimaryVirtualMotionVector;
 
   // NOTE: Add structs to the top section of RaytraceArgs, not the bottom.
   // NOTE: bool does not work in debug builds, use uint instead.

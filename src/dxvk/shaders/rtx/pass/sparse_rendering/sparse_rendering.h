@@ -21,8 +21,6 @@
 */
 #pragma once
 
-#include "rtx/pass/nrc_args.h"
-
 enum class SparseRenderingMode : uint32_t {
   Off = 0,
   Uniform = 1,
@@ -37,24 +35,39 @@ enum class PerPixelRateNoiseSource : uint32_t {
 // Note: ensure 16B alignment
 struct SparseRenderingArgs
 {
-  NrcArgs nrcArgs;
-
+  // Every mode other than Off also compacts the GBuffer.
+  // Compaction runs ahead of the GBuffer, active pixels store their GBuffer at their compacted slot,
+  // and inactive pixels store only the per-pixel outputs.
+  // Code that holds only a pixel coordinate reaches the compacted outputs through CompactedPixelIndices.
   SparseRenderingMode mode;
   PerPixelRateNoiseSource perPixelRateNoiseSource;
-  float directPixelSamplingRate;
-  float indirectPixelSamplingRate;
+  float pixelSamplingRate;
+  uint resampledNrcTrainingPaths;
 
-  uint forceNrcTrainingPixelsActive;
   uint enableSparsePrimaryRayMissComposition;
-  uint enableSparseSecondaryLighting;
-  uint enableRtxdiReuseForInactivePixels;
-
   uint enableSparseVolumetricsPrimaryHit;
   uint enableSparseVolumetricsPrimaryMiss;
-  uint enableSparsePrimarySpecularAlbedo;
-  uint pad0;
+  uint enableLightIdentityResolution;
 
   // Dimensions of the active-pixel mask buffer in mask elements (ceil(resolution / blockSize)).
   uvec2 activePixelMaskExtent;
-  uvec2 pad1;
+  // Holds the number of 64x64 Morton squares that fit across the compacted storage.
+  uint compactedStorageSquaresPerRow;
+  // Holds the number of usable compacted storage slots. Active pixels past it are clamped to inactive.
+  uint compactedStorageCapacity;
+
+  // These are the albedo guide settings of the prepare RR pass, which the compacted GBuffer applies itself.
+  uint guideCombineSpecularAlbedo;
+  float guideRoughnessDemodulationMultiplier;
+  float guideRoughnessDemodulationOffset;
+  uint resampledSharcUpdatePaths;
+
+  uint enableSparseAwareAlphaBlendSearch;
+  uint pad0;
+  uint pad1;
+  uint pad2;
 };
+
+#ifdef __cplusplus
+static_assert(sizeof(SparseRenderingArgs) % 16 == 0);
+#endif

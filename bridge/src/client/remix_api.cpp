@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024, NVIDIA CORPORATION. All rights reserved.
+ * Copyright (c) 2024-2026, NVIDIA CORPORATION. All rights reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -20,6 +20,8 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
+#include <cstring>
+
 #include "log/log.h"
 #include "util_bridgecommand.h"
 #include "util_devicecommand.h"
@@ -28,6 +30,30 @@
 using namespace remixapi::util;
 
 namespace remixapi {
+
+namespace {
+
+uint64_t g_appRemixApiVersion = 0;
+
+bool isRemixApiVersionCompatible(uint64_t appVersion) {
+  constexpr uint64_t kCompiledVersion = REMIXAPI_VERSION_MAKE(
+    REMIXAPI_VERSION_MAJOR,
+    REMIXAPI_VERSION_MINOR,
+    REMIXAPI_VERSION_PATCH);
+
+  const bool isDevelopment =
+    REMIXAPI_VERSION_GET_MAJOR(appVersion) == 0 &&
+    REMIXAPI_VERSION_GET_MAJOR(kCompiledVersion) == 0;
+
+  if (isDevelopment) {
+    return REMIXAPI_VERSION_GET_MINOR(appVersion) == REMIXAPI_VERSION_GET_MINOR(kCompiledVersion);
+  }
+
+  return REMIXAPI_VERSION_GET_MAJOR(appVersion) == REMIXAPI_VERSION_GET_MAJOR(kCompiledVersion) &&
+         REMIXAPI_VERSION_GET_MINOR(appVersion) <= REMIXAPI_VERSION_GET_MINOR(kCompiledVersion);
+}
+
+}
 
 bool g_bInterfaceInitialized = false;
 PFN_remixapi_BridgeCallback g_beginSceneCallback = nullptr;
@@ -106,8 +132,19 @@ remixapi_ErrorCode REMIXAPI_CALL remixapi_CreateMaterial(
         case REMIXAPI_STRUCT_TYPE_MATERIAL_INFO_OPAQUE_EXT:
         {
           auto* pOpaqueMat = static_cast<const remixapi_MaterialInfoOpaqueEXT* const>(infoItr);
+          remixapi_MaterialInfoOpaqueEXT opaqueMat = { };
+          if (g_appRemixApiVersion < REMIXAPI_VERSION_MAKE(0, 6, 5)) {
+            constexpr size_t kOpaqueMaterialInfoSizeAtVersion064 = 92;
+            std::memcpy(&opaqueMat, pOpaqueMat, kOpaqueMaterialInfoSizeAtVersion064);
+            opaqueMat.enableDlssControlMask = true;
+            opaqueMat.dlssControlMaskIntensity = 1.f;
+            opaqueMat.dlssControlMaskToneStrength = 1.f;
+            opaqueMat.dlssControlMaskStructuralStrength = 1.f;
+          } else {
+            opaqueMat = *pOpaqueMat;
+          }
           send(c, Bool::True); 
-          serializeAndSend<serialize::MaterialInfoOpaque>(c, *pOpaqueMat);
+          serializeAndSend<serialize::MaterialInfoOpaque>(c, opaqueMat);
           break;
         }
         case REMIXAPI_STRUCT_TYPE_MATERIAL_INFO_OPAQUE_SUBSURFACE_EXT:
@@ -432,6 +469,36 @@ extern "C" {
     if (!out_result) {
       return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
     }
+    if (!isRemixApiVersionCompatible(info->version)) {
+      return REMIXAPI_ERROR_CODE_INCOMPATIBLE_VERSION;
+    }
+
+    // The server only starts in Direct3DCreate9.
+    // A request sent earlier would sit in the command queue ahead of the startup handshake and block it.
+    if (BridgeState::getServerState() != BridgeState::ProcessState::Running) {
+      Logger::err("[remixapi_InitializeLibrary] The bridge server is not running. Call Direct3DCreate9 or Direct3DCreate9Ex first.");
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+
+    // The server initializes Remix at startup. Fetch the result of that initialization.
+    remixapi_ErrorCode status = REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+    {
+      UID currentUID = 0;
+      {
+        ClientMessage c(Commands::RemixApi_GetInitializationStatus);
+        currentUID = c.get_uid();
+      }
+      const uint32_t timeoutMs = GlobalOptions::getAckTimeout();
+      if (Result::Success != DeviceBridge::waitForCommand(Commands::Bridge_Response, timeoutMs, nullptr, true, currentUID)) {
+        Logger::err("[remixapi_InitializeLibrary] No initialization status from server.");
+        return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+      }
+      status = static_cast<remixapi_ErrorCode>(DeviceBridge::get_data());
+      DeviceBridge::pop_front();
+    }
+    if (status != REMIXAPI_ERROR_CODE_SUCCESS) {
+      return status;
+    }
 
     auto interf = remixapi_Interface {};
     {
@@ -473,6 +540,7 @@ extern "C" {
     }
 
     *out_result = interf;
+    remixapi::g_appRemixApiVersion = info->version;
     remixapi::g_bInterfaceInitialized = true;
 
     return REMIXAPI_ERROR_CODE_SUCCESS;

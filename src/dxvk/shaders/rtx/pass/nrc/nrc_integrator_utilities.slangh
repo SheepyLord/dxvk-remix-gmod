@@ -26,6 +26,7 @@
 #include "rtx/external/NRC.slangh"
 #include "rtx/pass/nrc/nrc_utilities.slangh"
 #include "rtx/pass/nrc/nrc_debug_view_utilities.slangh"
+#include "rtx/utility/noise.slangh"
 
 #if ENABLE_NRC
 
@@ -125,13 +126,13 @@ NrcBuffers initializeNrcBuffers()
   return buffers;
 }
 
-NrcContext createNrcContext(uvec2 pixelCoordinate)
+NrcContext createNrcContext(uvec2 nrcPixelIndex)
 {
-  return NrcCreateContext(cb.nrcArgs.nrcConstants, initializeNrcBuffers(), pixelCoordinate);
+  return NrcCreateContext(cb.nrcArgs.nrcConstants, initializeNrcBuffers(), nrcPixelIndex);
 }
 
 NrcSurfaceAttributes createNrcSurfaceAttributes(
-  SurfaceInteraction surfaceInteraction,
+  vec3 surfacePosition,
   PolymorphicSurfaceMaterialInteraction polymorphicSurfaceMaterialInteraction,
   // ToDo explain what viewVector is
   vec3 viewVector)
@@ -141,7 +142,7 @@ NrcSurfaceAttributes createNrcSurfaceAttributes(
           gBufferMemoryPolymorphicSurfaceMaterialInteractionCreate(polymorphicSurfaceMaterialInteraction);
   const uint8_t materialType = polymorphicSurfaceMaterialInteractionGetTypeHelper(polymorphicSurfaceMaterialInteraction);
 
-  surfaceAttributes.encodedPosition = NrcEncodePosition(surfaceInteraction.position, cb.nrcArgs.nrcConstants);
+  surfaceAttributes.encodedPosition = NrcEncodePosition(surfacePosition, cb.nrcArgs.nrcConstants);
   surfaceAttributes.roughness = gBufferMemoryPolymorphicSurfaceMaterialInteraction.perceptualRoughness;
   surfaceAttributes.specularF0 = gBufferMemoryPolymorphicSurfaceMaterialInteraction.baseReflectivity;
   surfaceAttributes.diffuseReflectance = gBufferMemoryPolymorphicSurfaceMaterialInteraction.albedo;
@@ -172,8 +173,9 @@ void setNrcMode(bool isNrcUpdate)
 
 NrcProgressState updateNrcOnHit(
   uvec2 pixelCoordinate,
+  uvec2 nrcPixelIndex,
   bool isNrcUpdate,
-  SurfaceInteraction surfaceInteraction,
+  vec3 surfacePosition,
   PolymorphicSurfaceMaterialInteraction polymorphicSurfaceMaterialInteraction,
   vec3 viewVector,
   uint bounce,
@@ -187,9 +189,9 @@ NrcProgressState updateNrcOnHit(
   setNrcMode(isNrcUpdate);
 
   NrcSurfaceAttributes surfaceAttributes = createNrcSurfaceAttributes(
-    surfaceInteraction, polymorphicSurfaceMaterialInteraction, viewVector);
+    surfacePosition, polymorphicSurfaceMaterialInteraction, viewVector);
 
-  const NrcContext nrcContext = createNrcContext(pixelCoordinate);
+  const NrcContext nrcContext = createNrcContext(nrcPixelIndex);
 
   // Sanitize the inputs since they occasionally have NaNs
   sanitizeNrcInputs(isNrcUpdate, nrcArgs, throughput, radiance);
@@ -197,7 +199,7 @@ NrcProgressState updateNrcOnHit(
   // Register the radiance prior to NRC resetting it
   debugRegisterNrcRadiance(pixelCoordinate, isNrcUpdate, bounce, radiance, throughput, isPrimaryHit, cb.debugView);
 
-  debugRegisterNrcPathSegment(pixelCoordinate, surfaceInteraction.position, isNrcUpdate, isPrimaryHit, true, cb.debugView);
+  debugRegisterNrcPathSegment(pixelCoordinate, surfacePosition, isNrcUpdate, isPrimaryHit, true, cb.debugView);
 
   NrcProgressState progressStateResult;
   vec3 vec3Throughput = vec3(throughput);
@@ -213,7 +215,8 @@ NrcProgressState updateNrcOnHit(
 // Performs NRC related updates on a primary surface hit
 void updateNrcOnPrimaryHit(
   uvec2 nrcPathPixelCoordinate,
-  SurfaceInteraction surfaceInteraction,
+  uvec2 nrcPixelIndex,
+  vec3 surfacePosition,
   PolymorphicSurfaceMaterialInteraction polymorphicSurfaceMaterialInteraction,
   vec3 viewVector,
   float pathSegmentHitDistance,
@@ -235,31 +238,32 @@ void updateNrcOnPrimaryHit(
 
   // Register a gbuffer surface hit
   // Note: NRC zeroes out radiance and throughput on updates for training paths
-  NrcProgressState nrcProgressState = updateNrcOnHit(nrcPathPixelCoordinate, NrcIsUpdateMode(),
-    surfaceInteraction, polymorphicSurfaceMaterialInteraction, viewVector, bounce,
+  NrcProgressState nrcProgressState = updateNrcOnHit(nrcPathPixelCoordinate, nrcPixelIndex, NrcIsUpdateMode(),
+    surfacePosition, polymorphicSurfaceMaterialInteraction, viewVector, bounce,
     pathSegmentHitDistance, true, cb.nrcArgs, dummyThroughput, dummyRadiance, nrcPathState);
 
   if (NrcIsQueryMode() && nrcProgressState == NrcProgressState::TerminateImmediately)
   {
-    const NrcContext nrcContext = createNrcContext(nrcPathPixelCoordinate);
+    const NrcContext nrcContext = createNrcContext(nrcPixelIndex);
     NrcWriteFinalPathInfo(nrcContext, nrcPathState, dummyThroughput, dummyRadiance);
   }
 
   // Store NRC path state for subsequent path tracer passes to continue with
   storeNrcPathState(
-    nrcPathPixelCoordinate, NrcIsQueryMode(), nrcPathState, nrcProgressState, NrcPathData0, NrcPathData1);
+    nrcPixelIndex, NrcIsQueryMode(), nrcPathState, nrcProgressState, NrcPathData0, NrcPathData1);
 }
 
 // Performs NRC related updates on a primary ray miss
 void updateNrcOnPrimaryMiss(
-  uvec2 nrcPathPixelCoordinate)
+  uvec2 nrcPathPixelCoordinate,
+  uvec2 nrcPixelIndex)
 {
   // NRC needs rng to determine unbiased paths but that selection doesn't apply when a GBuffer miss occurs
   const float dummyRand01 = 0.f;
 
   // Initialize NRC state for path traced in this thread
   NrcPathState nrcPathState = NrcCreatePathState(cb.nrcArgs.nrcConstants, dummyRand01);
-  const NrcContext nrcContext = createNrcContext(nrcPathPixelCoordinate);
+  const NrcContext nrcContext = createNrcContext(nrcPixelIndex);
 
   updateNrcOnMiss(nrcPathPixelCoordinate, NrcIsUpdateMode(), nrcPathState, true);
 
@@ -270,11 +274,53 @@ void updateNrcOnPrimaryMiss(
   NrcWriteFinalPathInfo(nrcContext, nrcPathState, dummyThroughput, dummyRadiance);
 }
 
-void invalidateNrcQueryData(uvec2 pixelCoordinate)
+// Registers vertex 0 of a training path with NRC. Its destination depends only on the training cell.
+void registerNrcTrainingPathPrimaryHit(
+  uvec2 trainingPixelCoordinateInTrainingSpace,
+  vec3 surfacePosition,
+  PolymorphicSurfaceMaterialInteraction polymorphicSurfaceMaterialInteraction,
+  vec3 viewVector,
+  float primaryPathHitDistance,
+  RWTexture2D<uvec2> NrcQueryPathData0,
+  RWTexture2D<uvec4> NrcTrainingPathData1)
+{
+  g_nrcMode = NrcMode::Update;
+
+  // Seed from the training coordinate rather than the query pixel: the query pixels backing training paths
+  // are sparse, which distributes the samples poorly.
+  RNG randomStateNrcUpdate = createRNG(trainingPixelCoordinateInTrainingSpace, cb.frameIdx);
+  const float rand01 = getNextSampleBlueNoise(randomStateNrcUpdate);
+
+  updateNrcOnPrimaryHit(
+    trainingPixelCoordinateInTrainingSpace, trainingPixelCoordinateInTrainingSpace,
+    surfacePosition, polymorphicSurfaceMaterialInteraction, viewVector,
+    // Note: NrcQueryPathData0 is unused for the Update path
+    primaryPathHitDistance, rand01, NrcQueryPathData0, NrcTrainingPathData1);
+
+  g_nrcMode = NrcMode::Disabled;
+}
+
+void registerNrcTrainingPathPrimaryMiss(uvec2 trainingPixelCoordinateInTrainingSpace)
+{
+  g_nrcMode = NrcMode::Update;
+
+  updateNrcOnPrimaryMiss(trainingPixelCoordinateInTrainingSpace, trainingPixelCoordinateInTrainingSpace);
+
+  g_nrcMode = NrcMode::Disabled;
+}
+
+// Resets a training cell that gets no path this frame. TrainingPathInfo is a fixed slot per cell, so without
+// this the SDK trains the previous frame's vertex list against the current frame's radiance.
+void invalidateNrcTrainingPath(uvec2 trainingPixelCoordinateInTrainingSpace)
+{
+  registerNrcTrainingPathPrimaryMiss(trainingPixelCoordinateInTrainingSpace);
+}
+
+void invalidateNrcQueryData(uvec2 pixelCoordinate, uvec2 nrcPixelIndex)
 {
   g_nrcMode = NrcMode::Query;
 
-  updateNrcOnPrimaryMiss(pixelCoordinate);
+  updateNrcOnPrimaryMiss(pixelCoordinate, nrcPixelIndex);
 
   g_nrcMode = NrcMode::Disabled;
 }

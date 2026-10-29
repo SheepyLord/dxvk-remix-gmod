@@ -4345,6 +4345,9 @@ namespace dxvk {
 
     // DXVK Meta
     enabled.core.features.shaderStorageImageWriteWithoutFormat = VK_TRUE;
+    // NV-DXVK start
+    enabled.core.features.shaderStorageImageReadWithoutFormat = VK_TRUE;
+    // NV-DXVK end
     enabled.core.features.imageCubeArray = VK_TRUE;
 
     // SM1 level hardware
@@ -4654,12 +4657,13 @@ namespace dxvk {
       Rc<DxvkImage> image = pResource->GetImage();
       if (image != nullptr) {
         const XXH64_hash_t imageHash = image->getHash();
+        // Not a per-draw path: look up under the option mutex rather than through D3D9Rtx's copies.
         const bool keepConfiguredHash =
-          lookupHash(RtxOptions::terrainTextures(), imageHash) ||
-          lookupHash(RtxOptions::lightmapTextures(), imageHash) ||
-          lookupHash(RtxOptions::ignoreTextures(), imageHash) ||
+          RtxOptions::terrainTexturesObject().containsHash(imageHash) ||
+          RtxOptions::lightmapTexturesObject().containsHash(imageHash) ||
+          RtxOptions::ignoreTexturesObject().containsHash(imageHash) ||
           // NV-DXVK start: GMod uses an allow-list for baked lighting.
-          lookupHash(RtxOptions::allowBakedLightingTextures(), imageHash);
+          RtxOptions::allowBakedLightingTexturesObject().containsHash(imageHash);
           // NV-DXVK end
         if (imageHash != kEmptyHash && !keepConfiguredHash) {
           pResource->ClearHash();
@@ -7317,7 +7321,8 @@ namespace dxvk {
               if (isLastStage && numActiveStages > 1 && RtxOptions::ignoreLastTextureStage()) {
                 return true;
               }
-              if (lookupHash(RtxOptions::ignoreTextures(), texHash) || lookupHash(RtxOptions::lightmapTextures(), texHash)) {
+              const TextureCategorySets& categories = m_rtx.GetTextureCategories();
+              if (categories.ignoreTextures.contains(texHash) || categories.lightmapTextures.contains(texHash)) {
                 return true;
               }
             }

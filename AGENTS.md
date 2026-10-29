@@ -4,13 +4,19 @@ This file provides context for AI coding agents working in this repository.
 
 ## Project Overview
 
-dxvk-remix is a fork of DXVK that overhauls the fixed-function D3D9 graphics pipeline for path-traced remastering of classic games. The `bridge` subfolder enables 32-bit games to communicate with the 64-bit runtime.
+dxvk-remix is a fork of DXVK that overhauls the fixed-function D3D9 graphics pipeline for path-traced remastering of classic games.
 
-Only x64 build targets are supported.
+The top-level runtime is built from the repo root and does **not** support x86 builds. Support for 32-bit games lives in `bridge/`, which contains the 32-bit bridge client plus the 64-bit bridge server/runtime handoff.
+
+The repo remains Windows-first, but the Meson build and CI now contain x64, ARM64, and ARM64EC paths. Public-facing docs and release artifacts are still mostly x64-focused.
 
 ## Shell
 
-Commands are run in **PowerShell**. Use `;` to chain commands (not `&&`).
+Most repo build/deploy scripts are written for **PowerShell** or `cmd`, but agent sessions in this repo may run in a POSIX shell such as `bash` or `zsh`.
+
+- Prefer POSIX-safe commands for repo inspection and editing.
+- When invoking `.ps1`, `.bat`, or `.cmd` entry points, use the shell they expect. In PowerShell, use `;` to chain commands (not `&&`).
+- If commands disagree across docs, trust the current Meson files and `tools/ci/gitlab/*.yml` first; use `.agents/skills/` as workflow guides, but verify exact command lines and build-dir names against CI when needed.
 
 ## Procedural Skills
 
@@ -22,7 +28,9 @@ Step-by-step workflows for common tasks are in `.agents/skills/`:
 | `deploy-and-test-game` | Deploy to a game target, launch, and debug |
 | `run-unit-tests` | Build and run unit tests |
 
-Some additional test instructions are in `tests/rtx/dxvk_rt_testing/AGENTS.md` (private NVIDIA GitLab only).
+Some additional image/capture test instructions are in `tests/rtx/dxvk_rt_testing/AGENTS.md` (private NVIDIA GitLab only).
+
+For exact current build/test command lines and build-dir names, prefer `tools/ci/gitlab/*.yml`; for example, unit-test CI currently uses `_CompUnitTest_x64`.
 
 ## C++ Coding Standards
 
@@ -31,6 +39,7 @@ Full guide: `docs/CONTRIBUTING-style-guide.md`
 ### Key Rules
 
 - **Indentation**: 2 spaces, no tabs.
+- **Line wrapping**: Keep reasonably short lines unwrapped to minimize diff churn.
 - **Braces**: Always use braces for `if`, `else`, `for`, `while`, etc. Opening brace on the same line.
 - **Naming**:
   - Member variables: `m_` prefix (e.g. `m_value`)
@@ -40,7 +49,12 @@ Full guide: `docs/CONTRIBUTING-style-guide.md`
   - Constants: `k` prefix and camelCase, i.e. `kConstantName`
   - Macros and defines: `UPPER_CASE`
   - Classes and structs: `PascalCase`
-- **Includes**: Standard library first, then third-party, then local. Separate groups with blank lines.
+- **Conditions**: 
+  - Test an integer flag by referencing the variable on its own, `if (flag)`, not `if (flag != 0)`. Applies to C++ and Slang, including `uint` flags in constant buffers. Bit tests like `(flags & kSomeBit) != 0` are unaffected.
+  - When setting a `uint` flag in a shader constant buffer argument struct from a `bool`, assign it directly, `args.flag = enable;`, not `args.flag = enable ? 1u : 0u;`.
+  - Put subjects first. Good: `if (pData == nullptr)`, Bad: `if (nullptr == pData)`.
+  - Break long or complex ternaries after the condition, with `? A` and `: B` on the two following lines, each indented one level. Keep short ones on one line.
+- **Includes**: Place them at the start of the file, after the copyright header, never partway through the code. Standard library first, then third-party, then local. Separate groups with blank lines.
 - **Memory**: Prefer smart pointers (`std::unique_ptr`, `std::shared_ptr`). Use `Rc<T>` for GPU resources.
 - **Enums**: Assign enum-typed variables with the named constant (`skyMode = SkyMode::Numos`), never a bare integer (`= 1`) or `static_cast<Enum>(1)`. Convert to an integer only at the CPU -> GPU boundary, via `static_cast<uint32_t>(value)` when populating a shader-args struct.
 - **Profiling**: Use `ScopedCpuProfileZone()` / `ScopedGpuProfileZone(ctx, "name")` for performance-critical code.
@@ -70,9 +84,13 @@ Render subsystems (auto-exposure, particle system, volumetrics, etc.) are DXVK o
 - **Don't use RTX_OPTIONS or config layers to pass per-frame computed values between subsystems.** RTX_OPTIONS model authored configuration with layer resolution, serialization, and .conf-file override semantics — writing per-frame blended or derived values into them corrupts that model (.conf overrides will silently win, and reading back the "current live value" round-trips through the option layer rather than through the computation that produced it). Instead: store the computed output as a typed member on the subsystem that produces it, expose it via a getter, and pass it to downstream consumers via an explicit parameter or a frame-local override pointer set once at the top of the frame before any dispatches run. Config options remain the source of authored defaults and per-preset tuning; the per-frame computed result is a separate value that lives alongside them.
 - **ImGui UI has direct access to subsystem state.** Follow the style guide's `friend class ImGUI` pattern (see `docs/CONTRIBUTING-style-guide.md`, RTX Options): declare `friend class ImGUI;` on the subsystem class so ImGUI can reach private members directly, without requiring the subsystem to expose a typed public API purely for the UI's benefit. Do NOT route ImGui commands through any shared intermediary (a string KV store, a global queue, an untyped message bus) — that conflates the UI path with the external plugin path and loses type safety. When a subsystem also has an external plugin API (e.g. cross-thread setters called from `remixapi_*`), those typed public methods exist for the plugin's benefit; ImGUI may use them too, but they are not the reason they exist.
 
-### Changes to Core DXVK Files (Applies to code files outside of `rtx_render`)
+### Changes to Upstream-Derived DXVK Code
 
-Wrap diverging code in comment blocks:
+Use NV-DXVK start/end blocks for changes to upstream-derived DXVK code, based on origin rather than directory. Mark every new change to upstream-derived code, including short changes, includes and declarations, even where older changes nearby are unmarked.
+
+Remix-owned files do not use these blocks. Reuse an enclosing block without nesting. Extend an adjacent block for the same divergence. Use a separate block for an unrelated change.
+
+See [the full rule](documentation/CONTRIBUTING-style-guide.md#changes-to-upstream-derived-dxvk-code) for provenance checks, scoped profiling and application-defaults exceptions, and vendored-library conventions.
 
 ```cpp
 // NV-DXVK start: Brief description of change
@@ -82,13 +100,20 @@ Wrap diverging code in comment blocks:
 
 ### Adding New Source Files
 
-- New `.cpp` and `.h` files must be added to the `dxvk_src` list in `src/dxvk/meson.build` (alphabetically, both `.cpp` and `.h` on adjacent lines).
-- New shader files (`.comp.slang`, `.rgen.slang`, etc.) are auto-discovered from `src/dxvk/shaders/rtx/` — no build system registration needed.
+- New `.cpp` and `.h` files under `src/dxvk/` must be added to the `dxvk_src` list in `src/dxvk/meson.build` (alphabetically, keep related `.cpp` / `.h` entries adjacent).
+- New unit tests in `tests/rtx/unit/` must be added to `tests/rtx/unit/meson.build`.
+- The RTX shader compile pipeline is configured from the repo-root `meson.build` and scans `src/dxvk/shaders/rtx/`, so most new shader entry files do not need separate Meson registration.
 
+### Adding New Exports
+
+- Always use REMIXAPI macro for Remix exported functions, do NOT use DLLEXPORT macro.
+- Always use REMIXAPI_CALL macro for calling convention for exported function.
+- Always add new export function shims to d3d9_rtx_shim.cpp for correct shimming on WoA.
 
 ## RTX Options
 
 - Add new options in the relevant feature class (e.g. `RtCamera`, `RtxGlobalVolumetrics`), not in `rtx_options.h`, and access them as `FeatureClass::option()`. Options self-register by their category string so the C++ home does not affect config/UI/serialization.
+- Prefer `RTX_OPTION` / `RTX_OPTION_ENV` in the owning feature class or option struct.
 - Use categorized string names: `RTX_OPTION("rtx.category", type, name, default, "Description.")`.
 - Bind ImGui controls directly to the backing option via its `optionObject()` accessor (e.g. `RemixGui::DragFloat("…", &RtxAtmosphere::sunElevationObject(), …)`), rather than mutable `static` local UI state synced back on an "Apply" button.
 - **Prefer `option.setDeferred(value)` over `option.setImmediately(value)`.** `setDeferred` queues the write for end-of-frame layer resolution (the standard path); `setImmediately` additionally force-resolves every layer the same frame and is discouraged. Only use `setImmediately` when a value written this frame must be re-read within the same frame and a one-frame delay is genuinely unacceptable — most UI edits, presets, and per-frame blends are fine with `setDeferred`.
@@ -108,7 +133,10 @@ Shaders use [Slang](https://github.com/shader-slang/slang) (GLSL-compatible). Al
 |-----------|---------|
 | `*.h` | Structure definitions shared across files (and sometimes with CPU) |
 | `*.slangh` | Implementations and helpers (this is what other files include) |
+| `*.slang` | Generic or multi-stage shader entry files |
 | `*.comp.slang` | Compute shaders |
+| `*.vert.slang` | Vertex shaders |
+| `*.frag.slang` | Fragment / pixel shaders |
 | `*.rgen.slang` | Ray generation shaders |
 | `*.rchit.slang` | Ray closest hit shaders |
 | `*.rahit.slang` | Ray any hit shaders |
@@ -120,12 +148,13 @@ Files and folders use `lower_snake_case`, named after the primary type or functi
 
 ### Shared C++/Shader Headers
 
-Files in `src/dxvk/shaders/rtx/` with `.h` extension are shared between C++ and Slang via `#ifdef __cplusplus` guards. Key examples:
-- `rtx/pass/instance_data.h` — `InstanceData` struct (per-TLAS-instance data)
+Files in `src/dxvk/shaders/rtx/` with `.h` extension are often shared between C++ and Slang/HLSL via `#ifdef __cplusplus` guards or the `cpu_gpu_compat.h` helpers. Key examples:
+- `rtx/pass/instance_definitions.h` — TLAS instance masks and custom-index encoding
 - `rtx/utility/shader_types.h` — `vec4`, `vec3`, `vec2`, `uint` types compatible in both C++ and Slang
+- `rtx/utility/cpu_gpu_compat.h` — cross-compile compatibility macros and helpers for dual-compile headers
 - `rtx/pass/common_binding_indices.h` — Binding index constants
 
-When modifying shared headers, ensure both C++ and Slang code paths remain consistent. GPU struct size constants (e.g. `kSurfaceGPUSize`, `INSTANCE_DATA_GPU_SIZE`) must match their respective struct sizes.
+When modifying shared headers, ensure both C++ and Slang code paths remain consistent. For new dual-compile headers that need shared macros/utilities, include `rtx/utility/cpu_gpu_compat.h` at the top and `rtx/utility/cpu_gpu_compat_undef.h` at the end. GPU struct size/layout constants (e.g. `kSurfaceGPUSize`) must match the actual packed buffer layouts.
 
 ### Optional Feature Code
 
@@ -133,6 +162,7 @@ If you are adding a significant shader code path gated on an optional feature, r
 
 ### Slang Conventions
 
+- Declare only one variable per declaration.
 - `mat4x3` for 3x4 matrices (3 rows of 4 columns, row-major in Slang).
 - `f16vec3` / `float16_t` for half-precision where appropriate.
 - `BUFFER_ARRAY(bufferName, bufferIndex, elementIndex)` macro for bindless buffer access.
@@ -156,10 +186,15 @@ If you are adding a significant shader code path gated on an optional feature, r
 
 | Path | Description |
 |------|-------------|
-| `src/dxvk/rtx_render/` | Core RTX rendering code |
-| `src/dxvk/shaders/rtx/` | RTX shader code (Slang) |
+| `src/dxvk/rtx_render/` | Core RTX rendering/runtime code |
+| `src/dxvk/rtx_render/graph/` | Remix graph system and graph components |
+| `src/dxvk/shaders/rtx/` | RTX shader code, shared CPU/GPU headers, and pass entry points |
 | `src/dxvk/imgui/` | ImGui integration and developer UI |
+| `src/usd-plugins/` | USD schema plugins built with the runtime |
 | `src/util/` | Shared utility code |
+| `public/include/` | Public Remix API / SDK headers |
 | `bridge/` | 32-bit to 64-bit bridge |
 | `tests/rtx/unit/` | Unit tests |
+| `tests/rtx/apps/` | Small runtime/API test applications |
+| `tests/rtx/dxvk_rt_testing/` | Image/capture regression tests and tooling (private NVIDIA GitLab) |
 | `docs/` | Project documentation |

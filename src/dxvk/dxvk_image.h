@@ -365,6 +365,23 @@ namespace dxvk {
     }
     // NV-DXVK end
 
+    // NV-DXVK start: The application destroyed the texture this image belongs to (set by D3D9). Remix's
+    // texture cache frees the image's slot once no instance renders with it, instead of at the next scene clear.
+    void markApplicationReleased() {
+      m_applicationReleased.store(true);
+      s_applicationReleaseEpoch.fetch_add(1);
+    }
+
+    bool isApplicationReleased() const {
+      return m_applicationReleased.load();
+    }
+
+    // Changes whenever any image is marked, so the texture cache only scans its slots when something was released.
+    static uint64_t applicationReleaseEpoch() {
+      return s_applicationReleaseEpoch.load();
+    }
+    // NV-DXVK end
+
     VkDeviceMemory getMemory() const {
       return m_image.memory.memory();
     }
@@ -400,6 +417,10 @@ namespace dxvk {
     // NV-DXVK start: Hashes to identify textures.
     XXH64_hash_t          m_hash = 0;
     XXH64_hash_t          m_descriptorHash = 0;
+    // NV-DXVK end
+    // NV-DXVK start: see markApplicationReleased()
+    std::atomic<bool>     m_applicationReleased = { false };
+    inline static std::atomic<uint64_t> s_applicationReleaseEpoch = { 0 };
     // NV-DXVK end
     bool m_shared = false;
 

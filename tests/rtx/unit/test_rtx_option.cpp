@@ -29,12 +29,16 @@
 
 #include "../../test_utils.h"
 
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <sstream>
 #include <string>
 #include <filesystem>
+#include <thread>
 
 namespace dxvk {
   // Logger needed by some shared code used in this Unit Test.
@@ -167,6 +171,16 @@ namespace rtx_option_test {
     RTX_OPTION_ARGS("rtx.test", int32_t, testIntEnvAndFlags, 99, "Test int with env and NoSave flag",
       args.environment = "RTX_TEST_INT_ENV_FLAGS",
       args.flags = RtxOptionFlags::NoSave);
+
+    // Options for RtxOptionInvalidationScope tests. Untagged at declaration so any flags
+    // observed on getFlags() can only have come from scope auto-tagging.
+    RTX_OPTION("rtx.test", int32_t, testScopeRead, 1, "Test int read inside an invalidation scope");
+    RTX_OPTION("rtx.test", int32_t, testScopeUnread, 1, "Test int never read, to verify tagging requires an actual read");
+    RTX_OPTION("rtx.test", fast_unordered_set, testScopeHashSet, {}, "Test hash set for containsHash() tagging");
+
+    // Options for the lock-free read and resolved revision tests.
+    RTX_OPTION("rtx.test", int32_t, testRevisionInt, 7, "Test int for resolved revision counting");
+    RTX_OPTION("rtx.test", fast_unordered_set, testHashSetCopy, {}, "Test hash set for RtxOptionHashSetCopy");
     
     // Enum option (treated as int)
     enum class TestEnum { ValueA = 0, ValueB = 1, ValueC = 2 };
@@ -1916,7 +1930,267 @@ namespace rtx_option_test {
     
     // Verify options returned to defaults
     verifyOptionsAtDefaults();
-    
+
+    std::cout << "    PASSED" << std::endl;
+  }
+
+  // ============================================================================
+  // Test: RtxOptionInvalidationScope
+  // Tests that options read inside RTX_OPTION_INVALIDATION_SCOPE are auto-tagged,
+  // that untouched options are not, that nested scopes merge (not replace) the
+  // enclosing scope's flags, and that every value-reading accessor participates.
+  // ============================================================================
+
+  void test_invalidationScope() {
+    std::cout << "  Running test_invalidationScope..." << std::endl;
+
+    // Bits distinct from real RtxOptionFlags values, so this test can't accidentally
+    // trip NoSave/NoReset/UserSetting-driven behavior elsewhere.
+    constexpr uint32_t kTestFlagA = 0x1000;
+    constexpr uint32_t kTestFlagB = 0x2000;
+
+    // -------------------------------------------------------------------------
+    // Test: no active scope means no tagging
+    // -------------------------------------------------------------------------
+    TEST_ASSERT(TestOptions::testScopeReadObject().getFlags() == 0,
+                "testScopeRead should have no flags before any scope reads it");
+    TestOptions::testScopeRead();
+    TEST_ASSERT(TestOptions::testScopeReadObject().getFlags() == 0,
+                "Reading an option with no active scope should not tag it");
+
+    // -------------------------------------------------------------------------
+    // Test: reading inside a scope tags the option with the scope's flags
+    // -------------------------------------------------------------------------
+    {
+      RTX_OPTION_INVALIDATION_SCOPE(kTestFlagA);
+      TestOptions::testScopeRead();
+    }
+    TEST_ASSERT((TestOptions::testScopeReadObject().getFlags() & kTestFlagA) != 0,
+                "Reading inside a scope should tag the option with the scope's flags");
+
+    // -------------------------------------------------------------------------
+    // Test: an option that is never read inside the scope is not tagged
+    // -------------------------------------------------------------------------
+    {
+      RTX_OPTION_INVALIDATION_SCOPE(kTestFlagA);
+      // testScopeUnread deliberately not read here.
+    }
+    TEST_ASSERT(TestOptions::testScopeUnreadObject().getFlags() == 0,
+                "An option not read inside a scope should not be tagged, even while the scope is active");
+
+    // -------------------------------------------------------------------------
+    // Test: nested scopes merge flags rather than replacing them
+    // -------------------------------------------------------------------------
+    {
+      RTX_OPTION_INVALIDATION_SCOPE(kTestFlagA);
+      {
+        RTX_OPTION_INVALIDATION_SCOPE(kTestFlagB);
+        // Read while both the outer (A) and inner (B) scopes are active.
+        TestOptions::testScopeUnread();
+      }
+    }
+    TEST_ASSERT((TestOptions::testScopeUnreadObject().getFlags() & kTestFlagA) != 0 &&
+                (TestOptions::testScopeUnreadObject().getFlags() & kTestFlagB) != 0,
+                "A read inside a nested scope should be tagged with both the outer and inner scope's flags");
+
+    // -------------------------------------------------------------------------
+    // Test: scope flags are restored (not just cleared) when a nested scope exits
+    // -------------------------------------------------------------------------
+    {
+      RTX_OPTION_INVALIDATION_SCOPE(kTestFlagA);
+      TEST_ASSERT(RtxOptionInvalidationScope::getRequiredFlags() == kTestFlagA,
+                  "Scope should report only its own flags with nothing nested inside it");
+      {
+        RTX_OPTION_INVALIDATION_SCOPE(kTestFlagB);
+        TEST_ASSERT(RtxOptionInvalidationScope::getRequiredFlags() == (kTestFlagA | kTestFlagB),
+                    "Nested scope should report the merged flags while active");
+      }
+      TEST_ASSERT(RtxOptionInvalidationScope::getRequiredFlags() == kTestFlagA,
+                  "Outer scope's flags should be restored (not left merged) after the inner scope exits");
+    }
+    TEST_ASSERT(RtxOptionInvalidationScope::getRequiredFlags() == 0,
+                "No scope should be active after the outermost scope exits");
+
+    // -------------------------------------------------------------------------
+    // Test: getValueNoLock() also tags (bypasses getValue(), but is the same read)
+    // -------------------------------------------------------------------------
+    {
+      RTX_OPTION_INVALIDATION_SCOPE(kTestFlagB);
+      std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+      TestOptions::testScopeRead.getValueNoLock();
+    }
+    TEST_ASSERT((TestOptions::testScopeReadObject().getFlags() & kTestFlagB) != 0,
+                "getValueNoLock() should tag the option the same way getValue() does");
+
+    // -------------------------------------------------------------------------
+    // Test: containsHash() also tags
+    // -------------------------------------------------------------------------
+    TEST_ASSERT(TestOptions::testScopeHashSetObject().getFlags() == 0,
+                "testScopeHashSet should have no flags before being read inside a scope");
+    {
+      RTX_OPTION_INVALIDATION_SCOPE(kTestFlagA);
+      TestOptions::testScopeHashSet.containsHash(12345);
+    }
+    TEST_ASSERT((TestOptions::testScopeHashSetObject().getFlags() & kTestFlagA) != 0,
+                "containsHash() should tag the option the same way getValue() does");
+
+    std::cout << "    PASSED" << std::endl;
+  }
+
+  // ============================================================================
+  // Test: Lock-free Reads
+  // Trivially copyable options are read without the update mutex. Options that
+  // own heap memory still wait for it, so a read never starts mid-resolve.
+  // ============================================================================
+
+  void test_lockFreeReads() {
+    std::cout << "  Running test_lockFreeReads..." << std::endl;
+
+    auto readTriviallyCopyable = [] {
+      return TestOptions::testInt() + TestOptions::testVector2i().x + static_cast<int32_t>(TestOptions::testEnum()) +
+             (TestOptions::testBool() ? 1 : 0) + static_cast<int32_t>(TestOptions::testFloat() + TestOptions::testVector3().z);
+    };
+    const int32_t expected = readTriviallyCopyable();
+
+    // Hold the update mutex like a writer and read on another thread.
+    {
+      std::unique_lock<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+      auto read = std::async(std::launch::async, readTriviallyCopyable);
+      const bool finished = read.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+      lock.unlock();
+      TEST_ASSERT(finished, "Reading trivially copyable options should not wait for the update mutex");
+      TEST_ASSERT(read.get() == expected, "Lock-free reads should return the resolved values");
+    }
+
+    {
+      std::unique_lock<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+      auto read = std::async(std::launch::async, [] { return TestOptions::testString().size(); });
+      const bool waited = read.wait_for(std::chrono::milliseconds(200)) == std::future_status::timeout;
+      lock.unlock();
+      read.wait();
+      TEST_ASSERT(waited, "Reading a string option should wait while a writer holds the update mutex");
+    }
+
+    std::cout << "    PASSED" << std::endl;
+  }
+
+  // ============================================================================
+  // Test: Resolved Revisions
+  // Each change of a resolved value bumps the option's revision and the global
+  // one, wherever the value is resolved; resolving to the same value does not.
+  // ============================================================================
+
+  void test_resolvedRevision() {
+    std::cout << "  Running test_resolvedRevision..." << std::endl;
+
+    Config emptyConfig;
+    const RtxOptionLayer* layer = RtxOptionManager::acquireLayer("", kTestLayerLowKey, 1.0f, 0.1f, false, &emptyConfig);
+    TEST_ASSERT(layer != nullptr, "Failed to create test layer");
+
+    RtxOption<int32_t>& option = TestOptions::testRevisionIntObject();
+    const uint64_t revision = option.getResolvedRevision();
+    const uint64_t anyRevision = RtxOptionImpl::getAnyResolvedRevision();
+
+    option.setDeferred(8, layer);
+    TEST_ASSERT(option.getResolvedRevision() == revision,
+                "setDeferred() should not change the revision before the value resolves");
+    RtxOptionManager::applyPendingValues(nullptr, false);
+    TEST_ASSERT(TestOptions::testRevisionInt() == 8, "testRevisionInt should resolve to 8");
+    TEST_ASSERT(option.getResolvedRevision() == revision + 1, "A resolved change should bump the option's revision once");
+    TEST_ASSERT(RtxOptionImpl::getAnyResolvedRevision() > anyRevision, "A resolved change should bump the global revision");
+
+    option.setDeferred(8, layer);
+    RtxOptionManager::applyPendingValues(nullptr, false);
+    TEST_ASSERT(option.getResolvedRevision() == revision + 1, "Resolving to the same value should not bump the revision");
+
+    option.setImmediately(9, layer);
+    TEST_ASSERT(TestOptions::testRevisionInt() == 9 && option.getResolvedRevision() == revision + 2,
+                "setImmediately() should resolve and bump the revision on the spot");
+    option.clearImmediately(layer);
+    TEST_ASSERT(TestOptions::testRevisionInt() == 7 && option.getResolvedRevision() == revision + 3,
+                "clearImmediately() should resolve back to the default and bump the revision");
+
+    RtxOptionManager::releaseLayer(layer);
+    RtxOptionManager::applyPendingValues(nullptr, false);
+    TEST_ASSERT(option.getResolvedRevision() == revision + 3, "Releasing a layer with no value for the option should not bump it");
+
+    std::cout << "    PASSED" << std::endl;
+  }
+
+  // ============================================================================
+  // Test: RtxOptionHashSetCopy
+  // A copy follows the resolved set only when refreshed, tags the option like a
+  // read, and always holds one whole resolved set while another thread resolves.
+  // ============================================================================
+
+  void test_hashSetCopy() {
+    std::cout << "  Running test_hashSetCopy..." << std::endl;
+
+    Config emptyConfig;
+    const RtxOptionLayer* layer = RtxOptionManager::acquireLayer("", kTestLayerLowKey, 1.0f, 0.1f, false, &emptyConfig);
+    TEST_ASSERT(layer != nullptr, "Failed to create test layer");
+
+    const XXH64_hash_t hashA = 0x0123456789ABCDEF;
+    const XXH64_hash_t hashB = 0xFEDCBA9876543210;
+    RtxOptionHashSetCopy copy(TestOptions::testHashSetCopy);
+    auto refresh = [&copy] {
+      std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+      copy.refreshLocked();
+    };
+
+    refresh();
+    TEST_ASSERT(!copy.contains(hashA), "A copy of an empty set should not contain hashA");
+
+    TestOptions::testHashSetCopy.addHash(hashA, layer);
+    RtxOptionManager::applyPendingValues(nullptr, false);
+    TEST_ASSERT(!copy.contains(hashA), "The copy should not change until it is refreshed");
+    refresh();
+    TEST_ASSERT(copy.contains(hashA) && !copy.contains(hashB), "A refreshed copy should match the resolved set");
+
+    // Bit distinct from real RtxOptionFlags values, like test_invalidationScope's.
+    constexpr uint32_t kTestFlag = 0x4000;
+    TEST_ASSERT((TestOptions::testHashSetCopyObject().getFlags() & kTestFlag) == 0,
+                "testHashSetCopy should not be tagged before a read inside a scope");
+    {
+      RTX_OPTION_INVALIDATION_SCOPE(kTestFlag);
+      copy.contains(hashA);
+    }
+    TEST_ASSERT((TestOptions::testHashSetCopyObject().getFlags() & kTestFlag) != 0,
+                "RtxOptionHashSetCopy::contains() should tag the option the same way getValue() does");
+
+    // Another thread keeps re-resolving the set to {hashA} or {hashB} while this one refreshes and reads its copy.
+    TestOptions::testHashSetCopy.addHash(hashB, layer);
+    TestOptions::testHashSetCopy.removeHash(hashA, layer);
+    RtxOptionManager::applyPendingValues(nullptr, false);
+    std::atomic<bool> writerDone { false };
+    std::thread writer([&] {
+      for (int i = 0; i < 2000; i++) {
+        const bool useA = (i % 2) == 0;
+        TestOptions::testHashSetCopy.addHash(useA ? hashA : hashB, layer);
+        TestOptions::testHashSetCopy.removeHash(useA ? hashB : hashA, layer);
+        RtxOptionManager::applyPendingValues(nullptr, false);
+      }
+      writerDone = true;
+    });
+    bool consistent = true;
+    while (!writerDone) {
+      refresh();
+      consistent = consistent && (copy.contains(hashA) != copy.contains(hashB));
+    }
+    writer.join();
+    TEST_ASSERT(consistent, "Every refreshed copy should hold exactly one of the alternating sets");
+    refresh();
+    TEST_ASSERT(copy.contains(hashB) && !copy.contains(hashA), "The copy should end on the last resolved set");
+
+    TestOptions::testHashSetCopy.clearHash(hashA, layer);
+    TestOptions::testHashSetCopy.clearHash(hashB, layer);
+    RtxOptionManager::releaseLayer(layer);
+    RtxOptionManager::applyPendingValues(nullptr, false);
+    refresh();
+    TEST_ASSERT(!copy.contains(hashA) && !copy.contains(hashB), "The copy should be empty once the layer is gone");
+
+    verifyOptionsAtDefaults();
+
     std::cout << "    PASSED" << std::endl;
   }
 
@@ -2874,7 +3148,13 @@ namespace rtx_option_test {
     
     // Flag tests
     test_optionFlags();
+    test_invalidationScope();
     test_isDefault();
+
+    // Threading tests
+    test_lockFreeReads();
+    test_resolvedRevision();
+    test_hashSetCopy();
     test_resetToDefault();
     
     // Serialization tests

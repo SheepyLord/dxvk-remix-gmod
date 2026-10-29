@@ -2,6 +2,12 @@
 
 [![Build Status](https://github.com/RemixProjGroup/dxvk-remix/actions/workflows/build.yml/badge.svg)](https://github.com/RemixProjGroup/dxvk-remix/actions/workflows/build.yml)
 
+> **Branch `gmod-1.6.1`** is the Garry's Mod runtime (`sambow23/dxvk-remix-gmod`, `gmod-numos3`) with
+> [NVIDIA RTX Remix 1.6.1](https://github.com/NVIDIAGameWorks/dxvk-remix/releases/tag/remix-1.6.1) merged in.
+> Its Remix API version is `0.1000.1`, and RTX Remix 1.6 needs NVIDIA driver 616.92 or newer.
+> [`.github/workflows/gmod-release.yml`](.github/workflows/gmod-release.yml) publishes the zips that RTXLauncher installs.
+> [`docs/fork-touchpoints.md`](docs/fork-touchpoints.md#rtx-remix-161-merge) lists what the merge had to adapt.
+
 Please consider donating to help fund development (and keep me housed)!
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/J3J3BCC3L)

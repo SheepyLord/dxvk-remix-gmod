@@ -23,6 +23,13 @@
 
 #include "rtx/concept/surface/surface_shared.h"
 
+// Double multiplicative colors this close to mid-grey count as fully transparent. Mid-grey is the "no change" color of
+// modulate 2x textures (decals_mod2x holds Source's blood and bullet hole decals), but 8 bit textures store it as 127 or 128
+// with a few levels of noise, and the texture operations can tint it further: the background of a stock blood decal came out
+// at about 2% opacity in game. Without the band, that faint opacity covers the decal's whole quad wherever no opacity
+// micromap marks it transparent, and the quad counts as decal coverage.
+static const float kDoubleMultiplicativeNeutralBand = 16.0f / 255.0f;
+
 // Todo: Move this all once separate Surface Materials for D3D9 compatability and normal usage are created.
 void calcOpaqueSurfaceMaterialOpacity(
   vec3 originalAlbedo, float originalAlpha, Surface surface,
@@ -174,8 +181,11 @@ void calcOpaqueSurfaceMaterialOpacity(
     break;
   case uint(BlendType::kDoubleMultiplicative):
     // Note: Double multiplicative blending is a version of multiplicative where the end result is multiplied by 2.
-    // Approximate that by using a V-shaped function so that luminance = 0.5 means a transparent surface.
-    opacity = abs(float(1.0f) - luminanceOpacity * float(2.0));
+    // Approximate that by using a V-shaped function so that luminance = 0.5 means a transparent surface,
+    // with a flat bottom so colors near mid-grey are transparent too (see kDoubleMultiplicativeNeutralBand).
+    opacity = saturate(
+      (abs(float(1.0f) - luminanceOpacity * float(2.0)) - kDoubleMultiplicativeNeutralBand) /
+      (float(1.0f) - kDoubleMultiplicativeNeutralBand));
 
     break;
   }

@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2021-2023, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2021-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -22,6 +22,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstring>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -100,8 +101,13 @@ public:
   // Leave it false before relative transforms, such as portal teleports.
   void updateFromReference(const RtInstance& src, bool preserveTransforms = true);
 
-  // Bind a BLAS object to this instance
+  // Bind a BLAS object to this instance and sync buffer indices/strides from its geometry data.
   void setBlas(BlasEntry& blas);
+
+  // Syncs surface buffer indices and strides from the currently bound BLAS.
+  // Called by setBlas() on initial bind or re-link, and by updateBufferCache()
+  // when geometry buffer slots change mid-scene.
+  void syncBufferIndicesFromBlas();
 
   // Sets current and previous transforms explicitly
   bool teleport(const Matrix4& objectToWorld);
@@ -151,6 +157,19 @@ public:
   }
   void setPreviousSurfaceIndex(uint32_t surfaceIndex) {
     m_previousSurfaceIndex = surfaceIndex;
+  }
+  // Reassign ONLY the previous-frame temporal state (motion-vector previous transform and
+  // previous surface index) without disturbing the current transform, geometry, or BLAS.
+  void reassignPreviousFrameState(const Matrix4& prevObjectToWorld, uint32_t previousSurfaceIndex) {
+    surface.prevObjectToWorld = prevObjectToWorld;
+    m_previousSurfaceIndex = previousSurfaceIndex;
+    // A corrected (non-identity) previous transform means the instance is actually moving,
+    // so ensure motion vectors are computed. This only ever relaxes isStatic (never forces
+    // static), so it cannot suppress needed motion vectors.
+    if (memcmp(surface.prevObjectToWorld.data, surface.objectToWorld.data, sizeof(Matrix4)) != 0 && m_materialType != MaterialDataType::RayPortal) {
+      // Ray portals are deliberately forced static by updateInstance() regardless of motion
+      surface.isStatic = false;
+    }
   }
   uint32_t getPreviousSurfaceIndex() const {
     return m_previousSurfaceIndex;
@@ -357,9 +376,6 @@ public:
 
   // Binds a raytracing material to the specified instance.
   void bindMaterial(RtInstance& instance, const RtSurfaceMaterial& material);
-
-  // Copies buffer indices from the BlasEntry's geometry data to the instance's surface.
-  void processInstanceBuffers(const BlasEntry& blas, RtInstance& currentInstance) const;
 
   // Per-frame finalization shared by the dynamic and preserve paths:
   // re-registers the player-model / view-model candidate lists (cleared every onFrameEnd) and

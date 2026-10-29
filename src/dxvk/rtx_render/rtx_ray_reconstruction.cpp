@@ -55,10 +55,8 @@ namespace dxvk {
         BEGIN_PARAMETER()
         CONSTANT_BUFFER(RAY_RECONSTRUCTION_CONSTANTS_INPUT)
         // Primary surface data
-        TEXTURE2D(RAY_RECONSTRUCTION_PRIMARY_INDIRECT_SPECULAR_INPUT)
         TEXTURE2D(RAY_RECONSTRUCTION_PRIMARY_ATTENUATION_INPUT)
         TEXTURE2D(RAY_RECONSTRUCTION_PRIMARY_VIRTUAL_WORLD_SHADING_NORMAL_INPUT)
-        TEXTURE2D(RAY_RECONSTRUCTION_PRIMARY_CONE_RADIUS_INPUT)
         TEXTURE2D(RAY_RECONSTRUCTION_PRIMARY_DISOCCLUSION_MASK_INPUT)
         // Secondary surface data
         TEXTURE2D(RAY_RECONSTRUCTION_SECONDARY_ALBEDO_INPUT)
@@ -70,6 +68,7 @@ namespace dxvk {
         TEXTURE2D(RAY_RECONSTRUCTION_NORMALS_DLSSRR_INPUT)
         TEXTURE2D(RAY_RECONSTRUCTION_DEPTHS_INPUT)
         TEXTURE2D(RAY_RECONSTRUCTION_MOTION_VECTOR_INPUT)
+        TEXTURE2D(RAY_RECONSTRUCTION_INPUT_COLOR_INPUT)
 
         RW_TEXTURE2D(RAY_RECONSTRUCTION_PRIMARY_ALBEDO_INPUT_OUTPUT)
         RW_TEXTURE2D(RAY_RECONSTRUCTION_PRIMARY_SPECULAR_ALBEDO_INPUT_OUTPUT)
@@ -81,10 +80,12 @@ namespace dxvk {
     };
   }
 
+  // Combo box shared with dxvk_imgui.cpp
+  extern RemixGui::ComboWithKey<DxvkRayReconstruction::RayReconstructionPreset> rayReconstructionPresetCombo;
+
   DxvkRayReconstruction::DxvkRayReconstruction(DxvkDevice* device)
     : DxvkDLSS(device)
-    , m_prevModel(model())
-    , m_prevEnableTransformerModelD(enableTransformerModelD()) {
+    , m_prevPreset(preset()) {
 
     DxvkBufferCreateInfo info;
     info.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
@@ -106,10 +107,6 @@ namespace dxvk {
     return m_device->getCommon()->metaNGXContext().supportsRayReconstruction();
   }
 
-  DxvkRayReconstruction::RayReconstructionParticleBufferMode DxvkRayReconstruction::getParticleBufferMode() {
-    return RtxOptions::isRayReconstructionEnabled() ? particleBufferMode() : RayReconstructionParticleBufferMode::None;
-  }
-
   void DxvkRayReconstruction::release() {
     m_rayReconstructionContext = {};
     mRecreate = true;
@@ -121,10 +118,6 @@ namespace dxvk {
 
   bool DxvkRayReconstruction::useRayReconstruction() const {
     return supportsRayReconstruction() && RtxOptions::isRayReconstructionEnabled();
-  }
-
-  bool DxvkRayReconstruction::denoiseSecondarySignalWithExternalDenoiser() const {
-    return useRayReconstruction() && !enableNRDForTraining() && preprocessSecondarySignal();
   }
 
   void DxvkRayReconstruction::dispatch(
@@ -142,11 +135,9 @@ namespace dxvk {
 
     bool dlssAutoExposure = true;
     mRecreate |= (mAutoExposure != dlssAutoExposure)
-      || m_prevModel != model()
-      || m_prevEnableTransformerModelD != enableTransformerModelD();
+      || m_prevPreset != preset();
     mAutoExposure = dlssAutoExposure;
-    m_prevModel = model();
-    m_prevEnableTransformerModelD = enableTransformerModelD();
+    m_prevPreset = preset();
 
     if (mRecreate) {
       initializeRayReconstruction(ctx);
@@ -164,7 +155,23 @@ namespace dxvk {
     auto motionVectorInput = &rtOutput.m_primaryScreenSpaceMotionVectorDLSSRR;
     auto depthInput = &rtOutput.m_primaryDepthDLSSRR.resource(Resources::AccessType::Read);
     
-    {
+    // The compacted GBuffer's albedo sources are compacted, so DLSS-RR reads the dense copies instead.
+    const bool compactedGBuffer = rtOutput.m_raytraceArgs.sparseRenderingArgs.mode != SparseRenderingMode::Off;
+    const Resources::Resource& diffuseAlbedoGuide = compactedGBuffer
+      ? rtOutput.m_primaryAlbedoDLSSRR
+      : rtOutput.m_primaryAlbedo;
+    const Resources::Resource& specularAlbedoGuide = compactedGBuffer
+      ? rtOutput.m_primarySpecularAlbedoDLSSRR
+      : rtOutput.m_primarySpecularAlbedo.resource(Resources::AccessType::ReadWrite);
+
+    // The compacted GBuffer writes the guides in their final form,
+    // so this pass only has work for the disocclusion mask blur and debug views.
+    const bool preparePassHasWork =
+      rtOutput.m_raytraceArgs.sparseRenderingArgs.mode == SparseRenderingMode::Off ||
+      enableDisocclusionMaskBlur() ||
+      rtOutput.m_raytraceArgs.debugView != DEBUG_VIEW_DISABLED;
+
+    if (preparePassHasWork) {
       ScopedGpuProfileZone(ctx, "Prepare DLSS");
 
       RayReconstructionArgs constants = { };
@@ -175,12 +182,12 @@ namespace dxvk {
       constants.enableDemodulateRoughness = demodulateRoughness() ? 1 : 0;
       constants.upscalerRoughnessDemodulationMultiplier = upscalerRoughnessDemodulationMultiplier();
       constants.upscalerRoughnessDemodulationOffset = upscalerRoughnessDemodulationOffset();
-      constants.particleBufferMode = (uint32_t)getParticleBufferMode();
       constants.frameIdx = rtOutput.m_raytraceArgs.frameIdx;
       constants.enableDisocclusionMaskBlur = enableDisocclusionMaskBlur();
       constants.disocclusionMaskBlurRadius = disocclusionMaskBlurRadius();
       constants.rcpSquaredDisocclusionMaskBlurGaussianWeightSigma = 1.0f / (disocclusionMaskBlurNormalizedGaussianWeightSigma() * disocclusionMaskBlurNormalizedGaussianWeightSigma());
       constants.enableReSTIRGI = RtxOptions::useReSTIRGI();
+      constants.sparseRenderingArgs = rtOutput.m_raytraceArgs.sparseRenderingArgs;
 
       ctx->updateBuffer(m_constants, 0, sizeof(constants), &constants);
       ctx->getCommandList()->trackResource<DxvkAccess::Read>(m_constants);
@@ -189,7 +196,6 @@ namespace dxvk {
 
       ctx->bindResourceBuffer(RAY_RECONSTRUCTION_CONSTANTS_INPUT, DxvkBufferSlice(m_constants, 0, m_constants->info().size));
 
-      ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_INDIRECT_SPECULAR_INPUT, rtOutput.m_primaryIndirectSpecularRadiance.view(Resources::AccessType::Read), nullptr);
       // Primary data
       ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_ATTENUATION_INPUT, rtOutput.m_primaryAttenuation.view, nullptr);
       ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_VIRTUAL_WORLD_SHADING_NORMAL_INPUT, rtOutput.m_primaryVirtualWorldShadingNormalPerceptualRoughness.view, nullptr);
@@ -200,24 +206,29 @@ namespace dxvk {
       ctx->bindResourceView(RAY_RECONSTRUCTION_SECONDARY_SPECULAR_ALBEDO_INPUT, rtOutput.m_secondarySpecularAlbedo.view(Resources::AccessType::Read), nullptr);
       ctx->bindResourceView(RAY_RECONSTRUCTION_SECONDARY_ATTENUATION_INPUT, rtOutput.m_secondaryAttenuation.view, nullptr);
       ctx->bindResourceView(RAY_RECONSTRUCTION_SECONDARY_VIRTUAL_WORLD_SHADING_NORMAL_INPUT, rtOutput.m_secondaryVirtualWorldShadingNormalPerceptualRoughness.view, nullptr);
-      ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_CONE_RADIUS_INPUT, rtOutput.m_primaryConeRadius.view, nullptr);
 
       ctx->bindResourceView(RAY_RECONSTRUCTION_SHARED_FLAGS_INPUT, rtOutput.m_sharedFlags.view, nullptr);
       // DLSSRR data
       ctx->bindResourceView(RAY_RECONSTRUCTION_NORMALS_DLSSRR_INPUT, rtOutput.m_primaryWorldShadingNormalDLSSRR.view(Resources::AccessType::Read), nullptr);
       ctx->bindResourceView(RAY_RECONSTRUCTION_DEPTHS_INPUT, depthInput->view, nullptr);
       ctx->bindResourceView(RAY_RECONSTRUCTION_MOTION_VECTOR_INPUT, motionVectorInput->view, nullptr);
+      // Color fed into DLSS-RR (composite output), for the input-color debug view.
+      ctx->bindResourceView(RAY_RECONSTRUCTION_INPUT_COLOR_INPUT, rtOutput.m_compositeOutput.view(Resources::AccessType::Read), nullptr);
 
       // Inputs/Outputs
 
-      ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_ALBEDO_INPUT_OUTPUT, rtOutput.m_primaryAlbedo.view, nullptr);
-      ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_SPECULAR_ALBEDO_INPUT_OUTPUT,
-        rtOutput.m_primarySpecularAlbedo.view(Resources::AccessType::ReadWrite), nullptr);
+      ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_ALBEDO_INPUT_OUTPUT, diffuseAlbedoGuide.view, nullptr);
+      ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_SPECULAR_ALBEDO_INPUT_OUTPUT, specularAlbedoGuide.view, nullptr);
 
       // Outputs
 
       ctx->bindResourceView(RAY_RECONSTRUCTION_DEBUG_VIEW_OUTPUT, debugView.getDebugOutput(), nullptr);
-      ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_DISOCCLUSION_MASK_OUTPUT, rtOutput.m_primaryDisocclusionMaskForRR.view(Resources::AccessType::Write), nullptr);
+      // The disocclusion mask is left out when Ray Reconstruction will not read it.
+      // See Resources::needsDisocclusionMaskForRR.
+      const Rc<DxvkImageView> disocclusionMaskOutput = rtOutput.m_primaryDisocclusionMaskForRR.empty()
+        ? nullptr
+        : rtOutput.m_primaryDisocclusionMaskForRR.view(Resources::AccessType::Write);
+      ctx->bindResourceView(RAY_RECONSTRUCTION_PRIMARY_DISOCCLUSION_MASK_OUTPUT, disocclusionMaskOutput, nullptr);
 
       ctx->bindShader(VK_SHADER_STAGE_COMPUTE_BIT, PrepareRayReconstructionShader::getShader());
 
@@ -237,24 +248,14 @@ namespace dxvk {
         rtOutput.m_compositeOutput.view(Resources::AccessType::Read),
         motionVectorInput->view,
         depthInput->view,
-        rtOutput.m_primaryVirtualWorldShadingNormalPerceptualRoughness.view,
-        rtOutput.getCurrentPrimaryWorldPositionWorldTriangleNormal().view(Resources::AccessType::Read),
-        rtOutput.m_primaryAlbedo.view,
-        rtOutput.m_sharedBiasCurrentColorMask.view(Resources::AccessType::Read),
-        rtOutput.m_rayReconstructionParticleBuffer.view,
+        diffuseAlbedoGuide.view,
         rtOutput.m_primaryWorldShadingNormalDLSSRR.view(Resources::AccessType::Read),
-        rtOutput.m_primarySpecularAlbedo.view(Resources::AccessType::Read),
+        specularAlbedoGuide.view,
         rtOutput.m_primaryPerceptualRoughness.view,
         rtOutput.m_rayReconstructionHitDistance.view(Resources::AccessType::Read)
       };
 
-      const DxvkAutoExposure& autoExposure = device()->getCommon()->metaAutoExposure();
-      if (!mAutoExposure) {
-        pInputs.push_back(autoExposure.getExposureTexture().view);
-      }
-
       std::vector<Rc<DxvkImageView>> pOutputs = {
-        rtOutput.m_sharedBiasCurrentColorMask.view(Resources::AccessType::Write),
         rtOutput.m_finalOutput.view(Resources::AccessType::Write)
       };
 
@@ -301,7 +302,7 @@ namespace dxvk {
       // technical sense but this is likely what they mean).
       auto normalsInput = &rtOutput.m_primaryWorldShadingNormalDLSSRR.resource(Resources::AccessType::Read);
       // Note: Texture contains specular albedo in this case as DLSS happens after demodulation
-      auto specularAlbedoInput = &rtOutput.m_primarySpecularAlbedo.resource(Resources::AccessType::Read);
+      auto specularAlbedoInput = &specularAlbedoGuide;
       m_rayReconstructionContext->setWorldToViewMatrix(camera.getWorldToView());
       m_rayReconstructionContext->setViewToProjectionMatrix(camera.getViewToProjection());
 
@@ -311,28 +312,22 @@ namespace dxvk {
       buffers.pResolvedColor = &rtOutput.m_finalOutput.resource(Resources::AccessType::Write);
       buffers.pMotionVectors = motionVectorInput;
       buffers.pDepth = depthInput;
-      buffers.pDiffuseAlbedo = &rtOutput.m_primaryAlbedo;
+      buffers.pDiffuseAlbedo = &diffuseAlbedoGuide;
       buffers.pSpecularAlbedo = specularAlbedoInput;
-      buffers.pExposure = &autoExposure.getExposureTexture();
-      buffers.pPosition = &rtOutput.getCurrentPrimaryWorldPositionWorldTriangleNormal().resource(Resources::AccessType::Read);
       buffers.pNormals = normalsInput;
       buffers.pRoughness = &rtOutput.m_primaryPerceptualRoughness;
-      buffers.pBiasCurrentColorMask = &rtOutput.m_sharedBiasCurrentColorMask.resource(Resources::AccessType::Read);
       buffers.pHitDistance = useSpecularHitDistance() ? &rtOutput.m_rayReconstructionHitDistance.resource(Resources::AccessType::Read) : nullptr;
-      buffers.pInTransparencyLayer = getParticleBufferMode() == RayReconstructionParticleBufferMode::RayReconstructionUpscaling ? &rtOutput.m_rayReconstructionParticleBuffer : nullptr;
       buffers.pDisocclusionMask = enableDisocclusionMaskBlur()
         ? &rtOutput.m_primaryDisocclusionMaskForRR.resource(Resources::AccessType::Read)
         : &rtOutput.m_primaryDisocclusionThresholdMix;
 
       NGXRayReconstructionContext::NGXSettings settings;
       settings.resetAccumulation = resetHistory;
-      settings.antiGhost = m_biasCurrentColorEnabled;
       settings.preExposure = mPreExposure;
       settings.jitterOffset[0] = jitterOffset[0];
       settings.jitterOffset[1] = jitterOffset[1];
       settings.motionVectorScale[0] = motionVectorScale[0];
       settings.motionVectorScale[1] = motionVectorScale[1];
-      settings.autoExposure = mAutoExposure;
       settings.frameTimeMilliseconds = frameTimeMilliseconds;
 
       m_rayReconstructionContext->evaluateRayReconstruction(ctx, buffers, settings);
@@ -356,8 +351,6 @@ namespace dxvk {
   }
 
   void DxvkRayReconstruction::showRayReconstructionImguiSettings(bool showAdvancedSettings) {
-    RemixGui::Checkbox("Anti-Ghost", &m_biasCurrentColorEnabled);
-
     if (showAdvancedSettings) {
       bool presetChanged = RemixGui::Combo("DLSS-RR Preset", &pathTracerPresetObject(), "Default\0ReSTIR Finetuned\0");
       if (presetChanged) {
@@ -366,18 +359,14 @@ namespace dxvk {
 
       constexpr ImGuiSliderFlags sliderFlags = ImGuiSliderFlags_AlwaysClamp;
 
-      RemixGui::Combo("Particle Mode", &particleBufferModeObject(), "None\0DLSS-RR Upscaling\0");
       RemixGui::Checkbox("Use Specular Hit Distance", &useSpecularHitDistanceObject());
       RemixGui::Checkbox("Preserve Settings in Native Mode", &preserveSettingsInNativeModeObject());
       RemixGui::Checkbox("Combine Specular Albedo", &combineSpecularAlbedoObject());
-      RemixGui::Checkbox("DLSS-RR Demodulate Attenuation", &demodulateAttenuationObject());
       RemixGui::Checkbox("DLSS-RR Detail Enhancement", &enableDetailEnhancementObject());
-      RemixGui::Checkbox("Preprocess Secondary Signal", &preprocessSecondarySignalObject());
       RemixGui::Checkbox("DLSS-RR Demodulate Roughness", &demodulateRoughnessObject());
       RemixGui::DragFloat("DLSS-RR Roughness Sensitivity", &upscalerRoughnessDemodulationOffsetObject(), 0.01f, 0.0f, 2.0f, "%.3f");
       RemixGui::DragFloat("DLSS-RR Roughness Multiplier", &upscalerRoughnessDemodulationMultiplierObject(), 0.01f, 0.0f, 20.0f, "%.3f");
-      RemixGui::Checkbox("Composite Volumetric Light", &compositeVolumetricLightObject());
-      RemixGui::Checkbox("Transformer Model D", &enableTransformerModelDObject());
+      rayReconstructionPresetCombo.getKey(&presetObject());
 
       if (RemixGui::CollapsingHeader("Disocclusion Mask")) {
         ImGui::Indent();
@@ -385,6 +374,7 @@ namespace dxvk {
         RemixGui::Checkbox("Blur", &enableDisocclusionMaskBlurObject());
         RemixGui::DragInt("Blur Radius", &disocclusionMaskBlurRadiusObject(), 1.f, 1, 64, "%d", sliderFlags);
         RemixGui::DragFloat("Blur Normalized Gaussian Weight Sigma", &disocclusionMaskBlurNormalizedGaussianWeightSigmaObject(), 0.01f, 0.0f, 3.0f, "%.3f", sliderFlags);
+        RemixGui::Checkbox("Invalidate History for Animated Water", &invalidateHistoryForAnimatedWaterObject());
 
         ImGui::Unindent();
       }
@@ -414,7 +404,7 @@ namespace dxvk {
     // Update our requested profile
     mProfile = profile;
 
-    NVSDK_NGX_PerfQuality_Value perfQuality = profileToQuality(mActualProfile);
+    NVSDK_NGX_PerfQuality_Value perfQuality = profileToQuality<NVSDK_NGX_PerfQuality_Value>(mActualProfile);
 
     if (!m_rayReconstructionContext) {
       m_rayReconstructionContext = m_device->getCommon()->metaNGXContext().createRayReconstructionContext();
@@ -438,16 +428,23 @@ namespace dxvk {
       m_rayReconstructionContext = m_device->getCommon()->metaNGXContext().createRayReconstructionContext();
     }
 
-    NVSDK_NGX_PerfQuality_Value perfQuality = profileToQuality(mActualProfile);
+    NVSDK_NGX_PerfQuality_Value perfQuality = profileToQuality<NVSDK_NGX_PerfQuality_Value>(mActualProfile);
 
     if (m_rayReconstructionContext) {
 
-      // Model to use for DLSS-RR
-      NVSDK_NGX_RayReconstruction_Hint_Render_Preset dlssdModel = (model() == RayReconstructionModel::CNN)
-        ? /* CNN */ NVSDK_NGX_RayReconstruction_Hint_Render_Preset_A
-        : enableTransformerModelD()
-          ? /* Transformer D */ NVSDK_NGX_RayReconstruction_Hint_Render_Preset_D
-          : /* Transformer E - Truthful Shrimp */ NVSDK_NGX_RayReconstruction_Hint_Render_Preset_E;
+      // RayReconstructionPreset enum values match the NGX preset enum, so a direct cast is valid.
+      // Fall back to the default preset for any unexpected/out-of-range value.
+      NVSDK_NGX_RayReconstruction_Hint_Render_Preset dlssdModel;
+      switch (preset()) {
+      case RayReconstructionPreset::D:
+      case RayReconstructionPreset::E:
+      case RayReconstructionPreset::F:
+        dlssdModel = static_cast<NVSDK_NGX_RayReconstruction_Hint_Render_Preset>(preset());
+        break;
+      default:
+        dlssdModel = NVSDK_NGX_RayReconstruction_Hint_Render_Preset_Default;
+        break;
+      }
 
       auto optimalSettings = m_rayReconstructionContext->queryOptimalSettings(mInputSize, perfQuality);
 

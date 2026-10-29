@@ -72,11 +72,11 @@ namespace dxvk {
 
 
     // Checks for a USD mesh/light replacement keyed on the API mesh handle hash.
-    // Returns the replacement vector if one exists, null otherwise.
+    // Returns the replacement bucket if one exists, null otherwise.
     // Call site is responsible for calling determineMaterialData + drawReplacements
     // and returning early when a non-null value is returned.
     // Implementation in rtx_fork_submit.cpp.
-    std::vector<AssetReplacement>* externalDrawMeshReplacement(
+    std::shared_ptr<const ReplacementBucket> externalDrawMeshReplacement(
       AssetReplacer& replacer, XXH64_hash_t meshHash);
 
     // Checks for a USD material replacement and updates the material pointer in-place.

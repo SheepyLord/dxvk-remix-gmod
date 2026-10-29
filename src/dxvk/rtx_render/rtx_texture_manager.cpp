@@ -459,6 +459,7 @@ namespace dxvk {
     explicit AsyncRunner(const Rc<DxvkDevice>& device)
       : m_ringbuf{ device, stagingBufferSize_Bytes() }
       , m_synchronousAlloc{ device, 4 * Megabytes }
+      , m_requiresShutdown{ false }
       , m_thread{ dxvk::thread{ [this] { this->asyncLoop(); } } }
     {
       m_thread.set_priority(ThreadPriority::Lowest);
@@ -466,8 +467,16 @@ namespace dxvk {
 
     ~AsyncRunner() {
       if (!m_requiresShutdown.load()) {
-        auto l = std::unique_lock{ m_texturesToProcess_mutex };
-        m_requiresShutdown.store(true);
+        {
+          // Both worker waits re-check m_requiresShutdown under their own mutex, so the flag is
+          // published under both: a store made outside a wait mutex can land between a false
+          // predicate and the worker sleeping, and the notify would then be dropped. The
+          // ready-upload wait is otherwise only released by the render thread
+          // (submitTexturesToDeviceLocal), which no longer runs during teardown.
+          auto lProcess = std::unique_lock{ m_texturesToProcess_mutex };
+          auto lReady = std::unique_lock{ m_readyTextures_mutex };
+          m_requiresShutdown.store(true);
+        }
         m_texturesToProcess_cond.notify_all();
         m_readyTextures_cond.notify_all();
       }
@@ -586,7 +595,8 @@ namespace dxvk {
           auto l = std::unique_lock{ m_texturesToProcess_mutex };
 
           m_texturesToProcess_cond.wait(l, [this]() {
-            return m_requiresShutdown.load() || !m_texturesToProcess.empty();
+            // proceed if non-empty, or if teardown has been requested
+            return !m_texturesToProcess.empty() || m_requiresShutdown.load();
           });
 
           if (m_requiresShutdown.load()) {
@@ -607,11 +617,14 @@ namespace dxvk {
         {
           auto l = std::unique_lock{ m_readyTextures_mutex };
           m_readyTextures_cond.wait(l, [this]() {
-            return m_requiresShutdown.load() || m_readyTextures.size() < MAX_TEXTURE_UPLOADS_PER_FRAME;
+            return m_readyTextures.size() < MAX_TEXTURE_UPLOADS_PER_FRAME || m_requiresShutdown.load();
           });
-          if (m_requiresShutdown.load()) {
-            break;
-          }
+        }
+
+        // Released by teardown rather than by the render thread draining uploads: drop the
+        // item, nothing will ever consume it.
+        if (m_requiresShutdown.load()) {
+          break;
         }
 
         ReadyToCopy ready{};
@@ -632,6 +645,12 @@ namespace dxvk {
           }
 
           while (!ready.dstTexture.ptr()) {
+            // Ring memory is only recycled once submitted copies retire, which needs the
+            // render thread; during teardown that never happens, so bail out instead of
+            // spinning forever and wedging the join in ~AsyncRunner.
+            if (m_requiresShutdown.load()) {
+              return;
+            }
             // alloc failed, retry after wait
             this_thread::yield();
 
@@ -685,6 +704,7 @@ namespace dxvk {
     
     explicit AsyncRunner_RTXIO(const Rc<DxvkDevice>& device)
       : m_device{ device }
+      , m_requiresShutdown{ false }
       , m_thread{ dxvk::thread{ [this] { this->asyncLoop(); } } }
       , m_texturesToProcess_count{ 0 }
       , m_requiresSyncFlush{ false }
@@ -695,8 +715,12 @@ namespace dxvk {
 
     ~AsyncRunner_RTXIO() {
       if (!m_requiresShutdown.load()) {
-        auto l = std::unique_lock{ m_texturesToProcess_mutex };
-        m_requiresShutdown.store(true);
+        {
+          // Published under the mutex of the worker's only wait, so the notify below cannot be
+          // dropped by a store that lands after the wait predicate was evaluated.
+          auto l = std::unique_lock{ m_texturesToProcess_mutex };
+          m_requiresShutdown.store(true);
+        }
         m_texturesToProcess_cond.notify_all();
       }
       if (m_thread.joinable()) {
@@ -763,7 +787,7 @@ namespace dxvk {
           {
             auto l = std::unique_lock{ m_texturesToProcess_mutex };
 
-            while (!m_requiresShutdown.load() && m_texturesToProcess.empty()) {
+            while (m_texturesToProcess.empty() && !m_requiresShutdown.load()) {
               m_texturesToProcess_cond.wait(l);
 
               l.unlock();
@@ -929,10 +953,12 @@ namespace dxvk {
     m_sf.m_cachedAssetMipcount = new uint8_t[SAMPLER_FEEDBACK_MAX_TEXTURE_COUNT]{ /* zero-init */ };
     m_sf.m_cachedGpubuf = new uint32_t[SAMPLER_FEEDBACK_MAX_TEXTURE_COUNT]; // NO zero-init
 
-    static_assert(SAMPLER_FEEDBACK_INVALID == UINT16_MAX, "must be 0xFF for memset");
+    // SAMPLER_FEEDBACK_INVALID must be 0xFFFF (all-0xFF bytes) for memset to fill
+    // each uint16_t slot with the correct sentinel value.
+    static_assert(SAMPLER_FEEDBACK_INVALID == UINT16_MAX, "SAMPLER_FEEDBACK_INVALID must be 0xFFFF for memset fill to be correct");
     memset(m_sf.m_related, 0xFF, SAMPLER_FEEDBACK_MAX_TEXTURE_COUNT * SAMPLER_FEEDBACK_RELATED_PER_TEX * sizeof(m_sf.m_related[0]));
 
-    FileWatch::get().beginThread(this);
+    FileWatch::get().setTextureManager(this);
   }
 
   void RtxTextureManager::startAsync() {
@@ -944,7 +970,7 @@ namespace dxvk {
   }
 
   RtxTextureManager::~RtxTextureManager() {
-    FileWatch::get().endThread();
+    FileWatch::get().clearTextureManager(this);
 
     delete m_sf.m_cachedGpubuf;
     delete m_sf.m_cachedAssetMipcount;
@@ -1036,35 +1062,17 @@ namespace dxvk {
   }
 
   void RtxTextureManager::addTexture(const TextureRef& inputTexture, uint16_t associatedFeedbackStamp, bool async, uint32_t& textureIndexOut) {
-    // If theres valid texture backing this ref, then skip
     if (!inputTexture.isValid()) {
       return;
     }
 
-    // Track this texture to make a linear table for this frame
     textureIndexOut = m_textureCache.track(inputTexture);
 
-    preserveTexture(textureIndexOut, associatedFeedbackStamp, async);
-  }
-
-  void RtxTextureManager::updateSamplerFeedback(const Rc<ManagedTexture>& tex, uint16_t associatedFeedbackStamp) {
-    bool streamableWithVariableMips = m_sf.associate(
-      RtxOptions::TextureManager::samplerFeedbackEnable() ? associatedFeedbackStamp : SAMPLER_FEEDBACK_INVALID,
-      tex->m_samplerFeedbackStamp
-    );
-    if (streamableWithVariableMips) {
-      // If mip-specific streaming is NOT possible, then the 'm_frameLastUsed' heuristic is used,
-      // i.e. if N frames has passed for a texture that was not used in a scene, then remove it from VRAM.
-      tex->m_frameLastUsedForSamplerFeedback = m_device->getCurrentFrameId();
-    }
-  }
-
-  void RtxTextureManager::preserveTexture(uint32_t textureIndex, uint16_t leaderSamplerFeedbackStamp, bool async) {
     constexpr uint32_t kInvalidSurfaceTextureIndex = 0xFFFFu;
-    if (textureIndex == kInvalidSurfaceTextureIndex || textureIndex >= m_textureCache.getTotalCount()) {
+    if (textureIndexOut == kInvalidSurfaceTextureIndex || textureIndexOut >= m_textureCache.getTotalCount()) {
       return;
     }
-    const TextureRef& texRef = m_textureCache.at(textureIndex);
+    const TextureRef& texRef = m_textureCache.at(textureIndexOut);
     if (!texRef.isValid()) {
       return;
     }
@@ -1073,9 +1081,6 @@ namespace dxvk {
       return;
     }
 
-    const auto curframe = m_device->getCurrentFrameId();
-    tex->m_frameLastUsed = curframe;
-    // If async is not allowed, schedule immediately on this thread, and never demote
     if (!async || RtxOptions::TextureManager::neverDowngradeTextures()) {
       tex->m_needsReloadAfterPurge.store(false);
       tex->m_canDemote = false;
@@ -1092,8 +1097,125 @@ namespace dxvk {
       scheduleTextureLoad(tex, false);
     }
 
-    updateSamplerFeedback(tex, leaderSamplerFeedbackStamp);
+    updateSamplerFeedback(tex, associatedFeedbackStamp);
   }
+
+  void RtxTextureManager::updateSamplerFeedback(const Rc<ManagedTexture>& tex, uint16_t associatedFeedbackStamp) {
+    m_sf.associate(
+      RtxOptions::TextureManager::samplerFeedbackEnable() ? associatedFeedbackStamp : SAMPLER_FEEDBACK_INVALID,
+      tex->m_samplerFeedbackStamp
+    );
+  }
+
+  void RtxTextureManager::assertAllRefCountsZero() {
+    auto ls = std::unique_lock{ m_sf.m_idToTexture_mutex };
+    for (const auto& tex : m_sf.m_idToTexture) {
+      if (tex != nullptr && tex->m_refCount != 0) {
+        Logger::err(str::format("[RTX] assertAllRefCountsZero: texture stamp ", tex->m_samplerFeedbackStamp,
+          " has ref count ", tex->m_refCount, " after all instances destroyed (retain/release mismatch)"));
+        assert(false && "assertAllRefCountsZero: non-zero ref count after instance destruction");
+        tex->m_refCount = 0;
+      }
+    }
+
+    const uint32_t remaining = m_retainedCount.load(std::memory_order_relaxed);
+    if (remaining != 0) {
+      Logger::err(str::format("[RTX] assertAllRefCountsZero: m_retainedCount is ", remaining,
+        " after all per-texture ref counts were zeroed (0<->1 transition tracking is broken)"));
+      assert(false && "assertAllRefCountsZero: m_retainedCount inconsistent with per-texture ref counts");
+      m_retainedCount.store(0, std::memory_order_relaxed);
+    }
+  }
+
+  void RtxTextureManager::retainTexture(uint32_t textureIndex) {
+    // forEachTextureIndex on RtSurfaceMaterial yields kSurfaceMaterialInvalidTextureIndex
+    // (0xFFFFu) for unset texture slots, and in-range indices can point to TextureRefs whose
+    // ManagedTexture is still null (loading in progress). Both cases are silent no-ops.
+    if (textureIndex >= m_textureCache.getTotalCount()) {
+      if (textureIndex != kSurfaceMaterialInvalidTextureIndex) {
+        Logger::err(str::format("[RTX] retainTexture: index ", textureIndex,
+          " out of range (cache size ", m_textureCache.getTotalCount(),
+          "; texture cache is inconsistent with surface material cache"));
+        assert(false && "retainTexture: index out of range");
+      }
+      return;
+    }
+    const Rc<ManagedTexture>& tex = m_textureCache.at(textureIndex).getManagedTexture();
+    if (tex == nullptr) {
+      // Game texture: count the binding, so the slot is only kept after the game destroys the
+      // texture while an instance still samples it.
+      if (m_textureCache.at(textureIndex).getImageView() != nullptr) {
+        if (m_gameTextureBindings.size() <= textureIndex) {
+          m_gameTextureBindings.resize(m_textureCache.getTotalCount(), 0);
+        }
+        ++m_gameTextureBindings[textureIndex];
+      }
+      return;
+    }
+    if (tex->m_refCount < 0) {
+      Logger::err(str::format("[RTX] retainTexture: index ", textureIndex,
+        " has negative ref count ", tex->m_refCount,
+        "; resetting to 0 so subsequent retains are counted correctly"));
+      assert(false && "retainTexture: negative ref count from prior underflow");
+      tex->m_refCount = 0;
+    }
+    if (tex->m_refCount++ == 0) {
+      m_retainedCount.fetch_add(1, std::memory_order_relaxed);
+    }
+  }
+
+  void RtxTextureManager::releaseTexture(uint32_t textureIndex) {
+    // Out-of-bounds is silently expected after SceneManager::clear() clears the texture
+    // cache before all instance destroy events fire; in that case the release is a no-op.
+    if (textureIndex >= m_textureCache.getTotalCount()) {
+      return;
+    }
+    const Rc<ManagedTexture>& tex = m_textureCache.at(textureIndex).getManagedTexture();
+    if (tex == nullptr) {
+      if (textureIndex < m_gameTextureBindings.size() && m_gameTextureBindings[textureIndex] > 0) {
+        --m_gameTextureBindings[textureIndex];
+      }
+      return;
+    }
+    if (tex->m_refCount <= 0) {
+      Logger::err(str::format("[RTX] releaseTexture: ref count underflow at index ", textureIndex,
+        " (count is ", tex->m_refCount, "; mismatched retainTexture/releaseTexture calls)"));
+      assert(false && "releaseTexture: ref count underflow");
+      return;
+    }
+    if (--tex->m_refCount == 0) {
+      m_retainedCount.fetch_sub(1, std::memory_order_relaxed);
+    }
+  }
+
+  void RtxTextureManager::releaseApplicationReleasedTextures(std::vector<uint32_t>& boundSlots) {
+    // Scan only after the game destroyed a texture, or while destroyed ones are still bound.
+    const uint64_t epoch = DxvkImage::applicationReleaseEpoch();
+    if (epoch == m_scannedApplicationReleaseEpoch && !m_hasBoundReleasedGameTextures) {
+      return;
+    }
+    m_scannedApplicationReleaseEpoch = epoch;
+    m_hasBoundReleasedGameTextures = false;
+
+    const std::vector<TextureRef>& slots = m_textureCache.getObjectTable();
+    for (uint32_t i = 0; i < slots.size(); i++) {
+      // Copy: free() resets the slot, and this keeps the view valid until the end of the iteration.
+      const TextureRef texture = slots[i];
+      const DxvkImageView* view = texture.getImageView();
+      if (texture.getManagedTexture().ptr() != nullptr || view == nullptr || !view->image()->isApplicationReleased()) {
+        continue;
+      }
+      if (i < m_gameTextureBindings.size() && m_gameTextureBindings[i] > 0) {
+        // Still rendered by a bound instance: keep it until that instance rebinds or goes away.
+        boundSlots.push_back(i);
+        m_hasBoundReleasedGameTextures = true;
+        continue;
+      }
+      // No bound instance samples this slot, so it can be reused for another texture.
+      m_textureCache.free(texture);
+    }
+  }
+
 
   void RtxTextureManager::clear() {
     ScopedCpuProfileZone();
@@ -1105,7 +1227,16 @@ namespace dxvk {
       manageBudgetWithPriority();
     }
 
+    // Reset sampler feedback relationships so they are rebuilt from scratch by the next
+    // dynamic frame rather than carrying over stale groupings from the old scene.
+    // SAMPLER_FEEDBACK_INVALID must be 0xFFFF (all-0xFF bytes) for memset to fill
+    // each uint16_t slot with the correct sentinel value.
+    static_assert(SAMPLER_FEEDBACK_INVALID == UINT16_MAX, "SAMPLER_FEEDBACK_INVALID must be 0xFFFF for memset fill to be correct");
+    memset(m_sf.m_related, 0xFF, SAMPLER_FEEDBACK_MAX_TEXTURE_COUNT * SAMPLER_FEEDBACK_RELATED_PER_TEX * sizeof(m_sf.m_related[0]));
+
     m_textureCache.clear();
+    m_gameTextureBindings.clear();
+    m_hasBoundReleasedGameTextures = false;
     ++m_textureCacheGeneration;
   }
 
@@ -1165,6 +1296,8 @@ namespace dxvk {
     m_wasTextureBudgetPressure = false;
     g_streamedTextures_usedBytes = 0;
     m_textureCache.clear();
+    m_gameTextureBindings.clear();
+    m_hasBoundReleasedGameTextures = false;
     ++m_textureCacheGeneration;
 
     return purgedTextureCount;
@@ -1223,10 +1356,6 @@ namespace dxvk {
       return;
     }
 
-    // stall async texture streaming thread while this thread
-    // is patching up the file header information ('ManagedTexture::m_assetData')
-    auto lockAssetInfo = std::unique_lock{ m_asyncThread->m_assetInfoMutex };
-
     // iterate destructively
     for (auto it = m_hotreloadRequests.begin(); it != m_hotreloadRequests.end();) {
       const Rc<ManagedTexture>& tex = *it;
@@ -1255,9 +1384,15 @@ namespace dxvk {
         continue;
       }
 
-      // replace information about the file
-      tex->m_assetData = newAssetData;
-      tex->requestMips(0);
+      {
+        // stall async texture streaming thread while this thread
+        // is patching up the file header information ('ManagedTexture::m_assetData')
+        auto lockAssetInfo = std::unique_lock{ m_asyncThread->m_assetInfoMutex };
+        tex->m_assetData = newAssetData;
+        tex->requestMips(0);
+      }
+      // Scheduled after the lock is released: the synchronous upload path takes
+      // m_assetInfoMutex itself, and dxvk::mutex is not recursive.
       constexpr bool forceUnload = true; // do not check current mip count
       scheduleTextureLoad(tex, false, forceUnload );
 
@@ -1395,9 +1530,6 @@ namespace dxvk {
       }
     }
 
-    static_assert(SAMPLER_FEEDBACK_INVALID == UINT16_MAX, "must be 0xFF for memset");
-    memset(m_related, 0xFF, textureCount * SAMPLER_FEEDBACK_RELATED_PER_TEX * sizeof(m_related[0]));
-
     return textureCount;
   }
 
@@ -1432,7 +1564,6 @@ namespace dxvk {
     ScopedCpuProfileZone();
 
     const auto curframe = m_device->getCurrentFrameId();
-    const auto numFramesToKeepMaterialTextures = RtxOptions::numFramesToKeepMaterialTextures();
 
     uint32_t sfTextureCount = m_sf.fetchNoisyMipCounts(gpuAccessedMips);
     m_sf.accumulateMipCounts(sfTextureCount, curframe, m_wasTextureBudgetPressure);
@@ -1448,8 +1579,7 @@ namespace dxvk {
       for (const auto& tex : m_sf.m_idToTexture) {
         assert(tex != nullptr);
         if (tex != nullptr && tex->m_canDemote) {
-          if ((tex->m_frameLastUsedForSamplerFeedback != UINT32_MAX) && (curframe - tex->m_frameLastUsedForSamplerFeedback < 2)) {
-            assert(tex->m_samplerFeedbackStamp != SAMPLER_FEEDBACK_INVALID);
+          if (tex->m_refCount > 0 && tex->m_samplerFeedbackStamp != SAMPLER_FEEDBACK_INVALID) {
             prioritylist.push_back(tex.ptr());
           } else {
             checkonlyframes.push_back(tex.ptr());
@@ -1459,14 +1589,11 @@ namespace dxvk {
     }
 
 
-    // For no-sampler-feedback textures, don't use the prioritization and budgeting (for now),
-    // as we can't predict how draw call textures (sky, terrain, etc) are used
+    // Non-SF textures (sky, terrain, etc.): keep at full mips while active in the scene,
+    // evict once the scene clears (m_refCount > 0 reset in clear()).
     for (ManagedTexture* tex : checkonlyframes) {
       assert(tex && tex->m_canDemote);
-      tex->requestMips(
-        (tex->m_frameLastUsed != UINT32_MAX) && (curframe - tex->m_frameLastUsed <= numFramesToKeepMaterialTextures)
-        ? MAX_MIPS
-        : 0);
+      tex->requestMips(tex->m_refCount > 0 ? MAX_MIPS : 0);
       scheduleTextureLoad(tex, true);
     }
 
@@ -1543,16 +1670,16 @@ namespace dxvk {
       }
     };
     
-    // Demote textures that were previously rendered (old scene textures).
-    // Textures with m_frameLastUsed == UINT32_MAX are newly loaded and haven't been
-    // rendered yet - these are needed for the incoming scene and should be preserved.
+    // Demote active scene textures (m_refCount > 0) to free budget.
+    // Skip newly loaded textures (m_refCount > 0 == false) since they haven't been
+    // registered yet and are needed for the incoming scene.
     {
       auto ls = std::unique_lock{ m_sf.m_idToTexture_mutex };
       for (const auto& tex : m_sf.m_idToTexture) {
         if (currentUsage <= budgetBytes) {
           break;
         }
-        if (tex != nullptr && tex->m_canDemote && tex->m_frameLastUsed != UINT32_MAX) {
+        if (tex != nullptr && tex->m_canDemote && tex->m_refCount > 0) {
           demoteTexture(tex.ptr());
         }
       }
@@ -1680,7 +1807,7 @@ namespace dxvk {
     }
 
     {
-      FileWatch::get().watchTexture(texture);
+      FileWatch::get().watchTexture(this, texture);
 
       auto l = std::unique_lock{ m_assetHashToTextures_mutex };
       return m_assetHashToTextures.emplace(hash, texture).first->second;

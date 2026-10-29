@@ -2,6 +2,7 @@
 
 #include "d3d9_state.h"
 #include "../dxvk/dxvk_buffer.h"
+#include "../dxvk/rtx_render/rtx_texture_category_sets.h"
 #include "../util/util_threadpool.h"
 
 #include <array>
@@ -189,7 +190,15 @@ namespace dxvk {
       return m_reflexFrameId;
     }
 
-  private: 
+    /**
+      * \brief: This device's copies of the texture category sets, re-copied first if an option changed.
+      */
+    const TextureCategorySets& GetTextureCategories() {
+      m_textureCategories.refresh();
+      return m_textureCategories;
+    }
+
+  private:
     // Reused fixed-size blocks: once allocated, a block is never reallocated, so background
     // skinning can keep raw Matrix4* into a prior copy. m_blocks can grow, but the heap
     // Block objects and their `m_matrices` array storage stay pinned. The write cursor
@@ -213,6 +222,9 @@ namespace dxvk {
     AtomicQueue<DrawCallState, kMaxConcurrentDraws> m_drawCallStateQueue;
 
     DrawCallState m_activeDrawCallState;
+
+    // Refreshed at the start of each draw's preparation.
+    TextureCategorySets m_textureCategories;
 
     RtxStagingDataAlloc m_rtStagingData;
     D3D9DeviceEx* m_parent;
@@ -293,7 +305,7 @@ namespace dxvk {
     };
     DrawCallType makeDrawCallType(const DrawContext& drawContext);
 
-    bool checkBoundTextureCategory(const fast_unordered_set& textureCategory) const;
+    bool checkBoundTextureCategory(const RtxOptionHashSetCopy& textureCategory) const;
 
     bool isRenderingUI();
 

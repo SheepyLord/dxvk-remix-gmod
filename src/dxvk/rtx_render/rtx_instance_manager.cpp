@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2021-2023, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2021-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -63,7 +63,7 @@ namespace dxvk {
     return dot(cross(x, y), z) < 0;
   }
 
-  static uint32_t determineInstanceFlags(const DrawCallState& drawCall, const RtSurface& surface) {
+  static uint32_t determineInstanceFlags(const DrawCallState& drawCall, const RtSurface& surface, const MaterialDataType materialType) {
     // Determine if the view inverts face winding globally
     const Matrix4 worldToProjection = drawCall.getTransformData().viewToProjection * drawCall.getTransformData().worldToView;
     const bool worldToProjectionMirrored = isMirrorTransform(worldToProjection);
@@ -89,6 +89,11 @@ namespace dxvk {
 
     // This check can be overridden by replacement assets.
     if (drawCall.getMaterialData().blendMode.enableBlending && !surface.alphaState.isDecal && !drawCall.getGeometryData().forceCullBit)
+      flags |= VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
+
+    // Rays inside a medium cull back faces like all other resolve rays (geometry_resolver.slangh, integrator_indirect.slangh),
+    // so translucent surfaces must stay hittable from behind: that is how a ray finds the exit of the medium it is in.
+    if (materialType == MaterialDataType::Translucent)
       flags |= VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
 
     // Disable culling for baked terrain instances when the option is enabled
@@ -164,6 +169,30 @@ namespace dxvk {
 
   void RtInstance::setBlas(BlasEntry& blas) {
     m_linkedBlas = &blas;
+    syncBufferIndicesFromBlas();
+  }
+
+  void RtInstance::syncBufferIndicesFromBlas() {
+    if (m_linkedBlas == nullptr) {
+      return;
+    }
+    const RaytraceGeometry& geo = m_linkedBlas->modifiedGeometryData;
+    surface.positionBufferIndex = geo.positionBufferIndex;
+    surface.positionOffset      = geo.positionBuffer.offsetFromSlice();
+    surface.positionStride      = geo.positionBuffer.stride();
+    surface.normalBufferIndex   = geo.normalBufferIndex;
+    surface.normalOffset        = geo.normalBuffer.offsetFromSlice();
+    surface.normalStride        = geo.normalBuffer.stride();
+    surface.normalFormat        = geo.normalBuffer.vertexFormat();
+    surface.color0BufferIndex   = geo.color0BufferIndex;
+    surface.color0Offset        = geo.color0Buffer.offsetFromSlice();
+    surface.color0Stride        = geo.color0Buffer.stride();
+    surface.texcoordBufferIndex = geo.texcoordBufferIndex;
+    surface.texcoordOffset      = geo.texcoordBuffer.offsetFromSlice();
+    surface.texcoordStride      = geo.texcoordBuffer.stride();
+    surface.previousPositionBufferIndex = geo.previousPositionBufferIndex;
+    surface.indexBufferIndex    = geo.indexBufferIndex;
+    surface.indexStride         = geo.indexBuffer.stride();
   }
 
   void RtInstance::copyInstanceDataFrom(const RtInstance& src) {
@@ -229,10 +258,14 @@ namespace dxvk {
       m_vkInstance.transform = savedVkTransform;
     }
 
+    // Clones are not linked into BlasEntry::m_linkedInstances (see createInstanceCopy), so
+    // updateBufferCache's push never reaches them. Re-derive from the BLAS rather than relying on
+    // the reference instance having been refreshed first.
+    syncBufferIndicesFromBlas();
+
     // Mark dirty so the incremental BLAS cache treats this instance as changed.
     m_blasDirty = true;
     m_billboardGeometryDirty = true;
-
   }
 
   void RtInstance::onTransformChanged() {
@@ -273,6 +306,15 @@ namespace dxvk {
     surface.prevObjectToWorld = oldToNew * surface.prevObjectToWorld;
     onTransformChanged();
     m_blasDirty = true;
+
+    if (surface.eyeParams) {
+      // eyeParams are baked in world space (see RtEyeParams), so they follow the instance through the
+      // portal too. Assumes oldToNew is rigid (rotation + translation only), true for every caller today.
+      const Matrix3 oldToNewRotation(oldToNew);
+      surface.eyeParams->eyeballOrigin = (oldToNew * Vector4(surface.eyeParams->eyeballOrigin, 1.0f)).xyz();
+      surface.eyeParams->eyeRightU = oldToNewRotation * surface.eyeParams->eyeRightU;
+      surface.eyeParams->eyeUpV = oldToNewRotation * surface.eyeParams->eyeUpV;
+    }
 
     if (m_primInstanceOwner.isRoot(this)) {
       // this is the root of a replacement - need to update the transform history for all the instances in the replacement.
@@ -924,26 +966,13 @@ namespace dxvk {
     m_instances.push_back(newInstance);
     notifySceneChanged();
 
-    return newInstance;
-  }
+    // Renderer-created clones (view model, player model, ray-portal virtual instances) deliberately
+    // skip onInstanceAdded, so BlasEntry::linkInstance is never called for them and
+    // updateBufferCache's propagation will not reach them. Derive the indices straight from the BLAS
+    // instead of trusting the indices copied from the reference instance.
+    newInstance->syncBufferIndicesFromBlas();
 
-  void InstanceManager::processInstanceBuffers(const BlasEntry& blas, RtInstance& currentInstance) const {
-    currentInstance.surface.positionBufferIndex = blas.modifiedGeometryData.positionBufferIndex;
-    currentInstance.surface.positionOffset = blas.modifiedGeometryData.positionBuffer.offsetFromSlice();
-    currentInstance.surface.positionStride = blas.modifiedGeometryData.positionBuffer.stride();
-    currentInstance.surface.normalBufferIndex = blas.modifiedGeometryData.normalBufferIndex;
-    currentInstance.surface.normalOffset = blas.modifiedGeometryData.normalBuffer.offsetFromSlice();
-    currentInstance.surface.normalStride = blas.modifiedGeometryData.normalBuffer.stride();
-    currentInstance.surface.normalFormat = blas.modifiedGeometryData.normalBuffer.vertexFormat();
-    currentInstance.surface.color0BufferIndex = blas.modifiedGeometryData.color0BufferIndex;
-    currentInstance.surface.color0Offset = blas.modifiedGeometryData.color0Buffer.offsetFromSlice();
-    currentInstance.surface.color0Stride = blas.modifiedGeometryData.color0Buffer.stride();
-    currentInstance.surface.texcoordBufferIndex = blas.modifiedGeometryData.texcoordBufferIndex;
-    currentInstance.surface.texcoordOffset = blas.modifiedGeometryData.texcoordBuffer.offsetFromSlice();
-    currentInstance.surface.texcoordStride = blas.modifiedGeometryData.texcoordBuffer.stride();
-    currentInstance.surface.previousPositionBufferIndex = blas.modifiedGeometryData.previousPositionBufferIndex;
-    currentInstance.surface.indexBufferIndex = blas.modifiedGeometryData.indexBufferIndex;
-    currentInstance.surface.indexStride = blas.modifiedGeometryData.indexBuffer.stride();
+    return newInstance;
   }
 
   // Returns true if the instance was modified
@@ -1053,8 +1082,6 @@ namespace dxvk {
     if (isFirstUpdateThisFrame || overridePreviousCameraUpdate) {
 
       if (isFirstUpdateThisFrame) {
-        processInstanceBuffers(blas, currentInstance);
-
         currentInstance.m_materialType = materialData->getType();
 
         const XXH64_hash_t materialInstanceHash = materialData->getHash();
@@ -1089,94 +1116,12 @@ namespace dxvk {
         currentInstance.surface.isTextureFactorBlend = drawCall.getMaterialData().isTextureFactorBlend;
         currentInstance.surface.isVertexColorBakedLighting = drawCall.getMaterialData().isVertexColorBakedLighting;
         currentInstance.surface.isMotionBlurMaskOut = currentInstance.testCategoryFlags(InstanceCategories::IgnoreMotionBlur);
-        currentInstance.surface.ignoreTransparencyLayer = currentInstance.testCategoryFlags(InstanceCategories::IgnoreTransparencyLayer);
 
         // Note: Skip the spritesheet adjustment logic in the surface interaction when using Ray Portal materials as this logic
         // is done later in the Surface Material Interaction (and doing it in both places will just double up the animation).
         currentInstance.surface.skipSurfaceInteractionSpritesheetAdjustment = (currentInstance.m_materialType == MaterialDataType::RayPortal);
 
         currentInstance.surface.blendModeState = drawCall.getMaterialData().blendMode;
-
-        currentInstance.surface.eyeUseRadialIrisMask = false;
-        if (drawCall.isEye()) {
-          // assume that the texture transform has eye parameters encoded
-          const Matrix4& texTransform = drawCall.getTransformData().textureTransform;
-          RtEyeParams eyeParams{};
-
-          // GMod's Source fixed-function eye shader generates texture coordinates
-          // from camera-space positions.  Its tagged layout preserves those raster
-          // projection planes while carrying the exact world-space eye origin in
-          // otherwise-unused COUNT2 matrix components.  Compose with worldToView
-          // to recover the world-space projection planes expected by Remix's eye
-          // shader.  Source's projection produces [0, 1] directly, while Remix
-          // expects [-1, 1] and remaps it, hence the factor of two.
-          constexpr float kSourceEyeMetadataTag = 54321.0f;
-          constexpr float kSourceEyeRefractMetadataTag = 54322.0f;
-          const float sourceEyeTag = texTransform.data[3].z;
-          const bool isSourceEye =
-            std::abs(sourceEyeTag - kSourceEyeMetadataTag) < 0.5f;
-          const bool isSourceEyeRefract =
-            std::abs(sourceEyeTag - kSourceEyeRefractMetadataTag) < 0.5f;
-          if (isSourceEye || isSourceEyeRefract) {
-            const Matrix4 worldToEyeUv = texTransform * drawCall.getTransformData().worldToView;
-            const Vector3 sourceBasisU{
-              worldToEyeUv.data[0].x,
-              worldToEyeUv.data[1].x,
-              worldToEyeUv.data[2].x
-            };
-            const Vector3 sourceBasisV{
-              worldToEyeUv.data[0].y,
-              worldToEyeUv.data[1].y,
-              worldToEyeUv.data[2].y
-            };
-
-            // Match Source's r_eyesize calculation without modifying the
-            // engine setting:
-            //   adjustedScale = 1 / (1 / sourceScale + adjustment)
-            // Both projection axes use the same scale, so average their
-            // lengths to avoid introducing anisotropy from float noise.
-            const float sourceScale = 0.5f * (length(sourceBasisU) + length(sourceBasisV));
-            const float scaleDenominator = 1.0f
-              + RtxOptions::Eye::sourceIrisSizeAdjustment() * sourceScale;
-            const float sourceIrisScale = scaleDenominator > 0.0001f
-              ? 1.0f / scaleDenominator
-              : 1.0f;
-
-            eyeParams.eyeballOrigin = Vector3{
-              texTransform.data[0].w,
-              texTransform.data[1].w,
-              texTransform.data[2].w
-            };
-            eyeParams.eyeRightU = sourceBasisU * (2.0f * sourceIrisScale);
-            eyeParams.eyeUpV = sourceBasisV * (2.0f * sourceIrisScale);
-            currentInstance.surface.eyeUseRadialIrisMask = isSourceEyeRefract;
-
-            if (RtxOptions::enableInstrumentation()) {
-              static uint32_t s_sourceEyeInstanceLogCount = 0;
-              if (s_sourceEyeInstanceLogCount++ < 32) {
-                Logger::info(str::format(
-                  "[GMod Eye] Instance: tag=", sourceEyeTag,
-                  " refract=", isSourceEyeRefract,
-                  " color0=0x", std::hex,
-                    drawCall.getMaterialData().getColorTexture().getImageHash(),
-                  " color1=0x",
-                    drawCall.getMaterialData().getColorTexture2().getImageHash(),
-                  std::dec,
-                  " origin=", eyeParams.eyeballOrigin.x, ",",
-                    eyeParams.eyeballOrigin.y, ",", eyeParams.eyeballOrigin.z,
-                  " basisLength=", length(eyeParams.eyeRightU), ",",
-                    length(eyeParams.eyeUpV),
-                  " drawHash=0x", std::hex,
-                    drawCall.getHash(RtxOptions::geometryAssetHashRule())));
-              }
-            }
-          } else {
-            eyeParams.eyeballOrigin = Vector3{ texTransform.data[0].w, texTransform.data[1].w, texTransform.data[2].w };
-            eyeParams.eyeRightU = Vector3{ texTransform.data[0].x, texTransform.data[1].x, texTransform.data[2].x };
-            eyeParams.eyeUpV = Vector3{ texTransform.data[0].y, texTransform.data[1].y, texTransform.data[2].y };
-          }
-          currentInstance.surface.eyeParams = eyeParams;
-        }
 
         materialData->getSpriteSheetData(currentInstance.surface.spriteSheetRows, currentInstance.surface.spriteSheetCols, currentInstance.surface.spriteSheetFPS);
         currentInstance.m_isAnimated = currentInstance.surface.spriteSheetFPS != 0;
@@ -1313,6 +1258,122 @@ namespace dxvk {
         }
       }
 
+      currentInstance.surface.eyeUseRadialIrisMask = false;
+      if (drawCall.isEye()) {
+        // Re-derived on every draw call this frame, since the game recomputes this data per eye pose.
+        //
+        // texTransform is the D3D9 texture-stage transform matrix, repurposed by the game as a vessel
+        // to smuggle out eye data unrelated to any real texture transform (see DrawCallState::isEye()
+        // for how this gets detected). Laid out row-major (texTransform.data[row], row 0-3; each row's
+        // .x/.y/.z/.w are its 4 columns), the rows/columns mean:
+        //  - data[0..2].x: eyeRightU, a world-space "right" basis direction for the eye's flat UV
+        //    projection (see eye.slangh). Unnormalized; magnitude is inversely related to iris size.
+        //  - data[0..2].y: eyeUpV, the corresponding "up" basis direction.
+        //  - data[0..2].z: always (0, 0, 1) - fixed padding with no eye data, never used.
+        //  - data[0..2].w: the game's own eye-origin field, expressed in this instance's local/bone
+        //    space rather than world space.
+        //  - data[3] (the whole last row): (u0, v0, 0, 1), the plane-equation constants pinning down
+        //    where the eye center (UV 0.5, 0.5) lies along eyeRightU/eyeUpV: dot(origin, eyeRightU) =
+        //    0.5 - u0, dot(origin, eyeUpV) = 0.5 - v0. This determines the eye center's position within
+        //    the eyeRightU/eyeUpV plane, but not along their shared normal (eyeAxis below); eyeCalcNormalFrame
+        //    (eye.slangh) only needs the former.
+        const Matrix4& texTransform = drawCall.getTransformData().textureTransform;
+
+        // GMod's Source fixed-function eye shader generates texture coordinates
+        // from camera-space positions.  Its tagged layout preserves those raster
+        // projection planes while carrying the exact world-space eye origin in
+        // otherwise-unused COUNT2 matrix components.  Compose with worldToView
+        // to recover the world-space projection planes expected by Remix's eye
+        // shader.  Source's projection produces [0, 1] directly, while Remix
+        // expects [-1, 1] and remaps it, hence the factor of two.
+        constexpr float kSourceEyeMetadataTag = 54321.0f;
+        constexpr float kSourceEyeRefractMetadataTag = 54322.0f;
+        const float sourceEyeTag = texTransform.data[3].z;
+        const bool isSourceEye =
+          std::abs(sourceEyeTag - kSourceEyeMetadataTag) < 0.5f;
+        const bool isSourceEyeRefract =
+          std::abs(sourceEyeTag - kSourceEyeRefractMetadataTag) < 0.5f;
+
+        const Vector3 eyeRightU = Vector3{ texTransform.data[0].x, texTransform.data[1].x, texTransform.data[2].x };
+        const Vector3 eyeUpV = Vector3{ texTransform.data[0].y, texTransform.data[1].y, texTransform.data[2].y };
+        const Vector3 eyeAxis = cross(eyeRightU, eyeUpV);
+
+        // Guard against a degenerate (zero or parallel) basis, which would otherwise divide by zero below.
+        constexpr float kMinEyeBasisAreaSqr = 1e-8f;
+        if (isSourceEye || isSourceEyeRefract) {
+          const Matrix4 worldToEyeUv = texTransform * drawCall.getTransformData().worldToView;
+          const Vector3 sourceBasisU{
+            worldToEyeUv.data[0].x,
+            worldToEyeUv.data[1].x,
+            worldToEyeUv.data[2].x
+          };
+          const Vector3 sourceBasisV{
+            worldToEyeUv.data[0].y,
+            worldToEyeUv.data[1].y,
+            worldToEyeUv.data[2].y
+          };
+
+          // Match Source's r_eyesize calculation without modifying the
+          // engine setting:
+          //   adjustedScale = 1 / (1 / sourceScale + adjustment)
+          // Both projection axes use the same scale, so average their
+          // lengths to avoid introducing anisotropy from float noise.
+          const float sourceScale = 0.5f * (length(sourceBasisU) + length(sourceBasisV));
+          const float scaleDenominator = 1.0f
+            + RtxOptions::Eye::sourceIrisSizeAdjustment() * sourceScale;
+          const float sourceIrisScale = scaleDenominator > 0.0001f
+            ? 1.0f / scaleDenominator
+            : 1.0f;
+
+          RtEyeParams eyeParams{};
+          eyeParams.eyeballOrigin = Vector3{
+            texTransform.data[0].w,
+            texTransform.data[1].w,
+            texTransform.data[2].w
+          };
+          eyeParams.eyeRightU = sourceBasisU * (2.0f * sourceIrisScale);
+          eyeParams.eyeUpV = sourceBasisV * (2.0f * sourceIrisScale);
+          currentInstance.surface.eyeUseRadialIrisMask = isSourceEyeRefract;
+
+          if (RtxOptions::enableInstrumentation()) {
+            static uint32_t s_sourceEyeInstanceLogCount = 0;
+            if (s_sourceEyeInstanceLogCount++ < 32) {
+              Logger::info(str::format(
+                "[GMod Eye] Instance: tag=", sourceEyeTag,
+                " refract=", isSourceEyeRefract,
+                " color0=0x", std::hex,
+                  drawCall.getMaterialData().getColorTexture().getImageHash(),
+                " color1=0x",
+                  drawCall.getMaterialData().getColorTexture2().getImageHash(),
+                std::dec,
+                " origin=", eyeParams.eyeballOrigin.x, ",",
+                  eyeParams.eyeballOrigin.y, ",", eyeParams.eyeballOrigin.z,
+                " basisLength=", length(eyeParams.eyeRightU), ",",
+                  length(eyeParams.eyeUpV),
+                " drawHash=0x", std::hex,
+                  drawCall.getHash(RtxOptions::geometryAssetHashRule())));
+            }
+          }
+          currentInstance.surface.eyeParams = eyeParams;
+        } else if (lengthSqr(eyeAxis) > kMinEyeBasisAreaSqr) {
+          const Vector3 eyeAxisNormalized = eyeAxis / length(eyeAxis);
+
+          // Third component (eyeballOrigin's depth along eyeAxis) is arbitrary; see the layout comment above.
+          const Vector3 planeConstants = Vector3{ 0.5f - texTransform.data[3].x, 0.5f - texTransform.data[3].y, 0.0f };
+          const Matrix3 basis(eyeRightU, eyeUpV, eyeAxisNormalized);
+
+          RtEyeParams eyeParams{};
+          eyeParams.eyeballOrigin = transpose(inverse(basis)) * planeConstants;
+          eyeParams.eyeRightU = eyeRightU;
+          eyeParams.eyeUpV = eyeUpV;
+          currentInstance.surface.eyeParams = eyeParams;
+        } else {
+          currentInstance.surface.eyeParams.reset();
+        }
+      } else {
+        currentInstance.surface.eyeParams.reset();
+      }
+
       // Update transform
       {
         // Heuristic for MS5 - motion vectors on translucent surfaces cannot be trusted.  This will help with IQ, but need a longer term solution [TREX-634]
@@ -1320,7 +1381,14 @@ namespace dxvk {
                                    || currentInstance.testCategoryFlags(InstanceCategories::Particle)
                                    || currentInstance.testCategoryFlags(InstanceCategories::WorldUI);
 
-        hasPreviousPositions = blas.modifiedGeometryData.previousPositionBuffer.defined() && !isMotionUnstable;
+        // previousPositionBuffer is only re-pointed at historyBuffer[1] by processGeometryInfo on a
+        // kUpdateBVH frame. On any later frame it still holds that older slice - e.g. a preserved
+        // BLAS, or the kUpdateInstance early-out in onSceneObjectUpdated when a sibling draw already
+        // touched this BlasEntry. Gate on frameLastUpdated so stale vertices never feed motion vectors.
+        const bool previousPositionsValidThisFrame = blas.frameLastUpdated == m_device->getCurrentFrameId();
+        hasPreviousPositions = previousPositionsValidThisFrame
+                            && blas.modifiedGeometryData.previousPositionBuffer.defined()
+                            && !isMotionUnstable;
         const bool isFirstUpdateAfterCreation = currentInstance.isCreatedThisFrame(m_device->getCurrentFrameId()) && isFirstUpdateThisFrame;
 
         // Note: objectToView is aliased on updates, since findSimilarInstance() doesn't discern it
@@ -1367,7 +1435,7 @@ namespace dxvk {
     // Update instance flags.
     // Note: this should happen on instance updates and not creation because the same geometry can be drawn
     // with different flags, and the instance manager can match an old instance of a geometry to a new one with different draw mode.
-    currentInstance.m_vkInstance.flags = determineInstanceFlags(drawCall, currentInstance.surface);
+    currentInstance.m_vkInstance.flags = determineInstanceFlags(drawCall, currentInstance.surface, currentInstance.m_materialType);
     currentInstance.isFrontFaceFlipped = (currentInstance.m_vkInstance.flags & VK_GEOMETRY_INSTANCE_TRIANGLE_FLIP_FACING_BIT_KHR) != 0;
 
     // Apply the decal sort index for this instance so we can approximate order correctness on the GPU in AHS
@@ -1541,14 +1609,14 @@ namespace dxvk {
       bool hasPreviousPositions,
       bool isFirstUpdateThisFrame,
       bool fireEvents) {
-    // Camera registration. Idempotent (RtInstance::m_seenCameraTypes is cumulative and never
-    // cleared), so calling it from updateInstance and again here is harmless. We need it on
-    // the preserve path because that path bypasses updateInstance entirely.
-    instance.registerCamera(drawCall.cameraType, m_device->getCurrentFrameId());
+    // Camera registration. This is per-instance, so this detects the first time an instance
+    // is drawn with a given camera each frame.
+    const bool isNewCameraTypeThisFrame =
+        instance.registerCamera(drawCall.cameraType, m_device->getCurrentFrameId());
 
     // Re-register view-model candidates every frame; m_viewModelCandidates is cleared in
     // onFrameEnd, and createViewModelInstances() iterates the list later in the frame.
-    if (drawCall.cameraType == CameraType::ViewModel && !instance.isHidden() && isFirstUpdateThisFrame) {
+    if (drawCall.cameraType == CameraType::ViewModel && !instance.isHidden() && isNewCameraTypeThisFrame) {
       registerViewModelCandidate(instance);
     }
 
@@ -1730,11 +1798,11 @@ namespace dxvk {
     std::unordered_set<RtInstance*> activeViewModelReferences;
     for (auto* candidateInstance : m_viewModelCandidates) {
 
-      // Valid view model instances must be associated only with the view model camera
-      // Check: exactly one bit set (power-of-two check via raw bitmask)
-      const auto seenMask = candidateInstance->m_seenCameraTypes.raw();
-      if (seenMask == 0 || (seenMask & (seenMask - 1)) != 0)
+      // A valid view-model reference must have been drawn with the view-model camera this
+      // frame.
+      if (!candidateInstance->isCameraRegistered(CameraType::ViewModel)) {
         continue;
+      }
 
       // Hide the reference instance since we'll create a separate instance for the view model 
       candidateInstance->m_vkInstance.mask = 0;

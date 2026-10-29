@@ -267,8 +267,12 @@ namespace dxvk {
       switch (element.Usage) {
       case D3DDECLUSAGE_POSITIONT:
       case D3DDECLUSAGE_POSITION:
-        if (element.UsageIndex == 0)
+        if (element.UsageIndex == 0) {
           targetBuffer = &geoData.positionBuffer;
+          // Capture source vertex buffer for instance matching.
+          geoData.sourceVertexBufferAddress = (ctx.pVBO != nullptr)
+            ? ctx.pVBO->GetBuffer<D3D9_COMMON_BUFFER_TYPE_MAPPING>().ptr() : nullptr;
+        }
         break;
       case D3DDECLUSAGE_BLENDWEIGHT:
         if (element.UsageIndex == 0)
@@ -291,14 +295,14 @@ namespace dxvk {
             !RtxOptions::ignoreAllVertexColorBakedLighting()) {
           const XXH64_hash_t textureHash = m_activeDrawCallState.materialData.colorTextures[0].getImageHash();
           // Allow vertex colors for textures explicitly in the allowBakedLightingTextures list
-          const bool isExplicitlyAllowed = lookupHash(RtxOptions::allowBakedLightingTextures(), textureHash);
+          const bool isExplicitlyAllowed = m_textureCategories.allowBakedLightingTextures.contains(textureHash);
           // Also allow vertex colors for decal textures since they need proper vertex color/weighting for blending
-          const bool isDecalTexture = lookupHash(RtxOptions::decalTextures(), textureHash) ||
-                                      lookupHash(RtxOptions::dynamicDecalTextures(), textureHash) ||
-                                      lookupHash(RtxOptions::singleOffsetDecalTextures(), textureHash) ||
-                                      lookupHash(RtxOptions::nonOffsetDecalTextures(), textureHash);
+          const bool isDecalTexture = m_textureCategories.decalTextures.contains(textureHash) ||
+                                      m_textureCategories.dynamicDecalTextures.contains(textureHash) ||
+                                      m_textureCategories.singleOffsetDecalTextures.contains(textureHash) ||
+                                      m_textureCategories.nonOffsetDecalTextures.contains(textureHash);
           // Also allow vertex colors for particle textures since they need proper vertex color/weighting for effects
-          const bool isParticleTexture = lookupHash(RtxOptions::particleTextures(), textureHash);
+          const bool isParticleTexture = m_textureCategories.particleTextures.contains(textureHash);
           if (isExplicitlyAllowed || isDecalTexture || isParticleTexture) {
             targetBuffer = &geoData.color0Buffer;
           }
@@ -430,7 +434,7 @@ namespace dxvk {
     if (RtxOptions::RaytracedRenderTarget::enable()) {
       for (uint32_t i : bit::BitMask(m_parent->GetActiveRTTextures())) {
         D3D9CommonTexture* texture = GetCommonTexture(d3d9State().textures[i]);
-        if (lookupHash(RtxOptions::raytracedRenderTargetTextures(), texture->GetImage()->getDescriptorHash())) {
+        if (m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
           m_activeDrawCallState.isUsingRaytracedRenderTarget = true;
         }
       }
@@ -509,7 +513,7 @@ namespace dxvk {
     // a texture for some geometry later
     if (RtxOptions::RaytracedRenderTarget::enable()) {
       D3D9CommonTexture* texture = GetCommonTexture(d3d9State().renderTargets[kRenderTargetIndex]->GetBaseTexture());
-      if (texture && texture->GetImage() != nullptr && lookupHash(RtxOptions::raytracedRenderTargetTextures(), texture->GetImage()->getDescriptorHash())) {
+      if (texture && texture->GetImage() != nullptr && m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
         m_activeDrawCallState.isDrawingToRaytracedRenderTarget = true;
         return { RtxGeometryStatus::RayTraced, false };
       }
@@ -559,7 +563,7 @@ namespace dxvk {
     return { RtxGeometryStatus::RayTraced, false };
   }
 
-  bool D3D9Rtx::checkBoundTextureCategory(const fast_unordered_set& textureCategory) const {
+  bool D3D9Rtx::checkBoundTextureCategory(const RtxOptionHashSetCopy& textureCategory) const {
     const uint32_t usedSamplerMask = m_parent->m_psShaderMasks.samplerMask | m_parent->m_vsShaderMasks.samplerMask;
     const uint32_t usedTextureMask = m_parent->m_activeTextures & usedSamplerMask;
     for (uint32_t idx : bit::BitMask(usedTextureMask)) {
@@ -570,7 +574,7 @@ namespace dxvk {
       auto texture = GetCommonTexture(d3d9State().textures[idx]);
 
       const XXH64_hash_t texHash = texture->GetSampleView(false)->image()->getHash();
-      if (textureCategory.find(texHash) != textureCategory.end()) {
+      if (textureCategory.contains(texHash)) {
         return true;
       }
     }
@@ -589,11 +593,13 @@ namespace dxvk {
     }
 
     // Check if UI texture bound
-    return checkBoundTextureCategory(RtxOptions::uiTextures());
+    return checkBoundTextureCategory(m_textureCategories.uiTextures);
   }
 
   PrepareDrawFlags D3D9Rtx::internalPrepareDraw(const IndexContext& indexContext, const VertexContext vertexContext[caps::MaxStreams], const DrawContext& drawContext) {
     ScopedCpuProfileZone();
+
+    m_textureCategories.refresh();
 
     // RTX was injected => treat everything else as rasterized,
     // unless this draw targets a raytraced render target (e.g. render-to-texture
@@ -602,7 +608,7 @@ namespace dxvk {
       bool isRaytracedRenderTarget = false;
       if (RtxOptions::RaytracedRenderTarget::enable()) {
         D3D9CommonTexture* texture = GetCommonTexture(d3d9State().renderTargets[kRenderTargetIndex]->GetBaseTexture());
-        if (texture && texture->GetImage() != nullptr && lookupHash(RtxOptions::raytracedRenderTargetTextures(), texture->GetImage()->getDescriptorHash())) {
+        if (texture && texture->GetImage() != nullptr && m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
           isRaytracedRenderTarget = true;
         }
       }
@@ -687,7 +693,7 @@ namespace dxvk {
         for (uint32_t i : bit::BitMask(m_parent->GetActiveRTTextures())) {
           D3D9CommonTexture* texture = GetCommonTexture(d3d9State().textures[i]);
           auto hash = texture->GetImage()->getDescriptorHash();
-          if (lookupHash(RtxOptions::raytracedRenderTargetTextures(), hash)) {
+          if (m_textureCategories.raytracedRenderTargetTextures.contains(hash)) {
             // Mark this as a valid Raytraced Render Target draw call
             m_activeDrawCallState.isUsingRaytracedRenderTarget = true;
           }
@@ -749,7 +755,8 @@ namespace dxvk {
     m_activeDrawCallState.zEnable = d3d9State().renderStates[D3DRS_ZENABLE] == D3DZB_TRUE;
     
     // Now that the DrawCallState is complete, we can use heuristics for detection
-    m_activeDrawCallState.setupCategoriesForHeuristics(m_seenCameraPositionsPrev.size(),
+    m_activeDrawCallState.setupCategoriesForHeuristics(m_textureCategories,
+                                                       m_seenCameraPositionsPrev.size(),
                                                        m_seenCameraPositions);
 
     if (RtxOptions::fogIgnoreSky() && m_activeDrawCallState.categories.test(InstanceCategories::Sky)) {
@@ -1124,7 +1131,7 @@ namespace dxvk {
         const XXH64_hash_t texHash = texture->GetSampleView(true)->image()->getHash();
 
         // Currently we only support regular textures, skip lightmaps.
-        if (lookupHash(RtxOptions::lightmapTextures(), texHash)) {
+        if (m_textureCategories.lightmapTextures.contains(texHash)) {
           continue;
         }
 
@@ -1145,14 +1152,14 @@ namespace dxvk {
         // Check if texture factor blending is enabled
         if (isCurrentStageTextureFactorBlendingEnabled) {
           // Allow texture factor blending for textures explicitly in the allowBakedLightingTextures list
-          const bool isExplicitlyAllowed = lookupHash(RtxOptions::allowBakedLightingTextures(), texHash);
+          const bool isExplicitlyAllowed = m_textureCategories.allowBakedLightingTextures.contains(texHash);
           // Also allow texture factor blending for decal textures since they need proper blending
-          const bool isDecalTexture = lookupHash(RtxOptions::decalTextures(), texHash) ||
-                                      lookupHash(RtxOptions::dynamicDecalTextures(), texHash) ||
-                                      lookupHash(RtxOptions::singleOffsetDecalTextures(), texHash) ||
-                                      lookupHash(RtxOptions::nonOffsetDecalTextures(), texHash);
+          const bool isDecalTexture = m_textureCategories.decalTextures.contains(texHash) ||
+                                      m_textureCategories.dynamicDecalTextures.contains(texHash) ||
+                                      m_textureCategories.singleOffsetDecalTextures.contains(texHash) ||
+                                      m_textureCategories.nonOffsetDecalTextures.contains(texHash);
           // Also allow texture factor blending for particle textures since they need proper blending
-          const bool isParticleTexture = lookupHash(RtxOptions::particleTextures(), texHash);
+          const bool isParticleTexture = m_textureCategories.particleTextures.contains(texHash);
           if (!(isExplicitlyAllowed || isDecalTexture || isParticleTexture)) {
             useStageTextureFactorBlending = false;
             useMultipleStageTextureFactorBlending = false;
@@ -1273,14 +1280,14 @@ namespace dxvk {
     }
 
     if (d3d9State().textures[firstStage]) {
-      m_activeDrawCallState.setupCategoriesForTexture();
+      m_activeDrawCallState.setupCategoriesForTexture(m_textureCategories);
 
       // Track the texture hash before checking if it should be ignored
       // This ensures we track all textures sent by the game, not just the ones that are actually rendered.
       const XXH64_hash_t textureHash = m_activeDrawCallState.materialData.getColorTexture().getImageHash();
 
       // Flag smooth normals category at the d3d9 layer
-      m_activeDrawCallState.setCategory(InstanceCategories::SmoothNormals, lookupHash(RtxOptions::smoothNormalsTextures(), textureHash));
+      m_activeDrawCallState.setCategory(InstanceCategories::SmoothNormals, m_textureCategories.smoothNormalsTextures.contains(textureHash));
       if (textureHash != kEmptyHash) {
         m_parent->EmitCs([textureHash](DxvkContext* ctx) {
           static_cast<RtxContext*>(ctx)->getSceneManager().trackReplacementMaterialHash(textureHash);

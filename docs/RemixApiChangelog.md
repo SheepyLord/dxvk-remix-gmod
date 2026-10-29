@@ -79,3 +79,18 @@ between them. Rebuild plugins/hosts against this header.
   Source-only break — the bit layout, enum size, and struct offsets are unchanged
   (bit 24 still exists as `SMOOTH_NORMALS`), so no binary/ABI change and the
   `0.1000.0` version line is unaffected.
+
+## [0.1000.1]
+
+Merges upstream RTX Remix 1.6.1 (upstream API `0.6.5`). Additive: the runtime
+reads the new fields only from clients that report `0.1000.1` or newer, so
+`0.1000.0` binaries keep working unchanged.
+
+### Added
+- remixapi_MaterialInfoOpaqueEXT.enableDlssControlMask
+- remixapi_MaterialInfoOpaqueEXT.dlssControlMaskIntensity
+- remixapi_MaterialInfoOpaqueEXT.dlssControlMaskToneStrength
+- remixapi_MaterialInfoOpaqueEXT.dlssControlMaskStructuralStrength
+
+### Changed
+- `REMIXAPI_VERSION` is now `0.1000.1` (was `0.1000.0`).

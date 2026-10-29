@@ -28,6 +28,7 @@
 #include "rtx_lights.h"
 #include "rtx_objectpicking.h"
 #include "rtx_option.h"
+#include "rtx_option_manager.h"
 #include "rtx_globals.h"
 #include "rtx_options.h"
 #include "rtx_debug_view.h"
@@ -50,6 +51,7 @@
 #include "../../util/util_math.h"
 #include "../../util/util_vector.h"
 #include "../../util/util_string.h"
+#include "../../util/util_sentry.h"
 
 #include "../../d3d9/d3d9_swapchain.h"
 #include "../../d3d9/d3d9_texture.h"
@@ -59,10 +61,6 @@
 #include "../../util/xxHash/xxhash.h"
 
 #include "rtx_fork_hooks.h"
-
-#include "../../lssusd/usd_include_begin.h"
-#include "../../usd-plugins/RemixParticleSystem/particleSystemAPI.h"
-#include "../../lssusd/usd_include_end.h"
 
 #include <windows.h>
 
@@ -85,6 +83,7 @@ namespace dxvk {
 
   extern bool g_allowSrgbConversionForOutput;
   extern bool g_forceKeepObjectPickingImage;
+  extern bool g_remixApiEditorModeEnabled;   // defined in rtx_scene_manager.cpp
 
   extern std::array<uint8_t, 3> g_customHighlightColor;
 }
@@ -325,10 +324,6 @@ namespace {
       return Vector3 { v.x, v.y, v.z };
     }
 
-    Vector4 tovec4(const remixapi_Float4D& v) {
-      return Vector4 { v.x, v.y, v.z, v.w };
-    }
-
     Vector3d tovec3d(const remixapi_Float3D& v) {
       return Vector3d{ v.x, v.y, v.z };
     }
@@ -534,7 +529,11 @@ namespace {
           src.getSubsurfaceMaxSampleRadius(),
           src.getFilterMode(),
           src.getWrapModeU(),
-          src.getWrapModeV()
+          src.getWrapModeV(),
+          src.getEnableDLSSControlMask(),
+          src.getDLSSControlMaskIntensity(),
+          src.getDLSSControlMaskToneStrength(),
+          src.getDLSSControlMaskStructuralStrength()
         } };
       }
       case MaterialDataType::Translucent: 
@@ -587,6 +586,8 @@ namespace {
     MaterialData toRtMaterialWithoutTexturePreload(const remixapi_MaterialInfo& info) {
       if (auto extOpaque = pnext::find<remixapi_MaterialInfoOpaqueEXT>(&info)) {
         auto extSubsurface = pnext::find<remixapi_MaterialInfoOpaqueSubsurfaceEXT>(&info);
+        // The DLSS control mask fields arrived in 0.1000.1 on the fork's API line (0.6.5 upstream).
+        const bool hasDlssControlMask = s_apiVersion >= REMIXAPI_VERSION_MAKE(0, 1000, 1);
         return MaterialData { OpaqueMaterialData {
           {},
           {},
@@ -637,6 +638,10 @@ namespace {
           info.filterMode,
           info.wrapModeU,
           info.wrapModeV,
+          hasDlssControlMask ? tobool(extOpaque->enableDlssControlMask) : true,
+          hasDlssControlMask ? extOpaque->dlssControlMaskIntensity : 1.f,
+          hasDlssControlMask ? extOpaque->dlssControlMaskToneStrength : 1.f,
+          hasDlssControlMask ? extOpaque->dlssControlMaskStructuralStrength : 1.f,
         } };
       }
       if (auto extTranslucent = pnext::find<remixapi_MaterialInfoTranslucentEXT>(&info)) {
@@ -871,13 +876,12 @@ namespace {
       if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_THIRD_PERSON_PLAYER_MODEL){ result.set(InstanceCategories::ThirdPersonPlayerModel); }
       if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_THIRD_PERSON_PLAYER_BODY ){ result.set(InstanceCategories::ThirdPersonPlayerBody ); }
       if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_IGNORE_BAKED_LIGHTING    ){ result.set(InstanceCategories::IgnoreBakedLighting   ); }
-      if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_IGNORE_TRANSPARENCY_LAYER){ result.set(InstanceCategories::IgnoreTransparencyLayer); }
       if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_PARTICLE_EMITTER)         { result.set(InstanceCategories::ParticleEmitter); }
       if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_SMOOTH_NORMALS)            { result.set(InstanceCategories::SmoothNormals); }
       if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_HAIR_CARDS)                { result.set(InstanceCategories::HairCards); }
       if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_LEGACY_EMISSIVE)           { result.set(InstanceCategories::LegacyEmissive); }
       
-      static_assert((int)InstanceCategories::Count == 27, "Instance categories changed, please update Remix SDK");
+      static_assert((int)InstanceCategories::Count == 26, "Instance categories changed, please update Remix SDK");
       return result;
     }
 
@@ -984,9 +988,6 @@ namespace {
       desc.restrictVelocityX = static_cast<uint8_t>(info.restrictVelocityX);
       desc.restrictVelocityY = static_cast<uint8_t>(info.restrictVelocityY);
       desc.restrictVelocityZ = static_cast<uint8_t>(info.restrictVelocityZ);
-
-      // If this assert fails a new particle system parameter added, please update here.
-      assert(pxr::RemixParticleSystemAPI::GetSchemaAttributeNames(false).size() == 46);
 
       return desc;
     }
@@ -1122,6 +1123,129 @@ namespace {
     return REMIXAPI_ERROR_CODE_REMIX_DEVICE_WAS_NOT_REGISTERED;
   }
 
+  // Checks a caller's mesh description before any of it is copied or dereferenced.
+  // Both mesh builders wrap the vertex buffer in a DxvkBufferSlice unconditionally (a
+  // surface without vertices dereferences a null buffer), and skinning is packed by
+  // indexing blendIndices/blendWeights at vertex * bonesPerVertex, so the counts must
+  // cover every vertex. Remix skins at most 4 bones per vertex (see rtx_types.cpp).
+  bool isValidMeshInfo(const remixapi_MeshInfo& info) {
+    if (info.surfaces_count > 0 && !info.surfaces_values) {
+      return false;
+    }
+    for (uint32_t i = 0; i < info.surfaces_count; i++) {
+      const auto& s = info.surfaces_values[i];
+      if (s.vertices_count == 0 || !s.vertices_values || (s.indices_count > 0 && !s.indices_values)) {
+        return false;
+      }
+      if (s.skinning_hasvalue) {
+        const auto& skin = s.skinning_value;
+        const uint64_t tuples = uint64_t(skin.bonesPerVertex) * s.vertices_count;
+        if (skin.bonesPerVertex == 0 || skin.bonesPerVertex > 4 ||
+            skin.blendWeights_count < tuples || !skin.blendWeights_values ||
+            skin.blendIndices_count < tuples || !skin.blendIndices_values) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  // Allocates GPU buffers for a single surface and builds its RasterGeometry.
+  dxvk::RasterGeometry allocateSurfaceGeometry(
+    dxvk::D3D9DeviceEx* device,
+    const remixapi_MeshInfoSurfaceTriangles& src) {
+    ScopedCpuProfileZone();
+
+    auto allocBuffer = [device](size_t bytes) -> dxvk::Rc<dxvk::DxvkBuffer> {
+      if (bytes == 0) {
+        return {};
+      }
+      auto bufferInfo = dxvk::DxvkBufferCreateInfo {};
+      bufferInfo.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+      bufferInfo.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
+      bufferInfo.access = VK_ACCESS_TRANSFER_WRITE_BIT;
+      bufferInfo.size = dxvk::align(bytes, dxvk::CACHE_LINE_SIZE);
+      return device->GetDXVKDevice()->createBuffer(
+        bufferInfo,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
+        dxvk::DxvkMemoryStats::Category::RTXBuffer,
+        "Remix API mesh buffer");
+    };
+
+    const size_t vertexDataSize = sizeInBytes(src.vertices_values, src.vertices_count);
+    const size_t indexDataSize = sizeInBytes(src.indices_values, src.indices_count);
+
+    dxvk::Rc<dxvk::DxvkBuffer> vertexBuffer = allocBuffer(vertexDataSize);
+    dxvk::Rc<dxvk::DxvkBuffer> indexBuffer = allocBuffer(indexDataSize);
+    dxvk::Rc<dxvk::DxvkBuffer> skinningBuffer = nullptr;
+
+    auto vertexSlice = dxvk::DxvkBufferSlice { vertexBuffer };
+    memcpy(vertexSlice.mapPtr(0), src.vertices_values, vertexDataSize);
+
+    auto indexSlice = dxvk::DxvkBufferSlice {};
+    if (indexDataSize > 0) {
+      indexSlice = dxvk::DxvkBufferSlice { indexBuffer };
+      memcpy(indexSlice.mapPtr(0), src.indices_values, indexDataSize);
+    }
+
+    auto blendWeightsSlice = dxvk::DxvkBufferSlice {};
+    auto blendIndicesSlice = dxvk::DxvkBufferSlice {};
+    if (src.skinning_hasvalue) {
+      const size_t wordsPerTuple = dxvk::divCeil(src.skinning_value.bonesPerVertex, 4u);
+      const size_t weightBytes = sizeInBytes(src.skinning_value.blendWeights_values, src.skinning_value.blendWeights_count);
+      const size_t indexBytes = src.vertices_count * wordsPerTuple * sizeof(uint32_t);
+
+      skinningBuffer = allocBuffer(weightBytes + indexBytes);
+
+      // Pack four 8-bit bone indices per uint32
+      std::vector<uint32_t> compressed(src.vertices_count * wordsPerTuple);
+      for (size_t vert = 0; vert < src.vertices_count; vert++) {
+        const uint32_t* indices = &src.skinning_value.blendIndices_values[vert * src.skinning_value.bonesPerVertex];
+        for (int j = 0; j < src.skinning_value.bonesPerVertex; j += 4) {
+          uint32_t packed = 0;
+          for (int k = 0; k < 4 && j + k < src.skinning_value.bonesPerVertex; ++k) {
+            packed |= indices[j + k] << (8 * k);
+          }
+          compressed[vert * wordsPerTuple + j / 4] = packed;
+        }
+      }
+
+      blendWeightsSlice = dxvk::DxvkBufferSlice { skinningBuffer, 0, weightBytes };
+      blendIndicesSlice = dxvk::DxvkBufferSlice { skinningBuffer, weightBytes, indexBytes };
+
+      memcpy(blendWeightsSlice.mapPtr(0), src.skinning_value.blendWeights_values, weightBytes);
+      memcpy(blendIndicesSlice.mapPtr(0), compressed.data(), indexBytes);
+    }
+
+    auto dst = dxvk::RasterGeometry {};
+    dst.externalMaterial = src.material;
+    dst.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    dst.cullMode = VK_CULL_MODE_NONE; // this will be overwritten by the instance info at draw time
+    dst.frontFace = VK_FRONT_FACE_CLOCKWISE;
+    dst.vertexCount = src.vertices_count;
+    assert(src.vertices_count < std::numeric_limits<uint32_t>::max());
+    dst.positionBuffer = dxvk::RasterBuffer { vertexSlice, offsetof(remixapi_HardcodedVertex, position), sizeof(remixapi_HardcodedVertex), VK_FORMAT_R32G32B32_SFLOAT };
+    dst.normalBuffer = dxvk::RasterBuffer { vertexSlice, offsetof(remixapi_HardcodedVertex, normal), sizeof(remixapi_HardcodedVertex), VK_FORMAT_R32G32B32_SFLOAT };
+    dst.texcoordBuffer = dxvk::RasterBuffer { vertexSlice, offsetof(remixapi_HardcodedVertex, texcoord), sizeof(remixapi_HardcodedVertex), VK_FORMAT_R32G32_SFLOAT };
+    dst.color0Buffer = dxvk::RasterBuffer { vertexSlice, offsetof(remixapi_HardcodedVertex, color), sizeof(remixapi_HardcodedVertex), VK_FORMAT_B8G8R8A8_UNORM };
+    if (src.skinning_hasvalue) {
+      dst.numBonesPerVertex = src.skinning_value.bonesPerVertex;
+      dst.blendWeightBuffer = dxvk::RasterBuffer { blendWeightsSlice, 0, uint32_t(sizeof(float) * src.skinning_value.bonesPerVertex), VK_FORMAT_R32_SFLOAT };
+      dst.blendIndicesBuffer = dxvk::RasterBuffer { blendIndicesSlice, 0, uint32_t(sizeof(uint32_t) * dxvk::divCeil(src.skinning_value.bonesPerVertex, 4u)), VK_FORMAT_R8G8B8A8_USCALED };
+    }
+
+    dst.indexCount = src.indices_count;
+    static_assert(sizeof(src.indices_values[0]) == 4);
+    dst.indexBuffer = dxvk::RasterBuffer { indexSlice, 0, sizeof(uint32_t), VK_INDEX_TYPE_UINT32 };
+    // look comments in UsdMod::Impl::processMesh, rtx_mod_usd.cpp
+    dst.hashes[dxvk::HashComponents::Indices] = dst.hashes[dxvk::HashComponents::VertexPosition] = hack_getNextGeomHash();
+    dst.hashes[dxvk::HashComponents::VertexTexcoord] = hack_getNextGeomHash();
+    dst.hashes[dxvk::HashComponents::GeometryDescriptor] = hack_getNextGeomHash();
+    dst.hashes[dxvk::HashComponents::VertexLayout] = hack_getNextGeomHash();
+    dst.hashes.precombine();
+    return dst;
+  }
+
   remixapi_ErrorCode REMIXAPI_CALL remixapi_CreateMesh(
     const remixapi_MeshInfo* info,
     remixapi_MeshHandle* out_handle) {
@@ -1129,7 +1253,7 @@ namespace {
     if (!remixDevice) {
       return REMIXAPI_ERROR_CODE_REMIX_DEVICE_WAS_NOT_REGISTERED;
     }
-    if (!out_handle || !info || info->sType != REMIXAPI_STRUCT_TYPE_MESH_INFO) {
+    if (!out_handle || !info || info->sType != REMIXAPI_STRUCT_TYPE_MESH_INFO || !isValidMeshInfo(*info)) {
       return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
     }
     static_assert(sizeof(remixapi_MeshHandle) == sizeof(info->hash));
@@ -1139,106 +1263,9 @@ namespace {
     }
 
     auto allocatedSurfaces = std::vector<dxvk::RasterGeometry> {};
-
+    allocatedSurfaces.reserve(info->surfaces_count);
     for (size_t i = 0; i < info->surfaces_count; i++) {
-      const remixapi_MeshInfoSurfaceTriangles& src = info->surfaces_values[i];
-
-      const size_t vertexDataSize = sizeInBytes(src.vertices_values, src.vertices_count);
-      const size_t indexDataSize = sizeInBytes(src.indices_values, src.indices_count);
-
-      auto allocBuffer = [](dxvk::D3D9DeviceEx* device, size_t sizeInBytes) -> dxvk::Rc<dxvk::DxvkBuffer> {
-        if (sizeInBytes == 0) {
-          return {};
-        }
-        auto bufferInfo = dxvk::DxvkBufferCreateInfo {};
-        {
-          bufferInfo.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
-          bufferInfo.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
-          bufferInfo.access = VK_ACCESS_TRANSFER_WRITE_BIT;
-          bufferInfo.size = dxvk::align(sizeInBytes, dxvk::CACHE_LINE_SIZE);
-        }
-        return device->GetDXVKDevice()->createBuffer(
-            bufferInfo,
-            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
-            dxvk::DxvkMemoryStats::Category::RTXBuffer,
-           "Remix API mesh buffer");
-      };
-
-      dxvk::Rc<dxvk::DxvkBuffer> vertexBuffer = allocBuffer(remixDevice, vertexDataSize);
-      dxvk::Rc<dxvk::DxvkBuffer> indexBuffer = allocBuffer(remixDevice, indexDataSize);
-      dxvk::Rc<dxvk::DxvkBuffer> skinningBuffer = nullptr;
-
-      auto vertexSlice = dxvk::DxvkBufferSlice { vertexBuffer };
-      memcpy(vertexSlice.mapPtr(0), src.vertices_values, vertexDataSize);
-
-      auto indexSlice = dxvk::DxvkBufferSlice {};
-      if (indexDataSize > 0) {
-        indexSlice = dxvk::DxvkBufferSlice { indexBuffer };
-        memcpy(indexSlice.mapPtr(0), src.indices_values, indexDataSize);
-      }
-
-      auto blendWeightsSlice = dxvk::DxvkBufferSlice {};
-      auto blendIndicesSlice = dxvk::DxvkBufferSlice {};
-      if (src.skinning_hasvalue) {
-        size_t wordsPerCompressedTuple = dxvk::divCeil(src.skinning_value.bonesPerVertex, 4u);
-        size_t sizeInBytes_weights = sizeInBytes(src.skinning_value.blendWeights_values, src.skinning_value.blendWeights_count);
-        size_t sizeInBytes_indices = src.vertices_count * wordsPerCompressedTuple * sizeof(uint32_t);
-
-        skinningBuffer = allocBuffer(remixDevice, sizeInBytes_weights + sizeInBytes_indices);
-
-        // Encode bone indices into compressed byte form
-        auto compressedBlendIndices = std::vector<uint32_t> {};
-        compressedBlendIndices.resize(src.vertices_count * wordsPerCompressedTuple);
-        for (size_t vert = 0; vert < src.vertices_count; vert++) {
-          const uint32_t* dstCompressed = &compressedBlendIndices[vert * wordsPerCompressedTuple];
-          const uint32_t* blendIndicesStorage = &src.skinning_value.blendIndices_values[vert * src.skinning_value.bonesPerVertex];
-
-          for (int j = 0; j < src.skinning_value.bonesPerVertex; j += 4) {
-            uint32_t vertIndices = 0;
-            for (int k = 0; k < 4 && j + k < src.skinning_value.bonesPerVertex; ++k) {
-              vertIndices |= blendIndicesStorage[j + k] << 8 * k;
-            }
-            *(uint32_t*) &dstCompressed[j / 4] = vertIndices;
-          }
-        }
-
-        assert(sizeInBytes_indices == compressedBlendIndices.size() * sizeof(compressedBlendIndices[0]));
-
-        blendWeightsSlice = dxvk::DxvkBufferSlice { skinningBuffer, 0, sizeInBytes_weights };
-        blendIndicesSlice = dxvk::DxvkBufferSlice { skinningBuffer, sizeInBytes_weights, sizeInBytes_indices };
-
-        memcpy(blendWeightsSlice.mapPtr(0), src.skinning_value.blendWeights_values, sizeInBytes_weights);
-        memcpy(blendIndicesSlice.mapPtr(0), compressedBlendIndices.data(), sizeInBytes_indices);
-      }
-
-      auto dst = dxvk::RasterGeometry {};
-      {
-        dst.externalMaterial = src.material;
-        dst.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        dst.cullMode = VK_CULL_MODE_NONE; // this will be overwritten by the instance info at draw time
-        dst.frontFace = VK_FRONT_FACE_CLOCKWISE;
-        dst.vertexCount = src.vertices_count; assert(src.vertices_count < std::numeric_limits<uint32_t>::max());
-        dst.positionBuffer = dxvk::RasterBuffer { vertexSlice, offsetof(remixapi_HardcodedVertex, position), sizeof(remixapi_HardcodedVertex), VK_FORMAT_R32G32B32_SFLOAT };
-        dst.normalBuffer = dxvk::RasterBuffer { vertexSlice, offsetof(remixapi_HardcodedVertex, normal), sizeof(remixapi_HardcodedVertex), VK_FORMAT_R32G32B32_SFLOAT };
-        dst.texcoordBuffer = dxvk::RasterBuffer { vertexSlice, offsetof(remixapi_HardcodedVertex, texcoord), sizeof(remixapi_HardcodedVertex), VK_FORMAT_R32G32_SFLOAT };
-        dst.color0Buffer = dxvk::RasterBuffer { vertexSlice, offsetof(remixapi_HardcodedVertex, color), sizeof(remixapi_HardcodedVertex), VK_FORMAT_B8G8R8A8_UNORM };
-        if (src.skinning_hasvalue) {
-          dst.numBonesPerVertex = src.skinning_value.bonesPerVertex;
-          dst.blendWeightBuffer = dxvk::RasterBuffer { blendWeightsSlice, 0, uint32_t(sizeof(float) * src.skinning_value.bonesPerVertex), VK_FORMAT_R32_SFLOAT };
-          dst.blendIndicesBuffer = dxvk::RasterBuffer { blendIndicesSlice, 0, uint32_t(sizeof(uint32_t) * dxvk::divCeil(src.skinning_value.bonesPerVertex, 4u)), VK_FORMAT_R8G8B8A8_USCALED };
-        }
-
-        dst.indexCount = src.indices_count;
-        static_assert(sizeof(src.indices_values[0]) == 4);
-        dst.indexBuffer = dxvk::RasterBuffer { indexSlice, 0, sizeof(uint32_t), VK_INDEX_TYPE_UINT32 };
-        // look comments in UsdMod::Impl::processMesh, rtx_mod_usd.cpp
-        dst.hashes[dxvk::HashComponents::Indices] = dst.hashes[dxvk::HashComponents::VertexPosition] = hack_getNextGeomHash();
-        dst.hashes[dxvk::HashComponents::VertexTexcoord] = hack_getNextGeomHash();
-        dst.hashes[dxvk::HashComponents::GeometryDescriptor] = hack_getNextGeomHash();
-        dst.hashes[dxvk::HashComponents::VertexLayout] = hack_getNextGeomHash();
-        dst.hashes.precombine();
-      }
-      allocatedSurfaces.push_back(std::move(dst));
+      allocatedSurfaces.push_back(allocateSurfaceGeometry(remixDevice, info->surfaces_values[i]));
     }
     std::lock_guard lock { s_mutex };
 
@@ -1397,7 +1424,7 @@ namespace {
   remixapi_ErrorCode REMIXAPI_CALL remixapi_CreateMeshBatched(
     const remixapi_MeshInfo* info,
     remixapi_MeshHandle* out_handle) {
-    if (!out_handle || !info || info->sType != REMIXAPI_STRUCT_TYPE_MESH_INFO) {
+    if (!out_handle || !info || info->sType != REMIXAPI_STRUCT_TYPE_MESH_INFO || !isValidMeshInfo(*info)) {
       return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
     }
     static_assert(sizeof(remixapi_MeshHandle) == sizeof(info->hash));
@@ -1461,7 +1488,8 @@ namespace {
     }
     std::lock_guard lock { s_mutex };
     remixDevice->EmitCs([cHandle = handle](dxvk::DxvkContext* ctx) {
-      ctx->getCommonObjects()->getSceneManager().destroyExternalMesh(cHandle);
+      ctx->getCommonObjects()->getSceneManager()
+        .destroyExternalMesh(dxvk::Rc<dxvk::DxvkContext>(ctx), cHandle);
     });
     return REMIXAPI_ERROR_CODE_SUCCESS;
   }
@@ -1553,6 +1581,17 @@ namespace {
     return REMIXAPI_ERROR_CODE_SUCCESS;
   }
 
+  // Called under s_mutex when a light is created. Present applies destroys before
+  // creates and skips creates whose handle was destroyed in the same frame, so a
+  // destroy followed by a re-create of the same hash would lose the new light.
+  // The later call wins: the pending destroy is dropped. (Create, then destroy,
+  // still ends destroyed.)
+  void cancelPendingLightDestroy(remixapi_LightHandle handle) {
+    s_pendingLightDestroys.erase(
+      std::remove(s_pendingLightDestroys.begin(), s_pendingLightDestroys.end(), handle),
+      s_pendingLightDestroys.end());
+  }
+
   remixapi_ErrorCode REMIXAPI_CALL remixapi_CreateLight(
     const remixapi_LightInfo* info,
     remixapi_LightHandle* out_handle) {
@@ -1571,6 +1610,7 @@ namespace {
 
     // async load
     std::lock_guard lock { s_mutex };
+    cancelPendingLightDestroy(handle);
     if (auto src = pnext::find<remixapi_LightInfoDomeEXT>(info)) {
       // Special case for dome lights
       auto devLock = remixDevice->LockDevice();
@@ -1655,6 +1695,7 @@ namespace {
 
     // Queue the light creation for batched processing at Present time
     std::lock_guard lock { s_mutex };
+    cancelPendingLightDestroy(handle);
 
     PendingLightCreate pending;
     pending.handle = handle;
@@ -1739,8 +1780,15 @@ namespace {
     std::string strKey = std::string{ key };
 
     dxvk::RtxOptionImpl* option = dxvk::RtxOptionImpl::getOptionByFullName(strKey);
-    if (!option) {
-      return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+    if (!option || option->isDynamic()) {
+      switch (dxvk::RtxOptionManager::queueDynamicValue(strKey, value)) {
+      case dxvk::DynamicOptionResult::Success:
+        return REMIXAPI_ERROR_CODE_SUCCESS;
+      case dxvk::DynamicOptionResult::InvalidArgument:
+        return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+      default:
+        return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+      }
     }
 
     dxvk::Config newSetting;
@@ -1760,7 +1808,22 @@ namespace {
 
   remixapi_ErrorCode REMIXAPI_CALL remixapi_GetVramStats(
       remixapi_VramStats* out_stats) {
-    return dxvk::fork_hooks::getVramStats(tryAsDxvk(), out_stats);
+    // usedAppTextureBytes/usedAppBufferBytes were appended to the struct without a
+    // size field or version bump. Writing them for a module built before that would
+    // overrun the caller's (usually stack) struct by 16 bytes. Every 0.1000.1 header
+    // (the 1.6.1 merge) has them; a 0.1000.0 module may not, so it gets the old layout.
+    if (s_apiVersion >= REMIXAPI_VERSION_MAKE(0, 1000, 1)) {
+      return dxvk::fork_hooks::getVramStats(tryAsDxvk(), out_stats);
+    }
+    if (!out_stats) {
+      return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+    }
+    remixapi_VramStats stats {};
+    const remixapi_ErrorCode result = dxvk::fork_hooks::getVramStats(tryAsDxvk(), &stats);
+    if (result == REMIXAPI_ERROR_CODE_SUCCESS) {
+      memcpy(out_stats, &stats, offsetof(remixapi_VramStats, usedAppTextureBytes));
+    }
+    return result;
   }
 
   // Fork-owned helper body lives in rtx_fork_api_entry.cpp as
@@ -1793,7 +1856,15 @@ namespace {
     remixapi_TextureHandle* out_handle) {
     dxvk::D3D9DeviceEx* remixDevice = tryAsDxvk();
     std::lock_guard lock { s_mutex };
-    return dxvk::fork_hooks::createTexture(remixDevice, info, out_handle);
+    // Allocation failures throw; an exception must not unwind into the C caller.
+    try {
+      return dxvk::fork_hooks::createTexture(remixDevice, info, out_handle);
+    } catch (const dxvk::DxvkError& e) {
+      dxvk::Logger::err(dxvk::str::format("[RemixAPI] CreateTexture failed: ", e.message()));
+    } catch (const std::bad_alloc&) {
+      dxvk::Logger::err("[RemixAPI] CreateTexture failed: out of memory");
+    }
+    return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
   }
 
   remixapi_ErrorCode REMIXAPI_CALL remixapi_DestroyTexture(
@@ -1882,6 +1953,7 @@ namespace {
     g_combineGuiInFinalColor = info.combineGuiInFinalColor;
     dxvk::g_allowSrgbConversionForOutput = !info.disableSrgbConversionForOutput;
     dxvk::g_allowMappingLegacyHashToObjectPickingValue = !info.editorModeEnabled;
+    dxvk::g_remixApiEditorModeEnabled = info.editorModeEnabled;
 
     // slightly different initial settings for HdRemix
     if (info.editorModeEnabled) {
@@ -1936,6 +2008,7 @@ namespace {
     }
     s_dxvkD3D9 = dxvkD3d9Ex;
     s_dxvkDevice = dxvkDevice;
+    dxvk::g_dxvkDeviceNative = dxvkDevice->GetDXVKDevice().ptr();
     applyStoredWeatherGameValues(dxvkDevice);
     return REMIXAPI_ERROR_CODE_SUCCESS;
   }
@@ -2059,7 +2132,12 @@ namespace {
         srcImage = rtOutput.m_primaryDepth.image;
         break;
       case REMIXAPI_DXVK_COPY_RENDERING_OUTPUT_TYPE_NORMALS:
-        srcImage = rtOutput.m_primaryWorldShadingNormal.image;
+        // The compacted GBuffer stores normals in compacted order, so it also writes a dense copy for this.
+        if (rtOutput.m_raytraceArgs.sparseRenderingArgs.mode != SparseRenderingMode::Off) {
+          srcImage = rtOutput.m_primaryWorldShadingNormalDense.image;
+        } else {
+          srcImage = rtOutput.m_primaryWorldShadingNormal.image;
+        }
         break;
       case REMIXAPI_DXVK_COPY_RENDERING_OUTPUT_TYPE_OBJECT_PICKING:
         srcImage = rtOutput.m_primaryObjectPicking.image;
@@ -2211,6 +2289,7 @@ namespace {
       s_pendingPersistentInstanceDestroys.clear();
     }
     if (s_dxvkDevice) {
+      dxvk::g_dxvkDeviceNative = nullptr;
       while (true) {
         ULONG left = s_dxvkDevice->Release();
         if (left == 0) {
@@ -2228,6 +2307,10 @@ namespace {
       }
       s_dxvkD3D9 = nullptr;
     }
+
+    // Make sure Sentry doesn't keep the process alive when it should be shutting down.
+    dxvk::sentry::shutdown();
+
     return REMIXAPI_ERROR_CODE_SUCCESS;
   }
 
@@ -2734,7 +2817,15 @@ extern "C"
       return REMIXAPI_ERROR_CODE_REMIX_DEVICE_WAS_NOT_REGISTERED;
     }
     std::lock_guard lock { s_mutex };
-    return dxvk::fork_hooks::drawScreenOverlay(remixDevice, pPixelData, width, height, format, opacity);
+    // Allocation failures throw; an exception must not unwind into the C caller.
+    try {
+      return dxvk::fork_hooks::drawScreenOverlay(remixDevice, pPixelData, width, height, format, opacity);
+    } catch (const dxvk::DxvkError& e) {
+      dxvk::Logger::err(dxvk::str::format("[RemixAPI] DrawScreenOverlay failed: ", e.message()));
+    } catch (const std::bad_alloc&) {
+      dxvk::Logger::err("[RemixAPI] DrawScreenOverlay failed: out of memory");
+    }
+    return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
   }
 
   remixapi_ErrorCode REMIXAPI_CALL remixapi_SetGameValue(
@@ -2848,4 +2939,5 @@ extern "C"
     *out_result = interf;
     return REMIXAPI_ERROR_CODE_SUCCESS;
   }
+
 }

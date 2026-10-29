@@ -53,11 +53,11 @@ Texture2D<uint2> SharedSubsurfaceData;
 [[vk::binding(INTEGRATE_DIRECT_BINDING_SHARED_SUBSURFACE_DIFFUSION_PROFILE_DATA_INPUT)]]
 Texture2D<uint2> SharedSubsurfaceDiffusionProfileData;
 
-[[vk::binding(INTEGRATE_DIRECT_BINDING_ACTIVE_LOCAL_PIXEL_COORDS_INPUT)]]
-Texture2D<uint16_t> DirectActiveLocalPixelCoords;
+[[vk::binding(INTEGRATE_DIRECT_BINDING_ACTIVE_PIXEL_COORDS_INPUT)]]
+StructuredBuffer<uint> ActivePixelCoords;
 
-[[vk::binding(INTEGRATE_DIRECT_BINDING_SPARSE_RENDERING_INDIRECT_ACTIVE_PIXEL_MASK_INPUT)]]
-Texture2D<uint> SparseRenderingIndirectActivePixelMask;
+[[vk::binding(INTEGRATE_DIRECT_BINDING_ACTIVE_PIXEL_COUNT_INPUT)]]
+StructuredBuffer<uint> ActivePixelCount;
 
 // Shared Inputs/Outputs
 
@@ -165,7 +165,6 @@ uniform struct AliasedData1
   Texture2D<float> SecondaryPerceptualRoughness;
   RWTexture2D<float> IndirectFirstHitPerceptualRoughness;
 } aliasedData1;
-
 
 [[vk::binding(INTEGRATE_DIRECT_BINDING_ALIASED_DATA_2)]]
 uniform struct AliasedData2

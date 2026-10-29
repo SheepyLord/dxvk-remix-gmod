@@ -22,11 +22,11 @@ jobs:
       matrix:
         include:
           - build-flavour: debug
-            output-subdir: _Comp64Debug
+            output-subdir: _CompDebug_x64
           - build-flavour: debugoptimized
-            output-subdir: _Comp64DebugOptimized
+            output-subdir: _CompDebugOptimized_x64
           - build-flavour: release
-            output-subdir: _Comp64Release
+            output-subdir: _CompRelease_x64
 
     steps:
     - name: Setup variables
@@ -45,19 +45,40 @@ jobs:
     - name: Install Pillow for FAST-noise embedder
       run: pip install pillow
 
-    - name: Fetch pinned DLSS / NGX DLL bundle
-      shell: pwsh
-      run: .\scripts\update-dlss-dlls.ps1
+    # scripts/update-dlss-dlls.ps1 is not run here: its pinned bundle (310.6.0) is older than the
+    # DLSS SDK submodule that RTX Remix 1.6.1 ships (310.9.1), and dlss_override/ would win over it.
 
     - name: Build
       shell: pwsh
       run: |
         Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
         . .\build_common.ps1
-        PerformBuild -BuildFlavour ${{matrix.build-flavour}} -BuildSubDir ${{matrix.output-subdir}} -Backend ninja -EnableTracy false copy_output
+        PerformBuild -BuildFlavour ${{matrix.build-flavour}} -BuildSubDir ${{matrix.output-subdir}} -Backend ninja -EnableTracy false -WithShim $true -InstallTags output
+
+    - name: Upload build logs
+      if: ${{ always() }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        name: build-logs-${{github.run_number}}-${{env.GITHUB_SHA_SHORT}}-${{matrix.build-flavour}}
+        path: |
+          ${{matrix.output-subdir}}\meson-logs\meson-log.txt
+          ${{matrix.output-subdir}}\update-deps.log
+          update-deps.log
+        if-no-files-found: ignore
+        retention-days: 30
 
     - name: Copy readme
       run: copy artifacts_readme.txt _output
+
+    - name: Build arm64ec
+      shell: pwsh
+      run: |
+        Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
+        . .\build_common.ps1
+        PerformBuild -BuildFlavour ${{matrix.build-flavour}} -BuildSubDir _Comp${{matrix.build-flavour}}_arm64ec -BuildArch arm64ec -Backend vs2022 -EnableTracy false -WithShim $true -ConfigureOnly $true
+        meson compile -C _Comp${{matrix.build-flavour}}_arm64ec
+        Copy-Item -Path _Comp${{matrix.build-flavour}}_arm64ec\src\d3d9\d3d9_a64ec.dll, _Comp${{matrix.build-flavour}}_arm64ec\src\d3d9\d3d9_a64ec.pdb -Destination _output
 
     - name: Upload x64 binaries
       uses: actions/upload-artifact@v7
@@ -65,17 +86,50 @@ jobs:
         name: rtx-remix-for-x64-games-${{github.run_number}}-${{env.GITHUB_SHA_SHORT}}-${{matrix.build-flavour}}
         path: |
           _output\*.dll
+          _output\*.exe
           _output\*.pdb
           _output\*.txt
           _output\usd\*
 
-    - name: Move DXVK
+    - name: Build and move x64 DXVK
       shell: pwsh
       run: |
+        Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
+        . .\build_common.ps1
+        PerformBuild -BuildFlavour ${{matrix.build-flavour}} -BuildSubDir ${{matrix.output-subdir}}_trex -Backend ninja -EnableTracy false -InstallTags output
+        Remove-Item _output\d3d9_x64.*, _output\d3d9_a64ec.*
         mkdir _output\.trex
         Move-Item -Path _output\*.dll -Destination _output\.trex\
+        Move-Item -Path _output\*.exe -Destination _output\.trex\
         Move-Item -Path _output\*.pdb -Destination _output\.trex\
         Move-Item -Path _output\usd -Destination _output\.trex\usd
+
+    - name: Build arm64
+      shell: pwsh
+      run: |
+        Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
+        . .\build_common.ps1
+        PerformBuild -BuildFlavour ${{matrix.build-flavour}} -BuildSubDir _Comp${{matrix.build-flavour}}_arm64 -BuildArch arm64 -Backend ninja -EnableTracy false -InstallTags output
+
+    - name: Upload arm64 binaries
+      uses: actions/upload-artifact@v7
+      with:
+        name: rtx-remix-for-arm64-games-${{github.run_number}}-${{env.GITHUB_SHA_SHORT}}-${{matrix.build-flavour}}
+        path: |
+          _output\*.dll
+          _output\*.exe
+          _output\*.pdb
+          _output\*.txt
+          _output\usd\*
+
+    - name: Move arm64 DXVK
+      shell: pwsh
+      run: |
+        mkdir _output\.trex_arm64
+        Move-Item -Path _output\*.dll -Destination _output\.trex_arm64\
+        Move-Item -Path _output\*.exe -Destination _output\.trex_arm64\
+        Move-Item -Path _output\*.pdb -Destination _output\.trex_arm64\
+        Move-Item -Path _output\usd -Destination _output\.trex_arm64\usd
 
     - name: Build Bridge
       shell: pwsh
@@ -83,6 +137,7 @@ jobs:
         Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process
         pushd bridge
         . .\build_bridge_${{matrix.build-flavour}}.bat
+        . .\build_bridge_${{matrix.build-flavour}}.bat arm64
         popd
 
     - name: Copy Bridge
@@ -104,6 +159,10 @@ jobs:
           _output\.trex\*.exe
           _output\.trex\*.pdb
           _output\.trex\usd\*
+          _output\.trex_arm64\*.dll
+          _output\.trex_arm64\*.exe
+          _output\.trex_arm64\*.pdb
+          _output\.trex_arm64\usd\*
 
   notify-slack-on-failure:
     runs-on: ubuntu-latest

@@ -87,6 +87,15 @@ namespace dxvk {
         {DEBUG_VIEW_TEXCOORDS_GRADIENT_X, "Texture Coordinates Gradient X"},
         {DEBUG_VIEW_TEXCOORDS_GRADIENT_Y, "Texture Coordinates Gradient Y"},
         {DEBUG_VIEW_TEXCOORD_GENERATION_MODE, "Texture Coordinates Generation Mode"},
+        {DEBUG_VIEW_EYE_REGIONS, "Eye Regions (whites/cornea/iris)",
+                                "Colors the regions eye shading distinguishes, blended over the diffuse albedo:\n"
+                                "Red: iris (rtx.eye.irisRadius) - the albedo/iris texture blend region\n"
+                                "Blue: cornea (rtx.eye.irisRadius + 0.04) - eyeCalcNormalFrame's normal-bump region\n"
+                                "Green: whites - outside both of the above\n"
+                                "White dot: the computed eye center (where the projected UV is exactly 0.5, 0.5)\n"
+                                "Unblended diffuse albedo: not classified as an eye\n"
+                                "Parameterize via:\n"
+                                "Debug Knob [0]: region color overlay opacity, 0-1 [Default: 0.5]"},
         {DEBUG_VIEW_VIRTUAL_MOTION_VECTOR, "Virtual Motion Vector"},
         {DEBUG_VIEW_SCREEN_SPACE_MOTION_VECTOR, "Screen-Space Motion Vector"},
         {DEBUG_VIEW_TRIANGLE_NORMAL, "Triangle Normal"},
@@ -273,8 +282,6 @@ namespace dxvk {
         {DEBUG_VIEW_STOCHASTIC_ALPHA_BLEND_GEOMETRY_HASH, "Stochastic Alpha Blend Geometry Hash"},
         {DEBUG_VIEW_STOCHASTIC_ALPHA_BLEND_BACKGROUND_TRANSPARENCY, "Stochastic Alpha Blend Background Transparency"},
 
-        {DEBUG_VIEW_RAY_RECONSTRUCTION_PARTICLE_LAYER, "DLSS-RR Particle Layer"},
-        {DEBUG_VIEW_RAY_RECONSTRUCTION_PARTICLE_LAYER_ALPHA, "DLSS-RR Particle Layer Alpha"},
         {DEBUG_VIEW_RAY_RECONSTRUCTION_DIFFUSE_ALBEDO, "DLSS-RR Diffuse Albedo"},
         {DEBUG_VIEW_RAY_RECONSTRUCTION_SPECULAR_ALBEDO, "DLSS-RR Specular Albedo"},
         {DEBUG_VIEW_RAY_RECONSTRUCTION_HIT_DISTANCE, "DLSS-RR Hit Distance"},
@@ -282,6 +289,7 @@ namespace dxvk {
         {DEBUG_VIEW_RAY_RECONSTRUCTION_PRIMARY_WORLD_SHADING_NORMAL, "DLSS-RR Normal"},
         {DEBUG_VIEW_RAY_RECONSTRUCTION_PRIMARY_SCREEN_SPACE_MOTION_VECTOR, "DLSS-RR Motion Vector"},
         {DEBUG_VIEW_RAY_RECONSTRUCTION_PRIMARY_DISOCCLUSION_MASK, "DLSS-RR Disocclusion Mask"},
+        {DEBUG_VIEW_RAY_RECONSTRUCTION_INPUT_COLOR, "DLSS-RR Input Color"},
 
         {DEBUG_VIEW_GEOMETRY_FLAGS_FIRST_SAMPLED_LOBE_IS_SPECULAR, "Geometry Flags: First Sampled Lobe Is Specular"},
         {DEBUG_VIEW_INTEGRATE_INDIRECT_FIRST_RAY_THROUGHPUT, "Indirect First Ray Throughput"},
@@ -402,6 +410,31 @@ namespace dxvk {
         {DEBUG_VIEW_NRC_IS_OUTSIDE_SCENE_AABB, "Is Primary or Secondary Hit Outside NRC's Axis Aligned Bounding Box",
                                                "Legend: Black - inside, Red - outside"},
 
+        {DEBUG_VIEW_SHARC_PRIMARY_HIT_CACHE_VIEW, "SHARC View at Primary Hit",
+                                                  "Queries cached radiance at primary hits for inspection; normal rendering queries secondary hits." },
+        {DEBUG_VIEW_SHARC_HASH_GRID_COLORED_HASH, "SHARC Query Colored Hash",
+                                                  "Colors primary hits by spatial hash to reveal cache-cell boundaries." },
+        {DEBUG_VIEW_SHARC_HASH_GRID_OCCUPANCY, "SHARC Occupancy",
+                                               "Displays cache entries as blocks. Green: occupied, Black: empty, Orange: responsive." },
+        {DEBUG_VIEW_SHARC_UPDATE_NUMBER_OF_BOUNCES, "SHARC Update: Number of Bounces",
+                                                     "White is zero; RGB channels encode the low three bits of the final bounce count." },
+        {DEBUG_VIEW_SHARC_QUERY_NUMBER_OF_BOUNCES, "SHARC Query: Number of Bounces",
+                                                    "White is zero; RGB channels encode the low three bits of the final bounce count." },
+        {DEBUG_VIEW_SHARC_QUERIED_RADIANCE, "SHARC Queried Radiance",
+                                            "Shows cached radiance multiplied by path throughput where a query terminates the path." },
+        {DEBUG_VIEW_SHARC_QUERIED_THROUGHPUT, "SHARC Queried Throughput",
+                                              "Shows path throughput where a cache query succeeds." },
+        {DEBUG_VIEW_SHARC_UPDATE_RADIANCE, "SHARC Update Radiance",
+                                           "Shows radiance submitted at the bounce selected by ROUND(Debug Knob [0])." },
+        {DEBUG_VIEW_SHARC_UPDATE_THROUGHPUT, "SHARC Update Throughput",
+                                             "Shows throughput submitted at the bounce selected by ROUND(Debug Knob [0])." },
+        {DEBUG_VIEW_SHARC_BITS_OCCUPANCY_SAMPLE_NUM, "SHARC Sample Count Bits Occupancy",
+                                                      "Resolved FP16 sample-count range occupancy at primary hits.\n"
+                                                      "Black: no entry, Green: < 12.5%, Yellow: < 50%, Red: >= 50%." },
+        {DEBUG_VIEW_SHARC_BITS_OCCUPANCY_RADIANCE, "SHARC Radiance Bits Occupancy",
+                                                    "Largest resolved FP16 radiance-component occupancy at primary hits.\n"
+                                                    "Black: no entry, Green: < 12.5%, Yellow: < 50%, Red: >= 50%." },
+
         {DEBUG_VIEW_SSS_DIFFUSION_PROFILE_SAMPLING,       "SSS Diffusion Profile Sampling" },
         {DEBUG_VIEW_NRD_INSTANCE_0_VALIDATION_LAYER,      "NRD Instance 0 Validation Layer", "Requires NRD and \"NRD/Common Settings/Validation Layer\" enabled" },
         {DEBUG_VIEW_NRD_INSTANCE_1_VALIDATION_LAYER,      "NRD Instance 1 Validation Layer", "Requires NRD and \"NRD/Common Settings/Validation Layer\" enabled" },
@@ -413,26 +446,14 @@ namespace dxvk {
                                                   "  1: World Normal\n"
                                                   "  2: World Tangent\n"
                                                   "  3: World Bitangent" },
-        {DEBUG_VIEW_SPARSE_RENDERING_DIRECT_PIXEL_SAMPLING_RATE,        "Sparse Rendering Direct Final Sampling Probability",
-                                                                        "Shows the per-pixel direct-lighting final sampling probability." },
-        {DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_PIXEL_SAMPLING_RATE,      "Sparse Rendering Indirect Final Sampling Probability",
-                                                                        "Shows the per-pixel indirect-lighting final sampling probability." },
+        {DEBUG_VIEW_SPARSE_RENDERING_PIXEL_SAMPLING_RATE,        "Sparse Rendering Final Sampling Probability",
+                                                                 "Shows the per-pixel final sampling probability." },
         {DEBUG_VIEW_SPARSE_RENDERING_ACTIVE_PIXELS_MASK,         "Sparse Rendering Active Pixel Mask",
                                                                  "Shows the actual stochastic active pixels selected this frame." },
-        {DEBUG_VIEW_SPARSE_RENDERING_DIRECT_ACTIVE_PIXELS_PERCENTAGE, "Sparse Rendering Direct Active Pixels Percentage",
-                                                                 "Shows the per-pixel direct-lighting sampling probability." },
-        {DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_ACTIVE_PIXELS_PERCENTAGE, "Sparse Rendering Indirect Active Pixels Percentage",
-                                                                 "Shows the per-pixel indirect-lighting sampling probability." },
-        {DEBUG_VIEW_SPARSE_RENDERING_DIRECT_ACTIVE_PIXELS_OUTPUT_SCALE, "Sparse Rendering Direct Active Pixel Output Scale",
-                                                                 "Shows 1 / direct sampling probability on pixels selected by the active pixel mask." },
-        {DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_ACTIVE_PIXELS_OUTPUT_SCALE, "Sparse Rendering Indirect Active Pixel Output Scale",
-                                                                 "Shows 1 / indirect sampling probability on pixels selected by the active pixel mask." },
-        {DEBUG_VIEW_SPARSE_RENDERING_UNION_ACTIVE_THREADS, "Sparse Rendering Union Active Threads",
-                                                                 "Outputs 1 for pixels whose composite thread was union-active (direct or indirect active, or a primary miss)." },
-        {DEBUG_VIEW_SPARSE_RENDERING_DIRECT_ACTIVE_THREADS, "Sparse Rendering Direct Active Threads",
-                                                                 "Outputs 1 for pixels whose composite thread was direct-active." },
-        {DEBUG_VIEW_SPARSE_RENDERING_INDIRECT_ACTIVE_THREADS, "Sparse Rendering Indirect Active Threads",
-                                                                 "Outputs 1 for pixels whose composite thread was indirect-active." },
+        {DEBUG_VIEW_SPARSE_RENDERING_ACTIVE_PIXELS_OUTPUT_SCALE, "Sparse Rendering Active Pixel Output Scale",
+                                                                 "Shows 1 / sampling probability on pixels selected by the active pixel mask." },
+        {DEBUG_VIEW_SPARSE_RENDERING_ACTIVE_THREADS,             "Sparse Rendering Active Threads",
+                                                                 "Outputs 1 for pixels whose composite thread was active (or a primary miss)." },
 
         {DEBUG_VIEW_SHADOW_TERMINATOR_OFFSET, "Shadow Terminator Offset"},
       };
@@ -675,6 +696,8 @@ namespace dxvk {
         TEXTURE3D(DEBUG_VIEW_BINDING_CLOUD_D_AMBIENT_INPUT)
         TEXTURE2D(DEBUG_VIEW_BINDING_CLOUD_RENDER_RT_INPUT)
         TEXTURE3D(DEBUG_VIEW_BINDING_CLOUD_NVDF_SDF_INPUT)
+        TEXTURE2D(DEBUG_VIEW_BINDING_SPARSE_COMPACTED_PIXEL_INDICES_INPUT)
+        TEXTURE2D(DEBUG_VIEW_BINDING_SPARSE_TILE_ACTIVE_COUNTS_INPUT)
 
         RW_TEXTURE2D(DEBUG_VIEW_BINDING_ACCUMULATED_DEBUG_VIEW_INPUT_OUTPUT)
 
@@ -1266,6 +1289,7 @@ namespace dxvk {
     DebugViewArgs debugViewArgs = {};
 
     debugViewArgs.debugViewIdx = debugViewIdx();
+    debugViewArgs.sparseRenderingArgs = rtOutput.m_raytraceArgs.sparseRenderingArgs;
     debugViewArgs.colorCodeRadius = std::clamp(m_colorCodeRadius, 0, 8);
 
     debugViewArgs.enableInputQuantization = enableInputQuantization();
@@ -1326,7 +1350,8 @@ namespace dxvk {
 
     debugViewArgs.samplerType = samplerType();
 
-    debugViewArgs.isRTXDIConfidenceValid = rtOutput.getCurrentRtxdiConfidence().matchesWriteFrameIdx(frameIdx);
+    debugViewArgs.isRTXDIConfidenceValid = ctx.getResourceManager().areRtxdiGradientResourcesAllocated() &&
+                                           rtOutput.getCurrentRtxdiConfidence().matchesWriteFrameIdx(frameIdx);
 
     RayPortalManager::SceneData portalData = common.getSceneManager().getRayPortalManager().getRayPortalInfoSceneData();
     debugViewArgs.numActiveRayPortals = portalData.numActiveRayPortals;
@@ -1367,6 +1392,7 @@ namespace dxvk {
       (debugViewArgs.debugViewResolution.x * debugViewArgs.debugViewResolution.y);
 
     debugViewArgs.nrcArgs = rtOutput.m_raytraceArgs.nrcArgs;
+    debugViewArgs.sharcArgs = rtOutput.m_raytraceArgs.sharcArgs;
 
     debugViewArgs.overlayOnTopOfRenderOutput = overlayOnTopOfRenderOutput();
     debugViewArgs.overlayOpacity = std::clamp(overlayOpacity(), 0.f, 1.f);
@@ -1427,7 +1453,10 @@ namespace dxvk {
     ctx->bindResourceView(DEBUG_VIEW_BINDING_PRIMARY_LINEAR_VIEW_Z_INPUT, rtOutput.m_primaryLinearViewZ.view, nullptr);
     ctx->bindResourceView(DEBUG_VIEW_BINDING_PRIMARY_VIRTUAL_WORLD_SHADING_NORMAL_PERCEPTUAL_ROUGHNESS_INPUT, rtOutput.m_primaryVirtualWorldShadingNormalPerceptualRoughness.view, nullptr);
     ctx->bindResourceView(DEBUG_VIEW_BINDING_PRIMARY_SCREEN_SPACE_MOTION_VECTOR_INPUT, rtOutput.m_primaryScreenSpaceMotionVector.view, nullptr);
-    ctx->bindResourceView(DEBUG_VIEW_BINDING_RTXDI_CONFIDENCE_INPUT, rtOutput.getCurrentRtxdiConfidence().view(Resources::AccessType::Read, debugViewArgs.isRTXDIConfidenceValid), nullptr);
+    ctx->bindResourceView(DEBUG_VIEW_BINDING_RTXDI_CONFIDENCE_INPUT,
+      ctx->getResourceManager().areRtxdiGradientResourcesAllocated()
+        ? rtOutput.getCurrentRtxdiConfidence().view(Resources::AccessType::Read, debugViewArgs.isRTXDIConfidenceValid)
+        : nullptr, nullptr);
     Rc<DxvkImageView> renderOutput =
       shouldRunDispatchPostCompositePass()
       ? rtOutput.m_compositeOutput.view(Resources::AccessType::Read)
@@ -1532,6 +1561,8 @@ namespace dxvk {
                                                                                               rtOutput.getPreviousPrimaryWorldPositionWorldTriangleNormal().matchesWriteFrameIdx(frameIdx - 1)), nullptr);
 
     ctx->bindResourceView(DEBUG_VIEW_BINDING_SHARED_TERMINATOR_FIX_INPUT, rtOutput.getCurrentSharedTerminatorFix().view, nullptr);
+    ctx->bindResourceView(DEBUG_VIEW_BINDING_SPARSE_COMPACTED_PIXEL_INDICES_INPUT, rtOutput.m_sparseRenderingCompactedPixelIndices.view, nullptr);
+    ctx->bindResourceView(DEBUG_VIEW_BINDING_SPARSE_TILE_ACTIVE_COUNTS_INPUT, rtOutput.m_sparseRenderingTileActiveCounts.view, nullptr);
 
     // Inputs / Outputs
 

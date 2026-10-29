@@ -191,6 +191,9 @@ namespace dxvk {
     const char*           m_userGraphicsWindowTitle = "User Graphics Settings";
     bool m_hudMessageTimeReset = false;
     std::chrono::time_point<std::chrono::steady_clock> m_hudMessageStartTime;
+    // When the current stretch of mod loading began, for enhancementLoadingMessageDelayMilliseconds.
+    bool m_enhancementLoadingActive = false;
+    std::chrono::time_point<std::chrono::steady_clock> m_enhancementLoadingStartTime;
     bool m_reflexRangesInitialized = false;
     float m_currentGameToRenderDurationMin;
     float m_currentGameToRenderDurationMax;
@@ -234,6 +237,7 @@ namespace dxvk {
     void showHudMessages(const Rc<DxvkContext>& ctx);
 
     void showRenderingSettings(const Rc<DxvkContext>& ctx);
+    void showGpuOverrides(const Rc<DxvkContext>& ctx);
 
     void showDLFGOptions(const Rc<DxvkContext>& ctx);
     void showReflexOptions(const Rc<DxvkContext>& ctx, bool displayStatsWindowToggle);
@@ -274,6 +278,7 @@ namespace dxvk {
     RTX_OPTION_ARGS("rtx.gui", bool, showLegacyTextureGui, false, "A setting to toggle the old texture selection GUI, where each texture category is represented as its own list.", args.flags = RtxOptionFlags::UserSetting);
     RTX_OPTION_ARGS("rtx.gui", bool, legacyTextureGuiShowAssignedOnly, false, "A setting to show only the textures in a category that are assigned to it (Unassigned textures are found in the new \"Uncategorized\" list at the top).\nRequires: \'Split Texture Category List\' option to be enabled.", args.flags = RtxOptionFlags::UserSetting);
     RTX_OPTION_ARGS("rtx.gui", std::uint32_t, hudMessageAnimatedDotDurationMilliseconds, 1000, "A duration in milliseconds between each dot in the animated dot sequence for HUD messages. Must be greater than 0.\nThese dots help indicate progress is happening to the user with a bit of animation which can be configured to animate at whatever speed is desired.");
+    RTX_OPTION("rtx.gui", std::uint32_t, enhancementLoadingMessageDelayMilliseconds, 1500, "How long mods must have been loading, in milliseconds, before the \"Loading enhancements\" HUD message appears.\nReloads that finish sooner, such as a material editor rewriting its mod.usda while the game runs, then never flash the message. 0 shows it at once.");
     RTX_OPTION_ARGS("rtx.gui", float, reflexStatRangeInterpolationRate, 0.05f, "A value controlling the interpolation rate applied to the Reflex stat graph ranges for smoother visualization.",
                     args.minValue = 0.0f, args.maxValue = 1.0f);
     RTX_OPTION_ARGS("rtx.gui", float, reflexStatRangePaddingRatio, 0.05f, "A value specifying the amount of padding applied to the Reflex stat graph ranges as a ratio to the calculated range.",

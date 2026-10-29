@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2023, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2023-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -23,6 +23,9 @@
 
 #include "rtx/pass/tonemap/tonemapping.h"
 #include "rtx/utility/color.slangh"
+#include "rtx/utility/common.slangh"
+#include "rtx/utility/math.slangh"
+#include "rtx/pass/tonemap/aces.slangh"
 
 static const uint kHistogramFixedPointScale = 0x100;
 
@@ -34,6 +37,37 @@ float getExposure(RWTexture1D<float> ExposureTex, const bool enableAutoExposure,
     exposure *= ExposureTex[0].r;
   }
   return exposure;
+}
+
+float sanitizeExposure(float exposure)
+{
+  if (!isValidValue(exposure) || exposure <= 0.0f)
+  {
+    return 1.0f;
+  }
+
+  return clamp(exposure, 1.0f / float16Max, float16Max);
+}
+
+float sanitizeRadiance(float radiance)
+{
+  return isValidValue(radiance)
+    ? clamp(radiance, 0.0f, float16Max)
+    : 0.0f;
+}
+
+float3 sanitizeRadiance(float3 radiance)
+{
+  return float3(
+    sanitizeRadiance(radiance.x),
+    sanitizeRadiance(radiance.y),
+    sanitizeRadiance(radiance.z));
+}
+
+// The DLSS-NR fast and inverse tonemap passes use the Narkowicz ACES fit.
+float3 ACESFilmApproximation(float3 x)
+{
+  return acesNarkowicz(x);
 }
 
 // Log-luminance histogram range used by the auto-exposure pipeline.

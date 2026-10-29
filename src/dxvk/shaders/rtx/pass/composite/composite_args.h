@@ -40,6 +40,7 @@ struct CompositeArgs {
   SparseRenderingArgs sparseRenderingArgs;
   // Needed for the aerial perspective volume's frustum basis and depth range.
   AtmosphereArgs atmosphereArgs;
+  ViewDistanceArgs viewDistanceArgs;
 
   // -- Struct objects should go above this line to preserve alignment --
 
@@ -82,10 +83,8 @@ struct CompositeArgs {
   uint enableSeparatedDenoisers;
   uint frameIdx;
 
-  uint outputSecondarySignalToParticleLayer;
-  uint compositeVolumetricLight;
-  uint outputParticleLayer;
-  uint enableDemodulateAttenuation;
+  vec3 clearColorFinalColor;
+  uint useRayReconstruction;
 
   uint enableStochasticAlphaBlend;
   uint stochasticAlphaBlendEnableFilter;
@@ -107,11 +106,14 @@ struct CompositeArgs {
   uint enhanceAlbedo;
   float skyBrightness;
 
-  vec3 clearColorFinalColor;
-  uint timeSinceStartMS;
-
   float alphaBlendSurfacePackMult; // for packing/unpacking hitT into Float16 in AlphaBlendSurface
   float postFilterThreshold;
   uint writeRayReconstructionHitDistance;
-  float pad1;
+  uint timeSinceStartMS;
+
+  uint enableDlssNrVolumetricControlMask;
+  uint stochasticAlphaBlendAverageSearchMatches;
+  uint skyUseProbeForPrimaryRays;
+
+  uint isZUp;
 };

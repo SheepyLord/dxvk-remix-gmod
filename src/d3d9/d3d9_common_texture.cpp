@@ -3,6 +3,7 @@
 #include "d3d9_util.h"
 #include "d3d9_device.h"
 #include "d3d9_texture.h"
+#include "d3d9_texture_hash.h"
 #include <d3d9types.h>
 
 #include "../util/util_shared_res.h"
@@ -93,8 +94,11 @@ namespace dxvk {
     if (m_size != 0)
       m_device->ChangeReportedMemory(m_size);
 
-    // Release this texture from ImGUI 
+    // Release this texture from ImGUI
     if (m_image != nullptr) {
+      // NV-DXVK start: lets Remix's texture cache free the image once nothing renders with it
+      m_image->markApplicationReleased();
+      // NV-DXVK end
       if (m_image->getHash() != kEmptyHash) {
         ImGUI::ReleaseTexture(m_image->getHash());
       }
@@ -674,14 +678,12 @@ namespace dxvk {
     const bool useObsoleteHashMethod = NeedsUpload(subresource) &&
       RtxOptions::useObsoleteHashOnTextureUpload();
 
-    // Generate hash from CPU buffer
-    XXH64_hash_t imageHash;
+    // Generate hash from CPU buffer, without the texel bits the format leaves undefined
+    const XXH64_hash_t imageHash = HashTextureData(
+      buffer->mapPtr(0), buffer->info().size,
+      source->Desc()->Format, source->Desc()->Width,
+      useObsoleteHashMethod);
 
-    if (unlikely(useObsoleteHashMethod)) {
-      imageHash = XXH64(buffer->mapPtr(0), buffer->info().size, 0);
-    } else {
-      imageHash = XXH3_64bits(buffer->mapPtr(0), buffer->info().size);
-    }
     // save hash to dxvkImage
     m_image->setHash(imageHash);
 

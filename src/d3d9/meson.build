@@ -77,6 +77,7 @@ d3d9_src = [
   'd3d9_swvp_emu.h',
   'd3d9_texture.cpp',
   'd3d9_texture.h',
+  'd3d9_texture_hash.h',
   'd3d9_util.cpp',
   'd3d9_util.h',
   'd3d9_vertex_declaration.cpp',
@@ -92,17 +93,26 @@ d3d9_src = [
   'd3d9_swapchain_external.cpp',
 ]
 
+remix_with_shim = get_option('remix_with_shim')
 
-d3d9_dll = shared_library('d3d9', d3d9_src, dxvk_version, glsl_generator.process(d3d9_shaders), d3d9_res,
+d3d9_arch_str = ''
+
+if remix_with_shim
+  d3d9_arch_str = dxvk_is_x64 ? '_x64' : '' 
+  d3d9_arch_str = dxvk_is_woa_ec ? '_a64ec' : d3d9_arch_str
+endif
+
+d3d9_impl_dll = shared_library('d3d9' + d3d9_arch_str, d3d9_src, dxvk_version, glsl_generator.process(d3d9_shaders), d3d9_res,
   name_prefix         : '',
 
   link_with           : [ util_lib ],
-  link_args           : [ usd_plugin_delay_load_args, fsr3_delay_load_args ],
+  link_args           : [ usd_plugin_delay_load_args, fsr3_delay_load_args, dxvk_release_link_args ],
   dependencies        : [ dxso_dep, dxvk_dep, util_dep, sentry_dep ],
   include_directories : [ dxvk_include_path, dxvk_shader_include_path, usd_include_paths, remix_api_include_path, include_directories('../dxvk') ],
   objects             : not dxvk_is_msvc ? 'd3d9' + def_spec_ext : [],
   vs_module_defs      : 'd3d9'+def_spec_ext,
   override_options    : ['cpp_std='+dxvk_cpp_std],
+  cpp_args            : [cpp_define_prefix + 'REMIX_LIBRARY_EXPORTS=1'],
   cpp_pch             : ['pch/d3d9.pch.h'],
   install: true
   )
@@ -118,7 +128,35 @@ fsr3_dll_build = custom_target('copy_fsr3_dll',
   install_dir: get_option('bindir')
 )
 
-d3d9_dep = declare_dependency(
+if dxvk_is_x64 and remix_with_shim
+  d3d9_shim_src = [
+    'd3d9_rtx_shim.cpp',
+
+    # Note: using Util files directly to avoid linking with Tracy
+    '../util/log/log.cpp',
+    '../util/util_filesys.cpp',
+    '../util/util_string.cpp',
+    '../util/util_env.cpp',
+  ]
+
+  d3d9_shim_dll = shared_library('d3d9', d3d9_shim_src, dxvk_version, d3d9_res,
+    dependencies        : [ lib_shlwapi ],
+    include_directories : [ dxvk_include_path, dxvk_shader_include_path, usd_include_paths, remix_api_include_path ],
+    objects             : not dxvk_is_msvc ? 'd3d9' + def_spec_ext : [],
+    vs_module_defs      : 'd3d9'+def_spec_ext,
+    override_options    : ['cpp_std='+dxvk_cpp_std],
+    cpp_args            : [ '/DRTX_NO_GETENV_FALLBACK=1', '/DREMIX_LIBRARY_EXPORTS=1', '/UTRACY_ENABLE' ],
+    install             : true
+    )
+
+  # The d3d9 dependency now points to the shim so that the libraries won't link against the implementation.
+  d3d9_dll = d3d9_shim_dll
+  d3d9_dep = declare_dependency(
+  link_with           : [ d3d9_shim_dll ],
+  include_directories : [ dxvk_include_path ])
+else
+  d3d9_dll = d3d9_impl_dll
+  d3d9_dep = declare_dependency(
   link_with           : [ d3d9_dll ],
   include_directories : [ dxvk_include_path ])
- 
+endif

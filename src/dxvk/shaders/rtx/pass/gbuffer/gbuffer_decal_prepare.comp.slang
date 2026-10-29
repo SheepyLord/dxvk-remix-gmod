@@ -43,10 +43,6 @@
 #define GBUFFER_FEATURE_DLSSRR 1
 #endif
 
-#ifndef GBUFFER_FEATURE_PARTICLE_LAYER
-#define GBUFFER_FEATURE_PARTICLE_LAYER 0
-#endif
-
 #ifndef GBUFFER_FEATURE_STOCHASTIC_ALPHA
 #define GBUFFER_FEATURE_STOCHASTIC_ALPHA 0
 #endif
@@ -62,12 +58,12 @@
 
 [shader("compute")]
 [numthreads(16, 8, 1)]
-void main(uint2 ipos : SV_DispatchThreadID)
+void main(uint2 dispatchThreadId : SV_DispatchThreadID)
 {
-  if (any(ipos >= cb.camera.resolution))
+  if (any(dispatchThreadId >= cb.camera.resolution))
   {
     return;
   }
 
-  geometryResolverApplyUnorderedDecalsPass(ipos);
+  geometryResolverApplyUnorderedDecalsPass(dispatchThreadId);
 }

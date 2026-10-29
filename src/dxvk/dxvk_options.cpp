@@ -1,6 +1,6 @@
 /*
 /*
-* Copyright (c) 2021-2023, NVIDIA CORPORATION. All rights reserved.
+* Copyright (c) 2021-2026, NVIDIA CORPORATION. All rights reserved.
 *
 * Permission is hereby granted, free of charge, to any person obtaining a
 * copy of this software and associated documentation files (the "Software"),
@@ -33,11 +33,10 @@ namespace dxvk {
     hud                   = config.getOption<std::string>("dxvk.hud", "");
 
     // NV-DXVK start: Integrate Aftermath
-    enableAftermath = config.getOption<bool>("dxvk.enableAftermath", false);
-    enableAftermathResourceTracking = config.getOption<bool>("dxvk.enableAftermathResourceTracking", false);
-    enableGpuCrashState = config.getOption<bool>("rtx.enableGpuCrashState", false);
-    enableGpuCrashStateBufferRetention =
-      config.getOption<bool>("rtx.enableGpuCrashStateBufferRetention", false);
+    enableAftermath                    = config.getOption<bool>("dxvk.enableAftermath",                   false, "DXVK_ENABLE_AFTERMATH");
+    enableAftermathResourceTracking    = config.getOption<bool>("dxvk.enableAftermathResourceTracking",   false, "DXVK_ENABLE_AFTERMATH_RESOURCE_TRACKING");
+    enableGpuCrashState                = config.getOption<bool>("rtx.enableGpuCrashState",                false, "DXVK_ENABLE_GPU_CRASH_STATE");
+    enableGpuCrashStateBufferRetention = config.getOption<bool>("rtx.enableGpuCrashStateBufferRetention", false, "DXVK_ENABLE_GPU_CRASH_STATE_BUFFER_RETENTION");
     // NV-DXVK end
 
     // NV-DXVK start: early submit heuristics for memcpy work
@@ -45,7 +44,7 @@ namespace dxvk {
     // NV-DXVK end
 
     // NV-DXVK start: tell the user they cant run Remix
-    float nvidiaMinDriverFloat = config.getOption<float>("dxvk.nvidiaMinDriver", 596.21f, "DXVK_REMIX_NVIDIA_MIN_DRIVER");
+    float nvidiaMinDriverFloat = config.getOption<float>("dxvk.nvidiaMinDriver", 616.92f, "DXVK_REMIX_NVIDIA_MIN_DRIVER");
     float nvidiaGfnMinDriverFloat = config.getOption<float>("dxvk.nvidiaGfnMinDriver", 527.01f);
     float nvidiaLinuxMinDriverFloat = config.getOption<float>("dxvk.nvidiaLinuxMinDriver", 525.60f);
 

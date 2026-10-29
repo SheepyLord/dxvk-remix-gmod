@@ -74,6 +74,7 @@ namespace ImGui_ImplDxvk {
   struct TextureHandle {
     Rc<DxvkImageView> view;
     Rc<DxvkSampler>   sampler;
+    bool              persistent = false; // survives NewFrame() (the font atlas)
   };
 
   struct FrameBuffers {
@@ -98,7 +99,8 @@ namespace ImGui_ImplDxvk {
     // One set of dynamic buffers reused every frame (resize-on-demand)
     FrameBuffers buffers;
 
-    // Map ImTextureID -> TextureHandle (image view + sampler)
+    // Map ImTextureID -> TextureHandle (image view + sampler). Each entry holds a reference to its
+    // view, so entries that are not persistent only last until the next NewFrame().
     std::unordered_map<ImTextureID, TextureHandle> textures;
 
     ImTextureID fontTexID = nullptr;
@@ -161,14 +163,25 @@ namespace ImGui_ImplDxvk {
   }
 
   inline void NewFrame() {
+    if (!g) {
+      return;
+    }
+
+    // Drop last frame's registrations: a view kept here keeps its image alive after the game
+    // destroys the texture. Command-list tracking keeps views alive while the GPU still uses them.
+    for (auto it = g->textures.begin(); it != g->textures.end();) {
+      it = it->second.persistent ? std::next(it) : g->textures.erase(it);
+    }
   }
 
   // Register a texture (image view + sampler). Returns an ImTextureID you can pass to ImGui::Image / ImageButton.
   // Slot 0 is used at draw time via bindResourceView(0, view) and bindResourceSampler(0, sampler).
+  // Unless persistent, the registration is valid for the current frame only: register again every frame it is drawn.
   inline ImTextureID AddTexture(const Rc<DxvkSampler>& sampler,
-                                const Rc<DxvkImageView>& imageView) {
+                                const Rc<DxvkImageView>& imageView,
+                                bool persistent = false) {
     IM_ASSERT(g != nullptr);
-    TextureHandle h { imageView, sampler };
+    TextureHandle h { imageView, sampler, persistent };
 
     // Use the imageView pointer as a stable key for ImTextureID by default.
     ImTextureID id = reinterpret_cast<ImTextureID>(imageView.ptr());
