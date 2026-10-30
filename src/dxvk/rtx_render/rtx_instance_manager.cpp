@@ -1752,15 +1752,6 @@ namespace dxvk {
       return;
     }
 
-    // If the first person player model is enabled, hide the view model.
-    if (RtxOptions::PlayerModel::enableInPrimarySpace()) {
-      for (auto* candidateInstance : m_viewModelCandidates) {
-        candidateInstance->m_vkInstance.mask = 0;
-      }
-      cleanupAllPersistentViewModelInstances();
-      return;
-    }
-
     const RtCamera& camera = cameraManager.getMainCamera();
     const RtCamera& viewModelCamera = cameraManager.getCamera(CameraType::ViewModel);
 
