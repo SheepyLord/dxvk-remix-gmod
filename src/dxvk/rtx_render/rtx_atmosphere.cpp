@@ -51,9 +51,11 @@
 #include <rtx_shaders/cloud_nvdf_resolve.h>
 #include <rtx_shaders/cloud_detail_noise_baker.h>
 #include "rtx/pass/atmosphere/cloud_nvdf.h"
+#include "rtx_asset_data_manager.h"  // sky textures (Moon, star map) are DDS assets
 #include "../../util/util_once.h"  // ONCE() — one-shot warn when the scene TLAS is unavailable
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <chrono>
 
@@ -405,6 +407,20 @@ namespace {
     args.milkyWayDustAmount          = 0.0f;
     args.milkyWayCoreColor           = vec3(0.0f, 0.0f, 0.0f);
     args.milkyWayDustColor           = vec3(0.0f, 0.0f, 0.0f);
+    // Sky textures and eclipse shading (fork — 2026-10-29) are per-pixel miss-path inputs. The eclipse
+    // dimming the bakes must see is already folded into sunIlluminance and moons[0].color.
+    args.skyTextureFlags             = 0u;
+    args.skyPixelAngle               = 0.0f;
+    args.moonReliefStrength          = 0.0f;
+    args.starMapBrightness           = 0.0f;
+    args.sunEclipseLight             = 0.0f;
+    args.moonTextureAlbedo           = 0.0f;
+    args.eclipseUmbraColor           = vec3(0.0f, 0.0f, 0.0f);
+    args.eclipseUmbraBrightness      = 0.0f;
+    args.eclipseUmbraScale           = 0.0f;
+    args.eclipsePenumbraScale        = 0.0f;
+    args.eclipseSunScale             = 0.0f;
+    args.eclipseCoronaBrightness     = 0.0f;
   }
 
   float quantizeDirComponent(float v, float stepRad) {
@@ -571,6 +587,277 @@ void RtxAtmosphere::computeTimeCycleSunAngles(float timeOfDayHours, float& outEl
   outAzimuthDeg = azimuthRad / dxvk::kDegreesToRadians + RtxAtmosphere::northOffsetDegrees();
 }
 
+namespace {
+  inline float lengthOf(const Vector3& v) {
+    return std::sqrt(dot(v, v));
+  }
+
+  inline Vector3 normalizedOr(const Vector3& v, const Vector3& fallback) {
+    const float len = lengthOf(v);
+    return (len > 1e-6f) ? v * (1.0f / len) : fallback;
+  }
+
+  // Angle between two unit vectors. atan2 of the cross and dot products stays accurate at the
+  // sub-degree separations eclipses work at, where acos of the dot product loses most of its bits.
+  inline float angleBetween(const Vector3& a, const Vector3& b) {
+    return std::atan2(lengthOf(cross(a, b)), dot(a, b));
+  }
+
+  // Area shared by two discs of radii r1 and r2 whose centres are d apart. The discs are a degree or
+  // two across, so the plane formula stands in for the spherical one.
+  float discOverlapArea(float r1, float r2, float d) {
+    if (d >= r1 + r2) {
+      return 0.0f;
+    }
+    if (d <= std::abs(r1 - r2)) {
+      const float r = std::min(r1, r2);
+      return dxvk::kPi * r * r;
+    }
+    const float a1 = std::acos(std::clamp((d * d + r1 * r1 - r2 * r2) / (2.0f * d * r1), -1.0f, 1.0f));
+    const float a2 = std::acos(std::clamp((d * d + r2 * r2 - r1 * r1) / (2.0f * d * r2), -1.0f, 1.0f));
+    const float k = (-d + r1 + r2) * (d + r1 - r2) * (d - r1 + r2) * (d + r1 + r2);
+    return r1 * r1 * a1 + r2 * r2 * a2 - 0.5f * std::sqrt(std::max(k, 0.0f));
+  }
+
+  // Sunlight reaching a point on the Moon `d` radians from the antisolar point (the centre of Earth's
+  // shadow), as an RGB fraction of full sunlight. CPU twin of evalLunarEclipseLight in
+  // atmosphere_sky.slangh: keep the two in lockstep.
+  Vector3 lunarEclipseLight(float d, float moonRadius, const AtmosphereArgs& args) {
+    const float umbra = args.eclipseUmbraScale * moonRadius;
+    const float penumbra = args.eclipsePenumbraScale * moonRadius;
+    const float edge = args.eclipseUmbraBrightness;
+    const Vector3 red(args.eclipseUmbraColor.x, args.eclipseUmbraColor.y, args.eclipseUmbraColor.z);
+    // The ozone layer passes blue light that grazes Earth's limb: a turquoise band along the umbra edge.
+    const Vector3 turquoise(0.35f, 0.75f, 1.0f);
+    if (d >= penumbra) {
+      return Vector3(1.0f, 1.0f, 1.0f);
+    }
+    if (d >= umbra) {
+      // Fraction of the sun's disc still visible from this point past Earth's limb.
+      const float t = (d - umbra) / (penumbra - umbra);
+      const float direct = t * t * (3.0f - 2.0f * t);
+      const float band = 1.5f * edge * std::exp(-t * t * 150.0f);
+      return Vector3(direct, direct, direct) + (red * edge + turquoise * band) * (1.0f - direct);
+    }
+    // Inside the umbra only refracted light arrives; deeper in it has crossed more air, so it is
+    // dimmer and redder.
+    const float x = (umbra > 0.0f) ? d / umbra : 0.0f;
+    const Vector3 deep(red.x * red.x, red.y * red.y, red.z * red.z);
+    const Vector3 tint = deep + (red - deep) * x;
+    const float band = 1.5f * edge * std::exp(-(1.0f - x) * (1.0f - x) * 150.0f);
+    return tint * (edge * (0.35f + 0.65f * x * x)) + turquoise * band;
+  }
+
+  // Folder holding the runtime's d3d9.dll; relative sky-texture paths resolve against it.
+  std::filesystem::path runtimeFolder() {
+    HMODULE module = nullptr;
+    wchar_t path[MAX_PATH] = {};
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&runtimeFolder), &module)
+        || GetModuleFileNameW(module, path, MAX_PATH) == 0) {
+      return {};
+    }
+    return std::filesystem::path(path).parent_path();
+  }
+
+  std::string resolveSkyTexturePath(const std::string& option) {
+    if (option.empty()) {
+      return {};
+    }
+    std::filesystem::path path(option);
+    if (path.is_relative()) {
+      path = runtimeFolder() / path;
+    }
+    return path.lexically_normal().string();
+  }
+} // anonymous namespace
+
+void RtxAtmosphere::applyEclipses(AtmosphereArgs& args) const {
+  args.sunEclipseLight = 1.0f;
+  const MoonParams& moon = args.moons[0];
+  if ((args.skyTextureFlags & SKY_TEXTURE_ECLIPSES) == 0u || moon.enabled < 0.5f) {
+    return;
+  }
+
+  const Vector3 sunDir = normalizedOr(Vector3(args.sunDirection.x, args.sunDirection.y, args.sunDirection.z),
+                                      Vector3(0.0f, 1.0f, 0.0f));
+  const Vector3 moonDir = normalizedOr(Vector3(moon.direction.x, moon.direction.y, moon.direction.z),
+                                       Vector3(0.0f, 0.0f, 0.0f));
+  if (dot(moonDir, moonDir) < 0.5f) {
+    return;
+  }
+  // Same fallback as evalMoonDisk for an unset size.
+  const float moonRadius = (moon.angularRadius >= 0.001f) ? moon.angularRadius : 0.5f * dxvk::kDegreesToRadians;
+
+  // Solar: the drawn sun disc is sized from the Moon (eclipseSunScale), so the two always match the
+  // way the real ones nearly do. What the Moon covers is lost from every sunlit path at once (sky
+  // bakes, clouds, the sun light); a little light from outside the Moon's shadow always remains.
+  {
+    const float sunRadius = moonRadius * args.eclipseSunScale;
+    const float covered = discOverlapArea(sunRadius, moonRadius, angleBetween(sunDir, moonDir))
+                        / (dxvk::kPi * sunRadius * sunRadius);
+    const float floorLight = std::clamp(RtxAtmosphere::eclipseTotalityLight(), 0.0f, 1.0f);
+    const float light = floorLight + (1.0f - floorLight) * std::clamp(1.0f - covered, 0.0f, 1.0f);
+    args.sunEclipseLight = light;
+    args.sunIlluminance = args.sunIlluminance * light;
+  }
+
+  // Lunar: average the shadow over the Moon's disc and fold it into the albedo every moon-light path
+  // reads (sky coupling, halo, clouds, the distant light), so moonlight dims and reddens with the
+  // Moon. The disc itself is shaded per pixel in evalMoonDisk.
+  {
+    const float centre = angleBetween(Vector3(-sunDir.x, -sunDir.y, -sunDir.z), moonDir);
+    if (centre < (args.eclipsePenumbraScale + 1.0f) * moonRadius) {
+      constexpr int kRings = 6;
+      constexpr int kSpokes = 16;
+      Vector3 sum(0.0f, 0.0f, 0.0f);
+      float weight = 0.0f;
+      for (int ring = 0; ring < kRings; ++ring) {
+        const float r = (float(ring) + 0.5f) / float(kRings) * moonRadius;
+        for (int spoke = 0; spoke < kSpokes; ++spoke) {
+          const float a = 2.0f * dxvk::kPi * (float(spoke) + 0.5f) / float(kSpokes);
+          const float dx = centre + r * std::cos(a);
+          const float dy = r * std::sin(a);
+          sum = sum + lunarEclipseLight(std::sqrt(dx * dx + dy * dy), moonRadius, args) * r;
+          weight += r;
+        }
+      }
+      const Vector3 light = sum * (1.0f / weight);
+      args.moons[0].color = vec3(moon.color.x * light.x, moon.color.y * light.y, moon.color.z * light.z);
+    }
+  }
+}
+
+void RtxAtmosphere::loadSkyTexture(Rc<DxvkContext> ctx, SkyTexture& tex, const std::string& option, const char* what) {
+  const std::string path = resolveSkyTexturePath(option);
+  if (path == tex.path) {
+    return;
+  }
+  tex.path = path;
+  tex.image = nullptr;
+  tex.view = nullptr;
+  if (path.empty()) {
+    return;
+  }
+
+  Rc<AssetData> asset = AssetDataManager::get().findAsset(path);
+  if (asset == nullptr) {
+    Logger::warn(str::format("[RTX Atmosphere] ", what, " texture missing or unreadable, keeping the procedural sky: ", path));
+    return;
+  }
+  const AssetInfo& info = asset->info();
+  const DxvkFormatInfo* formatInfo = imageFormatInfo(info.format);
+  if (info.type != AssetType::Image2D || info.mipLevels == 0 || formatInfo == nullptr) {
+    Logger::warn(str::format("[RTX Atmosphere] ", what, " texture is not a 2D DDS image: ", path));
+    return;
+  }
+
+  DxvkImageCreateInfo desc;
+  desc.type = VK_IMAGE_TYPE_2D;
+  desc.format = info.format;
+  desc.flags = 0;
+  desc.sampleCount = VK_SAMPLE_COUNT_1_BIT;
+  desc.extent = VkExtent3D { info.extent.width, info.extent.height, 1 };
+  desc.numLayers = 1;
+  desc.mipLevels = info.mipLevels;
+  desc.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+  desc.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT
+              | VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
+  desc.access = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+  desc.tiling = VK_IMAGE_TILING_OPTIMAL;
+  desc.layout = VK_IMAGE_LAYOUT_GENERAL;
+  Rc<DxvkImage> image = m_device->createImage(desc, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                              DxvkMemoryStats::Category::RTXMaterialTexture, what);
+
+  for (uint32_t level = 0; level < info.mipLevels; ++level) {
+    const void* data = asset->data(0, int(level));
+    if (data == nullptr) {
+      Logger::warn(str::format("[RTX Atmosphere] ", what, " texture has an unreadable mip ", level, ": ", path));
+      return;
+    }
+    // updateImage takes its pitches in bytes per row (and layer) of blocks.
+    const VkExtent3D levelExtent = util::computeMipLevelExtent(desc.extent, level);
+    const VkExtent3D blocks = util::computeBlockCount(levelExtent, formatInfo->blockSize);
+    const VkDeviceSize rowPitch = VkDeviceSize(blocks.width) * formatInfo->elementSize;
+    ctx->updateImage(image, VkImageSubresourceLayers { formatInfo->aspectMask, level, 0, 1 },
+                     VkOffset3D { 0, 0, 0 }, levelExtent, data, rowPitch, rowPitch * blocks.height);
+    asset->evictCache(0, int(level));
+  }
+  asset->releaseSource();
+
+  ctx->emitMemoryBarrier(0,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_ACCESS_TRANSFER_WRITE_BIT,
+                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR,
+                         VK_ACCESS_SHADER_READ_BIT);
+
+  DxvkImageViewCreateInfo viewInfo;
+  viewInfo.type = VK_IMAGE_VIEW_TYPE_2D;
+  viewInfo.format = desc.format;
+  viewInfo.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
+  viewInfo.aspect = formatInfo->aspectMask;
+  viewInfo.minLevel = 0;
+  viewInfo.numLevels = desc.mipLevels;
+  viewInfo.minLayer = 0;
+  viewInfo.numLayers = 1;
+  tex.image = image;
+  tex.view = m_device->createImageView(image, viewInfo);
+  Logger::info(str::format("[RTX Atmosphere] Loaded the ", what, " texture (", desc.extent.width, "x",
+                           desc.extent.height, ", ", desc.mipLevels, " mips): ", path));
+}
+
+void RtxAtmosphere::ensureSkyTextureStandIn(Rc<DxvkContext> ctx) {
+  if (m_skyTextureStandIn == nullptr) {
+    DxvkImageCreateInfo desc;
+    desc.type = VK_IMAGE_TYPE_2D;
+    desc.format = VK_FORMAT_R8G8B8A8_UNORM;
+    desc.flags = 0;
+    desc.sampleCount = VK_SAMPLE_COUNT_1_BIT;
+    desc.extent = VkExtent3D { 1, 1, 1 };
+    desc.numLayers = 1;
+    desc.mipLevels = 1;
+    desc.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    desc.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT
+                | VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
+    desc.access = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+    desc.tiling = VK_IMAGE_TILING_OPTIMAL;
+    desc.layout = VK_IMAGE_LAYOUT_GENERAL;
+    m_skyTextureStandIn = m_device->createImage(desc, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                                DxvkMemoryStats::Category::RTXMaterialTexture, "sky texture stand-in");
+    const uint32_t black = 0u;
+    ctx->updateImage(m_skyTextureStandIn, VkImageSubresourceLayers { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
+                     VkOffset3D { 0, 0, 0 }, desc.extent, &black, sizeof(black), sizeof(black));
+    ctx->emitMemoryBarrier(0,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           VK_ACCESS_TRANSFER_WRITE_BIT,
+                           VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR,
+                           VK_ACCESS_SHADER_READ_BIT);
+    DxvkImageViewCreateInfo viewInfo;
+    viewInfo.type = VK_IMAGE_VIEW_TYPE_2D;
+    viewInfo.format = desc.format;
+    viewInfo.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
+    viewInfo.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+    viewInfo.minLevel = 0;
+    viewInfo.numLevels = 1;
+    viewInfo.minLayer = 0;
+    viewInfo.numLayers = 1;
+    m_skyTextureStandInView = m_device->createImageView(m_skyTextureStandIn, viewInfo);
+  }
+}
+
+void RtxAtmosphere::loadSkyTextures(Rc<DxvkContext> ctx) {
+  ensureSkyTextureStandIn(ctx);
+
+  // Only what is switched on stays resident: the star map alone is tens of megabytes.
+  const bool moonTextures = RtxAtmosphere::moonTextureEnable();
+  loadSkyTexture(ctx, m_moonAlbedo, moonTextures ? RtxAtmosphere::moonAlbedoTexture() : std::string(), "Moon albedo");
+  loadSkyTexture(ctx, m_moonNormal, moonTextures ? RtxAtmosphere::moonNormalTexture() : std::string(), "Moon relief");
+  const bool starMap = RtxAtmosphere::starMapEnable();
+  loadSkyTexture(ctx, m_starMap, starMap ? RtxAtmosphere::starMapTexture() : std::string(), "night sky stars");
+  loadSkyTexture(ctx, m_starMapGalaxy, starMap ? RtxAtmosphere::starMapGalaxyTexture() : std::string(), "night sky galaxy");
+  loadSkyTexture(ctx, m_starMapNebula, starMap ? RtxAtmosphere::starMapNebulaTexture() : std::string(), "night sky nebula");
+}
+
 AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
   AtmosphereArgs args = {};
 
@@ -698,6 +985,36 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
   for (uint32_t i = 0; i < MAX_MOONS; ++i) {
     populateMoonParams(args.moons[i], i);
   }
+
+  // ----- Textured Moon, star map and eclipses (fork — 2026-10-29) -----
+  // A texture flag is set only once its file is resident, so the sky never samples a stand-in.
+  args.skyTextureFlags = 0u;
+  if (RtxAtmosphere::moonTextureEnable() && m_moonAlbedo.view != nullptr) {
+    args.skyTextureFlags |= SKY_TEXTURE_MOON_ALBEDO;
+    if (m_moonNormal.view != nullptr) {
+      args.skyTextureFlags |= SKY_TEXTURE_MOON_NORMAL;
+    }
+  }
+  if (RtxAtmosphere::starMapEnable()) {
+    if (m_starMap.view != nullptr)       args.skyTextureFlags |= SKY_TEXTURE_STAR_MAP;
+    if (m_starMapGalaxy.view != nullptr) args.skyTextureFlags |= SKY_TEXTURE_GALAXY;
+    if (m_starMapNebula.view != nullptr) args.skyTextureFlags |= SKY_TEXTURE_NEBULA;
+  }
+  if (RtxAtmosphere::eclipseEnable()) {
+    args.skyTextureFlags |= SKY_TEXTURE_ECLIPSES;
+  }
+  args.skyPixelAngle           = m_skyPixelAngle;
+  args.moonReliefStrength      = std::max(RtxAtmosphere::moonReliefStrength(), 0.0f);
+  args.moonTextureAlbedo       = std::max(RtxAtmosphere::moonTextureAlbedo(), 0.0f);
+  args.starMapBrightness       = std::max(RtxAtmosphere::starMapBrightness(), 0.0f);
+  args.eclipseUmbraColor       = RtxAtmosphere::eclipseUmbraColor();
+  args.eclipseUmbraBrightness  = std::max(RtxAtmosphere::eclipseUmbraBrightness(), 0.0f);
+  args.eclipseUmbraScale       = std::max(RtxAtmosphere::eclipseUmbraScale(), 0.0f);
+  args.eclipsePenumbraScale    = std::max(RtxAtmosphere::eclipsePenumbraScale(), args.eclipseUmbraScale + 0.01f);
+  args.eclipseSunScale         = std::max(RtxAtmosphere::eclipseSunScale(), 0.01f);
+  args.eclipseCoronaBrightness = std::max(RtxAtmosphere::eclipseCoronaBrightness(), 0.0f);
+  // Needs the sun and moon 0 already in place; scales sunIlluminance and moons[0].color.
+  applyEclipses(args);
 
   // ----- Moon NEE / atmospheric-coupling strengths (fork) -----
   args.moonNeeStrength                 = wx ? wx->moonNeeStrength                 : RtxAtmosphere::moonNeeStrength();
@@ -2617,6 +2934,12 @@ AtmosphereArgs RtxAtmosphere::updateFrame(RtxContext& ctx,
   const VkExtent3D downscaledExtent3D = ctx.getResourceManager().getDownscaleDimensions();
   ensureCloudRenderRT(&ctx, VkExtent2D { downscaledExtent3D.width, downscaledExtent3D.height });
 
+  // Sky textures: (re)load on a path change, and size one traced pixel for their mip selection,
+  // with the mip bias the materials get (a temporal upscaler resolves finer than a traced pixel).
+  loadSkyTextures(&ctx);
+  const float skyMipBias = std::clamp(ctx.getSceneManager().getTotalMipBias(), -3.0f, 3.0f);
+  m_skyPixelAngle = 2.0f * tanHalfFovY / float(std::max(downscaledExtent3D.height, 1u)) * std::exp2(skyMipBias);
+
   computeLuts(&ctx);
   args = getAtmosphereArgs();
   syncDistantLights(ctx.getSceneManager().getLightManager(), args);
@@ -2650,6 +2973,20 @@ void RtxAtmosphere::bindResources(RtxContext& ctx) {
   if (m_cloudSecondaryLut.isValid()) {
     ctx.bindResourceView(BINDING_ATMOSPHERE_CLOUD_SECONDARY_LUT, m_cloudSecondaryLut.view, nullptr);
   }
+
+  // Sky textures, or the 1x1 stand-in for any not loaded (skyTextureFlags keeps the shader off those).
+  // Loading itself happens in updateFrame, which only runs for the physical sky.
+  ensureSkyTextureStandIn(&ctx);
+  ctx.bindResourceView(BINDING_ATMOSPHERE_MOON_ALBEDO,
+                       m_moonAlbedo.view != nullptr ? m_moonAlbedo.view : m_skyTextureStandInView, nullptr);
+  ctx.bindResourceView(BINDING_ATMOSPHERE_MOON_NORMAL,
+                       m_moonNormal.view != nullptr ? m_moonNormal.view : m_skyTextureStandInView, nullptr);
+  ctx.bindResourceView(BINDING_ATMOSPHERE_STAR_MAP,
+                       m_starMap.view != nullptr ? m_starMap.view : m_skyTextureStandInView, nullptr);
+  ctx.bindResourceView(BINDING_ATMOSPHERE_STAR_MAP_GALAXY,
+                       m_starMapGalaxy.view != nullptr ? m_starMapGalaxy.view : m_skyTextureStandInView, nullptr);
+  ctx.bindResourceView(BINDING_ATMOSPHERE_STAR_MAP_NEBULA,
+                       m_starMapNebula.view != nullptr ? m_starMapNebula.view : m_skyTextureStandInView, nullptr);
 
   onFrameAdvanceForCloudHistory(static_cast<uint32_t>(ctx.getDevice()->getCurrentFrameId()));
   const VkExtent3D downscaledExtent = ctx.getResourceManager().getDownscaleDimensions();

@@ -329,6 +329,119 @@ vec3 evalStarField(vec3 viewDir, AtmosphereArgs args) {
   return totalStars * args.starBrightness + milkyWayGlow;
 }
 
+// ============================================================================
+// Real sky (fork — 2026-10-29): celestial frame, star map
+// ============================================================================
+
+// Angle between two unit vectors; atan2 keeps the sub-degree separations
+// eclipses and the Moon's disc work at accurate, where acos loses its bits.
+float skyAngleBetween(vec3 a, vec3 b) {
+  return atan2(length(cross(a, b)), dot(a, b));
+}
+
+// Equatorial frame of the sky from the star axis the game pushes (pole
+// elevation = observer latitude, pole bearing = the map's north):
+//   P = north celestial pole, M = the celestial equator on the meridian (above
+//   the southern horizon), W = the west point.
+// A body at hour angle H (west positive) and declination dec then lies along
+// sin(dec) P + cos(dec) (cos(H) M + sin(H) W).
+void getCelestialFrame(AtmosphereArgs args, out vec3 P, out vec3 M, out vec3 W) {
+  const float kDegToRad = kPi / 180.0f;
+  float lat = args.starAxisElevation * kDegToRad;
+  float azN = args.starAxisRotation * kDegToRad;
+  P = vec3(cos(lat) * sin(azN), sin(lat), cos(lat) * cos(azN));
+  M = vec3(-sin(lat) * sin(azN), cos(lat), -sin(lat) * cos(azN));
+  W = vec3(-cos(azN), 0.0f, sin(azN));
+}
+
+// Local sidereal time in radians. starRotation carries -LST in degrees: the
+// convention the procedural field's Rodrigues rotation is driven with.
+float getLocalSiderealTime(AtmosphereArgs args) {
+  return -args.starRotation * (kPi / 180.0f);
+}
+
+// Radius in the star layer's UV layout at 0, 10, ... 90 degrees from its
+// hemisphere's centre: the rings of NightSky HD's stars.nif.
+static const float kStarMapRings[10] = { 0.0f, 0.21128f, 0.41641f, 0.60876f, 0.7983f,
+                                         1.01726f, 1.24191f, 1.46891f, 1.70335f, 1.95472f };
+
+// Night sky image (fork — 2026-10-29): the star dome of NightSky HD LE, a
+// Skyrim night-sky mod (stars and galaxy by PraedythXVI, nebula from Era-7's
+// images), mapped as the mod's own stars.nif maps it, so the textures show at
+// their full resolution. The mesh frame is taken as the equatorial frame (x
+// towards RA 0h, y towards RA 6h, z the north celestial pole), so the dome
+// turns with the sidereal time like a real sky. Skyrim draws these layers
+// colour times alpha, added in gamma space; the sum is made linear at the end.
+//  - Stars: one texture tiled over two hemispheres, each laid out
+//    azimuthally about its centre (opposite points share a texel): UV
+//    (1 + r cos(theta), r sin(theta)), r from kStarMapRings. About 200 texels a
+//    degree, so the stars stay small and sharp.
+//  - Galaxy: a band 40 degrees either side of a great circle, its texture
+//    three times round it.
+//  - Nebula, with the mod's constellations baked in (colour already times
+//    alpha): longitude and latitude.
+vec3 evalStarMap(vec3 dir, AtmosphereArgs args) {
+  vec3 P, M, W;
+  getCelestialFrame(args, P, M, W);
+  float sinDec = clamp(dot(dir, P), -1.0f, 1.0f);
+  float cosDec = sqrt(max(1.0f - sinDec * sinDec, 0.0f));
+  float ra = getLocalSiderealTime(args) - atan2(dot(dir, W), dot(dir, M));
+  vec3 q = vec3(cosDec * cos(ra), cosDec * sin(ra), sinDec);
+  float pixel = max(args.skyPixelAngle, 1e-6f);
+  vec3 layers = vec3(0.0f);
+
+  if ((args.skyTextureFlags & SKY_TEXTURE_STAR_MAP) != 0u) {
+    const vec3 kCentre = vec3(0.0f, -0.390731f, 0.920505f);
+    const vec3 kTheta0 = vec3(1.0f, 0.0f, 0.0f);
+    const vec3 kTheta90 = vec3(0.0f, -0.920505f, -0.390731f);
+    vec3 h = (dot(q, kCentre) < 0.0f) ? -q : q;
+    float angle = acos(clamp(dot(h, kCentre), -1.0f, 1.0f));
+    float ring = clamp(angle * (18.0f / kPi), 0.0f, 8.999f);
+    uint k = uint(ring);
+    float r = lerp(kStarMapRings[k], kStarMapRings[k + 1u], ring - float(k));
+    float theta = atan2(dot(h, kTheta90), dot(h, kTheta0));
+    vec2 uv = vec2(1.0f + r * cos(theta), r * sin(theta));
+    // Mip from the larger of the radial (dr/dangle) and round (r/sin) stretch.
+    float radial = (kStarMapRings[k + 1u] - kStarMapRings[k]) * (18.0f / kPi);
+    float around = (angle > 1e-3f) ? r / sin(angle) : radial;
+    uint width, height;
+    AtmosphereStarMap.GetDimensions(width, height);
+    float lod = max(log2(max(pixel * max(radial, around) * float(width), 1e-4f)), 0.0f);
+    // The texture tiles: wrap v by hand (the sampler clamps it).
+    vec4 s = AtmosphereStarMap.SampleLevel(AtmosphereSkyViewSampler, frac(uv), lod);
+    layers += s.rgb * s.a;
+  }
+
+  if ((args.skyTextureFlags & SKY_TEXTURE_GALAXY) != 0u) {
+    const vec3 kAxis = vec3(0.722456f, -0.042907f, 0.690085f);
+    const vec3 kAlong0 = vec3(-0.573207f, 0.520957f, 0.632486f);
+    const vec3 kAlong90 = vec3(-0.386642f, -0.852504f, 0.351773f);
+    const float kSinHalfWidth = 0.642788f;  // sin 40 degrees
+    float sinBeta = dot(q, kAxis);
+    if (abs(sinBeta) < kSinHalfWidth) {
+      float along = atan2(dot(q, kAlong90), dot(q, kAlong0));
+      vec2 uv = vec2(2.0f + along * (1.5f / kPi), 0.5f - 0.5f * sinBeta / kSinHalfWidth);
+      uint width, height;
+      AtmosphereStarMapGalaxy.GetDimensions(width, height);
+      float cosBeta = sqrt(max(1.0f - sinBeta * sinBeta, 0.0f));
+      float texelsPerRadian = max(float(width) * (1.5f / kPi), float(height) * 0.5f * cosBeta / kSinHalfWidth);
+      float lod = max(log2(max(pixel * texelsPerRadian, 1e-4f)), 0.0f);
+      vec4 g = AtmosphereStarMapGalaxy.SampleLevel(AtmosphereSkyViewSampler, uv, lod);
+      layers += g.rgb * g.a;
+    }
+  }
+
+  if ((args.skyTextureFlags & SKY_TEXTURE_NEBULA) != 0u) {
+    vec2 uv = vec2(0.5f + atan2(q.y, q.x) / (2.0f * kPi), 0.5f - asin(q.z) / kPi);
+    uint width, height;
+    AtmosphereStarMapNebula.GetDimensions(width, height);
+    float lod = max(log2(max(pixel * float(height) / kPi, 1e-4f)), 0.0f);
+    layers += AtmosphereStarMapNebula.SampleLevel(AtmosphereSkyViewSampler, uv, lod).rgb;
+  }
+
+  return pow(min(layers, vec3(1.0f)), vec3(2.2f)) * args.starMapBrightness;
+}
+
 // Compute night sky contribution split into two layers:
 //   - starsOut: discrete star field + shooting stars (HDR point-source content
 //     that needs steeper extinction through clouds, applied by the caller via
@@ -353,14 +466,24 @@ void evalNightSky(vec3 viewDir, AtmosphereArgs args,
   // -sunElevation is positive when sun is below horizon
   float belowHorizon = -sunElevation;
   float nightFactor = smoothstep(kStarFadeStart, kStarFadeFull, belowHorizon);
+  // The totality of a solar eclipse darkens the day sky enough for the stars
+  // (fork — 2026-10-29). sunEclipseLight is 1 outside an eclipse.
+  nightFactor = max(nightFactor, 1.0f - smoothstep(0.001f, 0.006f, args.sunEclipseLight));
   if (nightFactor <= 0.0f) return;
 
   // Atmospheric extinction for stars near horizon — gentle fade only
   float viewElevation = viewDir.y;
   float horizonExtinction = smoothstep(-0.02f, 0.1f, viewElevation);
 
-  // Star field (includes galactic density band — no separate nebula overlay needed)
-  vec3 stars = evalStarField(viewDir, args) * horizonExtinction;
+  // Star field: the photographic star map when it is loaded and enabled (fork —
+  // 2026-10-29), otherwise the procedural field (which includes the galactic
+  // density band — no separate nebula overlay needed).
+  vec3 stars;
+  if ((args.skyTextureFlags & (SKY_TEXTURE_STAR_MAP | SKY_TEXTURE_GALAXY | SKY_TEXTURE_NEBULA)) != 0u) {
+    stars = evalStarMap(viewDir, args) * horizonExtinction;
+  } else {
+    stars = evalStarField(viewDir, args) * horizonExtinction;
+  }
 
   // Shooting stars — thin streaks with fading tail
   {
@@ -578,6 +701,141 @@ void computeVolcanicSurfaceDetail(float diskX, float diskY, MoonParams m,
   );
 }
 
+// A moon's angular radius, with evalMoonDisk's 0.5 degree stand-in for an
+// unset size. RtxAtmosphere::applyEclipses uses the same fallback.
+float getMoonDiscRadius(MoonParams m) {
+  return (m.angularRadius >= 0.001f) ? m.angularRadius : 0.5f * kPi / 180.0f;
+}
+
+// Sunlight reaching a point on the Moon `d` radians from the antisolar point
+// (the centre of Earth's shadow), as an RGB fraction of full sunlight (fork —
+// 2026-10-29). The shadow is sized in moon radii so an enlarged Moon still fits
+// it. CPU twin: lunarEclipseLight in rtx_atmosphere.cpp, which averages this
+// over the disc for the moonlight; keep the two in lockstep.
+vec3 evalLunarEclipseLight(float d, float moonRadius, AtmosphereArgs args) {
+  float umbra = args.eclipseUmbraScale * moonRadius;
+  float penumbra = args.eclipsePenumbraScale * moonRadius;
+  float edge = args.eclipseUmbraBrightness;
+  vec3 red = args.eclipseUmbraColor;
+  // The ozone layer passes blue light that grazes Earth's limb: a turquoise
+  // band along the umbra's edge.
+  const vec3 turquoise = vec3(0.35f, 0.75f, 1.0f);
+  if (d >= penumbra) {
+    return vec3(1.0f);
+  }
+  if (d >= umbra) {
+    // Fraction of the sun's disc still visible from here past Earth's limb.
+    float t = (d - umbra) / (penumbra - umbra);
+    float direct = t * t * (3.0f - 2.0f * t);
+    float band = 1.5f * edge * exp(-t * t * 150.0f);
+    return vec3(direct) + (red * edge + turquoise * band) * (1.0f - direct);
+  }
+  // Inside the umbra only refracted light arrives; deeper in it has crossed
+  // more air, so it is dimmer and redder.
+  float x = (umbra > 0.0f) ? d / umbra : 0.0f;
+  vec3 tint = mix(red * red, red, x);
+  float band = 1.5f * edge * exp(-(1.0f - x) * (1.0f - x) * 150.0f);
+  return tint * (edge * (0.35f + 0.65f * x * x)) + turquoise * band;
+}
+
+// Moon 0 as the real Moon (fork — 2026-10-29). The point of the sphere under
+// viewDir is found on the disc, turned into selenographic latitude and
+// longitude for the albedo and relief maps, and lit by a sun the phase option
+// places: the phase sets the angle between sunlight and the view, the real
+// sun's place on the sky sets which limb is bright, so a waxing Moon after
+// sunset is lit from the west. The Moon's north points at the ecliptic pole,
+// which its spin axis nearly shares, so it tilts across the sky the way the
+// real one does. Returns radiance before the caller's edge coverage.
+vec3 evalTexturedMoon(vec3 viewDir, MoonParams m, vec3 moonDir, float moonRadius, AtmosphereArgs args) {
+  // Disc frame: north towards the ecliptic pole (RA 18h, dec +66.56 deg),
+  // east to the viewer's right (lunar east for an upright Moon).
+  vec3 P, M, W;
+  getCelestialFrame(args, P, M, W);
+  const float kEclipticPoleDec = 66.56f * kPi / 180.0f;
+  float poleHourAngle = getLocalSiderealTime(args) - 1.5f * kPi;
+  vec3 eclipticPole = sin(kEclipticPoleDec) * P
+                    + cos(kEclipticPoleDec) * (cos(poleHourAngle) * M + sin(poleHourAngle) * W);
+  vec3 north = eclipticPole - moonDir * dot(eclipticPole, moonDir);
+  if (dot(north, north) < 1e-6f) {
+    north = (abs(moonDir.y) < 0.999f) ? vec3(0.0f, 1.0f, 0.0f) - moonDir * moonDir.y : vec3(1.0f, 0.0f, 0.0f);
+  }
+  north = normalize(north);
+  vec3 east = cross(north, moonDir);
+
+  // Visible point of the unit sphere in (east, north, towards the viewer).
+  vec3 offset = viewDir - moonDir * dot(viewDir, moonDir);
+  vec2 disc = vec2(dot(offset, east), dot(offset, north)) / sin(moonRadius);
+  float r2 = dot(disc, disc);
+  if (r2 > 0.9999f) {
+    disc *= sqrt(0.9999f / r2);
+    r2 = 0.9999f;
+  }
+  float z = sqrt(1.0f - r2);
+  float lat = asin(clamp(disc.y, -1.0f, 1.0f));
+  float lon = atan2(disc.x, z);
+  vec2 uv = vec2(0.5f + lon / (2.0f * kPi), 0.5f - lat / kPi);
+
+  // Mip: one traced pixel spans skyPixelAngle / moonRadius of the disc, i.e.
+  // that many radians of longitude at the centre (this fraction of the map's
+  // width); foreshortening widens it towards the limb.
+  uint width, height;
+  AtmosphereMoonAlbedo.GetDimensions(width, height);
+  float limbLod = 0.5f * log2(1.0f / max(z, 0.05f));
+  float mapWidthPerPixel = args.skyPixelAngle / moonRadius / (2.0f * kPi);
+  float lod = max(log2(max(mapWidthPerPixel * float(width), 1e-4f)) + limbLod, 0.0f);
+  // The map is stored with its near-side mean linear luminance at 0.25.
+  const float kMoonMapNearSideMean = 0.25f;
+  vec3 albedo = AtmosphereMoonAlbedo.SampleLevel(AtmosphereSkyViewSampler, uv, lod).rgb
+              * (args.moonTextureAlbedo / kMoonMapNearSideMean);
+
+  vec3 n = vec3(disc, z);
+  if ((args.skyTextureFlags & SKY_TEXTURE_MOON_NORMAL) != 0u && args.moonReliefStrength > 0.0f) {
+    uint normalWidth, normalHeight;
+    AtmosphereMoonNormal.GetDimensions(normalWidth, normalHeight);
+    float normalLod = max(log2(max(mapWidthPerPixel * float(normalWidth), 1e-4f)) + limbLod, 0.0f);
+    vec2 slope = AtmosphereMoonNormal.SampleLevel(AtmosphereSkyViewSampler, uv, normalLod).rg * 2.0f - 1.0f;
+    vec3 tangentEast = vec3(cos(lon), 0.0f, -sin(lon));
+    vec3 tangentNorth = vec3(-sin(lat) * sin(lon), cos(lat), -sin(lat) * cos(lon));
+    n = normalize(n + (tangentEast * slope.x + tangentNorth * slope.y) * args.moonReliefStrength);
+  }
+
+  // Sunlight as seen from the Moon: phase angle 0 at full (from behind the
+  // viewer), pi at new; tilted towards where the sun is on the sky.
+  vec3 sunDir = normalize(args.sunDirection);
+  vec2 towardSun = vec2(dot(sunDir, east), dot(sunDir, north));
+  towardSun = (dot(towardSun, towardSun) > 1e-10f) ? normalize(towardSun) : vec2(1.0f, 0.0f);
+  float phaseAngle = abs(kPi - 2.0f * kPi * frac(m.phase));
+  vec3 toLight = vec3(towardSun * sin(phaseAngle), cos(phaseAngle));
+
+  // Lunar-Lambert: mostly Lommel-Seeliger, which gives the full Moon its flat,
+  // limb-bright face and hides relief at full, plus a little Lambert. The
+  // shadow line follows the smooth sphere, softened over about two pixels so it
+  // does not break into steps; the relief shades the lit side and darkens the
+  // slopes turned from the sun smoothly (softplus) instead of cutting single
+  // texels to black.
+  float pixelOnDisc = args.skyPixelAngle / moonRadius;
+  float terminatorWidth = clamp(2.0f * pixelOnDisc, 0.004f, 0.08f);
+  float terminator = smoothstep(-terminatorWidth, terminatorWidth, dot(vec3(disc, z), toLight));
+  float slopeSoftness = max(terminatorWidth, 0.02f);
+  float cosI = slopeSoftness * log(1.0f + exp(min(dot(n, toLight) / slopeSoftness, 30.0f)));
+  float cosE = max(n.z, 1e-3f);
+  float lit = terminator * (0.75f * 2.0f * cosI / (cosI + cosE) + 0.25f * cosI);
+
+  vec3 eclipse = vec3(1.0f);
+  if ((args.skyTextureFlags & SKY_TEXTURE_ECLIPSES) != 0u) {
+    eclipse = evalLunarEclipseLight(skyAngleBetween(viewDir, -sunDir), moonRadius, args);
+  }
+
+  // Earthshine lights the night side from the viewer's direction (flat under
+  // Lommel-Seeliger), strongest when the Moon is thinnest and Earth seen from
+  // it fullest.
+  float earthshine = m.darkSideBrightness * (0.5f - 0.5f * cos(phaseAngle));
+
+  vec3 moonAirTrans = getAtmosphericTransmittanceForDir(moonDir, args);
+  vec3 sunlit = args.sunIlluminance * moonAirTrans * (m.brightness / kPi);
+  return max(sunlit * albedo * (lit * eclipse + earthshine), vec3(0.0f));
+}
+
 // Render moon disk for moonIdx in args.moons[]. Returns radiance contribution
 // for this pixel and writes diskCoverage in [0,1] indicating disk opacity at
 // this view direction. Caller composites moons over the night sky using
@@ -610,6 +868,11 @@ vec3 evalMoonDisk(vec3 viewDir, uint moonIdx, AtmosphereArgs args, out float dis
   // Soft edge at disk boundary to avoid hard aliased circle
   float edgeSoftness = smoothstep(1.0f, 0.97f, normalizedAngle);
   diskCoverage *= edgeSoftness;
+
+  // Moon 0 as the real Moon when its albedo map is resident (fork — 2026-10-29).
+  if (moonIdx == 0u && (args.skyTextureFlags & SKY_TEXTURE_MOON_ALBEDO) != 0u) {
+    return evalTexturedMoon(viewDir, m, moonDir, getMoonDiscRadius(m), args);
+  }
 
   float limbDarkening = 1.0f - 0.3f * normalizedAngle * normalizedAngle;
   limbDarkening = max(limbDarkening, 0.0f);
@@ -664,6 +927,11 @@ vec3 evalMoonDisk(vec3 viewDir, uint moonIdx, AtmosphereArgs args, out float dis
 
   // Lit side: full surface detail × per-pixel diffuse × limb darkening.
   vec3 litRadiance = sharedFactor * surfaceDetail * diffuse * limbDarkening;
+  // Earth's shadow falls on moon 0 only (fork — 2026-10-29).
+  if (moonIdx == 0u && (args.skyTextureFlags & SKY_TEXTURE_ECLIPSES) != 0u) {
+    litRadiance *= evalLunarEclipseLight(skyAngleBetween(viewDir, -normalize(args.sunDirection)),
+                                         getMoonDiscRadius(m), args);
+  }
 
   // Dark side: stylistic earthshine-fill, anchored to the same sharedFactor
   // so it tracks sun changes proportionally. m.darkSideBrightness retains
@@ -673,6 +941,103 @@ vec3 evalMoonDisk(vec3 viewDir, uint moonIdx, AtmosphereArgs args, out float dis
   // Blend lit and dark by phase illumination
   vec3 moonRadiance = mix(darkRadiance, litRadiance, illumination);
   return max(moonRadiance, vec3(0.0f));
+}
+
+// ============================================================================
+// Solar eclipse (fork — 2026-10-29)
+// ============================================================================
+// The sky has no sun disc of its own (the sun reads as the Mie aureole baked in
+// the sky-view LUT). While moon 0 nears the sun this draws one, sized from the
+// Moon by eclipseSunScale, plus the chromosphere and corona, all behind the
+// Moon's silhouette. Daylight itself (sky bakes, clouds, the sun light) is
+// already dimmed by the covered fraction through sunIlluminance; the disc
+// undoes that factor, because what is left of it keeps its full surface
+// brightness. Returns radiance to add over the sky, and moonMask = the Moon's
+// silhouette for hiding the stars that come out at totality.
+vec3 evalSolarEclipse(vec3 viewDir, AtmosphereArgs args, out float moonMask) {
+  moonMask = 0.0f;
+  MoonParams m = args.moons[0];
+  vec3 sunDir = normalize(args.sunDirection);
+  if (m.enabled < 0.5f || sunDir.y < -0.02f) {
+    return vec3(0.0f);
+  }
+  vec3 moonDir = normalize(m.direction);
+  float moonRadius = getMoonDiscRadius(m);
+  float sunRadius = moonRadius * args.eclipseSunScale;
+
+  // The disc fades in over the Moon's last two sun radii of approach.
+  float approach = 1.0f - smoothstep(sunRadius + moonRadius, 3.0f * sunRadius + moonRadius,
+                                     skyAngleBetween(sunDir, moonDir));
+  if (approach <= 0.0f) {
+    return vec3(0.0f);
+  }
+  const float kCoronaReach = 8.0f;  // sun radii
+  float fromSun = skyAngleBetween(viewDir, sunDir);
+  // Edges about two pixels wide: a one-pixel step from the disc to the dark
+  // Moon is the strongest contrast in any frame, and the upscaler rang on it
+  // into black pixels along the Moon's limb.
+  float edge = 2.0f * max(args.skyPixelAngle, 1e-5f);
+  moonMask = saturate((moonRadius - skyAngleBetween(viewDir, moonDir)) / edge + 0.5f);
+  if (fromSun > kCoronaReach * sunRadius) {
+    return vec3(0.0f);
+  }
+
+  // Centre radiance of a limb-darkened disc that integrates to the full
+  // (uneclipsed) illuminance, reddened by the air it shines through.
+  const float kLimbDarkening = 0.6f;
+  vec3 fullIlluminance = args.sunIlluminance / max(args.sunEclipseLight, 1e-6f);
+  vec3 discRadiance = fullIlluminance * getAtmosphericTransmittanceForDir(sunDir, args)
+                    / (kPi * sunRadius * sunRadius * (1.0f - kLimbDarkening / 3.0f));
+
+  float rho = fromSun / sunRadius;
+  float inDisc = saturate((sunRadius - fromSun) / edge + 0.5f);
+  float mu = sqrt(max(1.0f - min(rho * rho, 1.0f), 0.0f));
+  vec3 light = discRadiance * (inDisc * (1.0f - kLimbDarkening * (1.0f - mu)));
+
+  // Position angle about the sun, from celestial north.
+  vec3 P, M, W;
+  getCelestialFrame(args, P, M, W);
+  vec3 north = P - sunDir * dot(P, sunDir);
+  north = (dot(north, north) > 1e-6f) ? normalize(north) : vec3(0.0f, 0.0f, 1.0f);
+  vec3 east = cross(north, sunDir);
+  vec3 offset = viewDir - sunDir * dot(viewDir, sunDir);
+  float positionAngle = atan2(dot(offset, east), dot(offset, north));
+  vec2 around = vec2(cos(positionAngle), sin(positionAngle));
+  float outside = 1.0f - inDisc;
+
+  // Corona: the steep K-corona plus a longer F-corona tail, combed into
+  // streamers along the position angle and longest about the solar equator.
+  {
+    float r = max(rho, 1.0f);
+    float profile = 0.75f * pow(r, -5.0f) + 0.25f * pow(r, -2.2f);
+    float streamers = saturate(0.6f + 1.2f * fbmNoise3D(vec3(around * 3.0f, 0.15f * r), 3, 517.0f));
+    float equator = 0.55f + 0.45f * around.y * around.y;
+    float comb = mix(1.0f, 1.6f * streamers * equator, saturate((r - 1.0f) * 0.9f));
+    float reach = 1.0f - smoothstep(0.6f * kCoronaReach, kCoronaReach, r);
+    light += vec3(1.0f, 0.97f, 0.92f) * discRadiance
+           * (args.eclipseCoronaBrightness * profile * comb * reach * outside);
+  }
+
+  // Chromosphere and prominences: a thin rose rim flaring into small arcs,
+  // seen in the moments the Moon's edge runs just inside the sun's.
+  {
+    float rim = exp(-((rho - 1.0f) * (rho - 1.0f)) / (0.012f * 0.012f));
+    float flares = smoothstep(0.1f, 0.35f, fbmNoise3D(vec3(around * 14.0f, 0.0f), 2, 731.0f));
+    float arcs = flares * exp(-max(rho - 1.0f, 0.0f) / 0.035f) * step(1.0f, rho);
+    light += vec3(1.0f, 0.28f, 0.38f) * discRadiance
+           * (args.eclipseCoronaBrightness * 40.0f * (rim + 1.5f * arcs) * outside);
+  }
+
+  // Under the weather presets' sun (illuminance 20) the disc's centre is about
+  // 4e4, and near totality the sky around it has dimmed to a few per cent.
+  // From the dark Moon to that the upscaler rang into black and red pixels
+  // along the Moon's limb (the composite before it is clean), so the brightest
+  // channel is held to 64 times the daylight that is left, keeping the hue:
+  // still white on screen, the chromosphere still rose.
+  float daylight = max(max(args.sunIlluminance.x, args.sunIlluminance.y), args.sunIlluminance.z);
+  float peak = max(max(light.x, light.y), light.z);
+  light *= min(1.0f, 64.0f * max(daylight, 1e-4f) / max(peak, 1e-6f));
+  return light * (approach * (1.0f - moonMask));
 }
 
 // ============================================================================
@@ -837,6 +1202,16 @@ vec3 evalSkyRadiance(
       radiance = mix(radiance, moonContrib, coverage);
       starThroughMoons *= (1.0f - coverage);
     }
+  }
+
+  // Solar eclipse: sun disc, chromosphere and corona behind moon 0 (fork —
+  // 2026-10-29). Primary view only: every other path already gets the sun
+  // from its distant light, and a disc this bright in their misses would count
+  // it twice. Behind the clouds like the rest of the sky.
+  if (isPrimaryRay && (args.skyTextureFlags & SKY_TEXTURE_ECLIPSES) != 0u) {
+    float eclipseMoonMask = 0.0f;
+    radiance += evalSolarEclipse(viewDirYUp, args, eclipseMoonMask);
+    starThroughMoons *= 1.0f - eclipseMoonMask;
   }
 
   // Clouds render on top of everything (atmosphere + stars + moons). They

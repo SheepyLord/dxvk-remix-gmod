@@ -215,7 +215,13 @@ namespace dxvk {
 
     if (device->config().numCompilerThreads > 0)
       numWorkers = device->config().numCompilerThreads;
-    
+    // NV-DXVK start (fork, 2026-10-29): a negative count leaves that many hardware threads free and
+    // uses all the others (-2 on a 32-thread CPU gives 30 workers), so one config suits every machine.
+    else if (device->config().numCompilerThreads < 0)
+      numWorkers = uint32_t(std::max<int32_t>(
+        int32_t(std::max(1u, numCpuCores)) + device->config().numCompilerThreads, 1));
+    // NV-DXVK end
+
     Logger::info(str::format("DXVK: Using ", numWorkers, " compiler threads"));
     
     // Start the worker threads and the file writer

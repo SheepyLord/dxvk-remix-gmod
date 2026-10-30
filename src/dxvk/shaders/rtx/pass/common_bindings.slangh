@@ -200,3 +200,25 @@ SamplerState AtmosphereSkyViewSampler;
 // (REPEAT-U wraps the azimuth seam, CLAMP-V pins the horizon/zenith rows).
 layout(binding = BINDING_ATMOSPHERE_CLOUD_SECONDARY_LUT)
 Texture2D<float4> AtmosphereCloudSecondaryLut;
+
+// Sky textures (fork — 2026-10-29). Moon albedo (sRGB, equirectangular in
+// selenographic longitude / latitude, 0 deg longitude at u = 0.5), Moon relief
+// (two-channel tangent-space normal, same projection), and the night sky
+// image's layers in NightSky HD's layouts (gamma-space colour and alpha; see
+// evalStarMap): the tiled star sphere, the galaxy band and the nebula.
+// 1x1 stand-ins when not loaded; AtmosphereArgs::skyTextureFlags gates every
+// read. Sampled with AtmosphereSkyViewSampler.
+layout(binding = BINDING_ATMOSPHERE_MOON_ALBEDO)
+Texture2D<float4> AtmosphereMoonAlbedo;
+
+layout(binding = BINDING_ATMOSPHERE_MOON_NORMAL)
+Texture2D<float4> AtmosphereMoonNormal;
+
+layout(binding = BINDING_ATMOSPHERE_STAR_MAP)
+Texture2D<float4> AtmosphereStarMap;
+
+layout(binding = BINDING_ATMOSPHERE_STAR_MAP_GALAXY)
+Texture2D<float4> AtmosphereStarMapGalaxy;
+
+layout(binding = BINDING_ATMOSPHERE_STAR_MAP_NEBULA)
+Texture2D<float4> AtmosphereStarMapNebula;

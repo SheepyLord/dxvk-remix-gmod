@@ -126,15 +126,26 @@
 // sky-view sampler (REPEAT-U handles the azimuth seam).
 #define BINDING_ATMOSPHERE_CLOUD_SECONDARY_LUT 215
 
-// 216: retired (legacy view-pass placement-map slot, removed 2026-07-16 — the
-// placement map itself lives on as an NVDF-occupancy bake input, bound at the
-// bake passes' own slots; do not reuse without a collision audit)
+// Sky textures (fork — 2026-10-29): the Moon's albedo and relief maps and the
+// night sky image's three layers (stars, galaxy, nebula), loaded from DDS files
+// beside the runtime by RtxAtmosphere::loadSkyTextures. A 1x1 stand-in is
+// bound while a file is missing; AtmosphereArgs::skyTextureFlags says which are
+// real. Sampled with the sky-view sampler (REPEAT-U wraps the longitude seam).
+// Collision audit 2026-10-29: no pass binds 216-219 or 221. 216 was retired
+// (the legacy view-pass placement-map slot, removed 2026-07-16; the placement
+// map lives on at the bake passes' own slots) and is reused here; 220 is
+// INTEGRATE_INSTRUMENTATION, which the common bindings leave alone.
+#define BINDING_ATMOSPHERE_STAR_MAP_GALAXY 216
+#define BINDING_ATMOSPHERE_MOON_ALBEDO     217
+#define BINDING_ATMOSPHERE_MOON_NORMAL     218
+#define BINDING_ATMOSPHERE_STAR_MAP        219
+#define BINDING_ATMOSPHERE_STAR_MAP_NEBULA 221
 
 // Fork atmosphere/cloud bindings occupy a contiguous range ABOVE COMMON_MAX_BINDING
 // (which only covers the base common bindings). Expose the range so passes that
 // also bind their own resources (e.g. sparse rendering) can assert no overlap.
 #define BINDING_ATMOSPHERE_MIN                   BINDING_ATMOSPHERE_TRANSMITTANCE_LUT
-#define BINDING_ATMOSPHERE_MAX                   BINDING_ATMOSPHERE_CLOUD_SECONDARY_LUT
+#define BINDING_ATMOSPHERE_MAX                   BINDING_ATMOSPHERE_STAR_MAP_NEBULA
 
 #define COMMON_MAX_BINDING                       BINDING_LIGHT_IDENTITY_BUFFER
 #define COMMON_NUM_BINDINGS                      (COMMON_MAX_BINDING + 1)
@@ -193,6 +204,11 @@
   TEXTURE3D(BINDING_ATMOSPHERE_CLOUD_D_SUN)                         \
   TEXTURE3D(BINDING_ATMOSPHERE_CLOUD_D_AMBIENT)                     \
   SAMPLER(BINDING_ATMOSPHERE_SKY_VIEW_SAMPLER)                      \
-  TEXTURE2D(BINDING_ATMOSPHERE_CLOUD_SECONDARY_LUT)
+  TEXTURE2D(BINDING_ATMOSPHERE_CLOUD_SECONDARY_LUT)                 \
+  TEXTURE2D(BINDING_ATMOSPHERE_MOON_ALBEDO)                         \
+  TEXTURE2D(BINDING_ATMOSPHERE_MOON_NORMAL)                         \
+  TEXTURE2D(BINDING_ATMOSPHERE_STAR_MAP)                            \
+  TEXTURE2D(BINDING_ATMOSPHERE_STAR_MAP_GALAXY)                     \
+  TEXTURE2D(BINDING_ATMOSPHERE_STAR_MAP_NEBULA)
 
 #endif

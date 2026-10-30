@@ -507,6 +507,67 @@ public:
                "Master multiplier on the combined moon halo + ambient airglow contribution. "
                "Composes with moonHaloMagnitude / moonAmbientAirglow for ratio tuning.");
 
+    // ----- Textured Moon, star map and eclipses (fork — 2026-10-29) -----
+    // Relative texture paths resolve against the folder that holds the runtime's d3d9.dll. A missing or
+    // unreadable file is logged once and leaves the procedural look in place.
+    RTX_OPTION("rtx.atmosphere", bool, moonTextureEnable, true,
+               "Draw moon 0 as the real Moon from moonAlbedoTexture and moonNormalTexture: a sphere lit from the "
+               "sun's side of the sky, its north towards the ecliptic pole. Falls back to the procedural "
+               "surfaceStyle while the albedo map is missing. Moons 1-3 always stay procedural.");
+    RTX_OPTION("rtx.atmosphere", std::string, moonAlbedoTexture, "atmosphere/moon_albedo.dds",
+               "DDS albedo map of the Moon in simple cylindrical projection: selenographic longitude 0 at the "
+               "centre, east to the right, north up. Relative paths resolve against the runtime's folder.");
+    RTX_OPTION("rtx.atmosphere", std::string, moonNormalTexture, "atmosphere/moon_normal.dds",
+               "DDS tangent-space normal map of the Moon's relief (x east, y north) in the same projection as "
+               "moonAlbedoTexture. Optional: without it the Moon is lit as a smooth sphere.");
+    RTX_OPTION("rtx.atmosphere", float, moonTextureAlbedo, 0.12f,
+               "Mean albedo of the textured Moon's near side (the map is scaled so its average lands here). "
+               "0.12 is the real Moon.");
+    RTX_OPTION("rtx.atmosphere", float, moonReliefStrength, 1.0f,
+               "Scales the slopes of moonNormalTexture. 0 = smooth sphere, 1 = the map as baked; higher "
+               "exaggerates the craters along the terminator.");
+    RTX_OPTION("rtx.atmosphere", bool, starMapEnable, false,
+               "Draw the night sky from a night sky image instead of the procedural star field and Milky Way: the "
+               "star, galaxy and nebula layers of the NightSky HD layout (starMapTexture, starMapGalaxyTexture, "
+               "starMapNebulaTexture), turning with starRotation about the starAxis pole. A missing layer is left "
+               "out; with none loaded the procedural sky stays.");
+    RTX_OPTION("rtx.atmosphere", std::string, starMapTexture, "atmosphere/stars.dds",
+               "DDS star layer: NightSky HD's tiled star sphere (Skyrim's textures\\sky\\skystars.dds), gamma-space "
+               "colour and alpha. Relative paths resolve against the runtime's folder.");
+    RTX_OPTION("rtx.atmosphere", std::string, starMapGalaxyTexture, "atmosphere/galaxy.dds",
+               "DDS galaxy layer: NightSky HD's galaxy band (textures\\sky\\skyrimgalaxy.dds), gamma-space colour and "
+               "alpha. Relative paths resolve against the runtime's folder.");
+    RTX_OPTION("rtx.atmosphere", std::string, starMapNebulaTexture, "atmosphere/nebula.dds",
+               "DDS nebula layer in longitude and latitude (NightSky HD's FullNebula sphere), colour already "
+               "multiplied by alpha. Relative paths resolve against the runtime's folder.");
+    RTX_OPTION("rtx.atmosphere", float, starMapBrightness, 0.12f,
+               "Brightness of the night sky image: its gamma-space colour, decoded, times this. 0.12 gives the "
+               "image's look in Skyrim at Remix's night exposure: a faint galaxy and nebulae under sharp stars.");
+    RTX_OPTION("rtx.atmosphere", bool, eclipseEnable, true,
+               "Let moon 0 be eclipsed and eclipse the sun. Opposite the sun it passes through Earth's shadow, "
+               "dimming and turning copper red, and its light on the world and the sky dims with it; in front of "
+               "the sun it covers a drawn sun disc, dims daylight and, near totality, reveals the corona and the "
+               "stars. Only the geometry decides: put moon 0 there to see one.");
+    RTX_OPTION("rtx.atmosphere", float, eclipseUmbraScale, 2.65f,
+               "Radius of Earth's umbra in Moon radii (about 2.65 at the real Moon's distance). Scaled with the "
+               "drawn Moon, so an enlarged Moon still fits inside the shadow.");
+    RTX_OPTION("rtx.atmosphere", float, eclipsePenumbraScale, 4.8f,
+               "Radius of Earth's penumbra in Moon radii (about 4.8 for the real Moon).");
+    RTX_OPTION("rtx.atmosphere", float, eclipseUmbraBrightness, 0.012f,
+               "Light left on the Moon inside the umbra, as a fraction of the full Moon: sunlight that Earth's "
+               "atmosphere bends into its shadow. Lower for a dark eclipse, higher for a bright one.");
+    RTX_OPTION("rtx.atmosphere", Vector3, eclipseUmbraColor, Vector3(1.0f, 0.36f, 0.14f),
+               "Colour of the eclipsed Moon inside the umbra; deeper in it shifts further towards red.");
+    RTX_OPTION("rtx.atmosphere", float, eclipseSunScale, 0.97f,
+               "Radius of the sun disc drawn during a solar eclipse, in moon-0 radii. Below 1 the Moon can cover "
+               "it completely (a total eclipse); above 1 a ring of sun stays (annular).");
+    RTX_OPTION("rtx.atmosphere", float, eclipseTotalityLight, 0.0006f,
+               "Daylight left while the sun is completely covered, as a fraction of full daylight: light "
+               "scattered in from outside the Moon's shadow. Stars come out as daylight falls towards this.");
+    RTX_OPTION("rtx.atmosphere", float, eclipseCoronaBrightness, 4.0e-5f,
+               "Radiance of the solar corona at the sun's limb as a fraction of the sun disc's. It stays hidden "
+               "in the daylight glare until the Moon covers the disc.");
+
     RTX_OPTION("rtx.atmosphere", bool, cloudEnabled, true, "Enable procedural cloud rendering.");
     RTX_OPTION("rtx.atmosphere", float, cloudDensity, 4.0f, "Cloud opacity/density multiplier.");
     RTX_OPTION("rtx.atmosphere", float, cloudAltitude, 1.3f, "Cloud layer altitude in kilometers.");
@@ -1116,6 +1177,19 @@ private:
   void dispatchCloudRender(Rc<DxvkContext> ctx);
   void dispatchCloudSecondaryLut(Rc<DxvkContext> ctx);
 
+  // Sky textures (fork — 2026-10-29). Owned here rather than by the texture manager, whose streaming,
+  // demotion and scene purges suit replacement assets but not a texture that must stay resident for the
+  // whole session. (Re)loaded when its path option changes; see loadSkyTextures.
+  struct SkyTexture {
+    std::string       path;   // resolved path last attempted ("" = none)
+    Rc<DxvkImage>     image;
+    Rc<DxvkImageView> view;   // null while the file is missing or unreadable
+  };
+  void ensureSkyTextureStandIn(Rc<DxvkContext> ctx);
+  void loadSkyTextures(Rc<DxvkContext> ctx);
+  void loadSkyTexture(Rc<DxvkContext> ctx, SkyTexture& tex, const std::string& option, const char* what);
+  void applyEclipses(AtmosphereArgs& args) const;
+
   static constexpr uint32_t kTransmittanceLutWidth = 512;
   static constexpr uint32_t kTransmittanceLutHeight = 128;
   static constexpr uint32_t kMultiscatteringLutSize = 32;
@@ -1196,6 +1270,18 @@ private:
   Vector3  m_apCameraForward       { 0.0f, 0.0f, 1.0f };
   Vector3  m_apCameraRight         { 1.0f, 0.0f, 0.0f };
   Vector3  m_apCameraUp            { 0.0f, 1.0f, 0.0f };
+
+  // Angular size of one primary-view pixel, radians; set by updateFrame, read by getAtmosphereArgs for
+  // the sky textures' mip selection (ray-traced misses have no derivatives).
+  float    m_skyPixelAngle         { 0.001f };
+
+  SkyTexture        m_moonAlbedo;
+  SkyTexture        m_moonNormal;
+  SkyTexture        m_starMap;
+  SkyTexture        m_starMapGalaxy;
+  SkyTexture        m_starMapNebula;
+  Rc<DxvkImage>     m_skyTextureStandIn;  // 1x1 black, bound in place of any sky texture not loaded
+  Rc<DxvkImageView> m_skyTextureStandInView;
 
   // Integrated once per frame by advanceCloudMotion(); read by getAtmosphereArgs().
   Vector2  m_cloudAdvectOffset     { 0.0f, 0.0f };

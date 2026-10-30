@@ -745,6 +745,36 @@ struct AtmosphereArgs {
   // exponential slice distribution already makes smooth. Tying them together would charge a square
   // for an axis that does not need it.
   uint aerialPerspectiveLutDepthSlices;
-  float padAerial7;
-  float padAerial8;
+
+  // ----- Textured Moon, star map and eclipses (fork — 2026-10-29) -----
+  // Per-pixel sky shading only: normalizeForSkyLutCache zeroes all of these. What the bakes and the
+  // lights do see of an eclipse is folded in on the CPU (RtxAtmosphere::applyEclipses): a solar eclipse
+  // scales sunIlluminance, a lunar one scales and reddens moons[0].color, the albedo every moon-light
+  // path (sky coupling, halo, clouds, the distant light) reads. sunEclipseLight carries the solar factor
+  // so the sky can undo it on the visible sun disc, which keeps its surface brightness as it shrinks.
+  // The first two ride the former padAerial7/8 slots; the three rows after them grow the buffer by
+  // whole 16-byte blocks.
+  uint skyTextureFlags;          // SKY_TEXTURE_* bits: which of the Moon and star textures are bound and in use
+  float skyPixelAngle;           // Angular size of one primary-view pixel in radians, for texture LOD
+
+  float moonReliefStrength;      // Slope scale of the Moon normal map; 0 = smooth sphere
+  float starMapBrightness;       // Multiplier on the star map's radiance
+  float sunEclipseLight;         // Sunlight left by a solar eclipse, already folded into sunIlluminance (1 = none)
+  float moonTextureAlbedo;       // Mean albedo of the textured Moon's near side (the map stores that mean as 0.25)
+
+  vec3 eclipseUmbraColor;        // Tint of the Moon inside Earth's umbra (light refracted through Earth's atmosphere)
+  float eclipseUmbraBrightness;  // Light inside the umbra as a fraction of the uneclipsed Moon
+
+  float eclipseUmbraScale;       // Umbra radius in Moon radii
+  float eclipsePenumbraScale;    // Penumbra radius in Moon radii
+  float eclipseSunScale;         // Sun disc radius in moon-0 radii while it eclipses (< 1 total, > 1 annular)
+  float eclipseCoronaBrightness; // Corona radiance at the solar limb as a fraction of the sun disc's
 };
+
+// AtmosphereArgs::skyTextureFlags bits.
+#define SKY_TEXTURE_MOON_ALBEDO 1u
+#define SKY_TEXTURE_MOON_NORMAL 2u
+#define SKY_TEXTURE_STAR_MAP    4u   // the night sky image's star layer
+#define SKY_TEXTURE_ECLIPSES    8u
+#define SKY_TEXTURE_GALAXY     16u   // its galaxy band
+#define SKY_TEXTURE_NEBULA     32u   // its nebula, with the constellations
