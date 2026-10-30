@@ -214,3 +214,9 @@ English: the code passes the combo strings to setTargetPreset() and they are the
 rtx.weather.preset.<name> keys. Labels drawn through dragFloatWithWeatherOverride (Night Sky
 Brightness, Bottom Darkening, Sky Ambient Fill, ...) are not in remix.pot, so tooltips quote them in
 English.
+
+## Display names and identifiers (2026-10-30)
+
+Weather preset names are translated in menus and status lines. The internal keys and exported
+configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
+are localized; NRC and SHaRC remain the technical abbreviations.

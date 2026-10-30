@@ -171,3 +171,9 @@ Raymarched POM. Labels that are still built at run time and not in the catalogue
 Underside Shading, Sun Shadow (Near), Transmittance Distance, the weather editor groups such as
 Precipitation) stay English where a tooltip quotes them. Backticked text stays as written; where it names a
 translated button or category, the Japanese label follows in parentheses (ids 10, 2360-2363).
+
+## Display names and identifiers (2026-10-30)
+
+Weather preset names are translated in menus and status lines. The internal keys and exported
+configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
+are localized; NRC and SHaRC remain the technical abbreviations.

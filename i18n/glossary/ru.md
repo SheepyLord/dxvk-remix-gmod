@@ -211,3 +211,9 @@ as identifiers (FrameBegin, ViewModel, Portal0, VK_IMAGE_TYPE_2D, D3DFOG_LINEAR,
 "preserve path" (a code path name); DLSS 3D-Guided Neural Rendering, Shader Execution Reordering,
 Weighted Blended OIT, Sampler Feedback, Quadtree POM, Raymarched POM, Hillaire, Henyey-Greenstein,
 Nubis Cubed / Nubis3, FNV; the reserved file names CON, PRN, AUX, NUL, COM[1-9], LPT[1-9].
+
+## Display names and identifiers (2026-10-30)
+
+Weather preset names are translated in menus and status lines. The internal keys and exported
+configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
+are localized; NRC and SHaRC remain the technical abbreviations.

@@ -228,3 +228,9 @@ Terms follow NVIDIA's Chinese UI (GeForce/NVIDIA App, NVIDIA China site) where o
 | legacy (older behaviour of the code) | 旧版 | legacy (original game content): 原版 |
 | pipeline enum and pass names (FrameBegin, ViewModel, D3DFOG_*, VK_*) | kept unchanged | they are code identifiers |
 | backticked button names | kept, Chinese name added after them | `Sample Memory`（内存采样） |
+
+## Display names and identifiers (2026-10-30)
+
+Weather preset names are translated in menus and status lines. The internal keys and exported
+configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
+are localized; NRC and SHaRC remain the technical abbreviations.

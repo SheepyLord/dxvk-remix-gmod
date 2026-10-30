@@ -488,7 +488,7 @@ msgstr "ReSTIR GI улучшает сэмплирование непрямых �
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:378 src/dxvk/imgui/dxvk_imgui.cpp:4529
 msgid "RTX Neural Radiance Cache"
-msgstr "RTX Neural Radiance Cache"
+msgstr "Нейронный кэш излучения RTX"
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:379
 msgid ""
@@ -504,7 +504,7 @@ msgstr ""
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:383 src/dxvk/imgui/dxvk_imgui.cpp:4539
 msgid "Spatially Hashed Radiance Cache"
-msgstr "Spatially Hashed Radiance Cache"
+msgstr "Пространственно хешированный кэш излучения"
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:384
 msgid ""
@@ -4422,247 +4422,247 @@ msgid "Master multiplier on the combined moon halo + ambient airglow contributio
 msgstr "Общий множитель совокупного вклада ореола луны + фонового свечения ночного неба. Сочетается с moonHaloMagnitude / moonAmbientAirglow для настройки соотношения."
 
 #. option rtx.atmosphere.cloudEnabled
-#: src/dxvk/rtx_render/rtx_atmosphere.h:510
+#: src/dxvk/rtx_render/rtx_atmosphere.h:571
 msgid "Enable procedural cloud rendering."
 msgstr "Включает процедурный рендеринг облаков."
 
 #. option rtx.atmosphere.cloudDensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:511
+#: src/dxvk/rtx_render/rtx_atmosphere.h:572
 msgid "Cloud opacity/density multiplier."
 msgstr "Множитель непрозрачности/плотности облаков."
 
 #. option rtx.atmosphere.cloudAltitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:512
+#: src/dxvk/rtx_render/rtx_atmosphere.h:573
 msgid "Cloud layer altitude in kilometers."
 msgstr "Высота слоя облаков в километрах."
 
 #. option rtx.atmosphere.cloudColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:513
+#: src/dxvk/rtx_render/rtx_atmosphere.h:574
 msgid "Base cloud color (albedo)."
 msgstr "Базовый цвет облаков (альбедо)."
 
 #. option rtx.atmosphere.cloudWindSpeed
-#: src/dxvk/rtx_render/rtx_atmosphere.h:514
+#: src/dxvk/rtx_render/rtx_atmosphere.h:575
 msgid "Cloud drift speed in km/s. Clouds scroll with this velocity."
 msgstr "Скорость дрейфа облаков в km/s. Облака движутся с этой скоростью."
 
 #. option rtx.atmosphere.cloudWindDirection
-#: src/dxvk/rtx_render/rtx_atmosphere.h:515
+#: src/dxvk/rtx_render/rtx_atmosphere.h:576
 msgid "Cloud wind direction in degrees (0 = +X, 90 = +Z)."
 msgstr "Направление ветра для облаков в градусах (0 = +X, 90 = +Z)."
 
 #. option rtx.atmosphere.cloudEvolutionSpeed
-#: src/dxvk/rtx_render/rtx_atmosphere.h:516
+#: src/dxvk/rtx_render/rtx_atmosphere.h:577
 msgid "Cloud field-evolution (morph) speed in km/s. Slowly scrolls the base 3D noise sample position through the volume — dominated by a vertical scroll through the decorrelated, tile-wrapping Y axis — so cloud formations form and dissolve in place instead of translating rigidly with the wind. Decorrelated from wind, so it also breaks the wind tile-repeat. 0 = field frozen (legacy rigid behavior)."
 msgstr "Скорость эволюции (трансформации) поля облаков в km/s. Медленно сдвигает позицию выборки базового 3D-шума сквозь объём (в основном вертикальным сдвигом по декоррелированной, циклически повторяющейся оси Y), так что облачные образования формируются и рассеиваются на месте, а не переносятся ветром как жёсткое целое. Не связано с ветром, поэтому также разбивает повторение тайлов от ветра. 0 = поле заморожено (прежнее жёсткое поведение)."
 
 #. option rtx.atmosphere.cloudShadowStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:531
+#: src/dxvk/rtx_render/rtx_atmosphere.h:592
 msgid "How strongly overcast clouds dim ground and atmosphere lighting [0..1]. 1.0 = full physical voxel-grid shadow contribution from cloudVoxelShadowsEnable; 0 = shadows fully muted (voxel grid still runs but its output is mixed away)."
 msgstr "Насколько сильно сплошная облачность приглушает освещение земли и атмосферы [0..1]. 1.0 = полный физический вклад теней воксельной сетки от cloudVoxelShadowsEnable; 0 = тени полностью приглушены (воксельная сетка продолжает работать, но её результат не подмешивается)."
 
 #. option rtx.atmosphere.cloudThickness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:537
+#: src/dxvk/rtx_render/rtx_atmosphere.h:598
 msgid "Vertical depth of the cloud slab in km."
 msgstr "Вертикальная толщина слоя облаков в km."
 
 #. option rtx.atmosphere.cloudMsScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:562
+#: src/dxvk/rtx_render/rtx_atmosphere.h:623
 msgid "Multi-scatter strength multiplier on the Nubis Cubed sigma_ms term [0..2]. 1.0 = paper baseline. sigma_ms is an EXTINCTION on the body lobe (exp(-sigma_ms * D_sun)), so higher = darker shadowed bulk / more shading contrast, lower = brighter, flatter body fill. (Doc fixed 2026-07-14; the old text had the direction inverted.)"
 msgstr "Множитель силы многократного рассеяния для члена sigma_ms из Nubis Cubed [0..2]. 1.0 = база из статьи. sigma_ms — это ОСЛАБЛЕНИЕ для основного лепестка (exp(-sigma_ms * D_sun)), поэтому больше = темнее затенённая масса и сильнее контраст затенения, меньше = ярче и площе заполнение тела. (Описание исправлено 2026-07-14; в старом тексте направление было перепутано.)"
 
 #. option rtx.atmosphere.cloudTypeMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:569
+#: src/dxvk/rtx_render/rtx_atmosphere.h:630
 msgid "Mean cloud type across the sky [0,1]: 0=stratus, 0.5=stratocumulus, 1=cumulus."
 msgstr "Средний тип облаков по небу [0,1]: 0=слоистые, 0.5=слоисто-кучевые, 1=кучевые."
 
 #. option rtx.atmosphere.cloudTypeSpread
-#: src/dxvk/rtx_render/rtx_atmosphere.h:571
+#: src/dxvk/rtx_render/rtx_atmosphere.h:632
 msgid "Spatial variation amplitude for cloud type [0,1]. 0=uniform, 1=full range across the sky."
 msgstr "Амплитуда пространственной вариации типа облаков [0,1]. 0=однородно, 1=полный диапазон по небу."
 
 #. option rtx.atmosphere.cloudTypeNoiseScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:573
+#: src/dxvk/rtx_render/rtx_atmosphere.h:634
 msgid "Region size frequency for type noise. Numerically smaller = larger spatial features. Capped at 0.0034 in the UI because faster variation puts visible 2D-noise cell structure at sub-cumulus scales (regular grid of cumulus blobs)."
 msgstr "Частота размера областей для шума типа. Численно меньше = крупнее пространственные детали. В интерфейсе ограничено значением 0.0034, так как более быстрая вариация делает видимой ячеистую структуру 2D-шума в масштабах меньше кучевых облаков (правильная сетка кучевых сгустков)."
 
 #. option rtx.atmosphere.cloudCoverageMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:577
+#: src/dxvk/rtx_render/rtx_atmosphere.h:638
 msgid "Mean cloud coverage across the sky [0,1]: 0=clear, 1=overcast."
 msgstr "Среднее покрытие неба облаками [0,1]: 0=ясно, 1=сплошная облачность."
 
 #. option rtx.atmosphere.cloudCoverageSpread
-#: src/dxvk/rtx_render/rtx_atmosphere.h:579
+#: src/dxvk/rtx_render/rtx_atmosphere.h:640
 msgid "Spatial variation amplitude for coverage [0,1]. 0=uniform, 1=full range."
 msgstr "Амплитуда пространственной вариации покрытия [0,1]. 0=однородно, 1=полный диапазон."
 
 #. option rtx.atmosphere.cloudCoverageNoiseScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:581
+#: src/dxvk/rtx_render/rtx_atmosphere.h:642
 msgid "Region size frequency for coverage noise. Independent from type noise scale."
 msgstr "Частота размера областей для шума покрытия. Не зависит от масштаба шума типа."
 
 #. option rtx.atmosphere.cloudCellSizeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:597
+#: src/dxvk/rtx_render/rtx_atmosphere.h:658
 msgid "Average cloud-cluster footprint in km [0.5..6] for the placement map bake. Smaller = many small clouds; larger = fewer, broader banks. Re-bakes the placement map live on change (the effective value snaps so an integer number of clusters fits the noise tile)."
 msgstr "Средний размер облачного скопления в km [0.5..6] при запекании карты размещения. Меньше = много маленьких облаков; больше = меньше облаков, но шире гряды. При изменении карта размещения перезапекается на лету (фактическое значение округляется так, чтобы в тайл шума помещалось целое число скоплений)."
 
 #. option rtx.atmosphere.nvdfProfileDepthKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:627
+#: src/dxvk/rtx_render/rtx_atmosphere.h:688
 msgid "Nubis3: depth into the cloud body (km) over which the dimensional profile ramps 0 -> 1 [0.1..3]. Small = dense hard-shelled clouds; large = soft translucent-edged bodies. Applies live."
 msgstr "Nubis3: глубина внутрь тела облака (km), на которой размерный профиль нарастает 0 -> 1 [0.1..3]. Малое значение = плотные облака с жёсткой оболочкой; большое = мягкие тела с полупрозрачными краями. Применяется на лету."
 
 #. option rtx.atmosphere.nubis3ErosionStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:638
+#: src/dxvk/rtx_render/rtx_atmosphere.h:699
 msgid "Nubis3: scale on the wispy/billowy noise composite that erodes the dimensional profile [0..2]. 0 = smooth un-eroded bodies (pure SDF blobs); 1 = paper-faithful erosion; higher = ragged heavily-carved clouds. Applies live."
 msgstr "Nubis3: масштаб композиции перистого/клубящегося шума, разрушающей размерный профиль [0..2]. 0 = гладкие неразмытые тела (чистые SDF-сгустки); 1 = эрозия как в статье; больше = рваные, сильно изрезанные облака. Применяется на лету."
 
 #. option rtx.atmosphere.nvdfBodyErosionStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:648
+#: src/dxvk/rtx_render/rtx_atmosphere.h:709
 msgid "Nubis3: strength of the 3D noise carve applied to the cloud BODIES in the NVDF occupancy bake [0..1.5]. The carve shifts the placement waterline per voxel, baking concavity (overhangs, notches, lumps) into the otherwise-convex column bodies — the anti-blobby body lever. 0 = smooth convex bodies. Changing it re-bakes the SDF (amortized, ~6 frames)."
 msgstr "Nubis3: сила вырезания 3D-шумом, применяемого к ТЕЛАМ облаков при запекании занятости NVDF [0..1.5]. Вырезание смещает уровень «ватерлинии» размещения для каждого вокселя, запекая вогнутости (нависания, выемки, бугры) в иначе выпуклые тела столбов — главный рычаг против «комковатости». 0 = гладкие выпуклые тела. Изменение перезапекает SDF (распределённо, ~6 кадров)."
 
 #. option rtx.atmosphere.nubis3ShapeVarietyKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:661
+#: src/dxvk/rtx_render/rtx_atmosphere.h:722
 msgid "Nubis3: mid-frequency SHAPE displacement amplitude in km [0..1.5] (the GT7 mid-band role). Pushes/pulls the body iso-surface by up to half this at ~2.4 km wavelengths — lobes, notches and full splits that turn round singular blobs into varied cloud clusters. Whole-body reshaping, not edge detail; coverage-neutral on average. 0 = off. Applies live, no rebake."
 msgstr "Nubis3: амплитуда смещения ФОРМЫ на средних частотах в km [0..1.5] (роль среднего диапазона из GT7). Выдвигает/вдавливает изоповерхность тела до половины этого значения на длинах волн ~2.4 km — лопасти, выемки и полные разделения превращают круглые одиночные сгустки в разнообразные облачные скопления. Меняет форму всего тела, а не детали краёв; в среднем не влияет на покрытие. 0 = выкл. Применяется на лету, без перезапекания."
 
 #. option rtx.atmosphere.cloudLightingLodThreshold
-#: src/dxvk/rtx_render/rtx_atmosphere.h:669
+#: src/dxvk/rtx_render/rtx_atmosphere.h:730
 msgid "Nubis3: contribution-weighted lighting LOD [0..0.25]. A march sample's contribution weight is view transmittance x aerial haze x its own opacity — exactly the factor its color is multiplied by in the composite. Samples below this threshold skip the expensive near-field live sun refinement (two full density-sampler calls, ~9 of ~16 texture taps per dense sample) and the moon shadow march, falling back to the D_sun grid and unshadowed moonlight — the same fallbacks the existing thin-sample density gates already use, so this only coarsens lighting that was designed to degrade that way and never removes cloud material. Targets deep-in-cloud and distance-dimmed samples, which pay full price while contributing almost nothing to the pixel. Raise until edges or crevice contrast visibly soften, then back off. 0 = disabled (every sample fully refined). Applies live."
 msgstr "Nubis3: LOD освещения с учётом вклада [0..0.25]. Вес вклада сэмпла марша равен пропусканию по лучу взгляда x воздушной дымке x его собственной непрозрачности — ровно тому множителю, на который умножается его цвет при композитинге. Сэмплы ниже этого порога пропускают дорогое уточнение солнечного освещения вблизи (два полных вызова сэмплера плотности, ~9 из ~16 выборок текстур на плотный сэмпл) и марш теней от луны, переходя к сетке D_sun и незатенённому лунному свету — тем же запасным вариантам, которые уже используют существующие отсечки по плотности для тонких сэмплов, так что это лишь огрубляет освещение, изначально рассчитанное на такую деградацию, и никогда не удаляет вещество облаков. Нацелено на сэмплы глубоко внутри облаков и приглушённые расстоянием, которые платят полную цену, почти ничего не давая пикселю. Увеличивайте, пока края или контраст расщелин заметно не смягчатся, затем немного уменьшите. 0 = отключено (каждый сэмпл уточняется полностью). Применяется на лету."
 
 #. option rtx.atmosphere.nubis3EdgeErosion
-#: src/dxvk/rtx_render/rtx_atmosphere.h:693
+#: src/dxvk/rtx_render/rtx_atmosphere.h:754
 msgid "Nubis3: edge wisp cut [0..3]. Extra erosion shaped by the wispy noise channel, concentrated at the silhouette and fading by mid-shell — cuts trailing wisp shapes out of cloud edges while billowy cores keep rounded cauliflower edges. 0 = uniform erosion only. Applies live."
 msgstr "Nubis3: вырезание перистых прядей по краям [0..3]. Дополнительная эрозия, сформированная перистым каналом шума, сосредоточена у силуэта и затухает к середине оболочки: она вырезает тянущиеся пряди по краям облаков, а клубящиеся ядра сохраняют округлые края «цветной капусты». 0 = только равномерная эрозия. Применяется на лету."
 
 #. option rtx.atmosphere.cloudViewStepKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:724
+#: src/dxvk/rtx_render/rtx_atmosphere.h:785
 msgid "Distance between cloud samples along each view ray, in km [0.1..1]. Fixes the horizontal banding near the horizon (sightlines there cross 50+ km of cloud layer, which the legacy fixed 32-sample march could not resolve). PERFORMANCE: cost scales with samples per ray — overhead views are unchanged, horizon-heavy views can cost up to cloudViewSamplesMax/32 times more cloud time (2x at defaults). Raise the spacing or lower the cap to trade quality for speed; 0 = legacy fixed count (banding returns). Applies live."
 msgstr "Расстояние между сэмплами облаков вдоль каждого луча взгляда в km [0.1..1]. Устраняет горизонтальные полосы у горизонта (лучи взгляда там пересекают 50+ km облачного слоя, что прежний марш с фиксированными 32 сэмплами не мог разрешить). ПРОИЗВОДИТЕЛЬНОСТЬ: стоимость растёт с числом сэмплов на луч — виды сверху не меняются, а виды с большим количеством горизонта могут тратить на облака до cloudViewSamplesMax/32 раз больше времени (2x по умолчанию). Увеличьте шаг или уменьшите предел, чтобы обменять качество на скорость; 0 = прежнее фиксированное число (полосы возвращаются). Применяется на лету."
 
 #. option rtx.atmosphere.cloudViewSamplesMax
-#: src/dxvk/rtx_render/rtx_atmosphere.h:735
+#: src/dxvk/rtx_render/rtx_atmosphere.h:796
 msgid "Hard cap on cloud samples per ray [32..256] — the performance governor for cloudViewStepKm. 64 resolves the default spacing out to ~6 km of cloud span; lower costs less but lets some banding back in at the far horizon. 32 = legacy cost ceiling. Applies live."
 msgstr "Жёсткий предел числа сэмплов облаков на луч [32..256] — регулятор производительности для cloudViewStepKm. 64 разрешает шаг по умолчанию на протяжении ~6 km облаков; меньшее значение дешевле, но возвращает часть полос на дальнем горизонте. 32 = прежний потолок стоимости. Применяется на лету."
 
 #. option rtx.atmosphere.cloudUndersideLightSigma
-#: src/dxvk/rtx_render/rtx_atmosphere.h:741
+#: src/dxvk/rtx_render/rtx_atmosphere.h:802
 msgid "Extinction of the light filtering down through each cloud, per km of overlying water [0..0.5]. Drives the analytic per-column underside light field: brightness varies continuously with the water above every point (dark cores, bright thin spots, smooth gradients) instead of one flat-lit sheet. Higher = darker, more dramatic undersides; 0 = underside darkening off (flat-lit base). Overall strength and the sun-elevation fade are set by Bottom Darkening. Applies live."
 msgstr "Ослабление света, просачивающегося вниз сквозь каждое облако, на km вышележащей воды [0..0.5]. Управляет аналитическим полем освещения нижней стороны для каждого столба: яркость непрерывно меняется в зависимости от количества воды над каждой точкой (тёмные ядра, яркие тонкие места, плавные градиенты), а не освещается одним плоским листом. Больше = темнее и драматичнее нижние стороны; 0 = затемнение нижней стороны выключено (равномерно освещённое основание). Общую силу и затухание в зависимости от высоты солнца задаёт «Затемнение снизу». Применяется на лету."
 
 #. option rtx.atmosphere.cloudMicroAoStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:765
+#: src/dxvk/rtx_render/rtx_atmosphere.h:826
 msgid "Billow-scale shading from the edge-detail field [0..1]: grown cauliflower knuckles brighten, carved crevices darken, so the edge detail reads inside the cloud body instead of only at the silhouette. Applies to ambient + multi-scatter body light; silver linings are exempt. 0 = off (legacy smooth shading)."
 msgstr "Затенение в масштабе клубов из поля детализации краёв [0..1]: выросшие «наросты цветной капусты» светлеют, вырезанные расщелины темнеют, так что детали краёв видны внутри тела облака, а не только на силуэте. Действует на фоновое освещение и освещение тела от многократного рассеяния; серебристая кайма не затрагивается. 0 = выкл. (прежнее гладкое затенение)."
 
 #. option rtx.atmosphere.lightningEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:784
+#: src/dxvk/rtx_render/rtx_atmosphere.h:845
 msgid "Lightning master switch. With this on, lightning is driven entirely by lightningStrikesPerMinute (default 0 = no strikes) - the weather presets raise the rate for storm archetypes. Turn this off to mute lightning everywhere, including storm presets and the Test Strike button."
 msgstr "Главный выключатель молний. Когда он включён, молнии полностью управляются параметром lightningStrikesPerMinute (по умолчанию 0 = без ударов) — погодные пресеты повышают частоту для грозовых типов погоды. Выключите, чтобы отключить молнии везде, включая грозовые пресеты и кнопку «Пробный удар»."
 
 #. option rtx.atmosphere.lightningStrikesPerMinute
-#: src/dxvk/rtx_render/rtx_atmosphere.h:790
+#: src/dxvk/rtx_render/rtx_atmosphere.h:851
 msgid "Mean lightning strike rate per minute [0..60]. Inter-strike gaps are randomized (Poisson-like) so strikes cluster and lull naturally. 0 = no automatic strikes (Test Strike still works). Driven by the weather-preset system when a preset is active (thunderstorm 12/min, rainstorm 4/min)."
 msgstr "Средняя частота ударов молний в минуту [0..60]. Промежутки между ударами случайны (почти по Пуассону), поэтому удары естественно группируются и затихают. 0 = без автоматических ударов («Пробный удар» по-прежнему работает). Управляется системой погодных пресетов, когда пресет активен (гроза 12/min, ливень 4/min)."
 
 #. option rtx.atmosphere.lightningFlashIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:796
+#: src/dxvk/rtx_render/rtx_atmosphere.h:857
 msgid "Radiance scale of the in-cloud flash glow. Higher = the deck lights up brighter and the glow reaches further through the cloud. Tune against your sky brightness; the flash competes with direct sunlight, so night storms need far less."
 msgstr "Масштаб излучения вспышки свечения внутри облаков. Больше = облачный слой вспыхивает ярче и свечение проникает дальше сквозь облака. Настраивайте относительно яркости неба: вспышка конкурирует с прямым солнечным светом, поэтому ночным грозам нужно гораздо меньше."
 
 #. option rtx.atmosphere.lightningSceneLightIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:801
+#: src/dxvk/rtx_render/rtx_atmosphere.h:862
 msgid "Radiance of the transient sphere light that flashes the SCENE at the strike position (independent of the in-cloud glow's intensity). 0 = cloud-only lightning (no ground flash)."
 msgstr "Излучение кратковременного сферического источника света, который освещает вспышкой СЦЕНУ в точке удара (не зависит от интенсивности свечения внутри облаков). 0 = молнии только в облаках (без вспышки на земле)."
 
 #. option rtx.atmosphere.lightningRangeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:806
+#: src/dxvk/rtx_render/rtx_atmosphere.h:867
 msgid "Maximum strike distance from the camera in km [1.5..30]. Strikes distribute uniformly by area between 1 km and this range."
 msgstr "Максимальное расстояние удара от камеры в km [1.5..30]. Удары распределяются равномерно по площади между 1 km и этим расстоянием."
 
 #. option rtx.atmosphere.lightningColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:810
+#: src/dxvk/rtx_render/rtx_atmosphere.h:871
 msgid "Lightning flash color (linear RGB), shared by the in-cloud glow and the scene flash. Default is a cool blue-white."
 msgstr "Цвет вспышки молнии (линейный RGB), общий для свечения внутри облаков и вспышки в сцене. По умолчанию холодный голубовато-белый."
 
 #. option rtx.atmosphere.cloudBottomDarkening
-#: src/dxvk/rtx_render/rtx_atmosphere.h:824
+#: src/dxvk/rtx_render/rtx_atmosphere.h:885
 msgid "Strength of the cloud-underside darkening [0..1]. Scales the analytic per-column light field (shaped by Underside Shading) applied to the multi-scatter and ambient terms; the direct sun beam (silver lining) is unaffected. The darkening is strongest with the sun overhead and fades out toward the horizon, where the low sun rakes under the deck and lights the bases (sunset glow). 0 = off (uniformly lit undersides)."
 msgstr "Сила затемнения нижней стороны облаков [0..1]. Масштабирует аналитическое поле освещения для каждого столба (форму задаёт Underside Shading), применяемое к членам многократного рассеяния и фонового освещения; прямой солнечный луч (серебристая кайма) не затрагивается. Затемнение сильнее всего, когда солнце в зените, и ослабевает к горизонту, где низкое солнце светит под облачный слой и освещает основания (свечение заката). 0 = выкл. (равномерно освещённые нижние стороны)."
 
 #. option rtx.atmosphere.cloudSkyAmbientFill
-#: src/dxvk/rtx_render/rtx_atmosphere.h:832
+#: src/dxvk/rtx_render/rtx_atmosphere.h:893
 msgid "How strongly cloud undersides pick up the open sky around them [0..1]. Adds a sky-dome fill - the overhead sky color, bypassing the bottom-darkening since that skylight reaches the base from below/around rather than through the cloud. Lifts gloomy undersides under a bright daytime sky and tints them with the actual sky color; naturally fades at sunset (the overhead sky is dim then). Higher = brighter, more sky-colored bases; 0 = off (legacy, undersides ignore the open sky). Applies live."
 msgstr "Насколько сильно нижние стороны облаков подхватывают цвет открытого неба вокруг [0..1]. Добавляет заполнение от небесного купола — цвет неба над головой — в обход затемнения снизу, поскольку этот небесный свет попадает на основание снизу и сбоку, а не сквозь облако. Высветляет мрачные нижние стороны под ярким дневным небом и окрашивает их реальным цветом неба; естественно ослабевает на закате (небо над головой тогда тусклое). Больше = ярче и ближе к цвету неба основания; 0 = выкл. (прежнее поведение: нижние стороны не учитывают открытое небо). Применяется на лету."
 
 #. option rtx.atmosphere.cloudAmbientShadowStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:841
+#: src/dxvk/rtx_render/rtx_atmosphere.h:902
 msgid "Dramatic shading [0..1]: how much the sky-ambient fill is attenuated by sun-shadow depth inside the cloud. The ambient term otherwise refloods sun-shadowed bulk with bright daytime sky light, flattening the cloud; with this, shaded cores fall toward dark grey while sunlit faces and silver linings keep their full ambient - the high-contrast puffy-cumulus read. The sky-dome underside fill (Sky Ambient Fill) is exempt so midday bases keep their open-sky floor. 0 = off (legacy flat ambient). Applies live."
 msgstr "Драматичное затенение [0..1]: насколько фоновое заполнение от неба ослабляется глубиной солнечной тени внутри облака. Иначе фоновый член заново заливает затенённую от солнца массу ярким дневным светом неба, делая облако плоским; с этим параметром затенённые ядра уходят в тёмно-серый, а освещённые солнцем стороны и серебристая кайма сохраняют полное фоновое освещение — высококонтрастный вид пышных кучевых облаков. Заполнение нижней стороны от небесного купола («Заполнение от неба») не затрагивается, чтобы основания облаков в полдень сохраняли подсветку от открытого неба. 0 = выкл. (прежнее плоское фоновое освещение). Применяется на лету."
 
 #. option rtx.atmosphere.cloudAerialHazePerKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:862
+#: src/dxvk/rtx_render/rtx_atmosphere.h:923
 msgid "Per-km haze extinction applied to cloud RADIANCE (effect A of the aerial-perspective path). Dims distant cloud samples toward atmospheric color so they read as 'softer / duller with distance.' Visual softness control - does NOT prevent the horizon white wall by itself. 0 = no haze. Default 0.05."
 msgstr "Ослабление дымкой на km, применяемое к ИЗЛУЧЕНИЮ облаков (эффект A пути воздушной перспективы). Приглушает далёкие сэмплы облаков к цвету атмосферы, чтобы они выглядели «мягче и тусклее с расстоянием». Регулятор визуальной мягкости — сам по себе НЕ предотвращает белую стену на горизонте. 0 = без дымки. По умолчанию 0.05."
 
 #. option rtx.atmosphere.cloudAerialFadePerKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:868
+#: src/dxvk/rtx_render/rtx_atmosphere.h:929
 msgid "Per-km fade extinction applied to cloud ALPHA accumulation (effect B of the aerial-perspective path). Distant samples stop piling up extinction so horizon-grazing rays don't form a solid white wall. Does NOT affect cloud appearance close to camera. 0 = no fade (legacy white-wall behavior). Default 0.05."
 msgstr "Ослабление затуханием на km, применяемое к накоплению АЛЬФЫ облаков (эффект B пути воздушной перспективы). Далёкие сэмплы перестают накапливать ослабление, чтобы скользящие по горизонту лучи не образовывали сплошную белую стену. НЕ влияет на вид облаков вблизи камеры. 0 = без затухания (прежнее поведение с белой стеной). По умолчанию 0.05."
 
 #. option rtx.atmosphere.cloudPhaseG1
-#: src/dxvk/rtx_render/rtx_atmosphere.h:875
+#: src/dxvk/rtx_render/rtx_atmosphere.h:936
 msgid "Primary HG asymmetry; strong forward-scatter, drives silver lining at backlit edges."
 msgstr "Основная асимметрия HG; сильное прямое рассеяние, создаёт серебристую кайму на краях облаков в контровом свете."
 
 #. option rtx.atmosphere.cloudRenderResolutionScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:908
+#: src/dxvk/rtx_render/rtx_atmosphere.h:969
 msgid "Resolution scale of the cloud render target relative to the internal (DLSS-input) resolution [0.25..1]. 0.5 = quarter the pixels (~4x cheaper cloud march); 1.0 = native (legacy, bit-exact). Applies on the next frame; live-tunable."
 msgstr "Масштаб разрешения цели рендеринга облаков относительно внутреннего разрешения (входного для DLSS) [0.25..1]. 0.5 = четверть пикселей (марш облаков ~в 4 раза дешевле); 1.0 = нативное (прежнее поведение, побитово идентично). Применяется со следующего кадра; можно настраивать на лету."
 
 #. option rtx.atmosphere.cloudHistoryWeight
-#: src/dxvk/rtx_render/rtx_atmosphere.h:913
+#: src/dxvk/rtx_render/rtx_atmosphere.h:974
 msgid "EMA history weight of the cloud temporal smoother [0..0.98]. Higher = smoother/softer clouds that respond slowly; lower = crisper, faster-responding clouds with more visible per-frame jitter. 0 disables the temporal blend entirely (raw jittered march). 0.92 = the previous hardcoded value. Applies live."
 msgstr "Вес истории EMA временного сглаживателя облаков [0..0.98]. Больше = более плавные и мягкие облака, медленно реагирующие на изменения; меньше = более чёткие, быстро реагирующие облака с более заметным покадровым джиттером. 0 полностью отключает временное смешивание (необработанный марш с джиттером). 0.92 = прежнее жёстко заданное значение. Применяется на лету."
 
 #. option rtx.atmosphere.cloudSecondaryLutEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:920
+#: src/dxvk/rtx_render/rtx_atmosphere.h:981
 msgid "Supply clouds to secondary rays (indirect bounces, PSR, reflections) from a small per-frame baked dome LUT instead of a per-ray cloud march. Large performance win on cloudy skies, and reflected/indirect clouds match the primary Nubis look. Disable to make secondary sky-miss rays cloudless."
 msgstr "Передавать облака во вторичные лучи (непрямые отскоки, PSR, отражения) из небольшой LUT купола, запекаемой каждый кадр, вместо марша облаков на каждый луч. Большой выигрыш в производительности при облачном небе, а отражённые и непрямые облака совпадают с основным видом Nubis. Отключите, чтобы вторичные лучи, промахнувшиеся в небо, видели небо без облаков."
 
 #. option rtx.atmosphere.cloudLayer2Enable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1020
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1081
 msgid "When true, cloud_render.comp.slang marches a second 'echo' cloud deck above the primary slab — the same cloud-slab density model at a higher, gapped altitude, marched cheaply (low step budget, analytic sun shadow, no moon path). Layer 2 has its own altitude / thickness / type / coverage / density-scale / noise-seed knobs (the cloudLayer2* options below); the seed decorrelates the deck's coverage/type field from layer 1 so it reads as a related-but-different cloudscape. Voxel-grid terrain shadows + ground-shadow NEE remain layer-1-only."
 msgstr "Если true, cloud_render.comp.slang выполняет марш по второму, «эхо»-слою облаков над основным слоем — та же модель плотности слоя облаков на большей высоте с промежутком, но дешёвая (малый бюджет шагов, аналитическая солнечная тень, без пути луны). У слоя 2 свои регуляторы высоты / толщины / типа / покрытия / масштаба плотности / зерна шума (параметры cloudLayer2* ниже); зерно декоррелирует поле покрытия/типа этого слоя от слоя 1, поэтому он выглядит как родственный, но другой облачный пейзаж. Тени ландшафта от воксельной сетки + NEE теней на земле остаются только для слоя 1."
 
 #. option rtx.atmosphere.cloudLayer2Altitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1030
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1091
 msgid "Altitude (km) of the layer-2 deck base. The gap between the layer-1 top (cloudAltitude + cloudThickness) and this value is the clear-sky band separating the two decks."
 msgstr "Высота (km) основания слоя 2. Промежуток между верхом слоя 1 (cloudAltitude + cloudThickness) и этим значением — полоса ясного неба, разделяющая два слоя."
 
 #. option rtx.atmosphere.cloudLayer2Thickness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1034
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1095
 msgid "Vertical depth (km) of the layer-2 deck."
 msgstr "Вертикальная толщина (km) слоя 2."
 
 #. option rtx.atmosphere.cloudLayer2TypeMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1036
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1097
 msgid "[0,1] mean cloud type for layer 2. Low values (~0.05) sample the LUT's stratus-shaped column — appropriate for cirrus."
 msgstr "[0,1] средний тип облаков для слоя 2. Малые значения (~0.05) берут из LUT столб в форме слоистых облаков — подходит для перистых."
 
 #. option rtx.atmosphere.cloudLayer2CoverageMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1039
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1100
 msgid "[0,1] mean coverage for layer 2. Defaults sparser than layer 1 so cirrus reads as wispy patches rather than overcast."
 msgstr "[0,1] среднее покрытие для слоя 2. По умолчанию реже, чем у слоя 1, чтобы перистые облака выглядели клочьями, а не сплошной облачностью."
 
 #. option rtx.atmosphere.cloudLayer2DensityScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1050
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1111
 msgid "Per-step density multiplier applied to layer 2 only. Lower values keep the echo deck from competing visually with the cumulus deck below."
 msgstr "Множитель плотности на шаг, применяемый только к слою 2. Меньшие значения не дают «эхо»-слою визуально конкурировать с кучевым слоем ниже."
 
 #. option rtx.atmosphere.cloudLayer2Color
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1065
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1126
 msgid "Base color (albedo) of the layer-2 echo deck, independent of the main cloudColor. Defaults to the same near-white so the deck matches layer 1 until changed; tint it to differentiate the upper deck (e.g. cooler high cirrus). The deck shares all other look knobs with layer 1 (phase, multi-scatter, detail, etc.)."
 msgstr "Базовый цвет (альбедо) «эхо»-слоя 2, независимый от основного cloudColor. По умолчанию тот же почти белый, так что слой совпадает со слоем 1, пока его не изменить; окрасьте его, чтобы выделить верхний слой (например, более холодные высокие перистые облака). Все остальные регуляторы внешнего вида (фаза, многократное рассеяние, детализация и т. д.) у этого слоя общие со слоем 1."
 
@@ -14176,7 +14176,7 @@ msgstr "Включает эффект постобработки «виньет�
 #. option rtx.postfx.enableMotionBlurNoiseSample
 #: src/dxvk/rtx_render/rtx_postFx.h:94
 msgid "Enable random distance sampling for every step along the motion vector. The random pattern is generated with interleaved gradient noise."
-msgstr "Включает случайную выборку расстояния на каждом шаге вдоль вектора движения. Случайный шаблон генерируется шумом interleaved gradient noise."
+msgstr "Включает случайную выборку расстояния на каждом шаге вдоль вектора движения. Случайный узор создаётся с помощью чередующегося градиентного шума (IGN)."
 
 #. option rtx.postfx.enableMotionBlurEmissive
 #: src/dxvk/rtx_render/rtx_postFx.h:95
@@ -15975,199 +15975,203 @@ msgstr ""
 "Поддерживаемые значения перечисления: 0 = None (отключено), 1 = Spatial (включено, только пространственный дизеринг), 2 = SpatialTemporal (включено, пространственный и временной дизеринг).\n"
 "Обычно дизеринг рекомендуется включать, но его отключение может быть полезно в отдельных случаях — для лучшего сжатия изображений или видео ценой качества (шум, даже малозаметный, хуже сжимается) или для получения «сырых» данных рендерера после тональной компрессии."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:627
+#: src/dxvk/rtx_render/rtx_weather.cpp:628
 msgid "Fog Density"
 msgstr "Плотность тумана"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:631
+#: src/dxvk/rtx_render/rtx_weather.cpp:632
 msgid "Intuitive thickness dial. 0 = clear, 1 = whiteout (~10 m visibility). Drives Transmittance Distance below (shorter distance = denser fog)."
 msgstr "Интуитивный регулятор густоты. 0 = ясно, 1 = белая мгла (видимость ~10 m). Управляет параметром Transmittance Distance ниже (меньше расстояние = гуще туман)."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:636
+#: src/dxvk/rtx_render/rtx_weather.cpp:637
 msgid "Fog Tint"
 msgstr "Оттенок тумана"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:638
+#: src/dxvk/rtx_render/rtx_weather.cpp:639
 msgid "The colour the fog scatters (single-scattering albedo). This, not Transmittance Color, is what tints the fog you actually see."
 msgstr "Цвет, который рассеивает туман (альбедо однократного рассеяния). Именно он, а не «Цвет пропускания», окрашивает видимый туман."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1029
+#: src/dxvk/rtx_render/rtx_weather.cpp:1030
 msgid "(none / dormant)"
 msgstr "(нет / неактивно)"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "clear"
-msgstr "ясно"
+msgstr "Ясно"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "drizzle"
-msgstr "морось"
+msgstr "Морось"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "foggy"
-msgstr "туман"
+msgstr "Туман"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "hazy"
-msgstr "дымка"
+msgstr "Дымка"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "overcast"
-msgstr "пасмурно"
+msgstr "Пасмурно"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "partlyCloudy"
-msgstr "переменная облачность"
+msgstr "Переменная облачность"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "blizzard"
-msgstr "метель"
+msgstr "Метель"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "rainstorm"
-msgstr "ливень"
+msgstr "Ливень"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "sandstorm"
-msgstr "песчаная буря"
+msgstr "Песчаная буря"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "smoggy"
-msgstr "смог"
+msgstr "Смог"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "snow"
-msgstr "снег"
+msgstr "Снег"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "thunderstorm"
-msgstr "гроза"
+msgstr "Гроза"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1035
+#: src/dxvk/rtx_render/rtx_weather.cpp:1036
 msgid "Target Preset"
 msgstr "Целевой пресет"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1036
+#: src/dxvk/rtx_render/rtx_weather.cpp:1037
 msgid "Blend Duration (sec)"
 msgstr "Длительность смешивания (sec)"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1037
+#: src/dxvk/rtx_render/rtx_weather.cpp:1038
 msgid "Apply Preset"
 msgstr "Применить пресет"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1043
+#: src/dxvk/rtx_render/rtx_weather.cpp:1044
 msgid "Pause Weather Blender"
 msgstr "Приостановить смешивание погоды"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1054
+#: src/dxvk/rtx_render/rtx_weather.cpp:1055
+msgid "(initial)"
+msgstr "(начальное состояние)"
+
+#: src/dxvk/rtx_render/rtx_weather.cpp:1056
 #, c-format
 msgid "Current: %s    Target: %s    Previous: %s    Blend: %.3f"
 msgstr "Текущий: %s    Целевой: %s    Предыдущий: %s    Смешивание: %.3f"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1060
+#: src/dxvk/rtx_render/rtx_weather.cpp:1063
 msgid "Close Preset Editor"
 msgstr "Закрыть редактор пресетов"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1060
+#: src/dxvk/rtx_render/rtx_weather.cpp:1063
 msgid "Open Preset Editor"
 msgstr "Открыть редактор пресетов"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1065
+#: src/dxvk/rtx_render/rtx_weather.cpp:1068
 msgid "Weather Variation"
 msgstr "Вариация погоды"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1069
+#: src/dxvk/rtx_render/rtx_weather.cpp:1072
 msgid "Variation speed"
 msgstr "Скорость вариации"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1071
+#: src/dxvk/rtx_render/rtx_weather.cpp:1074
 msgid "Scales how fast the weather variation evolves. 0 = frozen. Smoothed with tau = 1.0s."
 msgstr "Масштабирует скорость развития вариации погоды. 0 = заморожено. Сглаживается с tau = 1.0s."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1074
+#: src/dxvk/rtx_render/rtx_weather.cpp:1077
 msgid "Variation intensity"
 msgstr "Интенсивность вариации"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1076
+#: src/dxvk/rtx_render/rtx_weather.cpp:1079
 msgid "Scales how big the variation swings are around the preset midpoint. 0 = fully off."
 msgstr "Масштабирует размах колебаний вариации вокруг средней точки пресета. 0 = полностью выкл."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1086
+#: src/dxvk/rtx_render/rtx_weather.cpp:1089
 #, c-format
 msgid "Variation phase:     %.2f s"
 msgstr "Фаза вариации:          %.2f s"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1087
+#: src/dxvk/rtx_render/rtx_weather.cpp:1090
 #, c-format
 msgid "Speed (smoothed):    %.3f"
 msgstr "Скорость (сглаж.):      %.3f"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1088
+#: src/dxvk/rtx_render/rtx_weather.cpp:1091
 #, c-format
 msgid "Intensity (smoothed):%.3f"
 msgstr "Интенсивность (сглаж.): %.3f"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1090
+#: src/dxvk/rtx_render/rtx_weather.cpp:1093
 msgid "Reset to defaults"
 msgstr "Сбросить к значениям по умолчанию"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1095
+#: src/dxvk/rtx_render/rtx_weather.cpp:1098
 msgid "Disable variation"
 msgstr "Отключить вариацию"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1115
+#: src/dxvk/rtx_render/rtx_weather.cpp:1118
 msgid "Weather Preset Editor"
 msgstr "Редактор погодных пресетов"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1126
+#: src/dxvk/rtx_render/rtx_weather.cpp:1129
 msgid "Editing Preset"
 msgstr "Редактируемый пресет"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1128
+#: src/dxvk/rtx_render/rtx_weather.cpp:1131
 msgid "Use Active"
 msgstr "Взять активный"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1133
+#: src/dxvk/rtx_render/rtx_weather.cpp:1136
 msgid "Point the editor at whatever preset the blender is currently targeting."
 msgstr "Переключить редактор на пресет, к которому сейчас стремится смешивание."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1136
+#: src/dxvk/rtx_render/rtx_weather.cpp:1139
 msgid "filter settings by name..."
 msgstr "фильтр настроек по имени..."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1138
+#: src/dxvk/rtx_render/rtx_weather.cpp:1141
 msgid "Authoring tools"
 msgstr "Инструменты для авторов"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1140
+#: src/dxvk/rtx_render/rtx_weather.cpp:1143
 msgid "Pin & Freeze for Tuning"
 msgstr "Закрепить и заморозить для настройки"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1152
+#: src/dxvk/rtx_render/rtx_weather.cpp:1155
 msgid "Snap the blender to this preset (0 s blend) and freeze variation so edits show on a held image. Unchecking restores the previous variation intensity."
 msgstr "Мгновенно переключить смешивание на этот пресет (смешивание 0 s) и заморозить вариацию, чтобы правки отображались на неизменном изображении. Снятие флажка восстанавливает прежнюю интенсивность вариации."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1170
+#: src/dxvk/rtx_render/rtx_weather.cpp:1173
 msgid "Copy Into Edited"
 msgstr "Копировать в редактируемый"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1172
+#: src/dxvk/rtx_render/rtx_weather.cpp:1175
 msgid "Copy every value from the chosen preset into the one being edited."
 msgstr "Скопировать все значения из выбранного пресета в редактируемый."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1174
+#: src/dxvk/rtx_render/rtx_weather.cpp:1177
 msgid "Snapshot Live -> Preset"
 msgstr "Текущие значения -> пресет"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1176
+#: src/dxvk/rtx_render/rtx_weather.cpp:1179
 msgid "Capture the current live renderer values into this preset. Tune the real atmosphere/volumetrics with the blender dormant, then capture."
 msgstr "Записать текущие значения рендерера в этот пресет. Настройте настоящую атмосферу/объёмные эффекты при неактивном смешивании, затем выполните запись."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1179
+#: src/dxvk/rtx_render/rtx_weather.cpp:1182
 msgid "Copy as user.conf lines"
 msgstr "Копировать как строки user.conf"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1183
+#: src/dxvk/rtx_render/rtx_weather.cpp:1186
 msgid "Optional: copies this preset as rtx.weather.preset.* lines to the clipboard. The dev menu's Save Settings already persists edits to the modder config; use this only to move values into a specific game's user.conf."
 msgstr "Необязательно: копирует этот пресет в буфер обмена в виде строк rtx.weather.preset.*. Кнопка «Сохранить» в меню разработчика уже сохраняет правки в конфигурацию мода; используйте это, только чтобы перенести значения в user.conf конкретной игры."
 

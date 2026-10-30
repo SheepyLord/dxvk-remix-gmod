@@ -13,6 +13,7 @@
 
 #include "rtx_atmosphere.h"
 #include "rtx_global_volumetrics.h"
+#include "rtx_fork_hooks.h"
 #include "rtx_imgui.h"
 #include "rtx_precipitation.h"
 #include "rtx_weather.h"
@@ -1050,9 +1051,11 @@ namespace dxvk {
       const std::string& dominantName = (currentT > 0.5f) ? m_targetPresetName : m_previousPresetName;
       const char* currentDisplay  = m_targetPresetName.empty()   ? "(dormant)" : dominantName.c_str();
       const char* targetDisplay   = m_targetPresetName.empty()   ? "(dormant)" : m_targetPresetName.c_str();
-      const char* previousDisplay = m_previousPresetName.empty() ? "(dormant)" : m_previousPresetName.c_str();
+      const char* previousDisplay = m_previousPresetName.empty() ? "(dormant)"
+        : m_previousPresetName == "(initial)" ? fork_hooks::translateUiText("(initial)") : m_previousPresetName.c_str();
       ImGui::TextDisabled("Current: %s    Target: %s    Previous: %s    Blend: %.3f",
-                          currentDisplay, targetDisplay, previousDisplay, currentT);
+                          fork_hooks::translateUiText(currentDisplay), fork_hooks::translateUiText(targetDisplay),
+                          fork_hooks::translateUiText(previousDisplay), currentT);
     }
 
     ImGui::Separator();

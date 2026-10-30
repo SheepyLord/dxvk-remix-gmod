@@ -48,6 +48,7 @@ def main() -> int:
     ap.add_argument("--latin-font", required=True, help="NVIDIA Sans, the menus' main font")
     ap.add_argument("--fonts-dir", required=True, help="folder of the fonts named by X-Remix-Font")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--allow-incomplete", action="store_true", help="allow English fallback in draft catalogs")
     ap.add_argument("po_files", nargs="+")
     args = ap.parse_args()
 
@@ -89,12 +90,21 @@ def main() -> int:
 
         records = bytearray()
         count = 0
+        seen = set()
         for e in entries:
-            if e.obsolete or not e.msgstr or "fuzzy" in e.flags:
+            if e.obsolete:
                 continue
             where = f"{path}:{e.line}"
+            if e.msgid in seen:
+                errors.append(f"{where}: duplicate msgid {e.msgid!r}")
+                continue
+            seen.add(e.msgid)
+            if not e.msgstr.strip() or "fuzzy" in e.flags:
+                if not args.allow_incomplete:
+                    errors.append(f"{where}: empty or fuzzy translation for {e.msgid!r}")
+                continue
             if e.msgid not in index:
-                warnings.append(f"{where}: warning: not in remix.pot (run i18n/tools/update_strings.py); skipped")
+                errors.append(f"{where}: not in remix.pot (run i18n/tools/update_strings.py)")
                 continue
             text = e.msgstr
             specs_match = po.format_specs(text) == po.format_specs(e.msgid)
@@ -119,6 +129,9 @@ def main() -> int:
             i = index[e.msgid]
             records += bytes((i & 0xFF, i >> 8, 1 if format_safe else 0)) + text.encode("utf-8") + b"\0"
             count += 1
+        if not args.allow_incomplete:
+            for msgid in sorted(set(english) - seen):
+                errors.append(f"{path}: missing translation for {msgid!r}")
         languages.append((code, name, font, bytes(records), count, path))
 
     for w in warnings:

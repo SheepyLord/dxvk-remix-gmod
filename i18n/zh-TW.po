@@ -4422,247 +4422,247 @@ msgid "Master multiplier on the combined moon halo + ambient airglow contributio
 msgstr "月亮光環 + 環境氣輝合併貢獻的主倍數。可與 moonHaloMagnitude / moonAmbientAirglow 搭配調整比例。"
 
 #. option rtx.atmosphere.cloudEnabled
-#: src/dxvk/rtx_render/rtx_atmosphere.h:510
+#: src/dxvk/rtx_render/rtx_atmosphere.h:571
 msgid "Enable procedural cloud rendering."
 msgstr "啟用程序化雲層渲染。"
 
 #. option rtx.atmosphere.cloudDensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:511
+#: src/dxvk/rtx_render/rtx_atmosphere.h:572
 msgid "Cloud opacity/density multiplier."
 msgstr "雲層不透明度/密度倍數。"
 
 #. option rtx.atmosphere.cloudAltitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:512
+#: src/dxvk/rtx_render/rtx_atmosphere.h:573
 msgid "Cloud layer altitude in kilometers."
 msgstr "雲層高度，單位為公里。"
 
 #. option rtx.atmosphere.cloudColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:513
+#: src/dxvk/rtx_render/rtx_atmosphere.h:574
 msgid "Base cloud color (albedo)."
 msgstr "雲層基礎色彩（反照率）。"
 
 #. option rtx.atmosphere.cloudWindSpeed
-#: src/dxvk/rtx_render/rtx_atmosphere.h:514
+#: src/dxvk/rtx_render/rtx_atmosphere.h:575
 msgid "Cloud drift speed in km/s. Clouds scroll with this velocity."
 msgstr "雲層飄移速度，單位為 km/s。雲層會以此速度捲動。"
 
 #. option rtx.atmosphere.cloudWindDirection
-#: src/dxvk/rtx_render/rtx_atmosphere.h:515
+#: src/dxvk/rtx_render/rtx_atmosphere.h:576
 msgid "Cloud wind direction in degrees (0 = +X, 90 = +Z)."
 msgstr "雲層風向，單位為度（0 = +X，90 = +Z）。"
 
 #. option rtx.atmosphere.cloudEvolutionSpeed
-#: src/dxvk/rtx_render/rtx_atmosphere.h:516
+#: src/dxvk/rtx_render/rtx_atmosphere.h:577
 msgid "Cloud field-evolution (morph) speed in km/s. Slowly scrolls the base 3D noise sample position through the volume — dominated by a vertical scroll through the decorrelated, tile-wrapping Y axis — so cloud formations form and dissolve in place instead of translating rigidly with the wind. Decorrelated from wind, so it also breaks the wind tile-repeat. 0 = field frozen (legacy rigid behavior)."
 msgstr "雲場演變（變形）速度，單位為 km/s。會讓基礎 3D 雜訊的取樣位置在體積中緩慢捲動（主要是沿著去相關、會循環拼貼的 Y 軸垂直捲動），使雲團在原地形成與消散，而非隨風僵硬地平移。由於與風向去相關，也能打破風的拼貼重複。0 = 雲場凍結（舊版的僵硬行為）。"
 
 #. option rtx.atmosphere.cloudShadowStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:531
+#: src/dxvk/rtx_render/rtx_atmosphere.h:592
 msgid "How strongly overcast clouds dim ground and atmosphere lighting [0..1]. 1.0 = full physical voxel-grid shadow contribution from cloudVoxelShadowsEnable; 0 = shadows fully muted (voxel grid still runs but its output is mixed away)."
 msgstr "陰天雲層使地面與大氣照明變暗的程度 [0..1]。1.0 = 來自 cloudVoxelShadowsEnable 的完整物理體素格點陰影貢獻；0 = 完全不顯示陰影（體素格點仍會執行，但其輸出會被混合掉）。"
 
 #. option rtx.atmosphere.cloudThickness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:537
+#: src/dxvk/rtx_render/rtx_atmosphere.h:598
 msgid "Vertical depth of the cloud slab in km."
 msgstr "雲板的垂直厚度，單位為 km。"
 
 #. option rtx.atmosphere.cloudMsScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:562
+#: src/dxvk/rtx_render/rtx_atmosphere.h:623
 msgid "Multi-scatter strength multiplier on the Nubis Cubed sigma_ms term [0..2]. 1.0 = paper baseline. sigma_ms is an EXTINCTION on the body lobe (exp(-sigma_ms * D_sun)), so higher = darker shadowed bulk / more shading contrast, lower = brighter, flatter body fill. (Doc fixed 2026-07-14; the old text had the direction inverted.)"
 msgstr "Nubis Cubed sigma_ms 項的多重散射強度倍數 [0..2]。1.0 = 論文基準。sigma_ms 是作用於雲體波瓣的「消光」(exp(-sigma_ms * D_sun))，因此值越高 = 陰影中的雲體越暗 / 明暗對比越強，值越低 = 雲體填充越亮、越平坦。（說明已於 2026-07-14 修正；舊文字將方向寫反了。）"
 
 #. option rtx.atmosphere.cloudTypeMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:569
+#: src/dxvk/rtx_render/rtx_atmosphere.h:630
 msgid "Mean cloud type across the sky [0,1]: 0=stratus, 0.5=stratocumulus, 1=cumulus."
 msgstr "整個天空的平均雲型 [0,1]：0=層雲，0.5=層積雲，1=積雲。"
 
 #. option rtx.atmosphere.cloudTypeSpread
-#: src/dxvk/rtx_render/rtx_atmosphere.h:571
+#: src/dxvk/rtx_render/rtx_atmosphere.h:632
 msgid "Spatial variation amplitude for cloud type [0,1]. 0=uniform, 1=full range across the sky."
 msgstr "雲型的空間變化幅度 [0,1]。0=均勻，1=在整個天空涵蓋完整範圍。"
 
 #. option rtx.atmosphere.cloudTypeNoiseScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:573
+#: src/dxvk/rtx_render/rtx_atmosphere.h:634
 msgid "Region size frequency for type noise. Numerically smaller = larger spatial features. Capped at 0.0034 in the UI because faster variation puts visible 2D-noise cell structure at sub-cumulus scales (regular grid of cumulus blobs)."
 msgstr "雲型雜訊的區域大小頻率。數值越小 = 空間特徵越大。UI 中上限為 0.0034，因為變化過快會在小於積雲的尺度上產生可見的 2D 雜訊格子結構（規則排列的積雲團塊）。"
 
 #. option rtx.atmosphere.cloudCoverageMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:577
+#: src/dxvk/rtx_render/rtx_atmosphere.h:638
 msgid "Mean cloud coverage across the sky [0,1]: 0=clear, 1=overcast."
 msgstr "整個天空的平均雲量 [0,1]：0=晴朗，1=陰天。"
 
 #. option rtx.atmosphere.cloudCoverageSpread
-#: src/dxvk/rtx_render/rtx_atmosphere.h:579
+#: src/dxvk/rtx_render/rtx_atmosphere.h:640
 msgid "Spatial variation amplitude for coverage [0,1]. 0=uniform, 1=full range."
 msgstr "雲量的空間變化幅度 [0,1]。0=均勻，1=完整範圍。"
 
 #. option rtx.atmosphere.cloudCoverageNoiseScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:581
+#: src/dxvk/rtx_render/rtx_atmosphere.h:642
 msgid "Region size frequency for coverage noise. Independent from type noise scale."
 msgstr "雲量雜訊的區域大小頻率。與雲型雜訊比例無關。"
 
 #. option rtx.atmosphere.cloudCellSizeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:597
+#: src/dxvk/rtx_render/rtx_atmosphere.h:658
 msgid "Average cloud-cluster footprint in km [0.5..6] for the placement map bake. Smaller = many small clouds; larger = fewer, broader banks. Re-bakes the placement map live on change (the effective value snaps so an integer number of clusters fits the noise tile)."
 msgstr "放置貼圖烘焙所用的平均雲團占地大小，單位為 km [0.5..6]。值越小 = 許多小雲；值越大 = 較少但較寬廣的雲堤。變更時會即時重新烘焙放置貼圖（實際值會自動對齊，讓整數個雲團剛好放入雜訊拼貼中）。"
 
 #. option rtx.atmosphere.nvdfProfileDepthKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:627
+#: src/dxvk/rtx_render/rtx_atmosphere.h:688
 msgid "Nubis3: depth into the cloud body (km) over which the dimensional profile ramps 0 -> 1 [0.1..3]. Small = dense hard-shelled clouds; large = soft translucent-edged bodies. Applies live."
 msgstr "Nubis3：維度輪廓從 0 -> 1 漸變所跨越的雲體內部深度 (km) [0.1..3]。值小 = 濃密、外殼堅硬的雲；值大 = 邊緣柔和半透明的雲體。即時套用。"
 
 #. option rtx.atmosphere.nubis3ErosionStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:638
+#: src/dxvk/rtx_render/rtx_atmosphere.h:699
 msgid "Nubis3: scale on the wispy/billowy noise composite that erodes the dimensional profile [0..2]. 0 = smooth un-eroded bodies (pure SDF blobs); 1 = paper-faithful erosion; higher = ragged heavily-carved clouds. Applies live."
 msgstr "Nubis3：侵蝕維度輪廓之絲縷/團塊雜訊組合的縮放 [0..2]。0 = 平滑、未侵蝕的雲體（純 SDF 團塊）；1 = 忠於論文的侵蝕；值越高 = 參差不齊、雕蝕嚴重的雲。即時套用。"
 
 #. option rtx.atmosphere.nvdfBodyErosionStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:648
+#: src/dxvk/rtx_render/rtx_atmosphere.h:709
 msgid "Nubis3: strength of the 3D noise carve applied to the cloud BODIES in the NVDF occupancy bake [0..1.5]. The carve shifts the placement waterline per voxel, baking concavity (overhangs, notches, lumps) into the otherwise-convex column bodies — the anti-blobby body lever. 0 = smooth convex bodies. Changing it re-bakes the SDF (amortized, ~6 frames)."
 msgstr "Nubis3：在 NVDF 佔用烘焙中套用於雲「體」的 3D 雜訊雕刻強度 [0..1.5]。雕刻會逐體素移動放置水位線，將凹陷（懸垂、缺口、凸塊）烘焙進原本凸出的柱狀雲體中，是避免雲體呈團塊狀的調整手段。0 = 平滑的凸出雲體。變更此值會重新烘焙 SDF（分攤處理，約 6 個畫格）。"
 
 #. option rtx.atmosphere.nubis3ShapeVarietyKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:661
+#: src/dxvk/rtx_render/rtx_atmosphere.h:722
 msgid "Nubis3: mid-frequency SHAPE displacement amplitude in km [0..1.5] (the GT7 mid-band role). Pushes/pulls the body iso-surface by up to half this at ~2.4 km wavelengths — lobes, notches and full splits that turn round singular blobs into varied cloud clusters. Whole-body reshaping, not edge detail; coverage-neutral on average. 0 = off. Applies live, no rebake."
 msgstr "Nubis3：中頻「形狀」位移幅度，單位為 km [0..1.5]（相當於 GT7 的中頻段角色）。以約 2.4 km 的波長，將雲體等值面推/拉最多此值的一半，形成凸瓣、缺口與完全分裂，把圓形的單一團塊變成多樣的雲團。這是整體雲體的重塑，而非邊緣細節；平均而言不影響雲量。0 = 關閉。即時套用，不需重新烘焙。"
 
 #. option rtx.atmosphere.cloudLightingLodThreshold
-#: src/dxvk/rtx_render/rtx_atmosphere.h:669
+#: src/dxvk/rtx_render/rtx_atmosphere.h:730
 msgid "Nubis3: contribution-weighted lighting LOD [0..0.25]. A march sample's contribution weight is view transmittance x aerial haze x its own opacity — exactly the factor its color is multiplied by in the composite. Samples below this threshold skip the expensive near-field live sun refinement (two full density-sampler calls, ~9 of ~16 texture taps per dense sample) and the moon shadow march, falling back to the D_sun grid and unshadowed moonlight — the same fallbacks the existing thin-sample density gates already use, so this only coarsens lighting that was designed to degrade that way and never removes cloud material. Targets deep-in-cloud and distance-dimmed samples, which pay full price while contributing almost nothing to the pixel. Raise until edges or crevice contrast visibly soften, then back off. 0 = disabled (every sample fully refined). Applies live."
 msgstr "Nubis3：依貢獻加權的照明 LOD [0..0.25]。步進取樣的貢獻權重為 視線透射率 x 空氣霧氣 x 其自身不透明度，正好是合成時其色彩所乘上的係數。低於此臨界值的取樣會略過昂貴的近景即時太陽精算（兩次完整的密度取樣器呼叫，每個濃密取樣約 16 次紋理讀取中的約 9 次）與月光陰影步進，改用 D_sun 格點與無陰影的月光；這與現有薄取樣密度門檻所用的備用方式相同，因此只會讓原本就設計成可如此降級的照明變得粗略，絕不會移除雲的材質。目標是雲層深處與因距離而變暗的取樣，它們付出完整成本，卻對像素幾乎沒有貢獻。請提高此值直到邊緣或縫隙對比明顯變柔和，然後再調低一些。0 = 停用（每個取樣都完整精算）。即時套用。"
 
 #. option rtx.atmosphere.nubis3EdgeErosion
-#: src/dxvk/rtx_render/rtx_atmosphere.h:693
+#: src/dxvk/rtx_render/rtx_atmosphere.h:754
 msgid "Nubis3: edge wisp cut [0..3]. Extra erosion shaped by the wispy noise channel, concentrated at the silhouette and fading by mid-shell — cuts trailing wisp shapes out of cloud edges while billowy cores keep rounded cauliflower edges. 0 = uniform erosion only. Applies live."
 msgstr "Nubis3：邊緣絲縷切割 [0..3]。由絲縷雜訊通道塑形的額外侵蝕，集中在輪廓處，到外殼中段時逐漸消失；會從雲的邊緣切出拖曳的絲縷形狀，同時讓團塊狀核心保有圓潤的花椰菜狀邊緣。0 = 僅均勻侵蝕。即時套用。"
 
 #. option rtx.atmosphere.cloudViewStepKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:724
+#: src/dxvk/rtx_render/rtx_atmosphere.h:785
 msgid "Distance between cloud samples along each view ray, in km [0.1..1]. Fixes the horizontal banding near the horizon (sightlines there cross 50+ km of cloud layer, which the legacy fixed 32-sample march could not resolve). PERFORMANCE: cost scales with samples per ray — overhead views are unchanged, horizon-heavy views can cost up to cloudViewSamplesMax/32 times more cloud time (2x at defaults). Raise the spacing or lower the cap to trade quality for speed; 0 = legacy fixed count (banding returns). Applies live."
 msgstr "每條視線光線上雲層取樣之間的距離，單位為 km [0.1..1]。可修正地平線附近的水平條紋（那裡的視線會穿越 50+ km 的雲層，舊版固定 32 次取樣的步進無法解析）。效能：成本隨每條光線的取樣數增加；向上看的視角不受影響，以地平線為主的視角則最多可能花費 cloudViewSamplesMax/32 倍的雲層時間（預設值下為 2 倍）。提高間距或降低上限，可犧牲品質換取速度；0 = 舊版固定數量（條紋會再出現）。即時套用。"
 
 #. option rtx.atmosphere.cloudViewSamplesMax
-#: src/dxvk/rtx_render/rtx_atmosphere.h:735
+#: src/dxvk/rtx_render/rtx_atmosphere.h:796
 msgid "Hard cap on cloud samples per ray [32..256] — the performance governor for cloudViewStepKm. 64 resolves the default spacing out to ~6 km of cloud span; lower costs less but lets some banding back in at the far horizon. 32 = legacy cost ceiling. Applies live."
 msgstr "每條光線雲層取樣數的硬性上限 [32..256]，是 cloudViewStepKm 的效能調節器。64 能以預設間距解析約 6 km 的雲層跨度；值越低成本越低，但遠方地平線會再出現部分條紋。32 = 舊版成本上限。即時套用。"
 
 #. option rtx.atmosphere.cloudUndersideLightSigma
-#: src/dxvk/rtx_render/rtx_atmosphere.h:741
+#: src/dxvk/rtx_render/rtx_atmosphere.h:802
 msgid "Extinction of the light filtering down through each cloud, per km of overlying water [0..0.5]. Drives the analytic per-column underside light field: brightness varies continuously with the water above every point (dark cores, bright thin spots, smooth gradients) instead of one flat-lit sheet. Higher = darker, more dramatic undersides; 0 = underside darkening off (flat-lit base). Overall strength and the sun-elevation fade are set by Bottom Darkening. Applies live."
 msgstr "光線向下穿透每朵雲時，每 km 上覆水量造成的消光 [0..0.5]。驅動解析式的逐柱底部光場：亮度會隨每個點上方的水量連續變化（暗的核心、亮的薄處、平滑的漸層），而不是單一均勻照亮的平面。值越高 = 底部越暗、越有戲劇性；0 = 關閉底部變暗（底部均勻照亮）。整體強度與隨太陽仰角的淡出由「底部變暗」設定。即時套用。"
 
 #. option rtx.atmosphere.cloudMicroAoStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:765
+#: src/dxvk/rtx_render/rtx_atmosphere.h:826
 msgid "Billow-scale shading from the edge-detail field [0..1]: grown cauliflower knuckles brighten, carved crevices darken, so the edge detail reads inside the cloud body instead of only at the silhouette. Applies to ambient + multi-scatter body light; silver linings are exempt. 0 = off (legacy smooth shading)."
 msgstr "來自邊緣細節場的團塊尺度著色 [0..1]：長出的花椰菜狀凸起會變亮，雕出的縫隙會變暗，讓邊緣細節在雲體內部也能呈現，而不只出現在輪廓上。套用於環境光 + 多重散射雲體光；銀邊不受影響。0 = 關閉（舊版平滑著色）。"
 
 #. option rtx.atmosphere.lightningEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:784
+#: src/dxvk/rtx_render/rtx_atmosphere.h:845
 msgid "Lightning master switch. With this on, lightning is driven entirely by lightningStrikesPerMinute (default 0 = no strikes) - the weather presets raise the rate for storm archetypes. Turn this off to mute lightning everywhere, including storm presets and the Test Strike button."
 msgstr "閃電總開關。開啟時，閃電完全由 lightningStrikesPerMinute 驅動（預設值 0 = 沒有雷擊）；天氣預設會針對暴風雨類型提高頻率。關閉此選項可讓所有地方都不出現閃電，包括暴風雨預設與「測試雷擊」按鈕。"
 
 #. option rtx.atmosphere.lightningStrikesPerMinute
-#: src/dxvk/rtx_render/rtx_atmosphere.h:790
+#: src/dxvk/rtx_render/rtx_atmosphere.h:851
 msgid "Mean lightning strike rate per minute [0..60]. Inter-strike gaps are randomized (Poisson-like) so strikes cluster and lull naturally. 0 = no automatic strikes (Test Strike still works). Driven by the weather-preset system when a preset is active (thunderstorm 12/min, rainstorm 4/min)."
 msgstr "每分鐘平均雷擊次數 [0..60]。雷擊間隔會隨機化（類似 Poisson 分佈），讓雷擊自然地密集或停歇。0 = 不自動雷擊（「測試雷擊」仍可使用）。天氣預設啟用時，由天氣預設系統驅動（雷雨 12 次/分鐘，暴雨 4 次/分鐘）。"
 
 #. option rtx.atmosphere.lightningFlashIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:796
+#: src/dxvk/rtx_render/rtx_atmosphere.h:857
 msgid "Radiance scale of the in-cloud flash glow. Higher = the deck lights up brighter and the glow reaches further through the cloud. Tune against your sky brightness; the flash competes with direct sunlight, so night storms need far less."
 msgstr "雲內閃光輝光的輻射亮度比例。值越高 = 雲層被照得越亮，輝光也能在雲中傳得更遠。請依天空亮度調整；閃光會與直射陽光競爭，因此夜間暴風雨所需的值低得多。"
 
 #. option rtx.atmosphere.lightningSceneLightIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:801
+#: src/dxvk/rtx_render/rtx_atmosphere.h:862
 msgid "Radiance of the transient sphere light that flashes the SCENE at the strike position (independent of the in-cloud glow's intensity). 0 = cloud-only lightning (no ground flash)."
 msgstr "在雷擊位置照亮「場景」之瞬間球形光源的輻射亮度（與雲內輝光的強度無關）。0 = 僅雲內閃電（地面不閃光）。"
 
 #. option rtx.atmosphere.lightningRangeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:806
+#: src/dxvk/rtx_render/rtx_atmosphere.h:867
 msgid "Maximum strike distance from the camera in km [1.5..30]. Strikes distribute uniformly by area between 1 km and this range."
 msgstr "雷擊與攝影機的最大距離，單位為 km [1.5..30]。雷擊會依面積均勻分佈在 1 km 到此範圍之間。"
 
 #. option rtx.atmosphere.lightningColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:810
+#: src/dxvk/rtx_render/rtx_atmosphere.h:871
 msgid "Lightning flash color (linear RGB), shared by the in-cloud glow and the scene flash. Default is a cool blue-white."
 msgstr "閃電閃光色彩（線性 RGB），雲內輝光與場景閃光共用。預設為冷藍白色。"
 
 #. option rtx.atmosphere.cloudBottomDarkening
-#: src/dxvk/rtx_render/rtx_atmosphere.h:824
+#: src/dxvk/rtx_render/rtx_atmosphere.h:885
 msgid "Strength of the cloud-underside darkening [0..1]. Scales the analytic per-column light field (shaped by Underside Shading) applied to the multi-scatter and ambient terms; the direct sun beam (silver lining) is unaffected. The darkening is strongest with the sun overhead and fades out toward the horizon, where the low sun rakes under the deck and lights the bases (sunset glow). 0 = off (uniformly lit undersides)."
 msgstr "雲層底部變暗的強度 [0..1]。縮放套用於多重散射與環境光項的解析式逐柱光場（由「Underside Shading」塑形）；直射陽光光束（銀邊）不受影響。太陽在正上方時變暗最強，並朝地平線逐漸減弱；此時低角度的太陽會從雲層下方掠過，照亮雲底（夕陽輝光）。0 = 關閉（底部均勻照亮）。"
 
 #. option rtx.atmosphere.cloudSkyAmbientFill
-#: src/dxvk/rtx_render/rtx_atmosphere.h:832
+#: src/dxvk/rtx_render/rtx_atmosphere.h:893
 msgid "How strongly cloud undersides pick up the open sky around them [0..1]. Adds a sky-dome fill - the overhead sky color, bypassing the bottom-darkening since that skylight reaches the base from below/around rather than through the cloud. Lifts gloomy undersides under a bright daytime sky and tints them with the actual sky color; naturally fades at sunset (the overhead sky is dim then). Higher = brighter, more sky-colored bases; 0 = off (legacy, undersides ignore the open sky). Applies live."
 msgstr "雲層底部從周圍開闊天空吸收光線的程度 [0..1]。加入天穹填充光，即頭頂上方的天空色彩，且不受底部變暗影響，因為這種天光是從下方/周圍到達雲底，而非穿過雲層。在明亮的白天天空下能提亮陰暗的雲底，並以實際天空色彩為其染色；日落時會自然減弱（那時頭頂上方的天空較暗）。值越高 = 雲底越亮、越接近天空色彩；0 = 關閉（舊版，雲底忽略開闊天空）。即時套用。"
 
 #. option rtx.atmosphere.cloudAmbientShadowStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:841
+#: src/dxvk/rtx_render/rtx_atmosphere.h:902
 msgid "Dramatic shading [0..1]: how much the sky-ambient fill is attenuated by sun-shadow depth inside the cloud. The ambient term otherwise refloods sun-shadowed bulk with bright daytime sky light, flattening the cloud; with this, shaded cores fall toward dark grey while sunlit faces and silver linings keep their full ambient - the high-contrast puffy-cumulus read. The sky-dome underside fill (Sky Ambient Fill) is exempt so midday bases keep their open-sky floor. 0 = off (legacy flat ambient). Applies live."
 msgstr "戲劇性著色 [0..1]：天空環境填充光受雲內太陽陰影深度衰減的程度。否則環境光項會以明亮的白天天光重新填滿被太陽陰影遮蔽的雲體，使雲看起來扁平；啟用後，陰影中的核心會趨向深灰色，而受陽光照射的面與銀邊則保有完整的環境光，呈現高對比、蓬鬆積雲的觀感。天穹底部填充光（「天空填充」）不受影響，讓正午的雲底保有開闊天空的基礎亮度。0 = 關閉（舊版平坦環境光）。即時套用。"
 
 #. option rtx.atmosphere.cloudAerialHazePerKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:862
+#: src/dxvk/rtx_render/rtx_atmosphere.h:923
 msgid "Per-km haze extinction applied to cloud RADIANCE (effect A of the aerial-perspective path). Dims distant cloud samples toward atmospheric color so they read as 'softer / duller with distance.' Visual softness control - does NOT prevent the horizon white wall by itself. 0 = no haze. Default 0.05."
 msgstr "套用於雲層「輻射亮度」的每公里霧氣消光（空氣透視路徑的效果 A）。讓遠處的雲層取樣朝大氣色彩變暗，使其看起來「隨距離越柔和 / 越黯淡」。這是視覺柔和度控制，本身「無法」防止地平線白牆。0 = 沒有霧氣。預設值 0.05。"
 
 #. option rtx.atmosphere.cloudAerialFadePerKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:868
+#: src/dxvk/rtx_render/rtx_atmosphere.h:929
 msgid "Per-km fade extinction applied to cloud ALPHA accumulation (effect B of the aerial-perspective path). Distant samples stop piling up extinction so horizon-grazing rays don't form a solid white wall. Does NOT affect cloud appearance close to camera. 0 = no fade (legacy white-wall behavior). Default 0.05."
 msgstr "套用於雲層「ALPHA」累積的每公里淡出消光（空氣透視路徑的效果 B）。遠處取樣不再持續累積消光，使掠過地平線的光線不會形成實心白牆。「不」影響靠近攝影機的雲層外觀。0 = 不淡出（舊版白牆行為）。預設值 0.05。"
 
 #. option rtx.atmosphere.cloudPhaseG1
-#: src/dxvk/rtx_render/rtx_atmosphere.h:875
+#: src/dxvk/rtx_render/rtx_atmosphere.h:936
 msgid "Primary HG asymmetry; strong forward-scatter, drives silver lining at backlit edges."
 msgstr "主要 HG 不對稱性；強烈前向散射，產生逆光邊緣的銀邊。"
 
 #. option rtx.atmosphere.cloudRenderResolutionScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:908
+#: src/dxvk/rtx_render/rtx_atmosphere.h:969
 msgid "Resolution scale of the cloud render target relative to the internal (DLSS-input) resolution [0.25..1]. 0.5 = quarter the pixels (~4x cheaper cloud march); 1.0 = native (legacy, bit-exact). Applies on the next frame; live-tunable."
 msgstr "雲層渲染目標相對於內部（DLSS 輸入）解析度的解析度縮放 [0.25..1]。0.5 = 像素數為四分之一（雲層步進成本約降為 1/4）；1.0 = 原生（舊版，位元完全一致）。下一個畫格生效；可即時調整。"
 
 #. option rtx.atmosphere.cloudHistoryWeight
-#: src/dxvk/rtx_render/rtx_atmosphere.h:913
+#: src/dxvk/rtx_render/rtx_atmosphere.h:974
 msgid "EMA history weight of the cloud temporal smoother [0..0.98]. Higher = smoother/softer clouds that respond slowly; lower = crisper, faster-responding clouds with more visible per-frame jitter. 0 disables the temporal blend entirely (raw jittered march). 0.92 = the previous hardcoded value. Applies live."
 msgstr "雲層時域平滑器的 EMA 歷史權重 [0..0.98]。值越高 = 雲層越平滑柔和，但反應較慢；值越低 = 雲層越清晰、反應越快，但每畫格的抖動更明顯。0 會完全停用時域混合（原始的抖動步進）。0.92 = 先前寫死的值。即時套用。"
 
 #. option rtx.atmosphere.cloudSecondaryLutEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:920
+#: src/dxvk/rtx_render/rtx_atmosphere.h:981
 msgid "Supply clouds to secondary rays (indirect bounces, PSR, reflections) from a small per-frame baked dome LUT instead of a per-ray cloud march. Large performance win on cloudy skies, and reflected/indirect clouds match the primary Nubis look. Disable to make secondary sky-miss rays cloudless."
 msgstr "以每個畫格烘焙的小型天穹 LUT 為次要光線（間接反彈、PSR、反射）提供雲層，取代逐光線的雲層步進。在多雲天空下可大幅提升效能，且反射/間接光中的雲層會與主要的 Nubis 外觀一致。停用後，未命中而看到天空的次要光線將不會有雲。"
 
 #. option rtx.atmosphere.cloudLayer2Enable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1020
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1081
 msgid "When true, cloud_render.comp.slang marches a second 'echo' cloud deck above the primary slab — the same cloud-slab density model at a higher, gapped altitude, marched cheaply (low step budget, analytic sun shadow, no moon path). Layer 2 has its own altitude / thickness / type / coverage / density-scale / noise-seed knobs (the cloudLayer2* options below); the seed decorrelates the deck's coverage/type field from layer 1 so it reads as a related-but-different cloudscape. Voxel-grid terrain shadows + ground-shadow NEE remain layer-1-only."
 msgstr "為 true 時，cloud_render.comp.slang 會在主要雲板上方步進第二層「回聲」雲層：使用相同的雲板密度模型，位於更高且有間隔的高度，並以低成本步進（低步數預算、解析式太陽陰影、沒有月光路徑）。第 2 層有自己的高度 / 厚度 / 雲型 / 雲量 / 密度比例 / 雜訊種子調整項（下方的 cloudLayer2* 選項）；種子會讓該雲層的雲量/雲型場與第 1 層去相關，使其看起來是相關但不同的雲景。體素格點地形陰影 + 地面陰影 NEE 仍僅限第 1 層。"
 
 #. option rtx.atmosphere.cloudLayer2Altitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1030
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1091
 msgid "Altitude (km) of the layer-2 deck base. The gap between the layer-1 top (cloudAltitude + cloudThickness) and this value is the clear-sky band separating the two decks."
 msgstr "第 2 層雲底的高度 (km)。第 1 層頂部 (cloudAltitude + cloudThickness) 與此值之間的間隔，就是分隔兩層雲的晴空帶。"
 
 #. option rtx.atmosphere.cloudLayer2Thickness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1034
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1095
 msgid "Vertical depth (km) of the layer-2 deck."
 msgstr "第 2 層雲層的垂直厚度 (km)。"
 
 #. option rtx.atmosphere.cloudLayer2TypeMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1036
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1097
 msgid "[0,1] mean cloud type for layer 2. Low values (~0.05) sample the LUT's stratus-shaped column — appropriate for cirrus."
 msgstr "第 2 層的平均雲型 [0,1]。低值 (~0.05) 會取樣 LUT 中層雲形狀的欄位，適合卷雲。"
 
 #. option rtx.atmosphere.cloudLayer2CoverageMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1039
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1100
 msgid "[0,1] mean coverage for layer 2. Defaults sparser than layer 1 so cirrus reads as wispy patches rather than overcast."
 msgstr "第 2 層的平均雲量 [0,1]。預設值比第 1 層稀疏，讓卷雲呈現絲縷狀的斑塊，而非滿天雲。"
 
 #. option rtx.atmosphere.cloudLayer2DensityScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1050
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1111
 msgid "Per-step density multiplier applied to layer 2 only. Lower values keep the echo deck from competing visually with the cumulus deck below."
 msgstr "僅套用於第 2 層的每步密度倍數。較低的值可避免回聲雲層在視覺上與下方的積雲層互相競爭。"
 
 #. option rtx.atmosphere.cloudLayer2Color
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1065
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1126
 msgid "Base color (albedo) of the layer-2 echo deck, independent of the main cloudColor. Defaults to the same near-white so the deck matches layer 1 until changed; tint it to differentiate the upper deck (e.g. cooler high cirrus). The deck shares all other look knobs with layer 1 (phase, multi-scatter, detail, etc.)."
 msgstr "第 2 層回聲雲層的基礎色彩（反照率），與主要的 cloudColor 無關。預設為相同的近白色，因此在變更前會與第 1 層一致；可為其染色以區分上層雲（例如較冷色調的高空卷雲）。此雲層與第 1 層共用其他所有外觀調整項（相位、多重散射、細節等）。"
 
@@ -15975,199 +15975,203 @@ msgstr ""
 "支援的列舉值：0 = None（停用），1 = Spatial（啟用，僅空間混色），2 = SpatialTemporal（啟用，空間與時域混色）。\n"
 "一般建議啟用混色，但在某些特殊情況下停用可能有用，例如為了提高影像或影片的壓縮率而犧牲品質（雜訊雖然不太明顯，卻可能更難壓縮），或從渲染器擷取色調對應後的「原始」資料。"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:627
+#: src/dxvk/rtx_render/rtx_weather.cpp:628
 msgid "Fog Density"
 msgstr "霧密度"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:631
+#: src/dxvk/rtx_render/rtx_weather.cpp:632
 msgid "Intuitive thickness dial. 0 = clear, 1 = whiteout (~10 m visibility). Drives Transmittance Distance below (shorter distance = denser fog)."
 msgstr "直覺的濃度調整值。0 = 晴朗，1 = 一片白茫茫（能見度 ~10 m）。會驅動下方的「Transmittance Distance」（距離越短 = 霧越濃）。"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:636
+#: src/dxvk/rtx_render/rtx_weather.cpp:637
 msgid "Fog Tint"
 msgstr "霧色調"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:638
+#: src/dxvk/rtx_render/rtx_weather.cpp:639
 msgid "The colour the fog scatters (single-scattering albedo). This, not Transmittance Color, is what tints the fog you actually see."
 msgstr "霧所散射的色彩（單次散射反照率）。決定您實際看到之霧色調的是此值，而非「透射率色彩」。"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1029
+#: src/dxvk/rtx_render/rtx_weather.cpp:1030
 msgid "(none / dormant)"
 msgstr "（無 / 休眠）"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "clear"
-msgstr "clear"
+msgstr "晴朗"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "drizzle"
-msgstr "drizzle"
+msgstr "毛毛雨"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "foggy"
-msgstr "foggy"
+msgstr "霧"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "hazy"
-msgstr "hazy"
+msgstr "薄霧"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "overcast"
-msgstr "overcast"
+msgstr "陰天"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "partlyCloudy"
-msgstr "partlyCloudy"
+msgstr "晴時多雲"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "blizzard"
-msgstr "blizzard"
+msgstr "暴風雪"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "rainstorm"
-msgstr "rainstorm"
+msgstr "暴雨"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "sandstorm"
-msgstr "sandstorm"
+msgstr "沙塵暴"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "smoggy"
-msgstr "smoggy"
+msgstr "霧霾"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "snow"
-msgstr "snow"
+msgstr "雪"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "thunderstorm"
-msgstr "thunderstorm"
+msgstr "雷雨"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1035
+#: src/dxvk/rtx_render/rtx_weather.cpp:1036
 msgid "Target Preset"
 msgstr "目標預設"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1036
+#: src/dxvk/rtx_render/rtx_weather.cpp:1037
 msgid "Blend Duration (sec)"
 msgstr "混合時間（秒）"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1037
+#: src/dxvk/rtx_render/rtx_weather.cpp:1038
 msgid "Apply Preset"
 msgstr "套用預設"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1043
+#: src/dxvk/rtx_render/rtx_weather.cpp:1044
 msgid "Pause Weather Blender"
 msgstr "暫停天氣混合器"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1054
+#: src/dxvk/rtx_render/rtx_weather.cpp:1055
+msgid "(initial)"
+msgstr "（初始狀態）"
+
+#: src/dxvk/rtx_render/rtx_weather.cpp:1056
 #, c-format
 msgid "Current: %s    Target: %s    Previous: %s    Blend: %.3f"
 msgstr "目前：%s    目標：%s    上一個：%s    混合：%.3f"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1060
+#: src/dxvk/rtx_render/rtx_weather.cpp:1063
 msgid "Close Preset Editor"
 msgstr "關閉預設編輯器"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1060
+#: src/dxvk/rtx_render/rtx_weather.cpp:1063
 msgid "Open Preset Editor"
 msgstr "開啟預設編輯器"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1065
+#: src/dxvk/rtx_render/rtx_weather.cpp:1068
 msgid "Weather Variation"
 msgstr "天氣變化"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1069
+#: src/dxvk/rtx_render/rtx_weather.cpp:1072
 msgid "Variation speed"
 msgstr "變化速度"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1071
+#: src/dxvk/rtx_render/rtx_weather.cpp:1074
 msgid "Scales how fast the weather variation evolves. 0 = frozen. Smoothed with tau = 1.0s."
 msgstr "縮放天氣變化演進的速度。0 = 凍結。以 tau = 1.0s 平滑化。"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1074
+#: src/dxvk/rtx_render/rtx_weather.cpp:1077
 msgid "Variation intensity"
 msgstr "變化強度"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1076
+#: src/dxvk/rtx_render/rtx_weather.cpp:1079
 msgid "Scales how big the variation swings are around the preset midpoint. 0 = fully off."
 msgstr "縮放變化在預設中間值周圍擺動的幅度。0 = 完全關閉。"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1086
+#: src/dxvk/rtx_render/rtx_weather.cpp:1089
 #, c-format
 msgid "Variation phase:     %.2f s"
 msgstr "變化相位：     %.2f s"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1087
+#: src/dxvk/rtx_render/rtx_weather.cpp:1090
 #, c-format
 msgid "Speed (smoothed):    %.3f"
 msgstr "速度（平滑後）：    %.3f"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1088
+#: src/dxvk/rtx_render/rtx_weather.cpp:1091
 #, c-format
 msgid "Intensity (smoothed):%.3f"
 msgstr "強度（平滑後）：%.3f"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1090
+#: src/dxvk/rtx_render/rtx_weather.cpp:1093
 msgid "Reset to defaults"
 msgstr "重設為預設值"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1095
+#: src/dxvk/rtx_render/rtx_weather.cpp:1098
 msgid "Disable variation"
 msgstr "停用變化"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1115
+#: src/dxvk/rtx_render/rtx_weather.cpp:1118
 msgid "Weather Preset Editor"
 msgstr "天氣預設編輯器"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1126
+#: src/dxvk/rtx_render/rtx_weather.cpp:1129
 msgid "Editing Preset"
 msgstr "正在編輯的預設"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1128
+#: src/dxvk/rtx_render/rtx_weather.cpp:1131
 msgid "Use Active"
 msgstr "使用目前作用中"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1133
+#: src/dxvk/rtx_render/rtx_weather.cpp:1136
 msgid "Point the editor at whatever preset the blender is currently targeting."
 msgstr "讓編輯器指向混合器目前的目標預設。"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1136
+#: src/dxvk/rtx_render/rtx_weather.cpp:1139
 msgid "filter settings by name..."
 msgstr "依名稱篩選設定..."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1138
+#: src/dxvk/rtx_render/rtx_weather.cpp:1141
 msgid "Authoring tools"
 msgstr "製作工具"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1140
+#: src/dxvk/rtx_render/rtx_weather.cpp:1143
 msgid "Pin & Freeze for Tuning"
 msgstr "固定並凍結以便調整"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1152
+#: src/dxvk/rtx_render/rtx_weather.cpp:1155
 msgid "Snap the blender to this preset (0 s blend) and freeze variation so edits show on a held image. Unchecking restores the previous variation intensity."
 msgstr "讓混合器立即切換到此預設（0 s 混合）並凍結變化，讓編輯結果呈現在靜止的畫面上。取消勾選會還原先前的變化強度。"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1170
+#: src/dxvk/rtx_render/rtx_weather.cpp:1173
 msgid "Copy Into Edited"
 msgstr "複製到編輯中的預設"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1172
+#: src/dxvk/rtx_render/rtx_weather.cpp:1175
 msgid "Copy every value from the chosen preset into the one being edited."
 msgstr "將所選預設的每個值複製到正在編輯的預設中。"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1174
+#: src/dxvk/rtx_render/rtx_weather.cpp:1177
 msgid "Snapshot Live -> Preset"
 msgstr "即時快照 -> 預設"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1176
+#: src/dxvk/rtx_render/rtx_weather.cpp:1179
 msgid "Capture the current live renderer values into this preset. Tune the real atmosphere/volumetrics with the blender dormant, then capture."
 msgstr "將目前渲染器的即時值擷取到此預設中。請在混合器休眠時調整實際的大氣/體積效果，然後再擷取。"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1179
+#: src/dxvk/rtx_render/rtx_weather.cpp:1182
 msgid "Copy as user.conf lines"
 msgstr "複製為 user.conf 設定行"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1183
+#: src/dxvk/rtx_render/rtx_weather.cpp:1186
 msgid "Optional: copies this preset as rtx.weather.preset.* lines to the clipboard. The dev menu's Save Settings already persists edits to the modder config; use this only to move values into a specific game's user.conf."
 msgstr "選用：將此預設以 rtx.weather.preset.* 設定行複製到剪貼簿。開發者選單的「儲存設定」已會將編輯保存到模組製作者的組態中；只有在要將值移到特定遊戲的 user.conf 時才使用此功能。"
 

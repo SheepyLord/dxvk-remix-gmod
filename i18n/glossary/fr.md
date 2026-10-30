@@ -306,3 +306,9 @@ the RTX Remix Developer Menu). Every batch keeps to them.
 | Mist / Haze (volumetric presets) | Brume / Brume sèche |
 | Thunderstorm / Rainstorm (in prose) | orage / tempête de pluie |
 | ms, MiB, MB, GB, deg, km, m, cm, % in formats | unchanged; a thousands separator in prose is a space (10 000), because 10,000 reads as 10 in French |
+
+## Display names and identifiers (2026-10-30)
+
+Weather preset names are translated in menus and status lines. The internal keys and exported
+configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
+are localized; NRC and SHaRC remain the technical abbreviations.

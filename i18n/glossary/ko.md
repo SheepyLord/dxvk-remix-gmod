@@ -158,3 +158,9 @@ Punctuation: ASCII only, as in the English (`->`, `<=`, `>=`, `~`, `...`); no ar
 | Native | 네이티브 |
 | Custom | 사용자 지정 |
 | Yes / No / OK / Cancel / Close | 예 / 아니요 / 확인 / 취소 / 닫기 |
+
+## Display names and identifiers (2026-10-30)
+
+Weather preset names are translated in menus and status lines. The internal keys and exported
+configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
+are localized; NRC and SHaRC remain the technical abbreviations.

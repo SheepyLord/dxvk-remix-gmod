@@ -488,7 +488,7 @@ msgstr "ReSTIR GI는 \"중요도 샘플링\" 모드보다 개선된 간접 경�
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:378 src/dxvk/imgui/dxvk_imgui.cpp:4529
 msgid "RTX Neural Radiance Cache"
-msgstr "RTX Neural Radiance Cache"
+msgstr "RTX 신경망 방사휘도 캐시"
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:379
 msgid ""
@@ -504,7 +504,7 @@ msgstr ""
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:383 src/dxvk/imgui/dxvk_imgui.cpp:4539
 msgid "Spatially Hashed Radiance Cache"
-msgstr "Spatially Hashed Radiance Cache"
+msgstr "공간 해시 방사휘도 캐시"
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:384
 msgid ""
@@ -4422,247 +4422,247 @@ msgid "Master multiplier on the combined moon halo + ambient airglow contributio
 msgstr "달 헤일로 + 주변 대기광 기여도 합계에 적용되는 마스터 배수입니다. 비율 조정을 위해 moonHaloMagnitude / moonAmbientAirglow와 함께 적용됩니다."
 
 #. option rtx.atmosphere.cloudEnabled
-#: src/dxvk/rtx_render/rtx_atmosphere.h:510
+#: src/dxvk/rtx_render/rtx_atmosphere.h:571
 msgid "Enable procedural cloud rendering."
 msgstr "절차적 구름 렌더링을 활성화합니다."
 
 #. option rtx.atmosphere.cloudDensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:511
+#: src/dxvk/rtx_render/rtx_atmosphere.h:572
 msgid "Cloud opacity/density multiplier."
 msgstr "구름 불투명도/밀도 배수입니다."
 
 #. option rtx.atmosphere.cloudAltitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:512
+#: src/dxvk/rtx_render/rtx_atmosphere.h:573
 msgid "Cloud layer altitude in kilometers."
 msgstr "구름층 고도(킬로미터)입니다."
 
 #. option rtx.atmosphere.cloudColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:513
+#: src/dxvk/rtx_render/rtx_atmosphere.h:574
 msgid "Base cloud color (albedo)."
 msgstr "기본 구름 색상(알베도)입니다."
 
 #. option rtx.atmosphere.cloudWindSpeed
-#: src/dxvk/rtx_render/rtx_atmosphere.h:514
+#: src/dxvk/rtx_render/rtx_atmosphere.h:575
 msgid "Cloud drift speed in km/s. Clouds scroll with this velocity."
 msgstr "구름 이동 속도(km/s)입니다. 구름이 이 속도로 흘러갑니다."
 
 #. option rtx.atmosphere.cloudWindDirection
-#: src/dxvk/rtx_render/rtx_atmosphere.h:515
+#: src/dxvk/rtx_render/rtx_atmosphere.h:576
 msgid "Cloud wind direction in degrees (0 = +X, 90 = +Z)."
 msgstr "구름의 바람 방향(도 단위)입니다(0 = +X, 90 = +Z)."
 
 #. option rtx.atmosphere.cloudEvolutionSpeed
-#: src/dxvk/rtx_render/rtx_atmosphere.h:516
+#: src/dxvk/rtx_render/rtx_atmosphere.h:577
 msgid "Cloud field-evolution (morph) speed in km/s. Slowly scrolls the base 3D noise sample position through the volume — dominated by a vertical scroll through the decorrelated, tile-wrapping Y axis — so cloud formations form and dissolve in place instead of translating rigidly with the wind. Decorrelated from wind, so it also breaks the wind tile-repeat. 0 = field frozen (legacy rigid behavior)."
 msgstr "구름 필드 변화(모핑) 속도(km/s)입니다. 기본 3D 노이즈의 샘플 위치를 볼륨 안에서 천천히 이동시키며(주로 상관관계가 제거되고 타일이 반복되는 Y축을 따라 수직으로 이동), 구름이 바람에 따라 통째로 평행 이동하는 대신 제자리에서 생겨나고 흩어집니다. 바람과 상관관계가 없으므로 바람에 의한 타일 반복도 깨뜨립니다. 0 = 필드 고정(이전의 경직된 동작)."
 
 #. option rtx.atmosphere.cloudShadowStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:531
+#: src/dxvk/rtx_render/rtx_atmosphere.h:592
 msgid "How strongly overcast clouds dim ground and atmosphere lighting [0..1]. 1.0 = full physical voxel-grid shadow contribution from cloudVoxelShadowsEnable; 0 = shadows fully muted (voxel grid still runs but its output is mixed away)."
 msgstr "흐린 구름이 지면과 대기 조명을 얼마나 강하게 어둡게 하는지 정합니다 [0..1]. 1.0 = cloudVoxelShadowsEnable의 물리 기반 복셀 그리드 그림자를 그대로 반영, 0 = 그림자를 완전히 제거(복셀 그리드는 계속 실행되지만 결과가 섞여 사라짐)."
 
 #. option rtx.atmosphere.cloudThickness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:537
+#: src/dxvk/rtx_render/rtx_atmosphere.h:598
 msgid "Vertical depth of the cloud slab in km."
 msgstr "구름층 판의 수직 두께(km)입니다."
 
 #. option rtx.atmosphere.cloudMsScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:562
+#: src/dxvk/rtx_render/rtx_atmosphere.h:623
 msgid "Multi-scatter strength multiplier on the Nubis Cubed sigma_ms term [0..2]. 1.0 = paper baseline. sigma_ms is an EXTINCTION on the body lobe (exp(-sigma_ms * D_sun)), so higher = darker shadowed bulk / more shading contrast, lower = brighter, flatter body fill. (Doc fixed 2026-07-14; the old text had the direction inverted.)"
 msgstr "Nubis Cubed의 sigma_ms 항에 적용되는 다중 산란 강도 배수입니다 [0..2]. 1.0 = 논문 기준값. sigma_ms는 본체 로브에 대한 소광(exp(-sigma_ms * D_sun))이므로, 높을수록 그림자 진 본체가 어두워지고 음영 대비가 커지며, 낮을수록 본체가 밝고 평평하게 채워집니다. (2026-07-14 문서 수정: 이전 설명은 방향이 반대로 적혀 있었습니다.)"
 
 #. option rtx.atmosphere.cloudTypeMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:569
+#: src/dxvk/rtx_render/rtx_atmosphere.h:630
 msgid "Mean cloud type across the sky [0,1]: 0=stratus, 0.5=stratocumulus, 1=cumulus."
 msgstr "하늘 전체의 평균 구름 유형 [0,1]: 0=층운, 0.5=층적운, 1=적운."
 
 #. option rtx.atmosphere.cloudTypeSpread
-#: src/dxvk/rtx_render/rtx_atmosphere.h:571
+#: src/dxvk/rtx_render/rtx_atmosphere.h:632
 msgid "Spatial variation amplitude for cloud type [0,1]. 0=uniform, 1=full range across the sky."
 msgstr "구름 유형의 공간적 변화 폭 [0,1]. 0=균일, 1=하늘 전체에서 전 범위."
 
 #. option rtx.atmosphere.cloudTypeNoiseScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:573
+#: src/dxvk/rtx_render/rtx_atmosphere.h:634
 msgid "Region size frequency for type noise. Numerically smaller = larger spatial features. Capped at 0.0034 in the UI because faster variation puts visible 2D-noise cell structure at sub-cumulus scales (regular grid of cumulus blobs)."
 msgstr "유형 노이즈의 영역 크기 주파수입니다. 수치가 작을수록 공간적 특징이 커집니다. 변화가 더 빠르면 적운보다 작은 규모에서 2D 노이즈 셀 구조가 눈에 띄므로(적운 덩어리가 규칙적인 격자로 배열됨) UI에서는 0.0034로 제한됩니다."
 
 #. option rtx.atmosphere.cloudCoverageMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:577
+#: src/dxvk/rtx_render/rtx_atmosphere.h:638
 msgid "Mean cloud coverage across the sky [0,1]: 0=clear, 1=overcast."
 msgstr "하늘 전체의 평균 구름양 [0,1]: 0=맑음, 1=흐림."
 
 #. option rtx.atmosphere.cloudCoverageSpread
-#: src/dxvk/rtx_render/rtx_atmosphere.h:579
+#: src/dxvk/rtx_render/rtx_atmosphere.h:640
 msgid "Spatial variation amplitude for coverage [0,1]. 0=uniform, 1=full range."
 msgstr "구름양의 공간적 변화 폭 [0,1]. 0=균일, 1=전 범위."
 
 #. option rtx.atmosphere.cloudCoverageNoiseScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:581
+#: src/dxvk/rtx_render/rtx_atmosphere.h:642
 msgid "Region size frequency for coverage noise. Independent from type noise scale."
 msgstr "구름양 노이즈의 영역 크기 주파수입니다. 유형 노이즈 배율과는 별개입니다."
 
 #. option rtx.atmosphere.cloudCellSizeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:597
+#: src/dxvk/rtx_render/rtx_atmosphere.h:658
 msgid "Average cloud-cluster footprint in km [0.5..6] for the placement map bake. Smaller = many small clouds; larger = fewer, broader banks. Re-bakes the placement map live on change (the effective value snaps so an integer number of clusters fits the noise tile)."
 msgstr "배치 맵 베이크에 사용되는 평균 구름 무리 면적(km) [0.5..6]입니다. 작을수록 작은 구름이 많아지고, 클수록 넓은 구름 덩어리가 적게 생깁니다. 값이 바뀌면 배치 맵을 실시간으로 다시 베이크합니다(노이즈 타일에 정수 개의 무리가 들어가도록 실제 값이 맞춰짐)."
 
 #. option rtx.atmosphere.nvdfProfileDepthKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:627
+#: src/dxvk/rtx_render/rtx_atmosphere.h:688
 msgid "Nubis3: depth into the cloud body (km) over which the dimensional profile ramps 0 -> 1 [0.1..3]. Small = dense hard-shelled clouds; large = soft translucent-edged bodies. Applies live."
 msgstr "Nubis3: 차원 프로파일이 0 -> 1로 증가하는 구름 본체 안쪽 깊이(km) [0.1..3]입니다. 작으면 겉이 단단하고 빽빽한 구름, 크면 가장자리가 반투명한 부드러운 구름이 됩니다. 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.nubis3ErosionStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:638
+#: src/dxvk/rtx_render/rtx_atmosphere.h:699
 msgid "Nubis3: scale on the wispy/billowy noise composite that erodes the dimensional profile [0..2]. 0 = smooth un-eroded bodies (pure SDF blobs); 1 = paper-faithful erosion; higher = ragged heavily-carved clouds. Applies live."
 msgstr "Nubis3: 차원 프로파일을 침식하는 가는 결/뭉게 노이즈 합성에 대한 배율 [0..2]입니다. 0 = 침식되지 않은 매끄러운 본체(순수 SDF 덩어리), 1 = 논문과 동일한 침식, 높을수록 많이 깎여 들쭉날쭉한 구름. 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.nvdfBodyErosionStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:648
+#: src/dxvk/rtx_render/rtx_atmosphere.h:709
 msgid "Nubis3: strength of the 3D noise carve applied to the cloud BODIES in the NVDF occupancy bake [0..1.5]. The carve shifts the placement waterline per voxel, baking concavity (overhangs, notches, lumps) into the otherwise-convex column bodies — the anti-blobby body lever. 0 = smooth convex bodies. Changing it re-bakes the SDF (amortized, ~6 frames)."
 msgstr "Nubis3: NVDF 점유 베이크에서 구름 본체에 적용되는 3D 노이즈 깎기 강도 [0..1.5]입니다. 깎기는 복셀마다 배치 수위선을 이동시켜, 원래 볼록한 기둥 형태의 본체에 오목한 형태(돌출부, 홈, 혹)를 베이크합니다. 덩어리처럼 뭉툭해 보이는 것을 막는 핵심 조절값입니다. 0 = 매끄러운 볼록 본체. 값을 바꾸면 SDF를 다시 베이크합니다(여러 프레임에 분산, ~6프레임)."
 
 #. option rtx.atmosphere.nubis3ShapeVarietyKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:661
+#: src/dxvk/rtx_render/rtx_atmosphere.h:722
 msgid "Nubis3: mid-frequency SHAPE displacement amplitude in km [0..1.5] (the GT7 mid-band role). Pushes/pulls the body iso-surface by up to half this at ~2.4 km wavelengths — lobes, notches and full splits that turn round singular blobs into varied cloud clusters. Whole-body reshaping, not edge detail; coverage-neutral on average. 0 = off. Applies live, no rebake."
 msgstr "Nubis3: 중간 주파수 형태 변위 진폭(km) [0..1.5]입니다(GT7의 중간 대역 역할). ~2.4 km 파장으로 본체 등위면을 이 값의 최대 절반만큼 밀고 당겨, 둥근 단일 덩어리를 돌출부, 홈, 완전한 분리가 있는 다양한 구름 무리로 바꿉니다. 가장자리 디테일이 아니라 본체 전체의 형태를 바꾸며, 평균적으로 구름양에는 영향이 없습니다. 0 = 끄기. 다시 베이크하지 않고 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.cloudLightingLodThreshold
-#: src/dxvk/rtx_render/rtx_atmosphere.h:669
+#: src/dxvk/rtx_render/rtx_atmosphere.h:730
 msgid "Nubis3: contribution-weighted lighting LOD [0..0.25]. A march sample's contribution weight is view transmittance x aerial haze x its own opacity — exactly the factor its color is multiplied by in the composite. Samples below this threshold skip the expensive near-field live sun refinement (two full density-sampler calls, ~9 of ~16 texture taps per dense sample) and the moon shadow march, falling back to the D_sun grid and unshadowed moonlight — the same fallbacks the existing thin-sample density gates already use, so this only coarsens lighting that was designed to degrade that way and never removes cloud material. Targets deep-in-cloud and distance-dimmed samples, which pay full price while contributing almost nothing to the pixel. Raise until edges or crevice contrast visibly soften, then back off. 0 = disabled (every sample fully refined). Applies live."
 msgstr "Nubis3: 기여도 가중 조명 LOD [0..0.25]입니다. 마칭 샘플의 기여 가중치는 시야 투과율 x 대기 연무 x 샘플 자체의 불투명도이며, 이는 합성 단계에서 샘플 색에 곱해지는 계수와 정확히 같습니다. 이 임계값 미만의 샘플은 비용이 큰 근거리 실시간 태양 정제(밀도 샘플러 전체 호출 2회, 밀도가 높은 샘플당 ~16회 중 ~9회의 텍스처 샘플링)와 달 그림자 마칭을 건너뛰고, D_sun 그리드와 그림자 없는 달빛으로 대체합니다. 이는 기존의 얇은 샘플 밀도 게이트가 이미 사용하는 것과 같은 대체 방식이므로, 원래 그렇게 품질이 낮아지도록 설계된 조명만 거칠어질 뿐 구름 자체가 사라지지는 않습니다. 픽셀에 거의 기여하지 않으면서 전체 비용을 치르는 구름 깊숙한 곳의 샘플과 거리 때문에 어두워진 샘플이 대상입니다. 가장자리나 틈새의 대비가 눈에 띄게 흐려질 때까지 올린 다음 조금 낮추십시오. 0 = 비활성화(모든 샘플을 완전히 정제). 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.nubis3EdgeErosion
-#: src/dxvk/rtx_render/rtx_atmosphere.h:693
+#: src/dxvk/rtx_render/rtx_atmosphere.h:754
 msgid "Nubis3: edge wisp cut [0..3]. Extra erosion shaped by the wispy noise channel, concentrated at the silhouette and fading by mid-shell — cuts trailing wisp shapes out of cloud edges while billowy cores keep rounded cauliflower edges. 0 = uniform erosion only. Applies live."
 msgstr "Nubis3: 가장자리 가는 결 깎기 [0..3]입니다. 가는 결 노이즈 채널로 형태가 정해지는 추가 침식으로, 실루엣에 집중되고 껍질 중간쯤에서 사라집니다. 뭉게 형태의 중심부는 둥근 콜리플라워 모양 가장자리를 유지하면서, 구름 가장자리에서는 끌리는 가는 결 모양을 깎아 냅니다. 0 = 균일한 침식만 적용. 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.cloudViewStepKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:724
+#: src/dxvk/rtx_render/rtx_atmosphere.h:785
 msgid "Distance between cloud samples along each view ray, in km [0.1..1]. Fixes the horizontal banding near the horizon (sightlines there cross 50+ km of cloud layer, which the legacy fixed 32-sample march could not resolve). PERFORMANCE: cost scales with samples per ray — overhead views are unchanged, horizon-heavy views can cost up to cloudViewSamplesMax/32 times more cloud time (2x at defaults). Raise the spacing or lower the cap to trade quality for speed; 0 = legacy fixed count (banding returns). Applies live."
 msgstr "각 시야 광선을 따라 배치되는 구름 샘플 사이의 거리(km) [0.1..1]입니다. 지평선 근처의 수평 밴딩을 해결합니다(그곳의 시선은 50 km 이상의 구름층을 가로지르는데, 이전의 고정 32샘플 마칭으로는 이를 해상할 수 없었습니다). 성능: 비용은 광선당 샘플 수에 비례합니다. 머리 위를 보는 시야는 변화가 없지만, 지평선이 많이 보이는 시야는 구름 처리 시간이 최대 cloudViewSamplesMax/32배까지 늘어날 수 있습니다(기본값에서 2배). 품질을 낮추고 속도를 얻으려면 간격을 늘리거나 상한을 낮추십시오. 0 = 이전의 고정 샘플 수(밴딩이 다시 나타남). 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.cloudViewSamplesMax
-#: src/dxvk/rtx_render/rtx_atmosphere.h:735
+#: src/dxvk/rtx_render/rtx_atmosphere.h:796
 msgid "Hard cap on cloud samples per ray [32..256] — the performance governor for cloudViewStepKm. 64 resolves the default spacing out to ~6 km of cloud span; lower costs less but lets some banding back in at the far horizon. 32 = legacy cost ceiling. Applies live."
 msgstr "광선당 구름 샘플 수의 절대 상한 [32..256]으로, cloudViewStepKm의 성능을 제한하는 값입니다. 64이면 기본 간격으로 구름 구간 ~6 km까지 해상합니다. 낮추면 비용이 줄지만 먼 지평선에 밴딩이 일부 다시 나타납니다. 32 = 이전 비용 상한. 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.cloudUndersideLightSigma
-#: src/dxvk/rtx_render/rtx_atmosphere.h:741
+#: src/dxvk/rtx_render/rtx_atmosphere.h:802
 msgid "Extinction of the light filtering down through each cloud, per km of overlying water [0..0.5]. Drives the analytic per-column underside light field: brightness varies continuously with the water above every point (dark cores, bright thin spots, smooth gradients) instead of one flat-lit sheet. Higher = darker, more dramatic undersides; 0 = underside darkening off (flat-lit base). Overall strength and the sun-elevation fade are set by Bottom Darkening. Applies live."
 msgstr "구름을 통과해 아래로 스며드는 빛의 소광으로, 위에 있는 수분 1 km당 값입니다 [0..0.5]. 기둥별 해석적 아랫면 광 필드를 결정합니다. 밝기가 하나의 평평한 면처럼 균일하지 않고 각 지점 위의 수분량에 따라 연속적으로 변합니다(어두운 중심부, 밝고 얇은 부분, 부드러운 그라데이션). 높을수록 아랫면이 어둡고 극적이며, 0 = 아랫면 어두워짐 끄기(평평하게 밝은 바닥). 전체 강도와 태양 고도에 따른 페이드는 '아랫면 어둡게'에서 설정합니다. 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.cloudMicroAoStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:765
+#: src/dxvk/rtx_render/rtx_atmosphere.h:826
 msgid "Billow-scale shading from the edge-detail field [0..1]: grown cauliflower knuckles brighten, carved crevices darken, so the edge detail reads inside the cloud body instead of only at the silhouette. Applies to ambient + multi-scatter body light; silver linings are exempt. 0 = off (legacy smooth shading)."
 msgstr "가장자리 디테일 필드에서 얻는 뭉게 규모의 음영 [0..1]입니다. 솟아오른 콜리플라워 마디는 밝아지고 깎인 틈은 어두워지므로, 가장자리 디테일이 실루엣뿐 아니라 구름 본체 안에서도 드러납니다. 주변광 + 다중 산란 본체 조명에 적용되며, 은빛 테두리는 제외됩니다. 0 = 끄기(이전의 매끄러운 음영)."
 
 #. option rtx.atmosphere.lightningEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:784
+#: src/dxvk/rtx_render/rtx_atmosphere.h:845
 msgid "Lightning master switch. With this on, lightning is driven entirely by lightningStrikesPerMinute (default 0 = no strikes) - the weather presets raise the rate for storm archetypes. Turn this off to mute lightning everywhere, including storm presets and the Test Strike button."
 msgstr "번개 마스터 스위치입니다. 켜져 있으면 번개는 전적으로 lightningStrikesPerMinute(기본값 0 = 낙뢰 없음)에 의해 제어되며, 날씨 프리셋이 폭풍 유형에 맞게 빈도를 높입니다. 끄면 폭풍 프리셋과 '테스트 낙뢰' 버튼을 포함해 모든 곳에서 번개가 꺼집니다."
 
 #. option rtx.atmosphere.lightningStrikesPerMinute
-#: src/dxvk/rtx_render/rtx_atmosphere.h:790
+#: src/dxvk/rtx_render/rtx_atmosphere.h:851
 msgid "Mean lightning strike rate per minute [0..60]. Inter-strike gaps are randomized (Poisson-like) so strikes cluster and lull naturally. 0 = no automatic strikes (Test Strike still works). Driven by the weather-preset system when a preset is active (thunderstorm 12/min, rainstorm 4/min)."
 msgstr "분당 평균 낙뢰 횟수 [0..60]입니다. 낙뢰 간격이 무작위(푸아송 분포와 유사)이므로 낙뢰가 자연스럽게 몰렸다가 잠잠해집니다. 0 = 자동 낙뢰 없음('테스트 낙뢰'는 계속 작동). 프리셋이 활성화되어 있으면 날씨 프리셋 시스템이 제어합니다(뇌우 12회/분, 폭우 4회/분)."
 
 #. option rtx.atmosphere.lightningFlashIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:796
+#: src/dxvk/rtx_render/rtx_atmosphere.h:857
 msgid "Radiance scale of the in-cloud flash glow. Higher = the deck lights up brighter and the glow reaches further through the cloud. Tune against your sky brightness; the flash competes with direct sunlight, so night storms need far less."
 msgstr "구름 내부 섬광의 래디언스 배율입니다. 높을수록 구름층이 더 밝게 빛나고 광채가 구름 속으로 더 멀리 퍼집니다. 하늘 밝기에 맞춰 조정하십시오. 섬광은 직사광선과 경쟁하므로 밤 폭풍에서는 훨씬 낮은 값으로 충분합니다."
 
 #. option rtx.atmosphere.lightningSceneLightIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:801
+#: src/dxvk/rtx_render/rtx_atmosphere.h:862
 msgid "Radiance of the transient sphere light that flashes the SCENE at the strike position (independent of the in-cloud glow's intensity). 0 = cloud-only lightning (no ground flash)."
 msgstr "낙뢰 위치에서 장면을 순간적으로 비추는 일시적인 구체 조명의 래디언스입니다(구름 내부 광채의 강도와는 별개). 0 = 구름 안에서만 번개(지면 섬광 없음)."
 
 #. option rtx.atmosphere.lightningRangeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:806
+#: src/dxvk/rtx_render/rtx_atmosphere.h:867
 msgid "Maximum strike distance from the camera in km [1.5..30]. Strikes distribute uniformly by area between 1 km and this range."
 msgstr "카메라로부터의 최대 낙뢰 거리(km) [1.5..30]입니다. 낙뢰는 1 km부터 이 범위까지 면적 기준으로 균일하게 분포합니다."
 
 #. option rtx.atmosphere.lightningColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:810
+#: src/dxvk/rtx_render/rtx_atmosphere.h:871
 msgid "Lightning flash color (linear RGB), shared by the in-cloud glow and the scene flash. Default is a cool blue-white."
 msgstr "번개 섬광 색상(선형 RGB)으로, 구름 내부 광채와 장면 섬광이 함께 사용합니다. 기본값은 차가운 청백색입니다."
 
 #. option rtx.atmosphere.cloudBottomDarkening
-#: src/dxvk/rtx_render/rtx_atmosphere.h:824
+#: src/dxvk/rtx_render/rtx_atmosphere.h:885
 msgid "Strength of the cloud-underside darkening [0..1]. Scales the analytic per-column light field (shaped by Underside Shading) applied to the multi-scatter and ambient terms; the direct sun beam (silver lining) is unaffected. The darkening is strongest with the sun overhead and fades out toward the horizon, where the low sun rakes under the deck and lights the bases (sunset glow). 0 = off (uniformly lit undersides)."
 msgstr "구름 아랫면 어두워짐의 강도 [0..1]입니다. 다중 산란 및 주변광 항에 적용되는 기둥별 해석적 광 필드('아랫면 음영'으로 형태가 정해짐)의 배율을 조정하며, 직사 태양광(은빛 테두리)은 영향을 받지 않습니다. 어두워짐은 태양이 머리 위에 있을 때 가장 강하고 지평선 쪽으로 갈수록 약해지는데, 이때 낮은 태양이 구름층 아래를 비스듬히 비추며 바닥을 밝히기 때문입니다(노을빛). 0 = 끄기(아랫면이 균일하게 밝음)."
 
 #. option rtx.atmosphere.cloudSkyAmbientFill
-#: src/dxvk/rtx_render/rtx_atmosphere.h:832
+#: src/dxvk/rtx_render/rtx_atmosphere.h:893
 msgid "How strongly cloud undersides pick up the open sky around them [0..1]. Adds a sky-dome fill - the overhead sky color, bypassing the bottom-darkening since that skylight reaches the base from below/around rather than through the cloud. Lifts gloomy undersides under a bright daytime sky and tints them with the actual sky color; naturally fades at sunset (the overhead sky is dim then). Higher = brighter, more sky-colored bases; 0 = off (legacy, undersides ignore the open sky). Applies live."
 msgstr "구름 아랫면이 주변의 트인 하늘빛을 얼마나 강하게 받는지 정합니다 [0..1]. 하늘 돔 채움(머리 위 하늘 색)을 더하며, 이 하늘빛은 구름을 통과하지 않고 아래나 주변에서 바닥에 닿으므로 아랫면 어두워짐을 적용하지 않습니다. 밝은 낮 하늘 아래에서 침침한 아랫면을 밝히고 실제 하늘 색으로 물들이며, 노을 무렵에는 자연스럽게 약해집니다(그때는 머리 위 하늘이 어둡기 때문). 높을수록 바닥이 더 밝고 하늘 색을 띠며, 0 = 끄기(이전 방식, 아랫면이 트인 하늘을 무시함). 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.cloudAmbientShadowStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:841
+#: src/dxvk/rtx_render/rtx_atmosphere.h:902
 msgid "Dramatic shading [0..1]: how much the sky-ambient fill is attenuated by sun-shadow depth inside the cloud. The ambient term otherwise refloods sun-shadowed bulk with bright daytime sky light, flattening the cloud; with this, shaded cores fall toward dark grey while sunlit faces and silver linings keep their full ambient - the high-contrast puffy-cumulus read. The sky-dome underside fill (Sky Ambient Fill) is exempt so midday bases keep their open-sky floor. 0 = off (legacy flat ambient). Applies live."
 msgstr "극적인 음영 [0..1]: 구름 내부의 태양 그림자 깊이에 따라 하늘 주변광 채움을 얼마나 감쇠할지 정합니다. 이 기능이 없으면 주변광 항이 태양 그림자 속 본체를 밝은 낮 하늘빛으로 다시 채워 구름이 평평해 보입니다. 이 기능을 사용하면 그늘진 중심부는 짙은 회색으로 어두워지고 햇빛을 받는 면과 은빛 테두리는 주변광을 그대로 유지하여, 대비가 강한 뭉게구름처럼 보입니다. 하늘 돔 아랫면 채움('하늘 주변광 채움')은 제외되므로 한낮의 구름 바닥은 트인 하늘의 최소 밝기를 유지합니다. 0 = 끄기(이전의 평평한 주변광). 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.cloudAerialHazePerKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:862
+#: src/dxvk/rtx_render/rtx_atmosphere.h:923
 msgid "Per-km haze extinction applied to cloud RADIANCE (effect A of the aerial-perspective path). Dims distant cloud samples toward atmospheric color so they read as 'softer / duller with distance.' Visual softness control - does NOT prevent the horizon white wall by itself. 0 = no haze. Default 0.05."
 msgstr "구름 래디언스에 적용되는 km당 연무 소광입니다(대기 원근 경로의 효과 A). 먼 구름 샘플을 대기 색 쪽으로 어둡게 하여 '거리에 따라 더 부드럽고 흐릿하게' 보이도록 합니다. 시각적 부드러움을 조절하는 값이며, 이것만으로는 지평선의 흰 벽을 막지 못합니다. 0 = 연무 없음. 기본값 0.05."
 
 #. option rtx.atmosphere.cloudAerialFadePerKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:868
+#: src/dxvk/rtx_render/rtx_atmosphere.h:929
 msgid "Per-km fade extinction applied to cloud ALPHA accumulation (effect B of the aerial-perspective path). Distant samples stop piling up extinction so horizon-grazing rays don't form a solid white wall. Does NOT affect cloud appearance close to camera. 0 = no fade (legacy white-wall behavior). Default 0.05."
 msgstr "구름 알파 누적에 적용되는 km당 페이드 소광입니다(대기 원근 경로의 효과 B). 먼 샘플이 소광을 계속 쌓지 않으므로, 지평선을 스치는 광선이 단단한 흰 벽을 만들지 않습니다. 카메라 가까이 있는 구름의 모습에는 영향을 주지 않습니다. 0 = 페이드 없음(이전의 흰 벽 동작). 기본값 0.05."
 
 #. option rtx.atmosphere.cloudPhaseG1
-#: src/dxvk/rtx_render/rtx_atmosphere.h:875
+#: src/dxvk/rtx_render/rtx_atmosphere.h:936
 msgid "Primary HG asymmetry; strong forward-scatter, drives silver lining at backlit edges."
 msgstr "주 HG 비대칭 값입니다. 강한 전방 산란으로, 역광을 받는 가장자리의 은빛 테두리를 만듭니다."
 
 #. option rtx.atmosphere.cloudRenderResolutionScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:908
+#: src/dxvk/rtx_render/rtx_atmosphere.h:969
 msgid "Resolution scale of the cloud render target relative to the internal (DLSS-input) resolution [0.25..1]. 0.5 = quarter the pixels (~4x cheaper cloud march); 1.0 = native (legacy, bit-exact). Applies on the next frame; live-tunable."
 msgstr "내부(DLSS 입력) 해상도에 대한 구름 렌더 타깃의 해상도 배율 [0.25..1]입니다. 0.5 = 픽셀 수 1/4(구름 마칭 비용 ~4배 감소), 1.0 = 네이티브(이전 방식, 비트 단위로 동일). 다음 프레임에 적용되며 실시간으로 조정할 수 있습니다."
 
 #. option rtx.atmosphere.cloudHistoryWeight
-#: src/dxvk/rtx_render/rtx_atmosphere.h:913
+#: src/dxvk/rtx_render/rtx_atmosphere.h:974
 msgid "EMA history weight of the cloud temporal smoother [0..0.98]. Higher = smoother/softer clouds that respond slowly; lower = crisper, faster-responding clouds with more visible per-frame jitter. 0 disables the temporal blend entirely (raw jittered march). 0.92 = the previous hardcoded value. Applies live."
 msgstr "구름 시간적 평활화의 EMA 히스토리 가중치 [0..0.98]입니다. 높을수록 구름이 매끄럽고 부드럽지만 반응이 느리고, 낮을수록 선명하고 반응이 빠르지만 프레임별 지터가 더 잘 보입니다. 0이면 시간적 블렌딩을 완전히 끕니다(지터가 적용된 원본 마칭). 0.92 = 이전에 하드코딩되어 있던 값. 실시간으로 적용됩니다."
 
 #. option rtx.atmosphere.cloudSecondaryLutEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:920
+#: src/dxvk/rtx_render/rtx_atmosphere.h:981
 msgid "Supply clouds to secondary rays (indirect bounces, PSR, reflections) from a small per-frame baked dome LUT instead of a per-ray cloud march. Large performance win on cloudy skies, and reflected/indirect clouds match the primary Nubis look. Disable to make secondary sky-miss rays cloudless."
 msgstr "광선별 구름 마칭 대신 프레임마다 베이크하는 작은 돔 LUT로 2차 광선(간접 바운스, PSR, 반사)에 구름을 제공합니다. 구름 낀 하늘에서 성능이 크게 향상되며, 반사/간접 구름이 1차 Nubis 모습과 일치합니다. 비활성화하면 하늘로 빗나간 2차 광선에 구름이 나타나지 않습니다."
 
 #. option rtx.atmosphere.cloudLayer2Enable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1020
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1081
 msgid "When true, cloud_render.comp.slang marches a second 'echo' cloud deck above the primary slab — the same cloud-slab density model at a higher, gapped altitude, marched cheaply (low step budget, analytic sun shadow, no moon path). Layer 2 has its own altitude / thickness / type / coverage / density-scale / noise-seed knobs (the cloudLayer2* options below); the seed decorrelates the deck's coverage/type field from layer 1 so it reads as a related-but-different cloudscape. Voxel-grid terrain shadows + ground-shadow NEE remain layer-1-only."
 msgstr "true이면 cloud_render.comp.slang이 주 구름층 위에 두 번째 '에코' 구름층을 마칭합니다. 같은 구름층 밀도 모델을 간격을 둔 더 높은 고도에서 저렴하게 마칭합니다(적은 단계 수, 해석적 태양 그림자, 달 경로 없음). 레이어 2는 고유한 고도 / 두께 / 유형 / 구름양 / 밀도 배율 / 노이즈 시드 조절값(아래의 cloudLayer2* 옵션)을 가지며, 시드가 이 층의 구름양/유형 필드를 레이어 1과 다르게 만들어 서로 관련 있지만 다른 구름 풍경으로 보이게 합니다. 복셀 그리드 지형 그림자 + 지면 그림자 NEE는 레이어 1에만 적용됩니다."
 
 #. option rtx.atmosphere.cloudLayer2Altitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1030
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1091
 msgid "Altitude (km) of the layer-2 deck base. The gap between the layer-1 top (cloudAltitude + cloudThickness) and this value is the clear-sky band separating the two decks."
 msgstr "레이어 2 구름층 바닥의 고도(km)입니다. 레이어 1 꼭대기(cloudAltitude + cloudThickness)와 이 값 사이의 간격이 두 구름층을 나누는 맑은 하늘 띠가 됩니다."
 
 #. option rtx.atmosphere.cloudLayer2Thickness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1034
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1095
 msgid "Vertical depth (km) of the layer-2 deck."
 msgstr "레이어 2 구름층의 수직 두께(km)입니다."
 
 #. option rtx.atmosphere.cloudLayer2TypeMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1036
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1097
 msgid "[0,1] mean cloud type for layer 2. Low values (~0.05) sample the LUT's stratus-shaped column — appropriate for cirrus."
 msgstr "레이어 2의 평균 구름 유형 [0,1]입니다. 낮은 값(~0.05)은 LUT의 층운 모양 기둥을 샘플링하므로 권운에 적합합니다."
 
 #. option rtx.atmosphere.cloudLayer2CoverageMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1039
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1100
 msgid "[0,1] mean coverage for layer 2. Defaults sparser than layer 1 so cirrus reads as wispy patches rather than overcast."
 msgstr "레이어 2의 평균 구름양 [0,1]입니다. 기본값이 레이어 1보다 성기므로, 권운이 흐린 하늘이 아니라 가는 조각들로 보입니다."
 
 #. option rtx.atmosphere.cloudLayer2DensityScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1050
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1111
 msgid "Per-step density multiplier applied to layer 2 only. Lower values keep the echo deck from competing visually with the cumulus deck below."
 msgstr "레이어 2에만 적용되는 단계별 밀도 배수입니다. 값이 낮을수록 에코 구름층이 아래의 적운층과 시각적으로 경쟁하지 않습니다."
 
 #. option rtx.atmosphere.cloudLayer2Color
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1065
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1126
 msgid "Base color (albedo) of the layer-2 echo deck, independent of the main cloudColor. Defaults to the same near-white so the deck matches layer 1 until changed; tint it to differentiate the upper deck (e.g. cooler high cirrus). The deck shares all other look knobs with layer 1 (phase, multi-scatter, detail, etc.)."
 msgstr "주 cloudColor와 별개인 레이어 2 에코 구름층의 기본 색상(알베도)입니다. 기본값은 같은 흰색에 가까운 색이므로 바꾸기 전까지는 레이어 1과 일치합니다. 위쪽 구름층을 구별하려면 색조를 입히십시오(예: 더 차가운 색의 높은 권운). 그 밖의 모든 외형 조절값(위상, 다중 산란, 디테일 등)은 레이어 1과 공유합니다."
 
@@ -15975,199 +15975,203 @@ msgstr ""
 "지원되는 열거형 값: 0 = None(비활성화됨), 1 = Spatial(활성화됨, 공간적 디더링만), 2 = SpatialTemporal(활성화됨, 공간적 및 시간적 디더링).\n"
 "일반적으로 디더링을 활성화하는 것이 좋지만, 품질을 희생하더라도 이미지나 동영상의 압축률을 높이려는 경우(노이즈는 잘 보이지 않더라도 압축하기 더 어려울 수 있음)나 렌더러에서 톤 매핑 이후의 \"원시\" 데이터를 캡처하려는 경우처럼 일부 특수한 상황에서는 비활성화하는 것이 유용할 수 있습니다."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:627
+#: src/dxvk/rtx_render/rtx_weather.cpp:628
 msgid "Fog Density"
 msgstr "안개 밀도"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:631
+#: src/dxvk/rtx_render/rtx_weather.cpp:632
 msgid "Intuitive thickness dial. 0 = clear, 1 = whiteout (~10 m visibility). Drives Transmittance Distance below (shorter distance = denser fog)."
 msgstr "직관적인 두께 조절값입니다. 0 = 맑음, 1 = 화이트아웃(가시 거리 ~10 m). 아래의 '투과 거리'를 제어합니다(거리가 짧을수록 안개가 짙음)."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:636
+#: src/dxvk/rtx_render/rtx_weather.cpp:637
 msgid "Fog Tint"
 msgstr "안개 색조"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:638
+#: src/dxvk/rtx_render/rtx_weather.cpp:639
 msgid "The colour the fog scatters (single-scattering albedo). This, not Transmittance Color, is what tints the fog you actually see."
 msgstr "안개가 산란하는 색입니다(단일 산란 알베도). 실제로 보이는 안개의 색을 정하는 것은 '투과 색상'이 아니라 이 값입니다."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1029
+#: src/dxvk/rtx_render/rtx_weather.cpp:1030
 msgid "(none / dormant)"
 msgstr "(없음 / 휴면)"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "clear"
 msgstr "맑음"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "drizzle"
 msgstr "이슬비"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "foggy"
 msgstr "안개"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "hazy"
 msgstr "연무"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "overcast"
 msgstr "흐림"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1030 src/dxvk/rtx_render/rtx_weather.cpp:1121
+#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1124
 msgid "partlyCloudy"
 msgstr "구름 조금"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "blizzard"
 msgstr "눈보라"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "rainstorm"
 msgstr "폭우"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "sandstorm"
-msgstr "모래 폭풍"
+msgstr "모래폭풍"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "smoggy"
 msgstr "스모그"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "snow"
 msgstr "눈"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1031 src/dxvk/rtx_render/rtx_weather.cpp:1122
+#: src/dxvk/rtx_render/rtx_weather.cpp:1032 src/dxvk/rtx_render/rtx_weather.cpp:1125
 msgid "thunderstorm"
 msgstr "뇌우"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1035
+#: src/dxvk/rtx_render/rtx_weather.cpp:1036
 msgid "Target Preset"
 msgstr "목표 프리셋"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1036
+#: src/dxvk/rtx_render/rtx_weather.cpp:1037
 msgid "Blend Duration (sec)"
 msgstr "블렌드 시간(초)"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1037
+#: src/dxvk/rtx_render/rtx_weather.cpp:1038
 msgid "Apply Preset"
 msgstr "프리셋 적용"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1043
+#: src/dxvk/rtx_render/rtx_weather.cpp:1044
 msgid "Pause Weather Blender"
 msgstr "날씨 블렌더 일시 정지"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1054
+#: src/dxvk/rtx_render/rtx_weather.cpp:1055
+msgid "(initial)"
+msgstr "(초기 상태)"
+
+#: src/dxvk/rtx_render/rtx_weather.cpp:1056
 #, c-format
 msgid "Current: %s    Target: %s    Previous: %s    Blend: %.3f"
 msgstr "현재: %s    목표: %s    이전: %s    블렌드: %.3f"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1060
+#: src/dxvk/rtx_render/rtx_weather.cpp:1063
 msgid "Close Preset Editor"
 msgstr "프리셋 편집기 닫기"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1060
+#: src/dxvk/rtx_render/rtx_weather.cpp:1063
 msgid "Open Preset Editor"
 msgstr "프리셋 편집기 열기"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1065
+#: src/dxvk/rtx_render/rtx_weather.cpp:1068
 msgid "Weather Variation"
 msgstr "날씨 변화"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1069
+#: src/dxvk/rtx_render/rtx_weather.cpp:1072
 msgid "Variation speed"
 msgstr "변화 속도"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1071
+#: src/dxvk/rtx_render/rtx_weather.cpp:1074
 msgid "Scales how fast the weather variation evolves. 0 = frozen. Smoothed with tau = 1.0s."
 msgstr "날씨 변화가 진행되는 속도의 배율을 조정합니다. 0 = 고정. tau = 1.0s로 평활화됩니다."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1074
+#: src/dxvk/rtx_render/rtx_weather.cpp:1077
 msgid "Variation intensity"
 msgstr "변화 강도"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1076
+#: src/dxvk/rtx_render/rtx_weather.cpp:1079
 msgid "Scales how big the variation swings are around the preset midpoint. 0 = fully off."
 msgstr "프리셋 중간값을 중심으로 변화가 흔들리는 폭의 배율을 조정합니다. 0 = 완전히 끄기."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1086
+#: src/dxvk/rtx_render/rtx_weather.cpp:1089
 #, c-format
 msgid "Variation phase:     %.2f s"
 msgstr "변화 위상:      %.2f s"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1087
+#: src/dxvk/rtx_render/rtx_weather.cpp:1090
 #, c-format
 msgid "Speed (smoothed):    %.3f"
 msgstr "속도(평활화):   %.3f"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1088
+#: src/dxvk/rtx_render/rtx_weather.cpp:1091
 #, c-format
 msgid "Intensity (smoothed):%.3f"
 msgstr "강도(평활화):   %.3f"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1090
+#: src/dxvk/rtx_render/rtx_weather.cpp:1093
 msgid "Reset to defaults"
 msgstr "기본값으로 초기화"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1095
+#: src/dxvk/rtx_render/rtx_weather.cpp:1098
 msgid "Disable variation"
 msgstr "변화 비활성화"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1115
+#: src/dxvk/rtx_render/rtx_weather.cpp:1118
 msgid "Weather Preset Editor"
 msgstr "날씨 프리셋 편집기"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1126
+#: src/dxvk/rtx_render/rtx_weather.cpp:1129
 msgid "Editing Preset"
 msgstr "편집 중인 프리셋"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1128
+#: src/dxvk/rtx_render/rtx_weather.cpp:1131
 msgid "Use Active"
 msgstr "활성 프리셋 사용"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1133
+#: src/dxvk/rtx_render/rtx_weather.cpp:1136
 msgid "Point the editor at whatever preset the blender is currently targeting."
 msgstr "블렌더가 현재 목표로 하는 프리셋을 편집기에서 엽니다."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1136
+#: src/dxvk/rtx_render/rtx_weather.cpp:1139
 msgid "filter settings by name..."
 msgstr "이름으로 설정 필터링..."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1138
+#: src/dxvk/rtx_render/rtx_weather.cpp:1141
 msgid "Authoring tools"
 msgstr "제작 도구"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1140
+#: src/dxvk/rtx_render/rtx_weather.cpp:1143
 msgid "Pin & Freeze for Tuning"
 msgstr "조정용 고정 및 정지"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1152
+#: src/dxvk/rtx_render/rtx_weather.cpp:1155
 msgid "Snap the blender to this preset (0 s blend) and freeze variation so edits show on a held image. Unchecking restores the previous variation intensity."
 msgstr "블렌더를 이 프리셋으로 즉시 전환하고(0초 블렌드) 변화를 정지하여, 고정된 화면에서 편집 결과를 볼 수 있게 합니다. 체크를 해제하면 이전 변화 강도로 복원됩니다."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1170
+#: src/dxvk/rtx_render/rtx_weather.cpp:1173
 msgid "Copy Into Edited"
 msgstr "편집 중인 프리셋에 복사"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1172
+#: src/dxvk/rtx_render/rtx_weather.cpp:1175
 msgid "Copy every value from the chosen preset into the one being edited."
 msgstr "선택한 프리셋의 모든 값을 편집 중인 프리셋에 복사합니다."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1174
+#: src/dxvk/rtx_render/rtx_weather.cpp:1177
 msgid "Snapshot Live -> Preset"
 msgstr "실시간 값 스냅샷 -> 프리셋"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1176
+#: src/dxvk/rtx_render/rtx_weather.cpp:1179
 msgid "Capture the current live renderer values into this preset. Tune the real atmosphere/volumetrics with the blender dormant, then capture."
 msgstr "현재 렌더러의 실시간 값을 이 프리셋으로 캡처합니다. 블렌더가 휴면 상태일 때 실제 대기/볼류메트릭을 조정한 다음 캡처하십시오."
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1179
+#: src/dxvk/rtx_render/rtx_weather.cpp:1182
 msgid "Copy as user.conf lines"
 msgstr "user.conf 줄로 복사"
 
-#: src/dxvk/rtx_render/rtx_weather.cpp:1183
+#: src/dxvk/rtx_render/rtx_weather.cpp:1186
 msgid "Optional: copies this preset as rtx.weather.preset.* lines to the clipboard. The dev menu's Save Settings already persists edits to the modder config; use this only to move values into a specific game's user.conf."
 msgstr "선택 사항: 이 프리셋을 rtx.weather.preset.* 줄로 클립보드에 복사합니다. 개발자 메뉴의 '설정 저장'이 이미 편집 내용을 모더 설정에 저장하므로, 특정 게임의 user.conf로 값을 옮길 때만 사용하십시오."
 
