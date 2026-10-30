@@ -424,10 +424,12 @@ namespace dxvk {
 
     // Write all options from this layer into a Config (save all values, not just changed)
     RtxOptionManager::writeOptions(layerConfig, this, false);
-    setConfig(layerConfig);
     
     // Save the config to disk using the layer's stored file path
-    Config::serializeCustomConfig(getConfig(), getFilePath(), "rtx.");
+    if (!Config::serializeCustomConfig(layerConfig, getFilePath(), "rtx.")) {
+      return false;
+    }
+    setConfig(layerConfig);
     
     // Clear the unsaved changes cache since we just saved
     m_hasUnsavedChanges = false;
@@ -443,11 +445,15 @@ namespace dxvk {
       return false;
     }
 
-    // Remove current layer values from all options (NoReset options are preserved)
-    removeFromAllOptions();
-
     // Reload the config from disk using the layer's stored file path
-    Config reloadedConfig = Config::getOptionLayerConfig(getFilePath());
+    bool loaded = false;
+    Config reloadedConfig = Config::getOptionLayerConfig(getFilePath(), &loaded);
+    if (!loaded) {
+      Logger::err(str::format("[RTX Option]: Cannot reload '", getFilePath(), "'. Current values kept."));
+      return false;
+    }
+    // Remove values only after a complete read (NoReset options are preserved).
+    removeFromAllOptions();
     setConfig(reloadedConfig);
 
     // Re-apply the layer values to all options
@@ -525,7 +531,9 @@ namespace dxvk {
     );
     
     // Serialize the config to the export path
-    Config::serializeCustomConfig(exportConfig, exportPath, "rtx.");
+    if (!Config::serializeCustomConfig(exportConfig, exportPath, "rtx.")) {
+      return false;
+    }
     
     if (isNewFile) {
       Logger::info(str::format("[RTX Option]: Created new config file with unsaved changes: ", exportPath));

@@ -331,7 +331,7 @@ namespace dxvk {
     
     // NV-DXVK start: Config file loading
     // Load a config file from the specified path
-    static Config getOptionLayerConfig(const std::string& configPath);
+    static Config getOptionLayerConfig(const std::string& configPath, bool* loaded = nullptr);
     // NV-DXVK end
 
     /**
@@ -348,7 +348,9 @@ namespace dxvk {
     /**
      * \brief Writes custom configuration to file
      */
-    static void serializeCustomConfig(const Config& config, std::string filePath, std::string filterStr = std::string());
+    // NV-DXVK start: Report durable, atomic config saves
+    static bool serializeCustomConfig(const Config& config, std::string filePath, std::string filterStr = std::string());
+    // NV-DXVK end
     // END
 
     // START

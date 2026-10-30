@@ -27,6 +27,9 @@
 #include <utility>
 #include <filesystem>
 #include <algorithm>
+// NV-DXVK start: Atomic config replacement on Windows
+#include <windows.h>
+// NV-DXVK end
 
 #include "config.h"
 
@@ -1033,8 +1036,11 @@ namespace dxvk {
   }
 
   // NV-DXVK start: Configuration parsing logic moved out for sharing between multiple configuration loading functions
-  static Config parseConfigFile(std::string filePath) {
+  static Config parseConfigFile(std::string filePath, bool* loaded = nullptr) {
     Config config;
+    if (loaded) {
+      *loaded = false;
+    }
     
     // Open the file if it exists
     std::ifstream stream(str::tows(filePath.c_str()).c_str());
@@ -1055,8 +1061,16 @@ namespace dxvk {
     // Parse the file line by line
     std::string line;
 
-    while (std::getline(stream, line))
+    while (std::getline(stream, line)) {
       parseUserConfigLine(config, ctx, line);
+    }
+    if (stream.bad()) {
+      Logger::err(str::format("Failed to read config file: ", filePath));
+      return {};
+    }
+    if (loaded) {
+      *loaded = true;
+    }
     
     Logger::info("Parsed config file.");
     return config;
@@ -1447,9 +1461,9 @@ namespace dxvk {
   }
 
   // NV-DXVK start: Config file loading
-  Config Config::getOptionLayerConfig(const std::string& configPath) {
+  Config Config::getOptionLayerConfig(const std::string& configPath, bool* loaded) {
     Logger::info(str::format("Attempting to parse option layer: ", configPath, "..."));
-    return parseConfigFile(configPath);
+    return parseConfigFile(configPath, loaded);
   }
   // NV-DXVK end 
 
@@ -1471,21 +1485,65 @@ namespace dxvk {
     return Config();
   }
 
-  void Config::serializeCustomConfig(const Config& config, std::string filePath, std::string filterStr) {
-    // Open the file if it exists
-    std::ofstream stream(str::tows(filePath.c_str()).c_str());
-
-    if (!stream)
-      return;
-
-    Logger::info(str::format("Serializing config file: ", filePath));
-
+  // NV-DXVK start: Preserve the last complete file until a flushed replacement is ready
+  bool Config::serializeCustomConfig(const Config& config, std::string filePath, std::string filterStr) {
+    std::ostringstream stream;
     for (const auto& line : config.m_options) {
-      // Write if no filter specified, or if key matches the filter
-      if (filterStr.empty() || line.first.find(filterStr) != std::string::npos)
-        stream << line.first << " = " << line.second << std::endl;
+      if (filterStr.empty() || line.first.find(filterStr) != std::string::npos) {
+        stream << line.first << " = " << line.second << '\n';
+      }
     }
+
+    const auto path = str::tows(filePath.c_str());
+    std::wstring temporaryPath;
+    HANDLE file = INVALID_HANDLE_VALUE;
+    for (uint32_t attempt = 0; attempt < 16; ++attempt) {
+      temporaryPath = path + L".tmp-" + std::to_wstring(GetCurrentProcessId()) + L"-"
+        + std::to_wstring(GetTickCount64()) + L"-" + std::to_wstring(attempt);
+      file = CreateFileW(temporaryPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                         CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+      if (file != INVALID_HANDLE_VALUE || GetLastError() != ERROR_FILE_EXISTS) {
+        break;
+      }
+    }
+    if (file == INVALID_HANDLE_VALUE) {
+      Logger::err(str::format("Failed to stage config '", filePath, "' (Windows error ", GetLastError(), ")."));
+      return false;
+    }
+
+    const auto fail = [&](DWORD error) {
+      if (file != INVALID_HANDLE_VALUE) {
+        CloseHandle(file);
+      }
+      DeleteFileW(temporaryPath.c_str());
+      Logger::err(str::format("Failed to save config '", filePath, "' (Windows error ", error, "). Previous file kept."));
+      return false;
+    };
+
+    const std::string contents = stream.str();
+    size_t offset = 0;
+    while (offset < contents.size()) {
+      const DWORD count = static_cast<DWORD>(std::min<size_t>(contents.size() - offset, MAXDWORD));
+      DWORD written = 0;
+      if (!WriteFile(file, contents.data() + offset, count, &written, nullptr) || !written) {
+        return fail(GetLastError());
+      }
+      offset += written;
+    }
+    if (!FlushFileBuffers(file)) {
+      return fail(GetLastError());
+    }
+    if (!CloseHandle(file)) {
+      return fail(GetLastError());
+    }
+    file = INVALID_HANDLE_VALUE;
+    if (!MoveFileExW(temporaryPath.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+      return fail(GetLastError());
+    }
+    Logger::info(str::format("Saved config file: ", filePath));
+    return true;
   }
+  // NV-DXVK end
 
   // NV-DXVK start: Extend logOptions function
   void Config::logOptions(const char* configName) const {
