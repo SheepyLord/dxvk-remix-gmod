@@ -1202,13 +1202,13 @@ namespace dxvk {
 
       if (userMiscategorizedCount > 0) {
         ImGui::Spacing();
+        ImGui::Text("Developer settings to migrate: %u", userMiscategorizedCount);
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.85f, 0.65f, 0.0f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.95f, 0.75f, 0.1f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.75f, 0.55f, 0.0f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
         
-        std::string buttonLabel = str::format("Migrate ", userMiscategorizedCount, " Developer Setting", (userMiscategorizedCount > 1 ? "s" : ""), " to rtx.conf");
-        if (ImGui::Button(buttonLabel.c_str(), ImVec2(-1, 0))) {
+        if (ImGui::Button("Migrate developer settings to rtx.conf", ImVec2(-1, 0))) {
           const uint32_t migratedCount = userLayer->migrateMiscategorizedOptions();
           Logger::info(str::format("[RTX Option]: Migrated ", migratedCount, " developer settings from user.conf to rtx.conf"));
         }
@@ -1259,13 +1259,13 @@ namespace dxvk {
       const uint32_t rtxMiscategorizedCount = rtxConfLayer ? rtxConfLayer->countMiscategorizedOptions() : 0;
       if (rtxMiscategorizedCount > 0) {
         ImGui::Spacing();
+        ImGui::Text("User settings to migrate: %u", rtxMiscategorizedCount);
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.85f, 0.65f, 0.0f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.95f, 0.75f, 0.1f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.75f, 0.55f, 0.0f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
         
-        std::string buttonLabel = str::format("Migrate ", rtxMiscategorizedCount, " User Setting", (rtxMiscategorizedCount > 1 ? "s" : ""), " to user.conf");
-        if (ImGui::Button(buttonLabel.c_str(), ImVec2(-1, 0))) {
+        if (ImGui::Button("Migrate user settings to user.conf", ImVec2(-1, 0))) {
           const uint32_t migratedCount = rtxConfLayer->migrateMiscategorizedOptions();
           Logger::info(str::format("[RTX Option]: Migrated ", migratedCount, " user settings from rtx.conf to user.conf"));
         }

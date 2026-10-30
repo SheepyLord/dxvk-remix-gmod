@@ -1056,6 +1056,15 @@ msgstr ""
 msgid "User"
 msgstr ""
 
+#: src/dxvk/imgui/dxvk_imgui.cpp:1205
+#, c-format
+msgid "Developer settings to migrate: %u"
+msgstr ""
+
+#: src/dxvk/imgui/dxvk_imgui.cpp:1211
+msgid "Migrate developer settings to rtx.conf"
+msgstr ""
+
 #: src/dxvk/imgui/dxvk_imgui.cpp:1220
 #, c-format
 msgid ""
@@ -1081,6 +1090,15 @@ msgstr ""
 #: src/dxvk/imgui/dxvk_imgui.cpp:1241
 #, c-format
 msgid "Changes have been made since the rtx.conf file was last saved."
+msgstr ""
+
+#: src/dxvk/imgui/dxvk_imgui.cpp:1262
+#, c-format
+msgid "User settings to migrate: %u"
+msgstr ""
+
+#: src/dxvk/imgui/dxvk_imgui.cpp:1268
+msgid "Migrate user settings to user.conf"
 msgstr ""
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:1277

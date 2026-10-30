@@ -1069,6 +1069,15 @@ msgstr "変更を表示"
 msgid "User"
 msgstr "ユーザー"
 
+#: src/dxvk/imgui/dxvk_imgui.cpp:1205
+#, c-format
+msgid "Developer settings to migrate: %u"
+msgstr "移行する開発者設定: %u 件"
+
+#: src/dxvk/imgui/dxvk_imgui.cpp:1211
+msgid "Migrate developer settings to rtx.conf"
+msgstr "開発者設定を rtx.conf に移行"
+
 #: src/dxvk/imgui/dxvk_imgui.cpp:1220
 #, c-format
 msgid ""
@@ -1102,6 +1111,15 @@ msgstr ""
 #, c-format
 msgid "Changes have been made since the rtx.conf file was last saved."
 msgstr "rtx.conf ファイルを最後に保存してから変更が加えられています。"
+
+#: src/dxvk/imgui/dxvk_imgui.cpp:1262
+#, c-format
+msgid "User settings to migrate: %u"
+msgstr "移行するユーザー設定: %u 件"
+
+#: src/dxvk/imgui/dxvk_imgui.cpp:1268
+msgid "Migrate user settings to user.conf"
+msgstr "ユーザー設定を user.conf に移行"
 
 #: src/dxvk/imgui/dxvk_imgui.cpp:1277
 #, c-format
