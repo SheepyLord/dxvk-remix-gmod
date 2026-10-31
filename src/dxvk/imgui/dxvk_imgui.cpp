@@ -964,6 +964,9 @@ namespace dxvk {
     }
 
     const auto showUI = RtxOptions::showUI();
+    if (showUI != UIType::FirstUseGuide) {
+      m_firstUseGuide->reset();
+    }
     if (showUI == UIType::Advanced) {
       showMainMenu(ctx);
 

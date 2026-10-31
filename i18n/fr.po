@@ -278,11 +278,11 @@ msgstr "Rotation de la caméra en lacet"
 msgid "Texture Quality"
 msgstr "Qualité des textures"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:262 src/dxvk/imgui/dxvk_imgui.cpp:393 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:94 src/dxvk/imgui/rtx_user_menu.cpp:128 src/dxvk/imgui/rtx_user_menu.cpp:136 src/dxvk/imgui/rtx_user_menu.cpp:144 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:209 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:104
+#: src/dxvk/imgui/dxvk_imgui.cpp:262 src/dxvk/imgui/dxvk_imgui.cpp:393 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:94 src/dxvk/imgui/rtx_user_menu.cpp:128 src/dxvk/imgui/rtx_user_menu.cpp:136 src/dxvk/imgui/rtx_user_menu.cpp:144 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:209 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:104
 msgid "High"
 msgstr "Élevé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:263 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:96 src/dxvk/imgui/rtx_user_menu.cpp:127 src/dxvk/imgui/rtx_user_menu.cpp:145 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:207
+#: src/dxvk/imgui/dxvk_imgui.cpp:263 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:96 src/dxvk/imgui/rtx_user_menu.cpp:127 src/dxvk/imgui/rtx_user_menu.cpp:145 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:207
 msgid "Low"
 msgstr "Faible"
 
@@ -338,7 +338,7 @@ msgstr "Dans la transformation monde"
 msgid "Sky Auto-Detect"
 msgstr "Détection auto du ciel"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:297 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/imgui/dxvk_imgui.cpp:4999 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:68 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:78 src/dxvk/rtx_render/rtx_nrd_settings.cpp:52 src/dxvk/rtx_render/rtx_nrd_settings.cpp:60
+#: src/dxvk/imgui/dxvk_imgui.cpp:297 src/dxvk/imgui/dxvk_imgui.cpp:4015 src/dxvk/imgui/dxvk_imgui.cpp:5002 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:68 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:78 src/dxvk/rtx_render/rtx_nrd_settings.cpp:52 src/dxvk/rtx_render/rtx_nrd_settings.cpp:60
 msgid "Off"
 msgstr "Désactivé"
 
@@ -358,7 +358,7 @@ msgstr "Méthode de mise à l'échelle"
 msgid "NIS"
 msgstr "NIS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:307 src/dxvk/imgui/dxvk_imgui.cpp:318 src/dxvk/imgui/dxvk_imgui.cpp:4788
+#: src/dxvk/imgui/dxvk_imgui.cpp:307 src/dxvk/imgui/dxvk_imgui.cpp:318 src/dxvk/imgui/dxvk_imgui.cpp:4791
 msgid "TAA-U"
 msgstr "TAA-U"
 
@@ -374,27 +374,27 @@ msgstr "FSR"
 msgid "DLSS"
 msgstr "DLSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:324 src/dxvk/imgui/dxvk_imgui.cpp:4024
+#: src/dxvk/imgui/dxvk_imgui.cpp:324 src/dxvk/imgui/dxvk_imgui.cpp:4027
 msgid "DLSS Mode"
 msgstr "Mode DLSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:326 src/dxvk/imgui/dxvk_imgui.cpp:351 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:82 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:56 src/dxvk/rtx_render/rtx_dlss.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:326 src/dxvk/imgui/dxvk_imgui.cpp:351 src/dxvk/imgui/dxvk_imgui.cpp:4011 src/dxvk/imgui/rtx_user_menu.cpp:82 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:56 src/dxvk/rtx_render/rtx_dlss.cpp:41
 msgid "Ultra Performance"
 msgstr "Ultra performances"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1327 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
+#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4011 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1327 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
 msgid "Performance"
 msgstr "Performances"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:328 src/dxvk/imgui/dxvk_imgui.cpp:353 src/dxvk/imgui/dxvk_imgui.cpp:4009 src/dxvk/imgui/rtx_user_menu.cpp:73 src/dxvk/imgui/rtx_user_menu.cpp:84 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:58 src/dxvk/rtx_render/rtx_dlss.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:328 src/dxvk/imgui/dxvk_imgui.cpp:353 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/imgui/rtx_user_menu.cpp:73 src/dxvk/imgui/rtx_user_menu.cpp:84 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:58 src/dxvk/rtx_render/rtx_dlss.cpp:41
 msgid "Balanced"
 msgstr "Équilibré"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:329 src/dxvk/imgui/dxvk_imgui.cpp:354 src/dxvk/imgui/dxvk_imgui.cpp:4009 src/dxvk/imgui/rtx_user_menu.cpp:74 src/dxvk/imgui/rtx_user_menu.cpp:85 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:59 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:685
+#: src/dxvk/imgui/dxvk_imgui.cpp:329 src/dxvk/imgui/dxvk_imgui.cpp:354 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/imgui/rtx_user_menu.cpp:74 src/dxvk/imgui/rtx_user_menu.cpp:85 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:59 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:685
 msgid "Quality"
 msgstr "Qualité"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:330 src/dxvk/imgui/dxvk_imgui.cpp:4009 src/dxvk/rtx_render/rtx_dlss.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:330 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/rtx_render/rtx_dlss.cpp:41
 msgid "Full Resolution"
 msgstr "Pleine résolution"
 
@@ -478,7 +478,7 @@ msgstr ""
 "Échantillonnage préférentiel. Ce mode utilise l'échantillonnage GI classique ; il n'est pas recommandé pour un usage général, car c'est lui qui produit le résultat le plus bruité.\n"
 "Il sert de mode d'intégration de référence pour valider les autres modes d'intégration indirecte."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:376 src/dxvk/imgui/dxvk_imgui.cpp:4520
+#: src/dxvk/imgui/dxvk_imgui.cpp:376 src/dxvk/imgui/dxvk_imgui.cpp:4523
 msgid "ReSTIR GI"
 msgstr "ReSTIR GI"
 
@@ -486,7 +486,7 @@ msgstr "ReSTIR GI"
 msgid "ReSTIR GI provides improved indirect path sampling over \"Importance Sampled\" mode with better indirect diffuse and specular GI quality at increased performance cost."
 msgstr "ReSTIR GI améliore l'échantillonnage des chemins indirects par rapport au mode « Échantillonnage préférentiel », avec une meilleure qualité de GI indirecte diffuse et spéculaire, pour un coût en performances plus élevé."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:378 src/dxvk/imgui/dxvk_imgui.cpp:4529
+#: src/dxvk/imgui/dxvk_imgui.cpp:378 src/dxvk/imgui/dxvk_imgui.cpp:4532
 msgid "RTX Neural Radiance Cache"
 msgstr "Cache de radiance neuronal RTX"
 
@@ -502,7 +502,7 @@ msgstr ""
 "NRC prend en charge un nombre infini de rebonds et donne souvent des résultats plus proches de la référence que ReSTIR GI,\n"
 "tout en améliorant les performances lorsque les chemins de rayons comptent en moyenne 2 rebonds ou plus."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:383 src/dxvk/imgui/dxvk_imgui.cpp:4539
+#: src/dxvk/imgui/dxvk_imgui.cpp:383 src/dxvk/imgui/dxvk_imgui.cpp:4542
 msgid "Spatially Hashed Radiance Cache"
 msgstr "Cache de radiance par hachage spatial"
 
@@ -518,11 +518,11 @@ msgstr ""
 msgid "SHaRC Quality Preset"
 msgstr "Préréglage de qualité SHaRC"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:392 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:93 src/dxvk/imgui/rtx_user_menu.cpp:135 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:210 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:103
+#: src/dxvk/imgui/dxvk_imgui.cpp:392 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:93 src/dxvk/imgui/rtx_user_menu.cpp:135 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:210 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:103
 msgid "Ultra"
 msgstr "Ultra"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:394 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:95 src/dxvk/imgui/rtx_user_menu.cpp:137 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:208 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:105
+#: src/dxvk/imgui/dxvk_imgui.cpp:394 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:95 src/dxvk/imgui/rtx_user_menu.cpp:137 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:208 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:105
 msgid "Medium"
 msgstr "Moyen"
 
@@ -558,7 +558,7 @@ msgstr "Reflex"
 msgid "Disabled"
 msgstr "Désactivé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:431 src/dxvk/imgui/dxvk_imgui.cpp:1992 src/dxvk/imgui/rtx_user_menu.cpp:64 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:142 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:318
+#: src/dxvk/imgui/dxvk_imgui.cpp:431 src/dxvk/imgui/dxvk_imgui.cpp:1995 src/dxvk/imgui/rtx_user_menu.cpp:64 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:142 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:318
 msgid "Enabled"
 msgstr "Activé"
 
@@ -602,7 +602,7 @@ msgstr "VolumeIntegrateRaytracing"
 msgid "GBufferPrimaryRays"
 msgstr "GBufferPrimaryRays"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:447 src/dxvk/imgui/dxvk_imgui.cpp:4374
+#: src/dxvk/imgui/dxvk_imgui.cpp:447 src/dxvk/imgui/dxvk_imgui.cpp:4377
 msgid "PSR"
 msgstr "PSR"
 
@@ -670,7 +670,7 @@ msgstr "NRD"
 msgid "CompositionAlphaBlend"
 msgstr "CompositionAlphaBlend"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:464 src/dxvk/imgui/dxvk_imgui.cpp:4784
+#: src/dxvk/imgui/dxvk_imgui.cpp:464 src/dxvk/imgui/dxvk_imgui.cpp:4787
 msgid "Composition"
 msgstr "Composition"
 
@@ -690,7 +690,7 @@ msgstr "TAA"
 msgid "DustParticles"
 msgstr "DustParticles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:473 src/dxvk/imgui/dxvk_imgui.cpp:4792
+#: src/dxvk/imgui/dxvk_imgui.cpp:473 src/dxvk/imgui/dxvk_imgui.cpp:4795
 msgid "Bloom"
 msgstr "Bloom"
 
@@ -814,7 +814,7 @@ msgstr "VK_IMAGE_VIEW_TYPE_CUBE"
 msgid "VK_IMAGE_VIEW_TYPE_CUBE_ARRAY"
 msgstr "VK_IMAGE_VIEW_TYPE_CUBE_ARRAY"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:538 src/dxvk/imgui/dxvk_imgui.cpp:546 src/dxvk/imgui/dxvk_imgui.cpp:4999
+#: src/dxvk/imgui/dxvk_imgui.cpp:538 src/dxvk/imgui/dxvk_imgui.cpp:546 src/dxvk/imgui/dxvk_imgui.cpp:5002
 msgid "Mode"
 msgstr "Mode"
 
@@ -838,7 +838,7 @@ msgstr "Thème classique"
 msgid "NVIDIA Theme"
 msgstr "Thème NVIDIA"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:575 src/dxvk/imgui/dxvk_imgui.cpp:4025
+#: src/dxvk/imgui/dxvk_imgui.cpp:575 src/dxvk/imgui/dxvk_imgui.cpp:4028
 msgid "Ray Reconstruction"
 msgstr "Ray Reconstruction"
 
@@ -885,7 +885,7 @@ msgstr "Opacité"
 msgid "Emissive Color"
 msgstr "Couleur émissive"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:832 src/dxvk/imgui/dxvk_imgui.cpp:4497 src/dxvk/rtx_render/rtx_terrain_baker.cpp:799
+#: src/dxvk/imgui/dxvk_imgui.cpp:832 src/dxvk/imgui/dxvk_imgui.cpp:4500 src/dxvk/rtx_render/rtx_terrain_baker.cpp:799
 msgid "Emissive Intensity"
 msgstr "Intensité émissive"
 
@@ -1019,28 +1019,28 @@ msgstr "Épaisseur de la couche mince"
 msgid "Enable Diffuse Layer"
 msgstr "Activer la couche diffuse"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1087
+#: src/dxvk/imgui/dxvk_imgui.cpp:1090
 msgid "RTX Remix Developer Menu"
 msgstr "Menu développeur RTX Remix"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1091
+#: src/dxvk/imgui/dxvk_imgui.cpp:1094
 msgid "Graphics Settings Menu"
 msgstr "Menu des paramètres graphiques"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1096
+#: src/dxvk/imgui/dxvk_imgui.cpp:1099
 msgid "Default Menu"
 msgstr "Menu par défaut"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1167
+#: src/dxvk/imgui/dxvk_imgui.cpp:1170
 msgid "Settings Management"
 msgstr "Gestion des paramètres"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1170
+#: src/dxvk/imgui/dxvk_imgui.cpp:1173
 #, c-format
 msgid "User Settings (user.conf):"
 msgstr "Paramètres utilisateur (user.conf) :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1172
+#: src/dxvk/imgui/dxvk_imgui.cpp:1175
 #, c-format
 msgid ""
 "Your personal preferences. Saved to `user.conf`.\n"
@@ -1051,34 +1051,34 @@ msgstr ""
 "Cela comprend le choix du préréglage graphique, les paramètres graphiques directs\n"
 "et d'autres préférences propres à l'utilisateur, comme la configuration de l'interface."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1178 src/dxvk/imgui/dxvk_imgui.cpp:1239
+#: src/dxvk/imgui/dxvk_imgui.cpp:1181 src/dxvk/imgui/dxvk_imgui.cpp:1242
 #, c-format
 msgid "(unsaved changes)"
 msgstr "(modifications non enregistrées)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1180
+#: src/dxvk/imgui/dxvk_imgui.cpp:1183
 #, c-format
 msgid "Changes have been made since the user.conf file was last saved."
 msgstr "Des modifications ont été apportées depuis le dernier enregistrement du fichier user.conf."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1186 src/dxvk/imgui/dxvk_imgui.cpp:1247
+#: src/dxvk/imgui/dxvk_imgui.cpp:1189 src/dxvk/imgui/dxvk_imgui.cpp:1250
 msgid "View Changes"
 msgstr "Voir les modifications"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1195
+#: src/dxvk/imgui/dxvk_imgui.cpp:1198
 msgid "User"
 msgstr "User"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1205
+#: src/dxvk/imgui/dxvk_imgui.cpp:1208
 #, c-format
 msgid "Developer settings to migrate: %u"
 msgstr "Paramètres développeur à migrer : %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1211
+#: src/dxvk/imgui/dxvk_imgui.cpp:1214
 msgid "Migrate developer settings to rtx.conf"
 msgstr "Migrer les paramètres développeur vers rtx.conf"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1220
+#: src/dxvk/imgui/dxvk_imgui.cpp:1223
 #, c-format
 msgid ""
 "The user.conf file should only contain end user options (preferences and graphics quality settings).\n"
@@ -1091,12 +1091,12 @@ msgstr ""
 "Ce bouton déplace tous les autres paramètres de user.conf vers rtx.conf.\n"
 "Il n'enregistre pas les modifications."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1231
+#: src/dxvk/imgui/dxvk_imgui.cpp:1234
 #, c-format
 msgid "Remix Config (rtx.conf):"
 msgstr "Configuration Remix (rtx.conf) :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1233
+#: src/dxvk/imgui/dxvk_imgui.cpp:1236
 #, c-format
 msgid ""
 "The main place where Remix configuration is stored.\n"
@@ -1107,21 +1107,21 @@ msgstr ""
 "Enregistrée dans rtx.conf. C'est là que les développeurs\n"
 "de mods doivent configurer les paramètres propres au jeu."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1241
+#: src/dxvk/imgui/dxvk_imgui.cpp:1244
 #, c-format
 msgid "Changes have been made since the rtx.conf file was last saved."
 msgstr "Des modifications ont été apportées depuis le dernier enregistrement du fichier rtx.conf."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1262
+#: src/dxvk/imgui/dxvk_imgui.cpp:1265
 #, c-format
 msgid "User settings to migrate: %u"
 msgstr "Paramètres utilisateur à migrer : %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1268
+#: src/dxvk/imgui/dxvk_imgui.cpp:1271
 msgid "Migrate user settings to user.conf"
 msgstr "Migrer les paramètres utilisateur vers user.conf"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1277
+#: src/dxvk/imgui/dxvk_imgui.cpp:1280
 #, c-format
 msgid ""
 "The rtx.conf file contains settings that should be in user.conf (end user options that should not be in mods).\n"
@@ -1134,21 +1134,21 @@ msgstr ""
 "Ce bouton déplace ces paramètres de rtx.conf vers user.conf.\n"
 "Il n'enregistre pas les modifications."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1288
+#: src/dxvk/imgui/dxvk_imgui.cpp:1291
 #, c-format
 msgid "Create .conf file for Logic:"
 msgstr "Créer un fichier .conf pour Logic :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1289
+#: src/dxvk/imgui/dxvk_imgui.cpp:1292
 #, c-format
 msgid "(Only unsaved Remix Config changes will be exported)"
 msgstr "(Seules les modifications non enregistrées de la configuration Remix seront exportées)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1295
+#: src/dxvk/imgui/dxvk_imgui.cpp:1298
 msgid "Create"
 msgstr "Créer"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1303
+#: src/dxvk/imgui/dxvk_imgui.cpp:1306
 #, c-format
 msgid ""
 "Create a .conf file containing only the unsaved changes from rtx.conf.\n"
@@ -1157,16 +1157,16 @@ msgstr ""
 "Crée un fichier .conf contenant uniquement les modifications non enregistrées de rtx.conf.\n"
 "Si le fichier existe déjà, les modifications y sont fusionnées."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1305
+#: src/dxvk/imgui/dxvk_imgui.cpp:1308
 #, c-format
 msgid "No unsaved changes in rtx.conf to export."
 msgstr "Aucune modification non enregistrée de rtx.conf à exporter."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1318
+#: src/dxvk/imgui/dxvk_imgui.cpp:1321
 msgid "Revert All Unsaved Changes"
 msgstr "Annuler toutes les modifications non enregistrées"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1329
+#: src/dxvk/imgui/dxvk_imgui.cpp:1332
 #, c-format
 msgid ""
 "Reload rtx.conf and user.conf from disk,\n"
@@ -1175,374 +1175,374 @@ msgstr ""
 "Recharge rtx.conf et user.conf depuis le disque,\n"
 "en abandonnant toutes les modifications non enregistrées des deux couches."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1331
+#: src/dxvk/imgui/dxvk_imgui.cpp:1334
 #, c-format
 msgid "No unsaved changes to revert."
 msgstr "Aucune modification non enregistrée à annuler."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1337
+#: src/dxvk/imgui/dxvk_imgui.cpp:1340
 msgid "Hide UI"
 msgstr "Masquer l'interface"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1341
+#: src/dxvk/imgui/dxvk_imgui.cpp:1344
 #, c-format
 msgid "[Alt + Del] Toggle cursor        [Alt + Backspace] Toggle game input"
 msgstr "[Alt + Del] Afficher/masquer le curseur        [Alt + Backspace] Activer/désactiver les entrées du jeu"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1484
+#: src/dxvk/imgui/dxvk_imgui.cpp:1487
 msgid "HUD"
 msgstr "HUD"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1523
+#: src/dxvk/imgui/dxvk_imgui.cpp:1526
 msgid "Take Screenshot"
 msgstr "Prendre une capture d'écran"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1527
+#: src/dxvk/imgui/dxvk_imgui.cpp:1530
 msgid "Screenshot will be dumped to, '<exe-dir>/Screenshots'"
 msgstr "La capture d'écran sera enregistrée dans '<exe-dir>/Screenshots'"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1530
+#: src/dxvk/imgui/dxvk_imgui.cpp:1533
 msgid "Include G-Buffer"
 msgstr "Inclure le G-Buffer"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1534
+#: src/dxvk/imgui/dxvk_imgui.cpp:1537
 msgid "Nsight Graphics Capture"
 msgstr "Capture Nsight Graphics"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1538
+#: src/dxvk/imgui/dxvk_imgui.cpp:1541
 msgid "Enable Nsight Graphics Capture On Launch"
 msgstr "Activer la capture Nsight Graphics au lancement"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1539
+#: src/dxvk/imgui/dxvk_imgui.cpp:1542
 msgid "Nsight Graphics Install Path"
 msgstr "Chemin d'installation de Nsight Graphics"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1540
+#: src/dxvk/imgui/dxvk_imgui.cpp:1543
 msgid "Capture Output Directory"
 msgstr "Dossier de sortie de la capture"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1541
+#: src/dxvk/imgui/dxvk_imgui.cpp:1544
 msgid "Capture Output File"
 msgstr "Fichier de sortie de la capture"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1543
+#: src/dxvk/imgui/dxvk_imgui.cpp:1546
 msgid "Capture Frames"
 msgstr "Images à capturer"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1546
+#: src/dxvk/imgui/dxvk_imgui.cpp:1549
 msgid "Show Nsight HUD"
 msgstr "Afficher le HUD Nsight"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1548
+#: src/dxvk/imgui/dxvk_imgui.cpp:1551
 #, c-format
 msgid "Status: %s"
 msgstr "État : %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1549
+#: src/dxvk/imgui/dxvk_imgui.cpp:1552
 #, c-format
 msgid "Last Result: %s"
 msgstr "Dernier résultat : %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1552
+#: src/dxvk/imgui/dxvk_imgui.cpp:1555
 msgid "Trigger Nsight Graphics Capture"
 msgstr "Déclencher une capture Nsight Graphics"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1557
+#: src/dxvk/imgui/dxvk_imgui.cpp:1560
 #, c-format
 msgid "Nsight Graphics capture requires an x64 or ARM64EC build. See the build instructions in README.md."
 msgstr "La capture Nsight Graphics nécessite une build x64 ou ARM64EC. Consultez les instructions de compilation dans README.md."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1575
+#: src/dxvk/imgui/dxvk_imgui.cpp:1578
 msgid "Recompile Shaders"
 msgstr "Recompiler les shaders"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1582
+#: src/dxvk/imgui/dxvk_imgui.cpp:1585
 msgid "Live shader edit mode"
 msgstr "Mode d'édition des shaders en direct"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1592
+#: src/dxvk/imgui/dxvk_imgui.cpp:1595
 msgid "Idle"
 msgstr "Inactif"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1596
+#: src/dxvk/imgui/dxvk_imgui.cpp:1599
 msgid "Working (SPIR-V Recompilation)"
 msgstr "En cours (recompilation SPIR-V)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1600
+#: src/dxvk/imgui/dxvk_imgui.cpp:1603
 msgid "Working (Shader Recreation)"
 msgstr "En cours (recréation des shaders)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1612
+#: src/dxvk/imgui/dxvk_imgui.cpp:1615
 msgid "Failure"
 msgstr "Échec"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1616
+#: src/dxvk/imgui/dxvk_imgui.cpp:1619
 msgid "Success"
 msgstr "Réussite"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1621
+#: src/dxvk/imgui/dxvk_imgui.cpp:1624
 msgid "Shader Reload Phase:"
 msgstr "Phase de rechargement des shaders :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1627
+#: src/dxvk/imgui/dxvk_imgui.cpp:1630
 msgid "Last Shader Reload Status:"
 msgstr "État du dernier rechargement des shaders :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1644
+#: src/dxvk/imgui/dxvk_imgui.cpp:1647
 msgid "Arm Crash Hotkey"
 msgstr "Armer le raccourci de plantage"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1676
+#: src/dxvk/imgui/dxvk_imgui.cpp:1679
 msgid "Camera"
 msgstr "Caméra"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1684
+#: src/dxvk/imgui/dxvk_imgui.cpp:1687
 msgid "Types"
 msgstr "Types"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1687
+#: src/dxvk/imgui/dxvk_imgui.cpp:1690
 msgid "Main"
 msgstr "Principale"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1688
+#: src/dxvk/imgui/dxvk_imgui.cpp:1691
 msgid "ViewModel"
 msgstr "ViewModel"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1689
+#: src/dxvk/imgui/dxvk_imgui.cpp:1692
 msgid "Portal0"
 msgstr "Portal0"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1690
+#: src/dxvk/imgui/dxvk_imgui.cpp:1693
 msgid "Portal1"
 msgstr "Portal1"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1691
+#: src/dxvk/imgui/dxvk_imgui.cpp:1694
 msgid "Sky"
 msgstr "Ciel"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1692
+#: src/dxvk/imgui/dxvk_imgui.cpp:1695
 msgid "RenderToTexture"
 msgstr "RenderToTexture"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1707 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:263
+#: src/dxvk/imgui/dxvk_imgui.cpp:1710 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:263
 #, c-format
 msgid "Position: %.2f %.2f %.2f"
 msgstr "Position : %.2f %.2f %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1708 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:264
+#: src/dxvk/imgui/dxvk_imgui.cpp:1711 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:264
 #, c-format
 msgid "Direction: %.2f %.2f %.2f"
 msgstr "Direction : %.2f %.2f %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1709
+#: src/dxvk/imgui/dxvk_imgui.cpp:1712
 #, c-format
 msgid "Vertical FOV: %.1f"
 msgstr "FOV vertical : %.1f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1710
+#: src/dxvk/imgui/dxvk_imgui.cpp:1713
 #, c-format
 msgid "Near / Far plane: %.1f / %.1f"
 msgstr "Plan proche / lointain : %.1f / %.1f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1711 src/dxvk/imgui/dxvk_imgui.cpp:1712
+#: src/dxvk/imgui/dxvk_imgui.cpp:1714 src/dxvk/imgui/dxvk_imgui.cpp:1715
 msgid "Left-handed"
 msgstr "Main gauche"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1711
+#: src/dxvk/imgui/dxvk_imgui.cpp:1714
 #, c-format
 msgid "Projection Handedness: %s"
 msgstr "Orientation de la projection : %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1711 src/dxvk/imgui/dxvk_imgui.cpp:1712
+#: src/dxvk/imgui/dxvk_imgui.cpp:1714 src/dxvk/imgui/dxvk_imgui.cpp:1715
 msgid "Right-handed"
 msgstr "Main droite"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1712
+#: src/dxvk/imgui/dxvk_imgui.cpp:1715
 #, c-format
 msgid "Overall Handedness: %s"
 msgstr "Orientation globale : %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1714
+#: src/dxvk/imgui/dxvk_imgui.cpp:1717
 #, c-format
 msgid "Position: -"
 msgstr "Position : -"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1715
+#: src/dxvk/imgui/dxvk_imgui.cpp:1718
 #, c-format
 msgid "Direction: -"
 msgstr "Direction : -"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1716
+#: src/dxvk/imgui/dxvk_imgui.cpp:1719
 #, c-format
 msgid "Vertical FOV: -"
 msgstr "FOV vertical : -"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1717
+#: src/dxvk/imgui/dxvk_imgui.cpp:1720
 #, c-format
 msgid "Near / Far plane: -"
 msgstr "Plan proche / lointain : -"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1733
+#: src/dxvk/imgui/dxvk_imgui.cpp:1736
 msgid "Camera Animation"
 msgstr "Animation de la caméra"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1734
+#: src/dxvk/imgui/dxvk_imgui.cpp:1737
 msgid "Animate Camera"
 msgstr "Animer la caméra"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1736
+#: src/dxvk/imgui/dxvk_imgui.cpp:1739
 msgid "Animation Amplitude"
 msgstr "Amplitude de l'animation"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1737
+#: src/dxvk/imgui/dxvk_imgui.cpp:1740
 msgid "Shake Period"
 msgstr "Période du tremblement"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1740 src/dxvk/imgui/dxvk_imgui.cpp:3373 src/dxvk/imgui/dxvk_imgui.cpp:4900 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:830 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
+#: src/dxvk/imgui/dxvk_imgui.cpp:1743 src/dxvk/imgui/dxvk_imgui.cpp:3376 src/dxvk/imgui/dxvk_imgui.cpp:4903 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:830 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
 msgid "Advanced"
 msgstr "Avancé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1742
+#: src/dxvk/imgui/dxvk_imgui.cpp:1745
 msgid "Portals: Camera History Correction"
 msgstr "Portails : correction de l'historique de la caméra"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1743
+#: src/dxvk/imgui/dxvk_imgui.cpp:1746
 msgid "Portals: Camera In-Between Portals Correction"
 msgstr "Portails : correction de la caméra entre deux portails"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1748
+#: src/dxvk/imgui/dxvk_imgui.cpp:1751
 msgid "Portals: Camera In-Between Portals Correction Threshold"
 msgstr "Portails : seuil de correction de la caméra entre deux portails"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1753
+#: src/dxvk/imgui/dxvk_imgui.cpp:1756
 msgid "Skip Objects Rendered with Unknown Camera"
 msgstr "Ignorer les objets rendus avec une caméra inconnue"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1755
+#: src/dxvk/imgui/dxvk_imgui.cpp:1758
 msgid "Override Near Plane (if less than original)"
 msgstr "Forcer le plan proche (s'il est inférieur à l'original)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1757
+#: src/dxvk/imgui/dxvk_imgui.cpp:1760
 msgid "Desired Near Plane Distance"
 msgstr "Distance souhaitée du plan proche"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1763
+#: src/dxvk/imgui/dxvk_imgui.cpp:1766
 msgid "Camera Sequence"
 msgstr "Séquence de caméra"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1769
+#: src/dxvk/imgui/dxvk_imgui.cpp:1772
 msgid "Developer Options"
 msgstr "Options développeur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1771
+#: src/dxvk/imgui/dxvk_imgui.cpp:1774
 msgid "Enable Preserve Path"
 msgstr "Activer le chemin de préservation"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1772
+#: src/dxvk/imgui/dxvk_imgui.cpp:1775
 msgid "Enable Instance Debugging"
 msgstr "Activer le débogage des instances"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1773
+#: src/dxvk/imgui/dxvk_imgui.cpp:1776
 msgid "Disable Draw Calls Post RTX Injection"
 msgstr "Désactiver les draw calls après l'injection RTX"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1774
+#: src/dxvk/imgui/dxvk_imgui.cpp:1777
 msgid "Break into Debugger On Press of Key 'B'"
 msgstr "Entrer dans le débogueur avec la touche 'B'"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1775
+#: src/dxvk/imgui/dxvk_imgui.cpp:1778
 msgid "Block Input to Game in UI"
 msgstr "Bloquer les entrées du jeu quand l'interface est ouverte"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1776
+#: src/dxvk/imgui/dxvk_imgui.cpp:1779
 msgid "Force Camera Jitter"
 msgstr "Forcer le jitter de la caméra"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1777
+#: src/dxvk/imgui/dxvk_imgui.cpp:1780
 msgid "Force Static Scene Motion Vectors"
 msgstr "Forcer des vecteurs de mouvement de scène statique"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1778
+#: src/dxvk/imgui/dxvk_imgui.cpp:1781
 msgid "Camera Jitter Sequence Length"
 msgstr "Longueur de la séquence de jitter de la caméra"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1780
+#: src/dxvk/imgui/dxvk_imgui.cpp:1783
 msgid "Draw Call Range Filter"
 msgstr "Filtre par plage de draw calls"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1781
+#: src/dxvk/imgui/dxvk_imgui.cpp:1784
 msgid "Instance Index Start"
 msgstr "Index de départ des instances"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1782
+#: src/dxvk/imgui/dxvk_imgui.cpp:1785
 msgid "Instance Index Range"
 msgstr "Plage d'index des instances"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1783
+#: src/dxvk/imgui/dxvk_imgui.cpp:1786
 msgid "Instance World Offset"
 msgstr "Décalage monde des instances"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1784
+#: src/dxvk/imgui/dxvk_imgui.cpp:1787
 msgid "Instance - Print Hash"
 msgstr "Instance - afficher le hash"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1787
+#: src/dxvk/imgui/dxvk_imgui.cpp:1790
 msgid "Throttle presents"
 msgstr "Limiter les présentations"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1790
+#: src/dxvk/imgui/dxvk_imgui.cpp:1793
 msgid "Present delay"
 msgstr "Délai de présentation"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1793
+#: src/dxvk/imgui/dxvk_imgui.cpp:1796
 msgid "Hash Collision Detection"
 msgstr "Détection des collisions de hash"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1794
+#: src/dxvk/imgui/dxvk_imgui.cpp:1797
 msgid "Validate CPU index data"
 msgstr "Valider les données d'index CPU"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1797
+#: src/dxvk/imgui/dxvk_imgui.cpp:1800
 msgid "Resource Aliasing Query"
 msgstr "Requête d'aliasing des ressources"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1805
+#: src/dxvk/imgui/dxvk_imgui.cpp:1808
 msgid "Aliasing Width"
 msgstr "Largeur d'aliasing"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1806
+#: src/dxvk/imgui/dxvk_imgui.cpp:1809
 msgid "Aliasing Height"
 msgstr "Hauteur d'aliasing"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1810
+#: src/dxvk/imgui/dxvk_imgui.cpp:1813
 msgid "Aliasing Depth"
 msgstr "Profondeur d'aliasing"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1812
+#: src/dxvk/imgui/dxvk_imgui.cpp:1815
 msgid "Aliasing Layer"
 msgstr "Couche d'aliasing"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1816
+#: src/dxvk/imgui/dxvk_imgui.cpp:1819
 msgid "Check aliasing for a new resource"
 msgstr "Vérifier l'aliasing pour une nouvelle ressource"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1817
+#: src/dxvk/imgui/dxvk_imgui.cpp:1820
 msgid "Make sure to check the resources can be aliased under all major settings. For example, DLSS-RR or NRD, NRC or ReSTIR-GI."
 msgstr "Vérifiez que les ressources peuvent être aliasées avec tous les paramètres principaux. Par exemple, DLSS-RR ou NRD, NRC ou ReSTIR-GI."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1822
+#: src/dxvk/imgui/dxvk_imgui.cpp:1825
 msgid "Resource Aliasing Query Result: ("
 msgstr "Résultat de la requête d'aliasing des ressources : ("
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1839
+#: src/dxvk/imgui/dxvk_imgui.cpp:1842
 msgid "Check aliasing for current resources"
 msgstr "Vérifier l'aliasing des ressources actuelles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1839
+#: src/dxvk/imgui/dxvk_imgui.cpp:1842
 msgid "Make sure the resources are being active when checking for aliasing."
 msgstr "Assurez-vous que les ressources sont actives lors de la vérification de l'aliasing."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1845
+#: src/dxvk/imgui/dxvk_imgui.cpp:1848
 #, c-format
 msgid ""
 "Available Aliasing:\n"
@@ -1551,27 +1551,27 @@ msgstr ""
 "Aliasing disponible :\n"
 "%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1851
+#: src/dxvk/imgui/dxvk_imgui.cpp:1854
 msgid "Option Layers"
 msgstr "Couches d'options"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1851
+#: src/dxvk/imgui/dxvk_imgui.cpp:1854
 msgid "View what options are present in each layer, and alter the blend strength and threshold for them."
 msgstr "Affichez les options présentes dans chaque couche et modifiez leur intensité et leur seuil de mélange."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1855
+#: src/dxvk/imgui/dxvk_imgui.cpp:1858
 msgid "RtxOption Display Filter"
 msgstr "Filtre d'affichage des RtxOption"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1856
+#: src/dxvk/imgui/dxvk_imgui.cpp:1859
 msgid "Filter options displayed in the Contents sections. Only options containing this text will be shown."
 msgstr "Filtre les options affichées dans les sections Contenu. Seules les options contenant ce texte sont affichées."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1858
+#: src/dxvk/imgui/dxvk_imgui.cpp:1861
 msgid "Pause Graph Execution"
 msgstr "Suspendre l'exécution des graphes"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1861
+#: src/dxvk/imgui/dxvk_imgui.cpp:1864
 #, c-format
 msgid ""
 "Many graphs set `enable`, `blendStrength`, and `blendThreshold` every frame.\n"
@@ -1580,24 +1580,24 @@ msgstr ""
 "De nombreux graphes définissent `enable`, `blendStrength` et `blendThreshold` à chaque image.\n"
 "Suspendre l'exécution des graphes permet de contrôler ces valeurs sans interférence."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1939
+#: src/dxvk/imgui/dxvk_imgui.cpp:1942
 msgid "Quality preset settings (highest priority). Empty when Graphics Preset is Custom."
 msgstr "Paramètres du préréglage de qualité (priorité la plus élevée). Vide lorsque le préréglage graphique est « Personnalisé »."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1941
+#: src/dxvk/imgui/dxvk_imgui.cpp:1944
 msgid "A User's local graphics settings.  Overrides all other layers except Quality Presets."
 msgstr "Paramètres graphiques locaux de l'utilisateur. Remplacent toutes les autres couches, sauf les préréglages de qualité."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1943
+#: src/dxvk/imgui/dxvk_imgui.cpp:1946
 msgid "Default values for each option, as defined in RtxOptions.md."
 msgstr "Valeurs par défaut de chaque option, telles que définies dans RtxOptions.md."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1965
+#: src/dxvk/imgui/dxvk_imgui.cpp:1968
 #, c-format
 msgid "Priority: MAX"
 msgstr "Priorité : MAX"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1967
+#: src/dxvk/imgui/dxvk_imgui.cpp:1970
 #, c-format
 msgid ""
 "Highest possible priority - quality preset settings control these options when preset is not Custom.\n"
@@ -1606,12 +1606,12 @@ msgstr ""
 "Priorité la plus élevée possible - les paramètres du préréglage de qualité contrôlent ces options lorsque le préréglage n'est pas « Personnalisé ».\n"
 "Cette couche est vide lorsque le préréglage graphique est réglé sur « Personnalisé »."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1970
+#: src/dxvk/imgui/dxvk_imgui.cpp:1973
 #, c-format
 msgid "Priority: MAX - 1"
 msgstr "Priorité : MAX - 1"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1972
+#: src/dxvk/imgui/dxvk_imgui.cpp:1975
 #, c-format
 msgid ""
 "Second highest priority - user settings that override all layers except Quality Presets.\n"
@@ -1620,22 +1620,22 @@ msgstr ""
 "Deuxième priorité la plus élevée - paramètres utilisateur qui remplacent toutes les couches sauf les préréglages de qualité.\n"
 "Lorsque le préréglage graphique est « Personnalisé », cette couche devient en pratique celle de plus haute priorité."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1975
+#: src/dxvk/imgui/dxvk_imgui.cpp:1978
 #, c-format
 msgid "Priority: 0"
 msgstr "Priorité : 0"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1977
+#: src/dxvk/imgui/dxvk_imgui.cpp:1980
 #, c-format
 msgid "Lowest possible priority - every other layer will be applied on top of this layer."
 msgstr "Priorité la plus basse possible - toutes les autres couches sont appliquées par-dessus celle-ci."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1980
+#: src/dxvk/imgui/dxvk_imgui.cpp:1983
 #, c-format
 msgid "Priority: %u"
 msgstr "Priorité : %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1983
+#: src/dxvk/imgui/dxvk_imgui.cpp:1986
 #, c-format
 msgid ""
 "Layers are applied starting with the lowest priority layer, ending with the highest.\n"
@@ -1648,56 +1648,56 @@ msgstr ""
 "Si le blendWeight d'une couche n'est pas 1 et que l'option est de type float ou Vector,\n"
 "les valeurs sont calculées ainsi : LERP(previousValue, layerValue, blendWeight)."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1993
+#: src/dxvk/imgui/dxvk_imgui.cpp:1996
 msgid " Strength"
 msgstr " Intensité"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1994
+#: src/dxvk/imgui/dxvk_imgui.cpp:1997
 msgid " Threshold"
 msgstr " Seuil"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1996
+#: src/dxvk/imgui/dxvk_imgui.cpp:1999
 msgid "Check to enable the option layer. Uncheck to disable it."
 msgstr "Cochez pour activer la couche d'options. Décochez pour la désactiver."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2001
+#: src/dxvk/imgui/dxvk_imgui.cpp:2004
 msgid "Adjusts the blending strength of this option layer (0 = off, 1 = full effect)."
 msgstr "Règle l'intensité de mélange de cette couche d'options (0 = désactivée, 1 = effet complet)."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2006
+#: src/dxvk/imgui/dxvk_imgui.cpp:2009
 msgid "Sets the blending strength threshold for this option layer."
 msgstr "Définit le seuil d'intensité de mélange de cette couche d'options."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2017
+#: src/dxvk/imgui/dxvk_imgui.cpp:2020
 msgid "Contents"
 msgstr "Contenu"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2031
+#: src/dxvk/imgui/dxvk_imgui.cpp:2034
 msgid "UI Options"
 msgstr "Options de l'interface"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2040
+#: src/dxvk/imgui/dxvk_imgui.cpp:2043
 msgid "Compact UI"
 msgstr "Interface compacte"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2046
+#: src/dxvk/imgui/dxvk_imgui.cpp:2049
 msgid "Always Developer Menu"
 msgstr "Toujours ouvrir le menu développeur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2048
+#: src/dxvk/imgui/dxvk_imgui.cpp:2051
 msgid "Background Alpha"
 msgstr "Opacité de l'arrière-plan"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2053
+#: src/dxvk/imgui/dxvk_imgui.cpp:2056
 msgid "Use Large UI"
 msgstr "Utiliser une grande interface"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2061
+#: src/dxvk/imgui/dxvk_imgui.cpp:2064
 #, c-format
 msgid "GUI Theme:"
 msgstr "Thème de l'interface :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2148
+#: src/dxvk/imgui/dxvk_imgui.cpp:2151
 msgid ""
 "\n"
 "\n"
@@ -1707,7 +1707,7 @@ msgstr ""
 "\n"
 "État par couche pour ce hash :\n"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2336
+#: src/dxvk/imgui/dxvk_imgui.cpp:2339
 #, c-format
 msgid ""
 "Texture Info:\n"
@@ -1716,49 +1716,49 @@ msgstr ""
 "Infos de la texture :\n"
 "%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2337
+#: src/dxvk/imgui/dxvk_imgui.cpp:2340
 msgid "Copy Texture hash"
 msgstr "Copier le hash de la texture"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2384
+#: src/dxvk/imgui/dxvk_imgui.cpp:2387
 #, c-format
 msgid "Emissive Strength:"
 msgstr "Intensité émissive :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2395
+#: src/dxvk/imgui/dxvk_imgui.cpp:2398
 #, c-format
 msgid "Controls the brightness of emissive glow for this texture (default: 2.0)"
 msgstr "Règle la luminosité de la lueur émissive de cette texture (par défaut : 2.0)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2400 src/dxvk/imgui/dxvk_imgui.cpp:2443 src/dxvk/imgui/dxvk_imgui.cpp:2515
+#: src/dxvk/imgui/dxvk_imgui.cpp:2403 src/dxvk/imgui/dxvk_imgui.cpp:2446 src/dxvk/imgui/dxvk_imgui.cpp:2518
 msgid "Reset"
 msgstr "Réinitialiser"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2406
+#: src/dxvk/imgui/dxvk_imgui.cpp:2409
 #, c-format
 msgid "Reset to default intensity (2.0)"
 msgstr "Rétablir l'intensité par défaut (2.0)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2420
+#: src/dxvk/imgui/dxvk_imgui.cpp:2423
 #, c-format
 msgid "Emissive Color Tint:"
 msgstr "Teinte de la couleur émissive :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2438
+#: src/dxvk/imgui/dxvk_imgui.cpp:2441
 #, c-format
 msgid "Tints the emissive glow color for this texture (default: white)"
 msgstr "Teinte la couleur de la lueur émissive de cette texture (par défaut : blanc)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2449
+#: src/dxvk/imgui/dxvk_imgui.cpp:2452
 #, c-format
 msgid "Reset to default color (white)"
 msgstr "Rétablir la couleur par défaut (blanc)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2456
+#: src/dxvk/imgui/dxvk_imgui.cpp:2459
 msgid "Invert Alpha Mask"
 msgstr "Inverser le masque alpha"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2467
+#: src/dxvk/imgui/dxvk_imgui.cpp:2470
 #, c-format
 msgid ""
 "When enabled: black alpha = full emission, white alpha = no emission\n"
@@ -1767,11 +1767,11 @@ msgstr ""
 "Activé : alpha noir = émission maximale, alpha blanc = aucune émission\n"
 "Désactivé : alpha noir = aucune émission, alpha blanc = émission maximale"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2474
+#: src/dxvk/imgui/dxvk_imgui.cpp:2477
 msgid "Force Albedo Emission (No Alpha)"
 msgstr "Forcer l'émission de l'albédo (sans alpha)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2484
+#: src/dxvk/imgui/dxvk_imgui.cpp:2487
 #, c-format
 msgid ""
 "By default, emission is blocked for textures without an alpha channel.\n"
@@ -1780,12 +1780,12 @@ msgstr ""
 "Par défaut, l'émission est bloquée pour les textures sans canal alpha.\n"
 "Activez cette option pour forcer malgré tout une émission complète basée sur l'albédo."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2501
+#: src/dxvk/imgui/dxvk_imgui.cpp:2504
 #, c-format
 msgid "Thin Wall Thickness:"
 msgstr "Épaisseur de paroi mince :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2511
+#: src/dxvk/imgui/dxvk_imgui.cpp:2514
 #, c-format
 msgid ""
 "Overrides the Translucent material's thin wall thickness for this texture.\n"
@@ -1794,21 +1794,21 @@ msgstr ""
 "Remplace l'épaisseur de paroi mince du matériau translucide pour cette texture.\n"
 "Ne s'applique que si l'option « Paroi mince » est activée ci-dessus."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2534
+#: src/dxvk/imgui/dxvk_imgui.cpp:2537
 #, c-format
 msgid "Mesh Hash: %s"
 msgstr "Hash du maillage : %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2535
+#: src/dxvk/imgui/dxvk_imgui.cpp:2538
 msgid "Copy Mesh hash"
 msgstr "Copier le hash du maillage"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2569
+#: src/dxvk/imgui/dxvk_imgui.cpp:2572
 #, c-format
 msgid "Replacement material"
 msgstr "Matériau de remplacement"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2730
+#: src/dxvk/imgui/dxvk_imgui.cpp:2733
 #, c-format
 msgid ""
 "%s\n"
@@ -1821,7 +1821,7 @@ msgstr ""
 "\n"
 "Catégories actuelles :%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2732
+#: src/dxvk/imgui/dxvk_imgui.cpp:2735
 msgid ""
 "\n"
 " - None\n"
@@ -1829,85 +1829,85 @@ msgstr ""
 "\n"
 " - Aucune\n"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2834 src/dxvk/imgui/dxvk_imgui.h:208
+#: src/dxvk/imgui/dxvk_imgui.cpp:2837 src/dxvk/imgui/dxvk_imgui.h:208
 msgid "Enhancements"
 msgstr "Améliorations"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2842
+#: src/dxvk/imgui/dxvk_imgui.cpp:2845
 msgid "Remix Logic"
 msgstr "Remix Logic"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2853
+#: src/dxvk/imgui/dxvk_imgui.cpp:2856
 #, c-format
 msgid "No USD enhancement mods detected. See documentation for how to use enhancements with Remix."
 msgstr "Aucun mod d'amélioration USD détecté. Consultez la documentation pour savoir comment utiliser les améliorations avec Remix."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2859
+#: src/dxvk/imgui/dxvk_imgui.cpp:2862
 #, c-format
 msgid "Enhancement assets are loading..."
 msgstr "Chargement des ressources d'amélioration..."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2861
+#: src/dxvk/imgui/dxvk_imgui.cpp:2864
 #, c-format
 msgid "Mods Discovered: %zu"
 msgstr "Mods détectés : %zu"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2866
+#: src/dxvk/imgui/dxvk_imgui.cpp:2869
 msgid "Reload Enhancements"
 msgstr "Recharger les améliorations"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2871
+#: src/dxvk/imgui/dxvk_imgui.cpp:2874
 msgid "Enable Enhanced Assets"
 msgstr "Activer les ressources améliorées"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2876 src/dxvk/imgui/rtx_user_menu.cpp:689
+#: src/dxvk/imgui/dxvk_imgui.cpp:2879 src/dxvk/imgui/rtx_user_menu.cpp:689
 msgid "Enable Enhanced Materials"
 msgstr "Activer les matériaux améliorés"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2877 src/dxvk/imgui/rtx_user_menu.cpp:690
+#: src/dxvk/imgui/dxvk_imgui.cpp:2880 src/dxvk/imgui/rtx_user_menu.cpp:690
 msgid "Enable Enhanced Meshes"
 msgstr "Activer les maillages améliorés"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2878 src/dxvk/imgui/rtx_user_menu.cpp:691
+#: src/dxvk/imgui/dxvk_imgui.cpp:2881 src/dxvk/imgui/rtx_user_menu.cpp:691
 msgid "Enable Enhanced Lights"
 msgstr "Activer les lumières améliorées"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2884
+#: src/dxvk/imgui/dxvk_imgui.cpp:2887
 msgid "Reload Enhancements on mod.usda change"
 msgstr "Recharger les améliorations quand mod.usda change"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2886
+#: src/dxvk/imgui/dxvk_imgui.cpp:2889
 msgid "  Reload on any usd file change"
 msgstr "  Recharger à toute modification d'un fichier usd"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2890
+#: src/dxvk/imgui/dxvk_imgui.cpp:2893
 msgid "Highlight Legacy Materials (flash red)"
 msgstr "Mettre en évidence les matériaux hérités (clignotement rouge)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2894
+#: src/dxvk/imgui/dxvk_imgui.cpp:2897
 msgid "Loaded USD Files"
 msgstr "Fichiers USD chargés"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2898
+#: src/dxvk/imgui/dxvk_imgui.cpp:2901
 #, c-format
 msgid "No USD files currently loaded"
 msgstr "Aucun fichier USD chargé actuellement"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2924
+#: src/dxvk/imgui/dxvk_imgui.cpp:2927
 #, c-format
 msgid "📄 %s (main)"
 msgstr "%s (principal)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2941
+#: src/dxvk/imgui/dxvk_imgui.cpp:2944
 #, c-format
 msgid "Manual Controls:"
 msgstr "Commandes manuelles :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2943
+#: src/dxvk/imgui/dxvk_imgui.cpp:2946
 msgid "Invalidate Cache & Reload USD Mods"
 msgstr "Invalider le cache et recharger les mods USD"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2958
+#: src/dxvk/imgui/dxvk_imgui.cpp:2961
 #, c-format
 msgid ""
 "Force reload all USD mod files and clear all caches.\n"
@@ -1916,11 +1916,11 @@ msgstr ""
 "Force le rechargement de tous les fichiers de mods USD et vide tous les caches.\n"
 "À utiliser si des mods semblent bloqués ou incomplets après des modifications."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2962
+#: src/dxvk/imgui/dxvk_imgui.cpp:2965
 msgid "Rescan Mods & Reload USD Stage"
 msgstr "Réanalyser les mods et recharger le stage USD"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2977
+#: src/dxvk/imgui/dxvk_imgui.cpp:2980
 #, c-format
 msgid ""
 "Rescan the mods directory for new/removed mods and reload all USD stages.\n"
@@ -1929,29 +1929,29 @@ msgstr ""
 "Réanalyse le dossier des mods pour détecter les mods ajoutés ou supprimés, puis recharge tous les stages USD.\n"
 "À utiliser après avoir ajouté, supprimé ou fortement modifié des fichiers de mods."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2982
+#: src/dxvk/imgui/dxvk_imgui.cpp:2985
 msgid "USD Layer Selection"
 msgstr "Sélection des couches USD"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2983
+#: src/dxvk/imgui/dxvk_imgui.cpp:2986
 #, c-format
 msgid "Choose which USD layers to load:"
 msgstr "Choisissez les couches USD à charger :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3008
+#: src/dxvk/imgui/dxvk_imgui.cpp:3011
 #, c-format
 msgid "Available layers for %s:"
 msgstr "Couches disponibles pour %s :"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3012
+#: src/dxvk/imgui/dxvk_imgui.cpp:3015
 msgid "Select All"
 msgstr "Tout sélectionner"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3013
+#: src/dxvk/imgui/dxvk_imgui.cpp:3016
 msgid "Select None"
 msgstr "Tout désélectionner"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3057
+#: src/dxvk/imgui/dxvk_imgui.cpp:3060
 #, c-format
 msgid ""
 "Depth: %d\n"
@@ -1960,41 +1960,41 @@ msgstr ""
 "Profondeur : %d\n"
 "Chemin : %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3078
+#: src/dxvk/imgui/dxvk_imgui.cpp:3081
 #, c-format
 msgid "No USD mods with sublayers found"
 msgstr "Aucun mod USD avec des sous-couches trouvé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3155
+#: src/dxvk/imgui/dxvk_imgui.cpp:3158
 msgid "Select texture definitions for Remix"
 msgstr "Sélectionnez les définitions de textures pour Remix"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3155
+#: src/dxvk/imgui/dxvk_imgui.cpp:3158
 msgid "Step 1: Categorize Textures"
 msgstr "Étape 1 : catégoriser les textures"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3157
+#: src/dxvk/imgui/dxvk_imgui.cpp:3160
 msgid "Preserve discarded textures"
 msgstr "Conserver les textures écartées"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3177
+#: src/dxvk/imgui/dxvk_imgui.cpp:3180
 #, c-format
 msgid "Texture Thumbnail Scale: %d%%"
 msgstr "Échelle des miniatures de textures : %d%%"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3188
+#: src/dxvk/imgui/dxvk_imgui.cpp:3191
 msgid "Split Texture Category List"
 msgstr "Scinder la liste des catégories de textures"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3190
+#: src/dxvk/imgui/dxvk_imgui.cpp:3193
 msgid "Only Show Assigned Textures in Category Lists"
 msgstr "N'afficher que les textures attribuées dans les listes de catégories"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3211
+#: src/dxvk/imgui/dxvk_imgui.cpp:3214
 msgid "Migrate user.conf Textures"
 msgstr "Migrer les textures de user.conf"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3212
+#: src/dxvk/imgui/dxvk_imgui.cpp:3215
 msgid ""
 "One-time fix: Move texture hashes from user.conf to rtx.conf.\n"
 "\n"
@@ -2010,7 +2010,7 @@ msgstr ""
 "\n"
 "Après avoir cliqué, utilisez « Enregistrer la couche rtx.conf » pour écrire les modifications sur le disque."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3233
+#: src/dxvk/imgui/dxvk_imgui.cpp:3236
 msgid ""
 "Hover over an object on screen, or an icon in the grid below.\n"
 "Left click to toggle the currently active category.\n"
@@ -2020,7 +2020,7 @@ msgstr ""
 "Clic gauche pour activer/désactiver la catégorie active.\n"
 "Clic droit pour ouvrir une fenêtre de sélection des catégories."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3238
+#: src/dxvk/imgui/dxvk_imgui.cpp:3241
 msgid ""
 "Hover over an object on screen, or an icon in the grid below.\n"
 "Left click to open a category selection window."
@@ -2028,260 +2028,260 @@ msgstr ""
 "Survolez un objet à l'écran ou une icône dans la grille ci-dessous.\n"
 "Clic gauche pour ouvrir une fenêtre de sélection des catégories."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3279
+#: src/dxvk/imgui/dxvk_imgui.cpp:3282
 msgid "Textures that are not assigned to any category"
 msgstr "Textures qui ne sont attribuées à aucune catégorie"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3279
+#: src/dxvk/imgui/dxvk_imgui.cpp:3282
 msgid "Uncategorized"
 msgstr "Sans catégorie"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3297
+#: src/dxvk/imgui/dxvk_imgui.cpp:3300
 msgid "Step 2: Parameter Tuning"
 msgstr "Étape 2 : réglage des paramètres"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3299
+#: src/dxvk/imgui/dxvk_imgui.cpp:3302
 msgid "Scene Unit Scale"
 msgstr "Échelle des unités de la scène"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3301
+#: src/dxvk/imgui/dxvk_imgui.cpp:3304
 #, c-format
 msgid "1 cm  =  %.2f game units"
 msgstr "1 cm  =  %.2f unités de jeu"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3303
+#: src/dxvk/imgui/dxvk_imgui.cpp:3306
 msgid "Scene Z-Up"
 msgstr "Scène en Z vers le haut"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3304
+#: src/dxvk/imgui/dxvk_imgui.cpp:3307
 msgid "Scene Left-Handed Coordinate System"
 msgstr "Scène en système de coordonnées main gauche"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3308
+#: src/dxvk/imgui/dxvk_imgui.cpp:3311
 msgid "Unique Object Search Distance"
 msgstr "Distance de recherche d'objet unique"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3311
+#: src/dxvk/imgui/dxvk_imgui.cpp:3314
 msgid "Vertex Color Strength"
 msgstr "Intensité de la couleur de sommet"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3312
+#: src/dxvk/imgui/dxvk_imgui.cpp:3315
 msgid "Vertex Color Is Baked Lighting"
 msgstr "La couleur de sommet est un éclairage précalculé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3313
+#: src/dxvk/imgui/dxvk_imgui.cpp:3316
 msgid "Ignore All Baked Lighting"
 msgstr "Ignorer tout l'éclairage précalculé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3316
+#: src/dxvk/imgui/dxvk_imgui.cpp:3319
 msgid "Heuristics"
 msgstr "Heuristiques"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3318
+#: src/dxvk/imgui/dxvk_imgui.cpp:3321
 msgid "Orthographic Is UI"
 msgstr "Orthographique = interface"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3319
+#: src/dxvk/imgui/dxvk_imgui.cpp:3322
 msgid "Pre-Transformed Vertices Is UI"
 msgstr "Sommets prétransformés = interface"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3320
+#: src/dxvk/imgui/dxvk_imgui.cpp:3323
 msgid "Allow Cubemaps"
 msgstr "Autoriser les cubemaps"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3321
+#: src/dxvk/imgui/dxvk_imgui.cpp:3324
 msgid "Always Calculate AABB (For Instance Matching)"
 msgstr "Toujours calculer l'AABB (pour l'appariement des instances)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3322
+#: src/dxvk/imgui/dxvk_imgui.cpp:3325
 msgid "Skip Sky Fog Values"
 msgstr "Ignorer les valeurs de brouillard du ciel"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3323
+#: src/dxvk/imgui/dxvk_imgui.cpp:3326
 msgid "Recompute Texture Hash On Write"
 msgstr "Recalculer le hash de texture à l'écriture"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3327
+#: src/dxvk/imgui/dxvk_imgui.cpp:3330
 msgid "GMod Diagnostics"
 msgstr "Diagnostics GMod"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3329
+#: src/dxvk/imgui/dxvk_imgui.cpp:3332
 msgid "Enable Instrumentation"
 msgstr "Activer l'instrumentation"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3333
+#: src/dxvk/imgui/dxvk_imgui.cpp:3336
 msgid "Texture Parameters"
 msgstr "Paramètres des textures"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3335
+#: src/dxvk/imgui/dxvk_imgui.cpp:3338
 msgid "Force Cutout Alpha"
 msgstr "Forcer l'alpha de découpe"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3336
+#: src/dxvk/imgui/dxvk_imgui.cpp:3339
 msgid "World Space UI Background Offset"
 msgstr "Décalage de l'arrière-plan de l'interface en espace monde"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3337
+#: src/dxvk/imgui/dxvk_imgui.cpp:3340
 msgid "Ignore last texture stage"
 msgstr "Ignorer le dernier étage de texture"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3338
+#: src/dxvk/imgui/dxvk_imgui.cpp:3341
 msgid "Enable Multiple Stage Texture Factor Blending"
 msgstr "Activer le mélange du facteur de texture sur plusieurs étages"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3342
+#: src/dxvk/imgui/dxvk_imgui.cpp:3345
 msgid "Shader Support (Experimental)"
 msgstr "Prise en charge des shaders (expérimental)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3344
+#: src/dxvk/imgui/dxvk_imgui.cpp:3347
 msgid "Capture Vertices from Shader"
 msgstr "Capturer les sommets depuis le shader"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3345
+#: src/dxvk/imgui/dxvk_imgui.cpp:3348
 msgid "Capture Normals from Shader"
 msgstr "Capturer les normales depuis le shader"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3346
+#: src/dxvk/imgui/dxvk_imgui.cpp:3349
 msgid "Capture Texcoords from Shader"
 msgstr "Capturer les coordonnées de texture depuis le shader"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3348
+#: src/dxvk/imgui/dxvk_imgui.cpp:3351
 msgid "Use World Transforms"
 msgstr "Utiliser les transformations monde"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3352
+#: src/dxvk/imgui/dxvk_imgui.cpp:3355
 msgid "View Model"
 msgstr "View model"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3354
+#: src/dxvk/imgui/dxvk_imgui.cpp:3357
 msgid "Enable View Model"
 msgstr "Activer le view model"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3355
+#: src/dxvk/imgui/dxvk_imgui.cpp:3358
 msgid "Max Z Threshold"
 msgstr "Seuil Z max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3356
+#: src/dxvk/imgui/dxvk_imgui.cpp:3359
 msgid "Virtual Instances"
 msgstr "Instances virtuelles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3357
+#: src/dxvk/imgui/dxvk_imgui.cpp:3360
 msgid "Perspective Correction"
 msgstr "Correction de perspective"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3358 src/dxvk/rtx_render/rtx_debug_view.cpp:1070
+#: src/dxvk/imgui/dxvk_imgui.cpp:3361 src/dxvk/rtx_render/rtx_debug_view.cpp:1070
 msgid "Scale"
 msgstr "Échelle"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3362
+#: src/dxvk/imgui/dxvk_imgui.cpp:3365
 msgid "Sky Tuning"
 msgstr "Réglage du ciel"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3368
+#: src/dxvk/imgui/dxvk_imgui.cpp:3371
 msgid "First N Untextured Draw Calls"
 msgstr "N premiers draw calls sans texture"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3369
+#: src/dxvk/imgui/dxvk_imgui.cpp:3372
 msgid "Sky Min Z Threshold"
 msgstr "Seuil Z min. du ciel"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3371
+#: src/dxvk/imgui/dxvk_imgui.cpp:3374
 msgid "Use Sky Probe for Primary Rays"
 msgstr "Utiliser la sonde du ciel pour les rayons primaires"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3376
+#: src/dxvk/imgui/dxvk_imgui.cpp:3379
 msgid "Reproject Sky to Main Camera"
 msgstr "Reprojeter le ciel vers la caméra principale"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3379
+#: src/dxvk/imgui/dxvk_imgui.cpp:3382
 msgid "Reprojected Sky Scale"
 msgstr "Échelle du ciel reprojeté"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3380
+#: src/dxvk/imgui/dxvk_imgui.cpp:3383
 msgid "Force Auto-Detected Sky to Reproject"
 msgstr "Forcer la reprojection du ciel détecté automatiquement"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3383
+#: src/dxvk/imgui/dxvk_imgui.cpp:3386
 msgid "Sky Auto-Detect Unique Camera Search Distance"
 msgstr "Distance de recherche de caméra unique (détection auto du ciel)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3385
+#: src/dxvk/imgui/dxvk_imgui.cpp:3388
 msgid "Force HDR sky"
 msgstr "Forcer le ciel HDR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3387
+#: src/dxvk/imgui/dxvk_imgui.cpp:3390
 msgid "1024 (24MB vidmem)"
 msgstr "1024 (24MB de VRAM)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3387
+#: src/dxvk/imgui/dxvk_imgui.cpp:3390
 msgid "256 (1.5MB vidmem)"
 msgstr "256 (1.5MB de VRAM)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3387
+#: src/dxvk/imgui/dxvk_imgui.cpp:3390
 msgid "512 (6MB vidmem)"
 msgstr "512 (6MB de VRAM)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3388
+#: src/dxvk/imgui/dxvk_imgui.cpp:3391
 msgid "2048 (96MB vidmem)"
 msgstr "2048 (96MB de VRAM)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3388
+#: src/dxvk/imgui/dxvk_imgui.cpp:3391
 msgid "4096 (384MB vidmem)"
 msgstr "4096 (384MB de VRAM)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3388
+#: src/dxvk/imgui/dxvk_imgui.cpp:3391
 msgid "8192 (1.5GB vidmem)"
 msgstr "8192 (1.5GB de VRAM)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3393
+#: src/dxvk/imgui/dxvk_imgui.cpp:3396
 msgid "Sky Probe Extent"
 msgstr "Taille de la sonde du ciel"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3403
+#: src/dxvk/imgui/dxvk_imgui.cpp:3406
 msgid "Eyes"
 msgstr "Yeux"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3405
+#: src/dxvk/imgui/dxvk_imgui.cpp:3408
 msgid "Enable eye shading"
 msgstr "Activer le shading des yeux"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3407
+#: src/dxvk/imgui/dxvk_imgui.cpp:3410
 msgid "Detect texture-generation draw call as Eye"
 msgstr "Détecter le draw call de génération de texture comme un œil"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3408
+#: src/dxvk/imgui/dxvk_imgui.cpp:3411
 msgid "Eye Whites Albedo Scale"
 msgstr "Échelle d'albédo du blanc des yeux"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3409
+#: src/dxvk/imgui/dxvk_imgui.cpp:3412
 msgid "Normals: Eyeball Offset"
 msgstr "Normales : décalage du globe oculaire"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3410
+#: src/dxvk/imgui/dxvk_imgui.cpp:3413
 msgid "Normals: Cornea Offset"
 msgstr "Normales : décalage de la cornée"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3411
+#: src/dxvk/imgui/dxvk_imgui.cpp:3414
 msgid "Iris Radius"
 msgstr "Rayon de l'iris"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3412
+#: src/dxvk/imgui/dxvk_imgui.cpp:3415
 msgid "Iris Depth"
 msgstr "Profondeur de l'iris"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3413
+#: src/dxvk/imgui/dxvk_imgui.cpp:3416
 msgid "Source Iris Size Adjustment"
 msgstr "Ajustement de la taille de l'iris source"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3423
+#: src/dxvk/imgui/dxvk_imgui.cpp:3426
 msgid "Fog Tuning"
 msgstr "Réglage du brouillard"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3426
+#: src/dxvk/imgui/dxvk_imgui.cpp:3429
 msgid "Explanation"
 msgstr "Explication"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3428
+#: src/dxvk/imgui/dxvk_imgui.cpp:3431
 #, c-format
 msgid ""
 "In D3D9, every draw call comes with its own fog settings. In Remix pathtracing, all rays need to use the same fog setting. So Remix will choose the earliest valid non-sky fog to use.\n"
@@ -2300,204 +2300,204 @@ msgstr ""
 "\n"
 "Remplacer un état de brouillard donné par un matériau translucide désactive ce brouillard."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3448
+#: src/dxvk/imgui/dxvk_imgui.cpp:3451
 msgid "D3DFOG_NONE"
 msgstr "D3DFOG_NONE"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3449
+#: src/dxvk/imgui/dxvk_imgui.cpp:3452
 msgid "D3DFOG_EXP"
 msgstr "D3DFOG_EXP"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3450
+#: src/dxvk/imgui/dxvk_imgui.cpp:3453
 msgid "D3DFOG_EXP2"
 msgstr "D3DFOG_EXP2"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3451
+#: src/dxvk/imgui/dxvk_imgui.cpp:3454
 msgid "D3DFOG_LINEAR"
 msgstr "D3DFOG_LINEAR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3461
+#: src/dxvk/imgui/dxvk_imgui.cpp:3464
 #, c-format
 msgid "Hash: %s%s%s"
 msgstr "Hash : %s%s%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3465
+#: src/dxvk/imgui/dxvk_imgui.cpp:3468
 msgid "Copy hash to clipboard"
 msgstr "Copier le hash dans le presse-papiers"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3469
+#: src/dxvk/imgui/dxvk_imgui.cpp:3472
 #, c-format
 msgid "Mode: %s"
 msgstr "Mode : %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3471
+#: src/dxvk/imgui/dxvk_imgui.cpp:3474
 #, c-format
 msgid "Mode: unknown enum value: %u"
 msgstr "Mode : valeur d'énumération inconnue : %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3473
+#: src/dxvk/imgui/dxvk_imgui.cpp:3476
 #, c-format
 msgid "Color: %.2f %.2f %.2f"
 msgstr "Couleur : %.2f %.2f %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3474
+#: src/dxvk/imgui/dxvk_imgui.cpp:3477
 #, c-format
 msgid "Scale: %.2f"
 msgstr "Échelle : %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3475
+#: src/dxvk/imgui/dxvk_imgui.cpp:3478
 #, c-format
 msgid "End: %.2f"
 msgstr "Fin : %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3476
+#: src/dxvk/imgui/dxvk_imgui.cpp:3479
 #, c-format
 msgid "Density: %.2f"
 msgstr "Densité : %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3485
+#: src/dxvk/imgui/dxvk_imgui.cpp:3488
 msgid "Input"
 msgstr "Entrées"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3487
+#: src/dxvk/imgui/dxvk_imgui.cpp:3490
 msgid "Restore Mouse Position on Remix UI Close"
 msgstr "Restaurer la position de la souris à la fermeture de l'interface Remix"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3768
+#: src/dxvk/imgui/dxvk_imgui.cpp:3771
 msgid "Enable V-Sync"
 msgstr "Activer la V-Sync"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3778
+#: src/dxvk/imgui/dxvk_imgui.cpp:3781
 #, c-format
 msgid "This setting overrides the native game's V-Sync setting."
 msgstr "Ce paramètre remplace le réglage V-Sync natif du jeu."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3784
+#: src/dxvk/imgui/dxvk_imgui.cpp:3787
 #, c-format
 msgid "When Frame Generation is active, V-Sync is automatically disabled."
 msgstr "Lorsque la génération d'images est active, la V-Sync est automatiquement désactivée."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3800
+#: src/dxvk/imgui/dxvk_imgui.cpp:3803
 msgid "Enable DLSS Frame Generation"
 msgstr "Activer la génération d'images DLSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3852
+#: src/dxvk/imgui/dxvk_imgui.cpp:3855
 msgid "Toggle Reflex Stats Window"
 msgstr "Afficher/masquer la fenêtre des statistiques Reflex"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3864
+#: src/dxvk/imgui/dxvk_imgui.cpp:3867
 msgid "Reflex Latency Stats"
 msgstr "Statistiques de latence Reflex"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3920
+#: src/dxvk/imgui/dxvk_imgui.cpp:3923
 #, c-format
 msgid "Game to Render Duration: %.2f ms"
 msgstr "Durée du jeu au rendu : %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3923
+#: src/dxvk/imgui/dxvk_imgui.cpp:3926
 msgid "This measures the time from the start of the simulation to the end of the GPU rendering as a total game to render latency."
 msgstr "Mesure le temps écoulé entre le début de la simulation et la fin du rendu GPU, soit la latence totale du jeu au rendu."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3944
+#: src/dxvk/imgui/dxvk_imgui.cpp:3947
 #, c-format
 msgid "Simulation Duration: %.2f ms"
 msgstr "Durée de la simulation : %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3945
+#: src/dxvk/imgui/dxvk_imgui.cpp:3948
 #, c-format
 msgid "Render Submit Duration: %.2f ms"
 msgstr "Durée de soumission du rendu : %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3946
+#: src/dxvk/imgui/dxvk_imgui.cpp:3949
 #, c-format
 msgid "Present Duration: %.2f ms"
 msgstr "Durée de présentation : %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3947
+#: src/dxvk/imgui/dxvk_imgui.cpp:3950
 #, c-format
 msgid "Driver Duration: %.2f ms"
 msgstr "Durée du pilote : %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3948
+#: src/dxvk/imgui/dxvk_imgui.cpp:3951
 #, c-format
 msgid "OS Queue Duration: %.2f ms"
 msgstr "Durée de la file d'attente de l'OS : %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3949
+#: src/dxvk/imgui/dxvk_imgui.cpp:3952
 #, c-format
 msgid "GPU Render Duration: %.2f ms"
 msgstr "Durée du rendu GPU : %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4012
+#: src/dxvk/imgui/dxvk_imgui.cpp:4015
 msgid "False"
 msgstr "False"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4012
+#: src/dxvk/imgui/dxvk_imgui.cpp:4015
 msgid "On"
 msgstr "Activé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4012
+#: src/dxvk/imgui/dxvk_imgui.cpp:4015
 msgid "True"
 msgstr "True"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4023 src/dxvk/imgui/rtx_user_menu.cpp:91
+#: src/dxvk/imgui/dxvk_imgui.cpp:4026 src/dxvk/imgui/rtx_user_menu.cpp:91
 msgid "Graphics Preset"
 msgstr "Préréglage graphique"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4044
+#: src/dxvk/imgui/dxvk_imgui.cpp:4047
 msgid "Per-GPU Overrides"
 msgstr "Valeurs forcées par GPU"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4066
+#: src/dxvk/imgui/dxvk_imgui.cpp:4069
 #, c-format
 msgid "Per-GPU defaults saved to the Remix Config layer (rtx.conf). Changes apply the next time the graphics preset is applied, such as at startup, when the preset changes, or when deleting user settings resets the preset to Auto."
 msgstr "Valeurs par défaut propres à chaque GPU, enregistrées dans la couche Configuration Remix (rtx.conf). Les modifications s'appliquent la prochaine fois que le préréglage graphique est appliqué, par exemple au démarrage, lors d'un changement de préréglage ou lorsque la suppression des paramètres utilisateur remet le préréglage sur Auto."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4068
+#: src/dxvk/imgui/dxvk_imgui.cpp:4071
 #, c-format
 msgid "Current GPU: %s (%s)"
 msgstr "GPU actuel : %s (%s)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4096
+#: src/dxvk/imgui/dxvk_imgui.cpp:4099
 msgid "Add Current GPU"
 msgstr "Ajouter le GPU actuel"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4111
+#: src/dxvk/imgui/dxvk_imgui.cpp:4114
 #, c-format
 msgid "No per-GPU overrides configured."
 msgstr "Aucune valeur forcée par GPU n'est configurée."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4113
+#: src/dxvk/imgui/dxvk_imgui.cpp:4116
 msgid "GPU"
 msgstr "GPU"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4129
+#: src/dxvk/imgui/dxvk_imgui.cpp:4132
 msgid "Not a GPU ID in the form VVVV_DDDD (uppercase hexadecimal); this entry never matches."
 msgstr "Ce n'est pas un ID de GPU au format VVVV_DDDD (hexadécimal en majuscules) ; cette entrée ne correspondra jamais."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4133
+#: src/dxvk/imgui/dxvk_imgui.cpp:4136
 #, c-format
 msgid "(current)"
 msgstr "(actuel)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4186
+#: src/dxvk/imgui/dxvk_imgui.cpp:4189
 msgid "Only set in layers below their blend threshold; no override is in effect."
 msgstr "Défini uniquement dans des couches sous leur seuil de mélange ; aucune valeur forcée n'est en vigueur."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4187
+#: src/dxvk/imgui/dxvk_imgui.cpp:4190
 msgid "Unrecognized value; this override is ignored."
 msgstr "Valeur non reconnue ; cette valeur forcée est ignorée."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4202
+#: src/dxvk/imgui/dxvk_imgui.cpp:4205
 #, c-format
 msgid "Set in %s"
 msgstr "Défini dans %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4208
+#: src/dxvk/imgui/dxvk_imgui.cpp:4211
 msgid "Remove"
 msgstr "Supprimer"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4228
+#: src/dxvk/imgui/dxvk_imgui.cpp:4231
 #, c-format
 msgid ""
 "Disclaimer: The following settings are intended for developers,\n"
@@ -2506,729 +2506,729 @@ msgstr ""
 "Avertissement : les paramètres suivants sont destinés aux développeurs,\n"
 "les modifier peut entraîner une instabilité."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4236 src/dxvk/imgui/rtx_user_menu.cpp:215
+#: src/dxvk/imgui/dxvk_imgui.cpp:4239 src/dxvk/imgui/rtx_user_menu.cpp:215
 msgid "General"
 msgstr "Général"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4242
+#: src/dxvk/imgui/dxvk_imgui.cpp:4245
 msgid "Raytracing Enabled"
 msgstr "Ray tracing activé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4292 src/dxvk/imgui/dxvk_imgui.cpp:4311
+#: src/dxvk/imgui/dxvk_imgui.cpp:4295 src/dxvk/imgui/dxvk_imgui.cpp:4314
 msgid "Resolution scale"
 msgstr "Échelle de résolution"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4293 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:222
+#: src/dxvk/imgui/dxvk_imgui.cpp:4296 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:222
 msgid "Sharpness"
 msgstr "Netteté"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4294
+#: src/dxvk/imgui/dxvk_imgui.cpp:4297
 msgid "Use FP16"
 msgstr "Utiliser FP16"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4300 src/dxvk/imgui/rtx_user_menu.cpp:462 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:204
+#: src/dxvk/imgui/dxvk_imgui.cpp:4303 src/dxvk/imgui/rtx_user_menu.cpp:462 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:204
 msgid "Resolution Scale"
 msgstr "Échelle de résolution"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4320
+#: src/dxvk/imgui/dxvk_imgui.cpp:4323
 msgid "Allow Full Screen Exclusive?"
 msgstr "Autoriser le plein écran exclusif ?"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4326 src/dxvk/rtx_render/rtx_dlss_neural_rendering.cpp:240
+#: src/dxvk/imgui/dxvk_imgui.cpp:4329 src/dxvk/rtx_render/rtx_dlss_neural_rendering.cpp:240
 msgid "DLSS 3D-Guided Neural Rendering"
 msgstr "DLSS 3D-Guided Neural Rendering"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4342
+#: src/dxvk/imgui/dxvk_imgui.cpp:4345
 msgid "Pathtracing"
 msgstr "Path tracing"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4345
+#: src/dxvk/imgui/dxvk_imgui.cpp:4348
 msgid "RNG: seed with frame index"
 msgstr "RNG : initialiser avec l'index d'image"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4346
+#: src/dxvk/imgui/dxvk_imgui.cpp:4349
 msgid "Advance time"
 msgstr "Faire avancer le temps"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4348
+#: src/dxvk/imgui/dxvk_imgui.cpp:4351
 msgid "Resolver"
 msgstr "Résolveur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4351
+#: src/dxvk/imgui/dxvk_imgui.cpp:4354
 msgid "Max Primary Interactions"
 msgstr "Interactions primaires max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4352
+#: src/dxvk/imgui/dxvk_imgui.cpp:4355
 msgid "Max PSR Interactions"
 msgstr "Interactions PSR max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4353
+#: src/dxvk/imgui/dxvk_imgui.cpp:4356
 msgid "Max Secondary Interactions"
 msgstr "Interactions secondaires max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4354
+#: src/dxvk/imgui/dxvk_imgui.cpp:4357
 msgid "Separate Unordered Approximations"
 msgstr "Séparer les approximations non ordonnées"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4355
+#: src/dxvk/imgui/dxvk_imgui.cpp:4358
 msgid "Direct Translucent Shadows"
 msgstr "Ombres translucides directes"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4356
+#: src/dxvk/imgui/dxvk_imgui.cpp:4359
 msgid "Direct Alpha Blended Shadows"
 msgstr "Ombres directes avec mélange alpha"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4357
+#: src/dxvk/imgui/dxvk_imgui.cpp:4360
 msgid "Indirect Translucent Shadows"
 msgstr "Ombres translucides indirectes"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4358
+#: src/dxvk/imgui/dxvk_imgui.cpp:4361
 msgid "Indirect Alpha Blended Shadows"
 msgstr "Ombres indirectes avec mélange alpha"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4359
+#: src/dxvk/imgui/dxvk_imgui.cpp:4362
 msgid "Decal Material Blending"
 msgstr "Mélange des matériaux de décalques"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4360
+#: src/dxvk/imgui/dxvk_imgui.cpp:4363
 msgid "Billboard Orientation Correction"
 msgstr "Correction de l'orientation des billboards"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4363
+#: src/dxvk/imgui/dxvk_imgui.cpp:4366
 msgid "Dev: Use i-prims on primary rays"
 msgstr "Dév. : utiliser les i-prims pour les rayons primaires"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4366
+#: src/dxvk/imgui/dxvk_imgui.cpp:4369
 msgid "Track Particle Object"
 msgstr "Suivre les objets particules"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4368
+#: src/dxvk/imgui/dxvk_imgui.cpp:4371
 msgid "Resolve Transparency Threshold"
 msgstr "Seuil de transparence du résolveur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4369
+#: src/dxvk/imgui/dxvk_imgui.cpp:4372
 msgid "Resolve Opaqueness Threshold"
 msgstr "Seuil d'opacité du résolveur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4377
+#: src/dxvk/imgui/dxvk_imgui.cpp:4380
 msgid "Reflection PSR Enabled"
 msgstr "PSR de réflexion activé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4378
+#: src/dxvk/imgui/dxvk_imgui.cpp:4381
 msgid "Transmission PSR Enabled"
 msgstr "PSR de transmission activé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4381
+#: src/dxvk/imgui/dxvk_imgui.cpp:4384
 msgid "Max Reflection PSR Bounces"
 msgstr "Rebonds PSR de réflexion max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4382
+#: src/dxvk/imgui/dxvk_imgui.cpp:4385
 msgid "Max Transmission PSR Bounces"
 msgstr "Rebonds PSR de transmission max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4383
+#: src/dxvk/imgui/dxvk_imgui.cpp:4386
 msgid "Outgoing Transmission Approx Enabled"
 msgstr "Approx. de transmission sortante activée"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4384
+#: src/dxvk/imgui/dxvk_imgui.cpp:4387
 msgid "Incident Transmission Approx Enabled"
 msgstr "Approx. de transmission incidente activée"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4385
+#: src/dxvk/imgui/dxvk_imgui.cpp:4388
 msgid "Reflection PSR Normal Detail Threshold"
 msgstr "Seuil de détail des normales (PSR de réflexion)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4386
+#: src/dxvk/imgui/dxvk_imgui.cpp:4389
 msgid "Transmission PSR Normal Detail Threshold"
 msgstr "Seuil de détail des normales (PSR de transmission)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4391
+#: src/dxvk/imgui/dxvk_imgui.cpp:4394
 msgid "Integrator"
 msgstr "Intégrateur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4394
+#: src/dxvk/imgui/dxvk_imgui.cpp:4397
 msgid "Enable Secondary Bounces"
 msgstr "Activer les rebonds secondaires"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4395
+#: src/dxvk/imgui/dxvk_imgui.cpp:4398
 msgid "Enable Russian Roulette"
 msgstr "Activer la roulette russe"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4396
+#: src/dxvk/imgui/dxvk_imgui.cpp:4399
 msgid "Enable Probability Dithering Filtering for Primary Bounce"
 msgstr "Activer le filtrage par tramage probabiliste pour le rebond primaire"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4397
+#: src/dxvk/imgui/dxvk_imgui.cpp:4400
 msgid "Unordered Resolve in Indirect Rays"
 msgstr "Résolution non ordonnée dans les rayons indirects"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4399
+#: src/dxvk/imgui/dxvk_imgui.cpp:4402
 msgid "Probabilistic Unordered Resolve in Indirect Rays"
 msgstr "Résolution non ordonnée probabiliste dans les rayons indirects"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4401
+#: src/dxvk/imgui/dxvk_imgui.cpp:4404
 msgid "Unordered Emissive Particles in Indirect Rays"
 msgstr "Particules émissives non ordonnées dans les rayons indirects"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4402
+#: src/dxvk/imgui/dxvk_imgui.cpp:4405
 msgid "Transmission Approximation in Indirect Rays"
 msgstr "Approximation de transmission dans les rayons indirects"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4405
+#: src/dxvk/imgui/dxvk_imgui.cpp:4408
 msgid "Minimum Path Bounces"
 msgstr "Rebonds minimum par chemin"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4406
+#: src/dxvk/imgui/dxvk_imgui.cpp:4409
 msgid "Maximum Path Bounces"
 msgstr "Rebonds maximum par chemin"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4407
+#: src/dxvk/imgui/dxvk_imgui.cpp:4410
 msgid "Firefly Filtering Luminance Threshold"
 msgstr "Seuil de luminance du filtrage des lucioles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4408
+#: src/dxvk/imgui/dxvk_imgui.cpp:4411
 msgid "Primary Indirect Specular Firefly Filtering Threshold"
 msgstr "Seuil de filtrage des lucioles (spéculaire indirect primaire)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4409
+#: src/dxvk/imgui/dxvk_imgui.cpp:4412
 msgid "Secondary Specular Firefly Filtering Threshold"
 msgstr "Seuil de filtrage des lucioles (spéculaire secondaire)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4410
+#: src/dxvk/imgui/dxvk_imgui.cpp:4413
 msgid "Opaque Diffuse Lobe Probability Zero Threshold"
 msgstr "Seuil de probabilité nulle du lobe diffus opaque"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4411
+#: src/dxvk/imgui/dxvk_imgui.cpp:4414
 msgid "Min Opaque Diffuse Lobe Probability"
 msgstr "Probabilité min. du lobe diffus opaque"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4412
+#: src/dxvk/imgui/dxvk_imgui.cpp:4415
 msgid "Opaque Specular Lobe Probability Zero Threshold"
 msgstr "Seuil de probabilité nulle du lobe spéculaire opaque"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4413
+#: src/dxvk/imgui/dxvk_imgui.cpp:4416
 msgid "Min Opaque Specular Lobe Probability"
 msgstr "Probabilité min. du lobe spéculaire opaque"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4414
+#: src/dxvk/imgui/dxvk_imgui.cpp:4417
 msgid "Opaque Opacity Transmission Lobe Probability Zero Threshold"
 msgstr "Seuil de probabilité nulle du lobe de transmission d'opacité opaque"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4415
+#: src/dxvk/imgui/dxvk_imgui.cpp:4418
 msgid "Min Opaque Opacity Transmission Lobe Probability"
 msgstr "Probabilité min. du lobe de transmission d'opacité opaque"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4416
+#: src/dxvk/imgui/dxvk_imgui.cpp:4419
 msgid "Diffuse Transmission Lobe Probability Zero Threshold"
 msgstr "Seuil de probabilité nulle du lobe de transmission diffuse"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4417
+#: src/dxvk/imgui/dxvk_imgui.cpp:4420
 msgid "Min Diffuse Transmission Lobe Probability"
 msgstr "Probabilité min. du lobe de transmission diffuse"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4418
+#: src/dxvk/imgui/dxvk_imgui.cpp:4421
 msgid "Translucent Specular Lobe Probability Zero Threshold"
 msgstr "Seuil de probabilité nulle du lobe spéculaire translucide"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4419
+#: src/dxvk/imgui/dxvk_imgui.cpp:4422
 msgid "Min Translucent Specular Lobe Probability"
 msgstr "Probabilité min. du lobe spéculaire translucide"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4420
+#: src/dxvk/imgui/dxvk_imgui.cpp:4423
 msgid "Translucent Transmission Lobe Probability Zero Threshold"
 msgstr "Seuil de probabilité nulle du lobe de transmission translucide"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4421
+#: src/dxvk/imgui/dxvk_imgui.cpp:4424
 msgid "Min Translucent Transmission Lobe Probability"
 msgstr "Probabilité min. du lobe de transmission translucide"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4422
+#: src/dxvk/imgui/dxvk_imgui.cpp:4425
 msgid "Indirect Ray Spread Angle Factor"
 msgstr "Facteur d'angle d'ouverture des rayons indirects"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4424
+#: src/dxvk/imgui/dxvk_imgui.cpp:4427
 msgid "Russian Roulette"
 msgstr "Roulette russe"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4427
+#: src/dxvk/imgui/dxvk_imgui.cpp:4430
 msgid "1st bounce: Min Continue Probability"
 msgstr "1er rebond : probabilité de continuation min."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4428
+#: src/dxvk/imgui/dxvk_imgui.cpp:4431
 msgid "1st bounce: Max Continue Probability"
 msgstr "1er rebond : probabilité de continuation max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4433
+#: src/dxvk/imgui/dxvk_imgui.cpp:4436
 msgid "2nd+ bounce: Max Continue Probability"
 msgstr "2e rebond et suiv. : probabilité de continuation max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4437
+#: src/dxvk/imgui/dxvk_imgui.cpp:4440
 msgid "2nd+ bounce: Diffuse Continue Probability"
 msgstr "2e rebond et suiv. : probabilité de continuation diffuse"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4438
+#: src/dxvk/imgui/dxvk_imgui.cpp:4441
 msgid "2nd+ bounce: Specular Continue Probability"
 msgstr "2e rebond et suiv. : probabilité de continuation spéculaire"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4439
+#: src/dxvk/imgui/dxvk_imgui.cpp:4442
 msgid "2nd+ bounce: Distance Factor"
 msgstr "2e rebond et suiv. : facteur de distance"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4448
+#: src/dxvk/imgui/dxvk_imgui.cpp:4451
 msgid "Opacity Micromap"
 msgstr "Micromap d'opacité"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4451
+#: src/dxvk/imgui/dxvk_imgui.cpp:4454
 msgid "Enable Opacity Micromap"
 msgstr "Activer les micromaps d'opacité"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4464
+#: src/dxvk/imgui/dxvk_imgui.cpp:4467
 msgid "Shader Execution Reordering"
 msgstr "Shader Execution Reordering"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4468
+#: src/dxvk/imgui/dxvk_imgui.cpp:4471
 msgid "Enable In Integrate Indirect Pass"
 msgstr "Activer dans la passe d'intégration indirecte"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4477 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1120
+#: src/dxvk/imgui/dxvk_imgui.cpp:4480 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1120
 msgid "Lighting"
 msgstr "Éclairage"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4482
+#: src/dxvk/imgui/dxvk_imgui.cpp:4485
 msgid "Effect Light"
 msgstr "Lumière d'effet"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4485
+#: src/dxvk/imgui/dxvk_imgui.cpp:4488
 #, c-format
 msgid "These settings control the effect lights, which are created by Remix, and attached to objects tagged using the rtx.lightConverter option (found in the texture tagging menu as 'Add Light to Texture')."
 msgstr "Ces paramètres contrôlent les lumières d'effet, créées par Remix et attachées aux objets marqués avec l'option rtx.lightConverter (accessible dans le menu de catégorisation des textures sous le nom « Ajouter une lumière aux textures »)."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4487
+#: src/dxvk/imgui/dxvk_imgui.cpp:4490
 msgid "Light Intensity"
 msgstr "Intensité de la lumière"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4488 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:111
+#: src/dxvk/imgui/dxvk_imgui.cpp:4491 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:111
 msgid "Light Radius"
 msgstr "Rayon de la lumière"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4490
+#: src/dxvk/imgui/dxvk_imgui.cpp:4493
 msgid "Plasma Ball Effect"
 msgstr "Effet boule plasma"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4492
+#: src/dxvk/imgui/dxvk_imgui.cpp:4495
 msgid "Light Color"
 msgstr "Couleur de la lumière"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4499
+#: src/dxvk/imgui/dxvk_imgui.cpp:4502
 msgid "RIS Light Sample Count"
 msgstr "Nombre d'échantillons de lumière RIS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4501
+#: src/dxvk/imgui/dxvk_imgui.cpp:4504
 msgid "Direct Lighting Enabled"
 msgstr "Éclairage direct activé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4502
+#: src/dxvk/imgui/dxvk_imgui.cpp:4505
 msgid "Indirect Lighting Enabled"
 msgstr "Éclairage indirect activé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4504
+#: src/dxvk/imgui/dxvk_imgui.cpp:4507
 msgid "RTXDI"
 msgstr "RTXDI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4507
+#: src/dxvk/imgui/dxvk_imgui.cpp:4510
 msgid "Enable RTXDI"
 msgstr "Activer RTXDI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4515
+#: src/dxvk/imgui/dxvk_imgui.cpp:4518
 msgid "Indirect Illumination"
 msgstr "Éclairage indirect"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4545 src/dxvk/rtx_render/rtx_accumulation.cpp:122 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:288 src/dxvk/rtx_render/rtx_nrd_settings.cpp:286
+#: src/dxvk/imgui/dxvk_imgui.cpp:4548 src/dxvk/rtx_render/rtx_accumulation.cpp:122 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:288 src/dxvk/rtx_render/rtx_nrd_settings.cpp:286
 msgid "Reset History"
 msgstr "Réinitialiser l'historique"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4546
+#: src/dxvk/imgui/dxvk_imgui.cpp:4549
 msgid "Enable PT Update Pass"
 msgstr "Activer la passe de mise à jour PT"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4547
+#: src/dxvk/imgui/dxvk_imgui.cpp:4550
 msgid "Enable Resolve"
 msgstr "Activer la résolution"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4548
+#: src/dxvk/imgui/dxvk_imgui.cpp:4551
 msgid "Combine Update and Query Dispatches"
 msgstr "Combiner les dispatchs de mise à jour et de requête"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4579
+#: src/dxvk/imgui/dxvk_imgui.cpp:4582
 #, c-format
 msgid "Number of Update Records: %u"
 msgstr "Nombre d'enregistrements de mise à jour : %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4582
+#: src/dxvk/imgui/dxvk_imgui.cpp:4585
 #, c-format
 msgid "Number of Update Records Without Primary Vertices: %u"
 msgstr "Nombre d'enregistrements de mise à jour sans sommets primaires : %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4583
+#: src/dxvk/imgui/dxvk_imgui.cpp:4586
 #, c-format
 msgid "Number of Update Paths: %u"
 msgstr "Nombre de chemins de mise à jour : %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4585
+#: src/dxvk/imgui/dxvk_imgui.cpp:4588
 #, c-format
 msgid "Number of Update Records: Not Available"
 msgstr "Nombre d'enregistrements de mise à jour : non disponible"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4588
+#: src/dxvk/imgui/dxvk_imgui.cpp:4591
 msgid "Target Number of Update Records (0: Fixed Grid)"
 msgstr "Nombre cible d'enregistrements de mise à jour (0 : grille fixe)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4591
+#: src/dxvk/imgui/dxvk_imgui.cpp:4594
 msgid "Exclude Primary Vertices From Target"
 msgstr "Exclure les sommets primaires de la cible"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4592
+#: src/dxvk/imgui/dxvk_imgui.cpp:4595
 msgid "Average Number of Records Per Path"
 msgstr "Nombre moyen d'enregistrements par chemin"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4593
+#: src/dxvk/imgui/dxvk_imgui.cpp:4596
 msgid "Number of Frames To Smooth Update Dimensions"
 msgstr "Nombre d'images pour lisser les dimensions de mise à jour"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4595
+#: src/dxvk/imgui/dxvk_imgui.cpp:4598
 msgid "Downscale Factor"
 msgstr "Facteur de réduction"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4600
+#: src/dxvk/imgui/dxvk_imgui.cpp:4603
 #, c-format
 msgid "Update Dimension Width Active (Max): %u (%u)"
 msgstr "Largeur de mise à jour active (max.) : %u (%u)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4601
+#: src/dxvk/imgui/dxvk_imgui.cpp:4604
 #, c-format
 msgid "Update Dimension Height Active (Max): %u (%u)"
 msgstr "Hauteur de mise à jour active (max.) : %u (%u)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4603
+#: src/dxvk/imgui/dxvk_imgui.cpp:4606
 msgid "Voxel Size"
 msgstr "Taille des voxels"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4604
+#: src/dxvk/imgui/dxvk_imgui.cpp:4607
 msgid "Max Frames to Accumulate"
 msgstr "Images à accumuler max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4605
+#: src/dxvk/imgui/dxvk_imgui.cpp:4608
 msgid "Stale Frame Number"
 msgstr "Nombre d'images avant obsolescence"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4606
+#: src/dxvk/imgui/dxvk_imgui.cpp:4609
 msgid "Perceptual Roughness Threshold"
 msgstr "Seuil de rugosité perceptuelle"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4607
+#: src/dxvk/imgui/dxvk_imgui.cpp:4610
 msgid "Firefly Clamp Multiplier"
 msgstr "Multiplicateur de limitation des lucioles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4608 src/dxvk/imgui/dxvk_imgui.cpp:4609 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:311
+#: src/dxvk/imgui/dxvk_imgui.cpp:4611 src/dxvk/imgui/dxvk_imgui.cpp:4612 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:311
 msgid "Jitter Sequence Length"
 msgstr "Longueur de la séquence de jitter"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4617
+#: src/dxvk/imgui/dxvk_imgui.cpp:4620
 msgid "NEE Cache"
 msgstr "Cache NEE"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4629
+#: src/dxvk/imgui/dxvk_imgui.cpp:4632
 msgid "Sparse Rendering"
 msgstr "Rendu clairsemé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4639
+#: src/dxvk/imgui/dxvk_imgui.cpp:4642
 msgid "RTX Volumetrics (Global)"
 msgstr "Effets volumétriques RTX (global)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4653
+#: src/dxvk/imgui/dxvk_imgui.cpp:4656
 msgid "Subsurface Scattering"
 msgstr "Diffusion sous-surfacique"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4656
+#: src/dxvk/imgui/dxvk_imgui.cpp:4659
 msgid "Enable Thin Opaque"
 msgstr "Activer l'opaque mince"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4657
+#: src/dxvk/imgui/dxvk_imgui.cpp:4660
 msgid "Enable Texture Maps"
 msgstr "Activer les cartes de texture"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4659
+#: src/dxvk/imgui/dxvk_imgui.cpp:4662
 msgid "Enable Diffusion Profile SSS"
 msgstr "Activer le SSS par profil de diffusion"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4662
+#: src/dxvk/imgui/dxvk_imgui.cpp:4665
 msgid "SSS Scale"
 msgstr "Échelle du SSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4664
+#: src/dxvk/imgui/dxvk_imgui.cpp:4667
 msgid "Enable SSS Transmission"
 msgstr "Activer la transmission SSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4666
+#: src/dxvk/imgui/dxvk_imgui.cpp:4669
 msgid "Enable SSS Transmission Single Scattering"
 msgstr "Activer la diffusion simple de la transmission SSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4667
+#: src/dxvk/imgui/dxvk_imgui.cpp:4670
 msgid "Enable Transmission Diffusion Profile Correction [Experimental]"
 msgstr "Activer la correction du profil de diffusion en transmission [expérimental]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4668
+#: src/dxvk/imgui/dxvk_imgui.cpp:4671
 msgid "SSS Transmission BSDF Sample Count"
 msgstr "Nombre d'échantillons BSDF de la transmission SSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4669
+#: src/dxvk/imgui/dxvk_imgui.cpp:4672
 msgid "SSS Transmission Single Scattering Sample Count"
 msgstr "Nombre d'échantillons de diffusion simple de la transmission SSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4673
+#: src/dxvk/imgui/dxvk_imgui.cpp:4676
 msgid "Diffusion Profile Sampling Debugging Pixel Position"
 msgstr "Position du pixel de débogage de l'échantillonnage du profil de diffusion"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4678
+#: src/dxvk/imgui/dxvk_imgui.cpp:4681
 msgid "Alpha Test/Blending"
 msgstr "Test/mélange alpha"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4681
+#: src/dxvk/imgui/dxvk_imgui.cpp:4684
 msgid "Render Alpha Blended"
 msgstr "Rendre les objets avec mélange alpha"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4682
+#: src/dxvk/imgui/dxvk_imgui.cpp:4685
 msgid "Render Alpha Tested"
 msgstr "Rendre les objets avec test alpha"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4685
+#: src/dxvk/imgui/dxvk_imgui.cpp:4688
 msgid "Emissive Blend Translation"
 msgstr "Conversion du mélange émissif"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4687
+#: src/dxvk/imgui/dxvk_imgui.cpp:4690
 msgid "Emissive Blend Override"
 msgstr "Forcer le mélange émissif"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4688
+#: src/dxvk/imgui/dxvk_imgui.cpp:4691
 msgid "Emissive Blend Override Intensity"
 msgstr "Intensité du mélange émissif forcé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4691
+#: src/dxvk/imgui/dxvk_imgui.cpp:4694
 msgid "Particle Softness"
 msgstr "Douceur des particules"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4693
+#: src/dxvk/imgui/dxvk_imgui.cpp:4696
 msgid "Weighted Blended OIT"
 msgstr "Weighted Blended OIT"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4694 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:720 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:647 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:4697 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:720 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:647 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
 msgid "Enable"
 msgstr "Activer"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4696
+#: src/dxvk/imgui/dxvk_imgui.cpp:4699
 msgid "Energy Compensation"
 msgstr "Compensation d'énergie"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4697
+#: src/dxvk/imgui/dxvk_imgui.cpp:4700
 msgid "Depth Weight Tuning"
 msgstr "Réglage du poids de profondeur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4704
+#: src/dxvk/imgui/dxvk_imgui.cpp:4707
 msgid "Denoising"
 msgstr "Débruitage"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4709
+#: src/dxvk/imgui/dxvk_imgui.cpp:4712
 msgid "Denoising Enabled"
 msgstr "Débruitage activé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4710
+#: src/dxvk/imgui/dxvk_imgui.cpp:4713
 msgid "Reference Mode | Accumulation"
 msgstr "Mode de référence | Accumulation"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4718
+#: src/dxvk/imgui/dxvk_imgui.cpp:4721
 msgid "Settings"
 msgstr "Paramètres"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4720
+#: src/dxvk/imgui/dxvk_imgui.cpp:4723
 msgid "Separate Primary Direct/Indirect Denoiser"
 msgstr "Débruiteur primaire direct/indirect séparé"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4721
+#: src/dxvk/imgui/dxvk_imgui.cpp:4724
 msgid "Reset History On Settings Change"
 msgstr "Réinitialiser l'historique à chaque changement de paramètres"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4722
+#: src/dxvk/imgui/dxvk_imgui.cpp:4725
 msgid "Replace Direct Specular HitT with Indirect Specular HitT"
 msgstr "Remplacer le HitT spéculaire direct par le HitT spéculaire indirect"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4723
+#: src/dxvk/imgui/dxvk_imgui.cpp:4726
 msgid "Use Virtual Shading Normals"
 msgstr "Utiliser les normales de shading virtuelles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4724
+#: src/dxvk/imgui/dxvk_imgui.cpp:4727
 msgid "Adaptive Resolution Denoising"
 msgstr "Débruitage à résolution adaptative"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4725
+#: src/dxvk/imgui/dxvk_imgui.cpp:4728
 msgid "Adaptive Accumulation"
 msgstr "Accumulation adaptative"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4732
+#: src/dxvk/imgui/dxvk_imgui.cpp:4735
 msgid "DLSS-RR"
 msgstr "DLSS-RR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4744
+#: src/dxvk/imgui/dxvk_imgui.cpp:4747
 msgid "Primary Direct Light Denoiser"
 msgstr "Débruiteur de lumière directe primaire"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4752
+#: src/dxvk/imgui/dxvk_imgui.cpp:4755
 msgid "Primary Indirect Light Denoiser"
 msgstr "Débruiteur de lumière indirecte primaire"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4760
+#: src/dxvk/imgui/dxvk_imgui.cpp:4763
 msgid "Primary Direct/Indirect Light Denoiser"
 msgstr "Débruiteur de lumière directe/indirecte primaire"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4769
+#: src/dxvk/imgui/dxvk_imgui.cpp:4772
 msgid "Secondary Direct/Indirect Light Denoiser"
 msgstr "Débruiteur de lumière directe/indirecte secondaire"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4781
+#: src/dxvk/imgui/dxvk_imgui.cpp:4784
 msgid "Post-Processing"
 msgstr "Post-traitement"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4795
+#: src/dxvk/imgui/dxvk_imgui.cpp:4798
 msgid "Auto Exposure"
 msgstr "Exposition automatique"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4798
+#: src/dxvk/imgui/dxvk_imgui.cpp:4801
 msgid "Tonemapping"
 msgstr "Tone mapping"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4805
+#: src/dxvk/imgui/dxvk_imgui.cpp:4808
 msgid "Post FX"
 msgstr "Effets de post-traitement"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4808
+#: src/dxvk/imgui/dxvk_imgui.cpp:4811
 msgid "sRGB + Dither"
 msgstr "sRGB + tramage"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4814
+#: src/dxvk/imgui/dxvk_imgui.cpp:4817
 msgid "Debug"
 msgstr "Débogage"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4820
+#: src/dxvk/imgui/dxvk_imgui.cpp:4823
 msgid "Geometry"
 msgstr "Géométrie"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4823
+#: src/dxvk/imgui/dxvk_imgui.cpp:4826
 msgid "Enable Triangle Culling (Globally)"
 msgstr "Activer l'élimination des triangles (globalement)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4824
+#: src/dxvk/imgui/dxvk_imgui.cpp:4827
 msgid "Enable Triangle Culling (Override Secondary Rays)"
 msgstr "Activer l'élimination des triangles (forcer pour les rayons secondaires)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4826
+#: src/dxvk/imgui/dxvk_imgui.cpp:4829
 msgid "Min Prims in Dynamic BLAS"
 msgstr "Prims min. dans un BLAS dynamique"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4827
+#: src/dxvk/imgui/dxvk_imgui.cpp:4830
 msgid "Max Prims in Merged BLAS"
 msgstr "Prims max. dans un BLAS fusionné"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4828
+#: src/dxvk/imgui/dxvk_imgui.cpp:4831
 msgid "Force Merge All Meshes"
 msgstr "Forcer la fusion de tous les maillages"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4829
+#: src/dxvk/imgui/dxvk_imgui.cpp:4832
 msgid "Minimize BLAS Merging"
 msgstr "Minimiser la fusion des BLAS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4831
+#: src/dxvk/imgui/dxvk_imgui.cpp:4834
 msgid "Portals: Virtual Instance Matching"
 msgstr "Portails : appariement des instances virtuelles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4832
+#: src/dxvk/imgui/dxvk_imgui.cpp:4835
 msgid "Portals: Fade In Effect"
 msgstr "Portails : effet de fondu d'apparition"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4836
+#: src/dxvk/imgui/dxvk_imgui.cpp:4839
 msgid "Shadow Terminator Fix"
 msgstr "Correction du terminateur d'ombre"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4838
+#: src/dxvk/imgui/dxvk_imgui.cpp:4841
 msgid "Enable Terminator Offset"
 msgstr "Activer le décalage du terminateur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4841
+#: src/dxvk/imgui/dxvk_imgui.cpp:4844
 #, c-format
 msgid "NOTE: The options below are metric (ensure a correct scene scale)."
 msgstr "REMARQUE : les options ci-dessous sont en unités métriques (vérifiez que l'échelle de la scène est correcte)."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4842
+#: src/dxvk/imgui/dxvk_imgui.cpp:4845
 msgid "Area Threshold (in meters^2)"
 msgstr "Seuil de surface (en mètres^2)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4843
+#: src/dxvk/imgui/dxvk_imgui.cpp:4846
 msgid "Max Offset Length (in meters)"
 msgstr "Longueur de décalage max. (en mètres)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4848
+#: src/dxvk/imgui/dxvk_imgui.cpp:4851
 msgid "Terminator Transition Softening"
 msgstr "Adoucissement de la transition du terminateur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4853
+#: src/dxvk/imgui/dxvk_imgui.cpp:4856
 msgid "Texture Streaming [Experimental]"
 msgstr "Streaming des textures [expérimental]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4856
+#: src/dxvk/imgui/dxvk_imgui.cpp:4859
 #, c-format
 msgid "Hot-reloading active."
 msgstr "Rechargement à chaud actif."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4862
+#: src/dxvk/imgui/dxvk_imgui.cpp:4865
 msgid "Texture Budget"
 msgstr "Budget des textures"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4877
+#: src/dxvk/imgui/dxvk_imgui.cpp:4880
 msgid "Texture Cache"
 msgstr "Cache des textures"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4883
+#: src/dxvk/imgui/dxvk_imgui.cpp:4886
 msgid "of VRAM is dedicated to Textures"
 msgstr "de la VRAM est dédiée aux textures"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4893
+#: src/dxvk/imgui/dxvk_imgui.cpp:4896
 msgid "Force Fixed Texture Budget"
 msgstr "Forcer un budget de textures fixe"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4902
+#: src/dxvk/imgui/dxvk_imgui.cpp:4905
 #, c-format
 msgid "Streamed Texture VRAM usage: %.1f GB"
 msgstr "VRAM utilisée par les textures en streaming : %.1f GB"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4906
+#: src/dxvk/imgui/dxvk_imgui.cpp:4909
 msgid "Warning: toggling this option will enforce a full texture reload."
 msgstr "Attention : modifier cette option force un rechargement complet des textures."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4907
+#: src/dxvk/imgui/dxvk_imgui.cpp:4910
 msgid "Sampler Feedback"
 msgstr "Sampler Feedback"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4914
+#: src/dxvk/imgui/dxvk_imgui.cpp:4917
 msgid "Demote All Textures"
 msgstr "Rétrograder toutes les textures"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4917
+#: src/dxvk/imgui/dxvk_imgui.cpp:4920
 msgid "Reload Textures on Window Resize"
 msgstr "Recharger les textures au redimensionnement de la fenêtre"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4923
+#: src/dxvk/imgui/dxvk_imgui.cpp:4926
 msgid "Terrain [Experimental]"
 msgstr "Terrain [expérimental]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4938
+#: src/dxvk/imgui/dxvk_imgui.cpp:4941
 msgid ""
 "'Terrain Baker': rasterize the draw calls marked as 'Terrain' into a single mesh that would be used for ray tracing.\n"
 "\n"
@@ -3238,47 +3238,47 @@ msgstr ""
 "\n"
 "« Terrain en décalques » : les draw calls marqués « Terrain » sont rendus en ray tracing comme des décalques."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4975
+#: src/dxvk/imgui/dxvk_imgui.cpp:4978
 msgid "Over-modulate Blending"
 msgstr "Mélange en surmodulation"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4981
+#: src/dxvk/imgui/dxvk_imgui.cpp:4984
 msgid "Player Model"
 msgstr "Modèle du joueur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4983
+#: src/dxvk/imgui/dxvk_imgui.cpp:4986
 msgid "Primary Shadows"
 msgstr "Ombres primaires"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4984
+#: src/dxvk/imgui/dxvk_imgui.cpp:4987
 msgid "Show in Primary Space"
 msgstr "Afficher dans l'espace primaire"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4985
+#: src/dxvk/imgui/dxvk_imgui.cpp:4988
 msgid "Create Virtual Instances"
 msgstr "Créer des instances virtuelles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4986
+#: src/dxvk/imgui/dxvk_imgui.cpp:4989
 msgid "Calibration"
 msgstr "Calibrage"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4988
+#: src/dxvk/imgui/dxvk_imgui.cpp:4991
 msgid "Backward Offset"
 msgstr "Décalage vers l'arrière"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4989
+#: src/dxvk/imgui/dxvk_imgui.cpp:4992
 msgid "Horizontal Detection Distance"
 msgstr "Distance de détection horizontale"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4990
+#: src/dxvk/imgui/dxvk_imgui.cpp:4993
 msgid "Vertical Detection Distance"
 msgstr "Distance de détection verticale"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4996
+#: src/dxvk/imgui/dxvk_imgui.cpp:4999
 msgid "Displacement [Experimental]"
 msgstr "Déplacement [expérimental]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4998
+#: src/dxvk/imgui/dxvk_imgui.cpp:5001
 #, c-format
 msgid ""
 "Warning: This is currently implemented using POM with a simple height map, displacing inwards.  The implementation may change in the future, which could include changes to the texture format or displacing outwards.\n"
@@ -3289,59 +3289,59 @@ msgstr ""
 "Le mode Raymarched POM utilise un algorithme de raymarching simple et présente des artefacts sur les éléments fins et aux angles rasants.\n"
 "Le mode Quadtree POM repose sur des mipmaps personnalisées contenant des maximums au lieu de moyennes, qui peuvent être générées avec `generate_max_mip.py`."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4999
+#: src/dxvk/imgui/dxvk_imgui.cpp:5002
 msgid "Quadtree POM"
 msgstr "Quadtree POM"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4999
+#: src/dxvk/imgui/dxvk_imgui.cpp:5002
 msgid "Raymarched POM"
 msgstr "Raymarched POM"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5000
+#: src/dxvk/imgui/dxvk_imgui.cpp:5003
 msgid "Enable Direct Lighting"
 msgstr "Activer l'éclairage direct"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5001
+#: src/dxvk/imgui/dxvk_imgui.cpp:5004
 msgid "Enable Indirect Lighting"
 msgstr "Activer l'éclairage indirect"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5002
+#: src/dxvk/imgui/dxvk_imgui.cpp:5005
 msgid "Enable Indirect Hit"
 msgstr "Activer l'impact indirect"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5003 src/dxvk/rtx_render/rtx_nee_cache.cpp:77
+#: src/dxvk/imgui/dxvk_imgui.cpp:5006 src/dxvk/rtx_render/rtx_nee_cache.cpp:77
 msgid "Enable NEE Cache"
 msgstr "Activer le cache NEE"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5004
+#: src/dxvk/imgui/dxvk_imgui.cpp:5007
 msgid "Enable ReSTIR_GI"
 msgstr "Activer ReSTIR_GI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5005
+#: src/dxvk/imgui/dxvk_imgui.cpp:5008
 msgid "Enable PSR"
 msgstr "Activer le PSR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5006
+#: src/dxvk/imgui/dxvk_imgui.cpp:5009
 msgid "Global Displacement Factor"
 msgstr "Facteur de déplacement global"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5007
+#: src/dxvk/imgui/dxvk_imgui.cpp:5010
 msgid "Displacement In Factor"
 msgstr "Facteur de déplacement vers l'intérieur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5008
+#: src/dxvk/imgui/dxvk_imgui.cpp:5011
 msgid "Displacement Out Factor"
 msgstr "Facteur de déplacement vers l'extérieur"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5009
+#: src/dxvk/imgui/dxvk_imgui.cpp:5012
 msgid "Max Iterations"
 msgstr "Itérations max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5013
+#: src/dxvk/imgui/dxvk_imgui.cpp:5016
 msgid "Raytraced Render Target [Experimental]"
 msgstr "Cible de rendu en ray tracing [expérimental]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5015
+#: src/dxvk/imgui/dxvk_imgui.cpp:5018
 #, c-format
 msgid ""
 "When a screen in-game is displaying the rasterized results of another camera, this can be used to raytrace that scene.\n"
@@ -3350,111 +3350,111 @@ msgstr ""
 "Lorsqu'un écran du jeu affiche le rendu rastérisé d'une autre caméra, cette option permet de rendre cette scène en ray tracing.\n"
 "Notez que la texture de cible de rendu contenant le résultat rastérisé doit être classée dans `raytracedRenderTargetTextures` dans le menu de sélection des textures."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5017
+#: src/dxvk/imgui/dxvk_imgui.cpp:5020
 msgid "Enable Raytraced Render Targets"
 msgstr "Activer les cibles de rendu en ray tracing"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5021
+#: src/dxvk/imgui/dxvk_imgui.cpp:5024
 msgid "View Distance"
 msgstr "Distance d'affichage"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5030
+#: src/dxvk/imgui/dxvk_imgui.cpp:5033
 msgid "Distance Threshold"
 msgstr "Seuil de distance"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5033
+#: src/dxvk/imgui/dxvk_imgui.cpp:5036
 msgid "Distance Fade Min"
 msgstr "Fondu de distance min."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5034
+#: src/dxvk/imgui/dxvk_imgui.cpp:5037
 msgid "Distance Fade Max"
 msgstr "Fondu de distance max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5035
+#: src/dxvk/imgui/dxvk_imgui.cpp:5038
 msgid "Noise Scale"
 msgstr "Échelle du bruit"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5042
+#: src/dxvk/imgui/dxvk_imgui.cpp:5045
 msgid "Material Filtering"
 msgstr "Filtrage des matériaux"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5045
+#: src/dxvk/imgui/dxvk_imgui.cpp:5048
 msgid "Use White Material Textures"
 msgstr "Utiliser des textures de matériau blanches"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5047
+#: src/dxvk/imgui/dxvk_imgui.cpp:5050
 msgid "Linearize sRGB Textures"
 msgstr "Linéariser les textures sRGB"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5050
+#: src/dxvk/imgui/dxvk_imgui.cpp:5053
 msgid "Mip LOD Bias"
 msgstr "Biais de LOD des mips"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5051
+#: src/dxvk/imgui/dxvk_imgui.cpp:5054
 msgid "Upscaling LOD Bias"
 msgstr "Biais de LOD de mise à l'échelle"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5053
+#: src/dxvk/imgui/dxvk_imgui.cpp:5056
 msgid "Use Anisotropic Filtering"
 msgstr "Utiliser le filtrage anisotrope"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5055
+#: src/dxvk/imgui/dxvk_imgui.cpp:5058
 msgid "Max Anisotropy Samples"
 msgstr "Échantillons d'anisotropie max."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5057
+#: src/dxvk/imgui/dxvk_imgui.cpp:5060
 msgid "Translucent Decal Albedo Factor"
 msgstr "Facteur d'albédo des décalques translucides"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5062
+#: src/dxvk/imgui/dxvk_imgui.cpp:5065
 msgid "Anti-Culling"
 msgstr "Anti-culling"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5067
+#: src/dxvk/imgui/dxvk_imgui.cpp:5070
 msgid "Anti-Culling Objects"
 msgstr "Anti-culling des objets"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5069
+#: src/dxvk/imgui/dxvk_imgui.cpp:5072
 msgid "High precision Anti-Culling"
 msgstr "Anti-culling haute précision"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5071
+#: src/dxvk/imgui/dxvk_imgui.cpp:5074
 msgid "Infinity Far Frustum"
 msgstr "Frustum à plan lointain infini"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5073
+#: src/dxvk/imgui/dxvk_imgui.cpp:5076
 msgid "Enable Bounding Box Hash For Duplication Check"
 msgstr "Activer le hash de boîte englobante pour détecter les doublons"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5074
+#: src/dxvk/imgui/dxvk_imgui.cpp:5077
 msgid "Instance Max Size"
 msgstr "Taille max. des instances"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5075
+#: src/dxvk/imgui/dxvk_imgui.cpp:5078
 msgid "Anti-Culling Fov Scale"
 msgstr "Échelle du FOV de l'anti-culling"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5076
+#: src/dxvk/imgui/dxvk_imgui.cpp:5079
 msgid "Anti-Culling Far Plane Scale"
 msgstr "Échelle du plan lointain de l'anti-culling"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5079
+#: src/dxvk/imgui/dxvk_imgui.cpp:5082
 msgid "Anti-Culling Lights"
 msgstr "Anti-culling des lumières"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5081
+#: src/dxvk/imgui/dxvk_imgui.cpp:5084
 msgid "Max Number Of Lights"
 msgstr "Nombre max. de lumières"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5082
+#: src/dxvk/imgui/dxvk_imgui.cpp:5085
 msgid "Max Number of Frames to keep lights"
 msgstr "Nombre max. d'images de conservation des lumières"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5083
+#: src/dxvk/imgui/dxvk_imgui.cpp:5086
 msgid "Anti-Culling Lights Fov Scale"
 msgstr "Échelle du FOV de l'anti-culling des lumières"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5086
+#: src/dxvk/imgui/dxvk_imgui.cpp:5089
 #, c-format
 msgid ""
 "The game doesn't set up the View Matrix, \n"
@@ -3705,39 +3705,53 @@ msgstr ""
 msgid "Data collected will be used to improve RTX Remix, and is kept in compliance with NVIDIA's Privacy Policy:"
 msgstr "Les données collectées serviront à améliorer RTX Remix et sont conservées conformément à la politique de confidentialité de NVIDIA :"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:115
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:100
+msgid "Show the welcome window at startup"
+msgstr "Afficher la fenêtre de bienvenue au démarrage"
+
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:105
+#, c-format
+msgid "Could not save your preference. Check that the settings folder is writable."
+msgstr "Impossible d’enregistrer votre préférence. Vérifiez que le dossier des paramètres est accessible en écriture."
+
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:128
 msgid "Welcome to RTX Remix"
 msgstr "Bienvenue dans RTX Remix"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:125
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:163
 #, c-format
 msgid "RTX Remix is now active. To open or close the Remix menus press:"
 msgstr "RTX Remix est maintenant actif. Pour ouvrir ou fermer les menus de Remix, appuyez sur :"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:138
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:176
 #, c-format
 msgid "RTX Remix Menus can be navigated using mouse, keyboard, or gamepad. On keyboard, use the arrow keys to navigate and the spacebar to select."
 msgstr "Vous pouvez parcourir les menus de RTX Remix à la souris, au clavier ou à la manette. Au clavier, utilisez les touches fléchées pour vous déplacer et la barre d'espace pour sélectionner."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:145
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:183
 #, c-format
 msgid "By using this software, you agree to RTX Remix's License:"
 msgstr "En utilisant ce logiciel, vous acceptez la licence de RTX Remix :"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:148
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:186
 msgid "RTX Remix License"
 msgstr "Licence RTX Remix"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:161
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:199
 #, c-format
 msgid "These settings can also be changed at any time in the permissions tab of Remix's User Graphics Settings Menu."
 msgstr "Ces paramètres peuvent aussi être modifiés à tout moment dans l'onglet Autorisations du menu des paramètres graphiques utilisateur de Remix."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:174
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:206
+#, c-format
+msgid "Automatically closes in %d seconds. Interact with this window to keep it open."
+msgstr "Fermeture automatique dans %d secondes. Interagissez avec cette fenêtre pour la garder ouverte."
+
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:217
 msgid "Close"
 msgstr "Fermer"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:180
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:223
 msgid "Never Show This Again"
 msgstr "Ne plus afficher"
 

@@ -51,6 +51,7 @@ util_src = files([
 
   'util_local_data.h',
   'util_local_data.cpp',
+  'util_welcome_policy.h',
 
   'util_per_game_config.h',
 

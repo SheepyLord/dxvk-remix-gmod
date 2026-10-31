@@ -278,11 +278,11 @@ msgstr "攝影機偏航旋轉"
 msgid "Texture Quality"
 msgstr "紋理品質"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:262 src/dxvk/imgui/dxvk_imgui.cpp:393 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:94 src/dxvk/imgui/rtx_user_menu.cpp:128 src/dxvk/imgui/rtx_user_menu.cpp:136 src/dxvk/imgui/rtx_user_menu.cpp:144 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:209 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:104
+#: src/dxvk/imgui/dxvk_imgui.cpp:262 src/dxvk/imgui/dxvk_imgui.cpp:393 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:94 src/dxvk/imgui/rtx_user_menu.cpp:128 src/dxvk/imgui/rtx_user_menu.cpp:136 src/dxvk/imgui/rtx_user_menu.cpp:144 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:209 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:104
 msgid "High"
 msgstr "高"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:263 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:96 src/dxvk/imgui/rtx_user_menu.cpp:127 src/dxvk/imgui/rtx_user_menu.cpp:145 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:207
+#: src/dxvk/imgui/dxvk_imgui.cpp:263 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:96 src/dxvk/imgui/rtx_user_menu.cpp:127 src/dxvk/imgui/rtx_user_menu.cpp:145 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:207
 msgid "Low"
 msgstr "低"
 
@@ -338,7 +338,7 @@ msgstr "在世界轉換中"
 msgid "Sky Auto-Detect"
 msgstr "天空自動偵測"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:297 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/imgui/dxvk_imgui.cpp:4999 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:68 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:78 src/dxvk/rtx_render/rtx_nrd_settings.cpp:52 src/dxvk/rtx_render/rtx_nrd_settings.cpp:60
+#: src/dxvk/imgui/dxvk_imgui.cpp:297 src/dxvk/imgui/dxvk_imgui.cpp:4015 src/dxvk/imgui/dxvk_imgui.cpp:5002 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:68 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:78 src/dxvk/rtx_render/rtx_nrd_settings.cpp:52 src/dxvk/rtx_render/rtx_nrd_settings.cpp:60
 msgid "Off"
 msgstr "關閉"
 
@@ -358,7 +358,7 @@ msgstr "升頻器類型"
 msgid "NIS"
 msgstr "NIS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:307 src/dxvk/imgui/dxvk_imgui.cpp:318 src/dxvk/imgui/dxvk_imgui.cpp:4788
+#: src/dxvk/imgui/dxvk_imgui.cpp:307 src/dxvk/imgui/dxvk_imgui.cpp:318 src/dxvk/imgui/dxvk_imgui.cpp:4791
 msgid "TAA-U"
 msgstr "TAA-U"
 
@@ -374,27 +374,27 @@ msgstr "FSR"
 msgid "DLSS"
 msgstr "DLSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:324 src/dxvk/imgui/dxvk_imgui.cpp:4024
+#: src/dxvk/imgui/dxvk_imgui.cpp:324 src/dxvk/imgui/dxvk_imgui.cpp:4027
 msgid "DLSS Mode"
 msgstr "DLSS 模式"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:326 src/dxvk/imgui/dxvk_imgui.cpp:351 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:82 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:56 src/dxvk/rtx_render/rtx_dlss.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:326 src/dxvk/imgui/dxvk_imgui.cpp:351 src/dxvk/imgui/dxvk_imgui.cpp:4011 src/dxvk/imgui/rtx_user_menu.cpp:82 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:56 src/dxvk/rtx_render/rtx_dlss.cpp:41
 msgid "Ultra Performance"
 msgstr "極致效能"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1327 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
+#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4011 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1327 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
 msgid "Performance"
 msgstr "效能"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:328 src/dxvk/imgui/dxvk_imgui.cpp:353 src/dxvk/imgui/dxvk_imgui.cpp:4009 src/dxvk/imgui/rtx_user_menu.cpp:73 src/dxvk/imgui/rtx_user_menu.cpp:84 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:58 src/dxvk/rtx_render/rtx_dlss.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:328 src/dxvk/imgui/dxvk_imgui.cpp:353 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/imgui/rtx_user_menu.cpp:73 src/dxvk/imgui/rtx_user_menu.cpp:84 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:58 src/dxvk/rtx_render/rtx_dlss.cpp:41
 msgid "Balanced"
 msgstr "平衡"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:329 src/dxvk/imgui/dxvk_imgui.cpp:354 src/dxvk/imgui/dxvk_imgui.cpp:4009 src/dxvk/imgui/rtx_user_menu.cpp:74 src/dxvk/imgui/rtx_user_menu.cpp:85 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:59 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:685
+#: src/dxvk/imgui/dxvk_imgui.cpp:329 src/dxvk/imgui/dxvk_imgui.cpp:354 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/imgui/rtx_user_menu.cpp:74 src/dxvk/imgui/rtx_user_menu.cpp:85 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:59 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:685
 msgid "Quality"
 msgstr "品質"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:330 src/dxvk/imgui/dxvk_imgui.cpp:4009 src/dxvk/rtx_render/rtx_dlss.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:330 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/rtx_render/rtx_dlss.cpp:41
 msgid "Full Resolution"
 msgstr "完整解析度"
 
@@ -478,7 +478,7 @@ msgstr ""
 "重要性取樣。重要性取樣模式使用一般的 GI 取樣，由於輸出的雜訊最多，不建議一般使用。\n"
 "它是用來驗證其他間接積分模式的參考積分模式。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:376 src/dxvk/imgui/dxvk_imgui.cpp:4520
+#: src/dxvk/imgui/dxvk_imgui.cpp:376 src/dxvk/imgui/dxvk_imgui.cpp:4523
 msgid "ReSTIR GI"
 msgstr "ReSTIR GI"
 
@@ -486,7 +486,7 @@ msgstr "ReSTIR GI"
 msgid "ReSTIR GI provides improved indirect path sampling over \"Importance Sampled\" mode with better indirect diffuse and specular GI quality at increased performance cost."
 msgstr "ReSTIR GI 提供比「重要性取樣」模式更好的間接路徑取樣，間接漫反射與鏡面 GI 品質更佳，但效能成本較高。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:378 src/dxvk/imgui/dxvk_imgui.cpp:4529
+#: src/dxvk/imgui/dxvk_imgui.cpp:378 src/dxvk/imgui/dxvk_imgui.cpp:4532
 msgid "RTX Neural Radiance Cache"
 msgstr "RTX 神經輻射快取"
 
@@ -502,7 +502,7 @@ msgstr ""
 "NRC 支援無限次反彈，結果通常比 ReSTIR GI 更接近參考結果，\n"
 "且在光線路徑平均有 2 次以上反彈的場景中能提升效能。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:383 src/dxvk/imgui/dxvk_imgui.cpp:4539
+#: src/dxvk/imgui/dxvk_imgui.cpp:383 src/dxvk/imgui/dxvk_imgui.cpp:4542
 msgid "Spatially Hashed Radiance Cache"
 msgstr "空間雜湊輻射快取"
 
@@ -518,11 +518,11 @@ msgstr ""
 msgid "SHaRC Quality Preset"
 msgstr "SHaRC 品質預設"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:392 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:93 src/dxvk/imgui/rtx_user_menu.cpp:135 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:210 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:103
+#: src/dxvk/imgui/dxvk_imgui.cpp:392 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:93 src/dxvk/imgui/rtx_user_menu.cpp:135 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:210 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:103
 msgid "Ultra"
 msgstr "極高"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:394 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:95 src/dxvk/imgui/rtx_user_menu.cpp:137 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:208 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:105
+#: src/dxvk/imgui/dxvk_imgui.cpp:394 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:95 src/dxvk/imgui/rtx_user_menu.cpp:137 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:208 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:105
 msgid "Medium"
 msgstr "中"
 
@@ -558,7 +558,7 @@ msgstr "Reflex"
 msgid "Disabled"
 msgstr "停用"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:431 src/dxvk/imgui/dxvk_imgui.cpp:1992 src/dxvk/imgui/rtx_user_menu.cpp:64 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:142 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:318
+#: src/dxvk/imgui/dxvk_imgui.cpp:431 src/dxvk/imgui/dxvk_imgui.cpp:1995 src/dxvk/imgui/rtx_user_menu.cpp:64 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:142 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:318
 msgid "Enabled"
 msgstr "啟用"
 
@@ -602,7 +602,7 @@ msgstr "VolumeIntegrateRaytracing"
 msgid "GBufferPrimaryRays"
 msgstr "GBufferPrimaryRays"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:447 src/dxvk/imgui/dxvk_imgui.cpp:4374
+#: src/dxvk/imgui/dxvk_imgui.cpp:447 src/dxvk/imgui/dxvk_imgui.cpp:4377
 msgid "PSR"
 msgstr "PSR"
 
@@ -670,7 +670,7 @@ msgstr "NRD"
 msgid "CompositionAlphaBlend"
 msgstr "CompositionAlphaBlend"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:464 src/dxvk/imgui/dxvk_imgui.cpp:4784
+#: src/dxvk/imgui/dxvk_imgui.cpp:464 src/dxvk/imgui/dxvk_imgui.cpp:4787
 msgid "Composition"
 msgstr "合成"
 
@@ -690,7 +690,7 @@ msgstr "TAA"
 msgid "DustParticles"
 msgstr "DustParticles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:473 src/dxvk/imgui/dxvk_imgui.cpp:4792
+#: src/dxvk/imgui/dxvk_imgui.cpp:473 src/dxvk/imgui/dxvk_imgui.cpp:4795
 msgid "Bloom"
 msgstr "光暈"
 
@@ -814,7 +814,7 @@ msgstr "VK_IMAGE_VIEW_TYPE_CUBE"
 msgid "VK_IMAGE_VIEW_TYPE_CUBE_ARRAY"
 msgstr "VK_IMAGE_VIEW_TYPE_CUBE_ARRAY"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:538 src/dxvk/imgui/dxvk_imgui.cpp:546 src/dxvk/imgui/dxvk_imgui.cpp:4999
+#: src/dxvk/imgui/dxvk_imgui.cpp:538 src/dxvk/imgui/dxvk_imgui.cpp:546 src/dxvk/imgui/dxvk_imgui.cpp:5002
 msgid "Mode"
 msgstr "模式"
 
@@ -838,7 +838,7 @@ msgstr "舊版主題"
 msgid "NVIDIA Theme"
 msgstr "NVIDIA 主題"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:575 src/dxvk/imgui/dxvk_imgui.cpp:4025
+#: src/dxvk/imgui/dxvk_imgui.cpp:575 src/dxvk/imgui/dxvk_imgui.cpp:4028
 msgid "Ray Reconstruction"
 msgstr "光線重建"
 
@@ -885,7 +885,7 @@ msgstr "不透明度"
 msgid "Emissive Color"
 msgstr "自發光色彩"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:832 src/dxvk/imgui/dxvk_imgui.cpp:4497 src/dxvk/rtx_render/rtx_terrain_baker.cpp:799
+#: src/dxvk/imgui/dxvk_imgui.cpp:832 src/dxvk/imgui/dxvk_imgui.cpp:4500 src/dxvk/rtx_render/rtx_terrain_baker.cpp:799
 msgid "Emissive Intensity"
 msgstr "自發光強度"
 
@@ -1019,28 +1019,28 @@ msgstr "薄膜厚度"
 msgid "Enable Diffuse Layer"
 msgstr "啟用漫反射層"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1087
+#: src/dxvk/imgui/dxvk_imgui.cpp:1090
 msgid "RTX Remix Developer Menu"
 msgstr "RTX Remix 開發者選單"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1091
+#: src/dxvk/imgui/dxvk_imgui.cpp:1094
 msgid "Graphics Settings Menu"
 msgstr "圖形設定選單"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1096
+#: src/dxvk/imgui/dxvk_imgui.cpp:1099
 msgid "Default Menu"
 msgstr "預設選單"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1167
+#: src/dxvk/imgui/dxvk_imgui.cpp:1170
 msgid "Settings Management"
 msgstr "設定管理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1170
+#: src/dxvk/imgui/dxvk_imgui.cpp:1173
 #, c-format
 msgid "User Settings (user.conf):"
 msgstr "使用者設定 (user.conf)："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1172
+#: src/dxvk/imgui/dxvk_imgui.cpp:1175
 #, c-format
 msgid ""
 "Your personal preferences. Saved to `user.conf`.\n"
@@ -1051,34 +1051,34 @@ msgstr ""
 "包括圖形預設的選擇、直接調整的圖形設定，\n"
 "以及其他個別使用者的偏好設定，例如 UI 組態。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1178 src/dxvk/imgui/dxvk_imgui.cpp:1239
+#: src/dxvk/imgui/dxvk_imgui.cpp:1181 src/dxvk/imgui/dxvk_imgui.cpp:1242
 #, c-format
 msgid "(unsaved changes)"
 msgstr "（未儲存的變更）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1180
+#: src/dxvk/imgui/dxvk_imgui.cpp:1183
 #, c-format
 msgid "Changes have been made since the user.conf file was last saved."
 msgstr "自上次儲存 user.conf 檔案以來已有變更。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1186 src/dxvk/imgui/dxvk_imgui.cpp:1247
+#: src/dxvk/imgui/dxvk_imgui.cpp:1189 src/dxvk/imgui/dxvk_imgui.cpp:1250
 msgid "View Changes"
 msgstr "檢視變更"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1195
+#: src/dxvk/imgui/dxvk_imgui.cpp:1198
 msgid "User"
 msgstr "使用者"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1205
+#: src/dxvk/imgui/dxvk_imgui.cpp:1208
 #, c-format
 msgid "Developer settings to migrate: %u"
 msgstr "待移轉的開發者設定：%u 項"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1211
+#: src/dxvk/imgui/dxvk_imgui.cpp:1214
 msgid "Migrate developer settings to rtx.conf"
 msgstr "將開發者設定移至 rtx.conf"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1220
+#: src/dxvk/imgui/dxvk_imgui.cpp:1223
 #, c-format
 msgid ""
 "The user.conf file should only contain end user options (preferences and graphics quality settings).\n"
@@ -1091,12 +1091,12 @@ msgstr ""
 "此按鈕會將其他所有設定從 user.conf 移至 rtx.conf。\n"
 "此操作不會儲存變更。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1231
+#: src/dxvk/imgui/dxvk_imgui.cpp:1234
 #, c-format
 msgid "Remix Config (rtx.conf):"
 msgstr "Remix 設定 (rtx.conf)："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1233
+#: src/dxvk/imgui/dxvk_imgui.cpp:1236
 #, c-format
 msgid ""
 "The main place where Remix configuration is stored.\n"
@@ -1107,21 +1107,21 @@ msgstr ""
 "儲存至 rtx.conf。模組開發者應在\n"
 "這裡進行遊戲專屬的設定。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1241
+#: src/dxvk/imgui/dxvk_imgui.cpp:1244
 #, c-format
 msgid "Changes have been made since the rtx.conf file was last saved."
 msgstr "自上次儲存 rtx.conf 檔案以來已有變更。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1262
+#: src/dxvk/imgui/dxvk_imgui.cpp:1265
 #, c-format
 msgid "User settings to migrate: %u"
 msgstr "待移轉的使用者設定：%u 項"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1268
+#: src/dxvk/imgui/dxvk_imgui.cpp:1271
 msgid "Migrate user settings to user.conf"
 msgstr "將使用者設定移至 user.conf"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1277
+#: src/dxvk/imgui/dxvk_imgui.cpp:1280
 #, c-format
 msgid ""
 "The rtx.conf file contains settings that should be in user.conf (end user options that should not be in mods).\n"
@@ -1134,21 +1134,21 @@ msgstr ""
 "此按鈕會將這些設定從 rtx.conf 移至 user.conf。\n"
 "此操作不會儲存變更。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1288
+#: src/dxvk/imgui/dxvk_imgui.cpp:1291
 #, c-format
 msgid "Create .conf file for Logic:"
 msgstr "為 Logic 建立 .conf 檔案："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1289
+#: src/dxvk/imgui/dxvk_imgui.cpp:1292
 #, c-format
 msgid "(Only unsaved Remix Config changes will be exported)"
 msgstr "（只會匯出 Remix 設定中未儲存的變更）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1295
+#: src/dxvk/imgui/dxvk_imgui.cpp:1298
 msgid "Create"
 msgstr "建立"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1303
+#: src/dxvk/imgui/dxvk_imgui.cpp:1306
 #, c-format
 msgid ""
 "Create a .conf file containing only the unsaved changes from rtx.conf.\n"
@@ -1157,16 +1157,16 @@ msgstr ""
 "建立只包含 rtx.conf 未儲存變更的 .conf 檔案。\n"
 "若檔案已存在，變更會合併到該檔案中。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1305
+#: src/dxvk/imgui/dxvk_imgui.cpp:1308
 #, c-format
 msgid "No unsaved changes in rtx.conf to export."
 msgstr "rtx.conf 沒有可匯出的未儲存變更。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1318
+#: src/dxvk/imgui/dxvk_imgui.cpp:1321
 msgid "Revert All Unsaved Changes"
 msgstr "還原所有未儲存的變更"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1329
+#: src/dxvk/imgui/dxvk_imgui.cpp:1332
 #, c-format
 msgid ""
 "Reload rtx.conf and user.conf from disk,\n"
@@ -1175,374 +1175,374 @@ msgstr ""
 "從磁碟重新載入 rtx.conf 與 user.conf，\n"
 "並捨棄這兩個設定層中所有未儲存的變更。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1331
+#: src/dxvk/imgui/dxvk_imgui.cpp:1334
 #, c-format
 msgid "No unsaved changes to revert."
 msgstr "沒有可還原的未儲存變更。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1337
+#: src/dxvk/imgui/dxvk_imgui.cpp:1340
 msgid "Hide UI"
 msgstr "隱藏 UI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1341
+#: src/dxvk/imgui/dxvk_imgui.cpp:1344
 #, c-format
 msgid "[Alt + Del] Toggle cursor        [Alt + Backspace] Toggle game input"
 msgstr "[Alt + Del] 切換游標        [Alt + Backspace] 切換遊戲輸入"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1484
+#: src/dxvk/imgui/dxvk_imgui.cpp:1487
 msgid "HUD"
 msgstr "HUD"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1523
+#: src/dxvk/imgui/dxvk_imgui.cpp:1526
 msgid "Take Screenshot"
 msgstr "擷取螢幕畫面"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1527
+#: src/dxvk/imgui/dxvk_imgui.cpp:1530
 msgid "Screenshot will be dumped to, '<exe-dir>/Screenshots'"
 msgstr "螢幕擷圖會輸出至 '<exe-dir>/Screenshots'"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1530
+#: src/dxvk/imgui/dxvk_imgui.cpp:1533
 msgid "Include G-Buffer"
 msgstr "包含 G-Buffer"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1534
+#: src/dxvk/imgui/dxvk_imgui.cpp:1537
 msgid "Nsight Graphics Capture"
 msgstr "Nsight Graphics 擷取"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1538
+#: src/dxvk/imgui/dxvk_imgui.cpp:1541
 msgid "Enable Nsight Graphics Capture On Launch"
 msgstr "啟動時啟用 Nsight Graphics 擷取"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1539
+#: src/dxvk/imgui/dxvk_imgui.cpp:1542
 msgid "Nsight Graphics Install Path"
 msgstr "Nsight Graphics 安裝路徑"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1540
+#: src/dxvk/imgui/dxvk_imgui.cpp:1543
 msgid "Capture Output Directory"
 msgstr "擷取輸出目錄"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1541
+#: src/dxvk/imgui/dxvk_imgui.cpp:1544
 msgid "Capture Output File"
 msgstr "擷取輸出檔案"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1543
+#: src/dxvk/imgui/dxvk_imgui.cpp:1546
 msgid "Capture Frames"
 msgstr "擷取畫格數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1546
+#: src/dxvk/imgui/dxvk_imgui.cpp:1549
 msgid "Show Nsight HUD"
 msgstr "顯示 Nsight HUD"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1548
+#: src/dxvk/imgui/dxvk_imgui.cpp:1551
 #, c-format
 msgid "Status: %s"
 msgstr "狀態：%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1549
+#: src/dxvk/imgui/dxvk_imgui.cpp:1552
 #, c-format
 msgid "Last Result: %s"
 msgstr "上次結果：%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1552
+#: src/dxvk/imgui/dxvk_imgui.cpp:1555
 msgid "Trigger Nsight Graphics Capture"
 msgstr "觸發 Nsight Graphics 擷取"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1557
+#: src/dxvk/imgui/dxvk_imgui.cpp:1560
 #, c-format
 msgid "Nsight Graphics capture requires an x64 or ARM64EC build. See the build instructions in README.md."
 msgstr "Nsight Graphics 擷取需要 x64 或 ARM64EC 組建。請參閱 README.md 中的組建說明。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1575
+#: src/dxvk/imgui/dxvk_imgui.cpp:1578
 msgid "Recompile Shaders"
 msgstr "重新編譯著色器"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1582
+#: src/dxvk/imgui/dxvk_imgui.cpp:1585
 msgid "Live shader edit mode"
 msgstr "即時著色器編輯模式"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1592
+#: src/dxvk/imgui/dxvk_imgui.cpp:1595
 msgid "Idle"
 msgstr "閒置"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1596
+#: src/dxvk/imgui/dxvk_imgui.cpp:1599
 msgid "Working (SPIR-V Recompilation)"
 msgstr "處理中（SPIR-V 重新編譯）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1600
+#: src/dxvk/imgui/dxvk_imgui.cpp:1603
 msgid "Working (Shader Recreation)"
 msgstr "處理中（著色器重新建立）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1612
+#: src/dxvk/imgui/dxvk_imgui.cpp:1615
 msgid "Failure"
 msgstr "失敗"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1616
+#: src/dxvk/imgui/dxvk_imgui.cpp:1619
 msgid "Success"
 msgstr "成功"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1621
+#: src/dxvk/imgui/dxvk_imgui.cpp:1624
 msgid "Shader Reload Phase:"
 msgstr "著色器重新載入階段："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1627
+#: src/dxvk/imgui/dxvk_imgui.cpp:1630
 msgid "Last Shader Reload Status:"
 msgstr "上次著色器重新載入狀態："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1644
+#: src/dxvk/imgui/dxvk_imgui.cpp:1647
 msgid "Arm Crash Hotkey"
 msgstr "啟用當機快速鍵"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1676
+#: src/dxvk/imgui/dxvk_imgui.cpp:1679
 msgid "Camera"
 msgstr "攝影機"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1684
+#: src/dxvk/imgui/dxvk_imgui.cpp:1687
 msgid "Types"
 msgstr "類型"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1687
+#: src/dxvk/imgui/dxvk_imgui.cpp:1690
 msgid "Main"
 msgstr "主要"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1688
+#: src/dxvk/imgui/dxvk_imgui.cpp:1691
 msgid "ViewModel"
 msgstr "視角模型"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1689
+#: src/dxvk/imgui/dxvk_imgui.cpp:1692
 msgid "Portal0"
 msgstr "傳送門 0"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1690
+#: src/dxvk/imgui/dxvk_imgui.cpp:1693
 msgid "Portal1"
 msgstr "傳送門 1"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1691
+#: src/dxvk/imgui/dxvk_imgui.cpp:1694
 msgid "Sky"
 msgstr "天空"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1692
+#: src/dxvk/imgui/dxvk_imgui.cpp:1695
 msgid "RenderToTexture"
 msgstr "渲染至紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1707 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:263
+#: src/dxvk/imgui/dxvk_imgui.cpp:1710 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:263
 #, c-format
 msgid "Position: %.2f %.2f %.2f"
 msgstr "位置：%.2f %.2f %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1708 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:264
+#: src/dxvk/imgui/dxvk_imgui.cpp:1711 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:264
 #, c-format
 msgid "Direction: %.2f %.2f %.2f"
 msgstr "方向：%.2f %.2f %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1709
+#: src/dxvk/imgui/dxvk_imgui.cpp:1712
 #, c-format
 msgid "Vertical FOV: %.1f"
 msgstr "垂直 FOV：%.1f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1710
+#: src/dxvk/imgui/dxvk_imgui.cpp:1713
 #, c-format
 msgid "Near / Far plane: %.1f / %.1f"
 msgstr "近 / 遠平面：%.1f / %.1f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1711 src/dxvk/imgui/dxvk_imgui.cpp:1712
+#: src/dxvk/imgui/dxvk_imgui.cpp:1714 src/dxvk/imgui/dxvk_imgui.cpp:1715
 msgid "Left-handed"
 msgstr "左手座標系"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1711
+#: src/dxvk/imgui/dxvk_imgui.cpp:1714
 #, c-format
 msgid "Projection Handedness: %s"
 msgstr "投影手性：%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1711 src/dxvk/imgui/dxvk_imgui.cpp:1712
+#: src/dxvk/imgui/dxvk_imgui.cpp:1714 src/dxvk/imgui/dxvk_imgui.cpp:1715
 msgid "Right-handed"
 msgstr "右手座標系"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1712
+#: src/dxvk/imgui/dxvk_imgui.cpp:1715
 #, c-format
 msgid "Overall Handedness: %s"
 msgstr "整體手性：%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1714
+#: src/dxvk/imgui/dxvk_imgui.cpp:1717
 #, c-format
 msgid "Position: -"
 msgstr "位置：-"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1715
+#: src/dxvk/imgui/dxvk_imgui.cpp:1718
 #, c-format
 msgid "Direction: -"
 msgstr "方向：-"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1716
+#: src/dxvk/imgui/dxvk_imgui.cpp:1719
 #, c-format
 msgid "Vertical FOV: -"
 msgstr "垂直 FOV：-"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1717
+#: src/dxvk/imgui/dxvk_imgui.cpp:1720
 #, c-format
 msgid "Near / Far plane: -"
 msgstr "近 / 遠平面：-"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1733
+#: src/dxvk/imgui/dxvk_imgui.cpp:1736
 msgid "Camera Animation"
 msgstr "攝影機動畫"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1734
+#: src/dxvk/imgui/dxvk_imgui.cpp:1737
 msgid "Animate Camera"
 msgstr "播放攝影機動畫"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1736
+#: src/dxvk/imgui/dxvk_imgui.cpp:1739
 msgid "Animation Amplitude"
 msgstr "動畫振幅"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1737
+#: src/dxvk/imgui/dxvk_imgui.cpp:1740
 msgid "Shake Period"
 msgstr "晃動週期"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1740 src/dxvk/imgui/dxvk_imgui.cpp:3373 src/dxvk/imgui/dxvk_imgui.cpp:4900 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:830 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
+#: src/dxvk/imgui/dxvk_imgui.cpp:1743 src/dxvk/imgui/dxvk_imgui.cpp:3376 src/dxvk/imgui/dxvk_imgui.cpp:4903 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:830 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
 msgid "Advanced"
 msgstr "進階"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1742
+#: src/dxvk/imgui/dxvk_imgui.cpp:1745
 msgid "Portals: Camera History Correction"
 msgstr "傳送門：攝影機歷史校正"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1743
+#: src/dxvk/imgui/dxvk_imgui.cpp:1746
 msgid "Portals: Camera In-Between Portals Correction"
 msgstr "傳送門：攝影機位於傳送門之間的校正"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1748
+#: src/dxvk/imgui/dxvk_imgui.cpp:1751
 msgid "Portals: Camera In-Between Portals Correction Threshold"
 msgstr "傳送門：攝影機位於傳送門之間的校正臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1753
+#: src/dxvk/imgui/dxvk_imgui.cpp:1756
 msgid "Skip Objects Rendered with Unknown Camera"
 msgstr "略過以未知攝影機渲染的物件"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1755
+#: src/dxvk/imgui/dxvk_imgui.cpp:1758
 msgid "Override Near Plane (if less than original)"
 msgstr "覆寫近平面（若小於原始值）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1757
+#: src/dxvk/imgui/dxvk_imgui.cpp:1760
 msgid "Desired Near Plane Distance"
 msgstr "期望的近平面距離"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1763
+#: src/dxvk/imgui/dxvk_imgui.cpp:1766
 msgid "Camera Sequence"
 msgstr "攝影機序列"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1769
+#: src/dxvk/imgui/dxvk_imgui.cpp:1772
 msgid "Developer Options"
 msgstr "開發者選項"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1771
+#: src/dxvk/imgui/dxvk_imgui.cpp:1774
 msgid "Enable Preserve Path"
 msgstr "啟用保留路徑"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1772
+#: src/dxvk/imgui/dxvk_imgui.cpp:1775
 msgid "Enable Instance Debugging"
 msgstr "啟用實例偵錯"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1773
+#: src/dxvk/imgui/dxvk_imgui.cpp:1776
 msgid "Disable Draw Calls Post RTX Injection"
 msgstr "停用 RTX 注入後的繪製呼叫"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1774
+#: src/dxvk/imgui/dxvk_imgui.cpp:1777
 msgid "Break into Debugger On Press of Key 'B'"
 msgstr "按下 'B' 鍵時中斷進入偵錯工具"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1775
+#: src/dxvk/imgui/dxvk_imgui.cpp:1778
 msgid "Block Input to Game in UI"
 msgstr "在 UI 中時封鎖遊戲輸入"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1776
+#: src/dxvk/imgui/dxvk_imgui.cpp:1779
 msgid "Force Camera Jitter"
 msgstr "強制攝影機抖動"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1777
+#: src/dxvk/imgui/dxvk_imgui.cpp:1780
 msgid "Force Static Scene Motion Vectors"
 msgstr "強制靜態場景動態向量"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1778
+#: src/dxvk/imgui/dxvk_imgui.cpp:1781
 msgid "Camera Jitter Sequence Length"
 msgstr "攝影機抖動序列長度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1780
+#: src/dxvk/imgui/dxvk_imgui.cpp:1783
 msgid "Draw Call Range Filter"
 msgstr "繪製呼叫範圍篩選"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1781
+#: src/dxvk/imgui/dxvk_imgui.cpp:1784
 msgid "Instance Index Start"
 msgstr "實例索引起點"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1782
+#: src/dxvk/imgui/dxvk_imgui.cpp:1785
 msgid "Instance Index Range"
 msgstr "實例索引範圍"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1783
+#: src/dxvk/imgui/dxvk_imgui.cpp:1786
 msgid "Instance World Offset"
 msgstr "實例世界偏移"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1784
+#: src/dxvk/imgui/dxvk_imgui.cpp:1787
 msgid "Instance - Print Hash"
 msgstr "實例 - 輸出雜湊"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1787
+#: src/dxvk/imgui/dxvk_imgui.cpp:1790
 msgid "Throttle presents"
 msgstr "限制呈現速率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1790
+#: src/dxvk/imgui/dxvk_imgui.cpp:1793
 msgid "Present delay"
 msgstr "呈現延遲"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1793
+#: src/dxvk/imgui/dxvk_imgui.cpp:1796
 msgid "Hash Collision Detection"
 msgstr "雜湊衝突偵測"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1794
+#: src/dxvk/imgui/dxvk_imgui.cpp:1797
 msgid "Validate CPU index data"
 msgstr "驗證 CPU 索引資料"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1797
+#: src/dxvk/imgui/dxvk_imgui.cpp:1800
 msgid "Resource Aliasing Query"
 msgstr "資源別名查詢"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1805
+#: src/dxvk/imgui/dxvk_imgui.cpp:1808
 msgid "Aliasing Width"
 msgstr "別名寬度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1806
+#: src/dxvk/imgui/dxvk_imgui.cpp:1809
 msgid "Aliasing Height"
 msgstr "別名高度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1810
+#: src/dxvk/imgui/dxvk_imgui.cpp:1813
 msgid "Aliasing Depth"
 msgstr "別名深度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1812
+#: src/dxvk/imgui/dxvk_imgui.cpp:1815
 msgid "Aliasing Layer"
 msgstr "別名層"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1816
+#: src/dxvk/imgui/dxvk_imgui.cpp:1819
 msgid "Check aliasing for a new resource"
 msgstr "檢查新資源的別名"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1817
+#: src/dxvk/imgui/dxvk_imgui.cpp:1820
 msgid "Make sure to check the resources can be aliased under all major settings. For example, DLSS-RR or NRD, NRC or ReSTIR-GI."
 msgstr "請務必確認資源在所有主要設定下都能別名化，例如 DLSS-RR 或 NRD、NRC 或 ReSTIR-GI。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1822
+#: src/dxvk/imgui/dxvk_imgui.cpp:1825
 msgid "Resource Aliasing Query Result: ("
 msgstr "資源別名查詢結果：("
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1839
+#: src/dxvk/imgui/dxvk_imgui.cpp:1842
 msgid "Check aliasing for current resources"
 msgstr "檢查目前資源的別名"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1839
+#: src/dxvk/imgui/dxvk_imgui.cpp:1842
 msgid "Make sure the resources are being active when checking for aliasing."
 msgstr "檢查別名時，請確認資源處於使用中狀態。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1845
+#: src/dxvk/imgui/dxvk_imgui.cpp:1848
 #, c-format
 msgid ""
 "Available Aliasing:\n"
@@ -1551,27 +1551,27 @@ msgstr ""
 "可用的別名：\n"
 "%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1851
+#: src/dxvk/imgui/dxvk_imgui.cpp:1854
 msgid "Option Layers"
 msgstr "選項層"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1851
+#: src/dxvk/imgui/dxvk_imgui.cpp:1854
 msgid "View what options are present in each layer, and alter the blend strength and threshold for them."
 msgstr "檢視每個層中有哪些選項，並調整它們的混合強度與臨界值。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1855
+#: src/dxvk/imgui/dxvk_imgui.cpp:1858
 msgid "RtxOption Display Filter"
 msgstr "RtxOption 顯示篩選器"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1856
+#: src/dxvk/imgui/dxvk_imgui.cpp:1859
 msgid "Filter options displayed in the Contents sections. Only options containing this text will be shown."
 msgstr "篩選「內容」區段中顯示的選項。只會顯示包含此文字的選項。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1858
+#: src/dxvk/imgui/dxvk_imgui.cpp:1861
 msgid "Pause Graph Execution"
 msgstr "暫停節點圖執行"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1861
+#: src/dxvk/imgui/dxvk_imgui.cpp:1864
 #, c-format
 msgid ""
 "Many graphs set `enable`, `blendStrength`, and `blendThreshold` every frame.\n"
@@ -1580,24 +1580,24 @@ msgstr ""
 "許多節點圖會在每個畫格設定 `enable`、`blendStrength` 與 `blendThreshold`。\n"
 "暫停節點圖執行後，即可在不受干擾的情況下控制這些值。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1939
+#: src/dxvk/imgui/dxvk_imgui.cpp:1942
 msgid "Quality preset settings (highest priority). Empty when Graphics Preset is Custom."
 msgstr "品質預設設定（最高優先順序）。當圖形預設為「自訂」時為空。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1941
+#: src/dxvk/imgui/dxvk_imgui.cpp:1944
 msgid "A User's local graphics settings.  Overrides all other layers except Quality Presets."
 msgstr "使用者的本機圖形設定。會覆寫品質預設以外的所有其他層。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1943
+#: src/dxvk/imgui/dxvk_imgui.cpp:1946
 msgid "Default values for each option, as defined in RtxOptions.md."
 msgstr "各選項的預設值，定義於 RtxOptions.md。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1965
+#: src/dxvk/imgui/dxvk_imgui.cpp:1968
 #, c-format
 msgid "Priority: MAX"
 msgstr "優先順序：MAX"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1967
+#: src/dxvk/imgui/dxvk_imgui.cpp:1970
 #, c-format
 msgid ""
 "Highest possible priority - quality preset settings control these options when preset is not Custom.\n"
@@ -1606,12 +1606,12 @@ msgstr ""
 "最高優先順序 - 當預設不是「自訂」時，這些選項由品質預設設定控制。\n"
 "當圖形預設設為「自訂」時，此層為空。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1970
+#: src/dxvk/imgui/dxvk_imgui.cpp:1973
 #, c-format
 msgid "Priority: MAX - 1"
 msgstr "優先順序：MAX - 1"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1972
+#: src/dxvk/imgui/dxvk_imgui.cpp:1975
 #, c-format
 msgid ""
 "Second highest priority - user settings that override all layers except Quality Presets.\n"
@@ -1620,22 +1620,22 @@ msgstr ""
 "第二高優先順序 - 使用者設定，會覆寫品質預設以外的所有層。\n"
 "當圖形預設為「自訂」時，這會成為實際上優先順序最高的層。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1975
+#: src/dxvk/imgui/dxvk_imgui.cpp:1978
 #, c-format
 msgid "Priority: 0"
 msgstr "優先順序：0"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1977
+#: src/dxvk/imgui/dxvk_imgui.cpp:1980
 #, c-format
 msgid "Lowest possible priority - every other layer will be applied on top of this layer."
 msgstr "最低優先順序 - 其他所有層都會套用在此層之上。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1980
+#: src/dxvk/imgui/dxvk_imgui.cpp:1983
 #, c-format
 msgid "Priority: %u"
 msgstr "優先順序：%u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1983
+#: src/dxvk/imgui/dxvk_imgui.cpp:1986
 #, c-format
 msgid ""
 "Layers are applied starting with the lowest priority layer, ending with the highest.\n"
@@ -1648,56 +1648,56 @@ msgstr ""
 "若某層的 blendWeight 不是 1，且選項為 float 或 Vector 類型，\n"
 "則值的計算方式為 LERP(previousValue, layerValue, blendWeight)。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1993
+#: src/dxvk/imgui/dxvk_imgui.cpp:1996
 msgid " Strength"
 msgstr " 強度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1994
+#: src/dxvk/imgui/dxvk_imgui.cpp:1997
 msgid " Threshold"
 msgstr " 臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1996
+#: src/dxvk/imgui/dxvk_imgui.cpp:1999
 msgid "Check to enable the option layer. Uncheck to disable it."
 msgstr "勾選以啟用此選項層，取消勾選以停用。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2001
+#: src/dxvk/imgui/dxvk_imgui.cpp:2004
 msgid "Adjusts the blending strength of this option layer (0 = off, 1 = full effect)."
 msgstr "調整此選項層的混合強度（0 = 關閉，1 = 完整效果）。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2006
+#: src/dxvk/imgui/dxvk_imgui.cpp:2009
 msgid "Sets the blending strength threshold for this option layer."
 msgstr "設定此選項層的混合強度臨界值。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2017
+#: src/dxvk/imgui/dxvk_imgui.cpp:2020
 msgid "Contents"
 msgstr "內容"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2031
+#: src/dxvk/imgui/dxvk_imgui.cpp:2034
 msgid "UI Options"
 msgstr "UI 選項"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2040
+#: src/dxvk/imgui/dxvk_imgui.cpp:2043
 msgid "Compact UI"
 msgstr "精簡 UI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2046
+#: src/dxvk/imgui/dxvk_imgui.cpp:2049
 msgid "Always Developer Menu"
 msgstr "一律使用開發者選單"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2048
+#: src/dxvk/imgui/dxvk_imgui.cpp:2051
 msgid "Background Alpha"
 msgstr "背景 Alpha"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2053
+#: src/dxvk/imgui/dxvk_imgui.cpp:2056
 msgid "Use Large UI"
 msgstr "使用大型 UI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2061
+#: src/dxvk/imgui/dxvk_imgui.cpp:2064
 #, c-format
 msgid "GUI Theme:"
 msgstr "GUI 主題："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2148
+#: src/dxvk/imgui/dxvk_imgui.cpp:2151
 msgid ""
 "\n"
 "\n"
@@ -1707,7 +1707,7 @@ msgstr ""
 "\n"
 "此雜湊在各層的狀態：\n"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2336
+#: src/dxvk/imgui/dxvk_imgui.cpp:2339
 #, c-format
 msgid ""
 "Texture Info:\n"
@@ -1716,49 +1716,49 @@ msgstr ""
 "紋理資訊：\n"
 "%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2337
+#: src/dxvk/imgui/dxvk_imgui.cpp:2340
 msgid "Copy Texture hash"
 msgstr "複製紋理雜湊"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2384
+#: src/dxvk/imgui/dxvk_imgui.cpp:2387
 #, c-format
 msgid "Emissive Strength:"
 msgstr "自發光強度："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2395
+#: src/dxvk/imgui/dxvk_imgui.cpp:2398
 #, c-format
 msgid "Controls the brightness of emissive glow for this texture (default: 2.0)"
 msgstr "控制此紋理自發光光芒的亮度（預設值：2.0）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2400 src/dxvk/imgui/dxvk_imgui.cpp:2443 src/dxvk/imgui/dxvk_imgui.cpp:2515
+#: src/dxvk/imgui/dxvk_imgui.cpp:2403 src/dxvk/imgui/dxvk_imgui.cpp:2446 src/dxvk/imgui/dxvk_imgui.cpp:2518
 msgid "Reset"
 msgstr "重設"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2406
+#: src/dxvk/imgui/dxvk_imgui.cpp:2409
 #, c-format
 msgid "Reset to default intensity (2.0)"
 msgstr "重設為預設強度 (2.0)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2420
+#: src/dxvk/imgui/dxvk_imgui.cpp:2423
 #, c-format
 msgid "Emissive Color Tint:"
 msgstr "自發光色調："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2438
+#: src/dxvk/imgui/dxvk_imgui.cpp:2441
 #, c-format
 msgid "Tints the emissive glow color for this texture (default: white)"
 msgstr "為此紋理的自發光光芒顏色加上色調（預設值：白色）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2449
+#: src/dxvk/imgui/dxvk_imgui.cpp:2452
 #, c-format
 msgid "Reset to default color (white)"
 msgstr "重設為預設顏色（白色）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2456
+#: src/dxvk/imgui/dxvk_imgui.cpp:2459
 msgid "Invert Alpha Mask"
 msgstr "反轉 Alpha 遮罩"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2467
+#: src/dxvk/imgui/dxvk_imgui.cpp:2470
 #, c-format
 msgid ""
 "When enabled: black alpha = full emission, white alpha = no emission\n"
@@ -1767,11 +1767,11 @@ msgstr ""
 "啟用時：黑色 alpha = 完全發光，白色 alpha = 不發光\n"
 "停用時：黑色 alpha = 不發光，白色 alpha = 完全發光"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2474
+#: src/dxvk/imgui/dxvk_imgui.cpp:2477
 msgid "Force Albedo Emission (No Alpha)"
 msgstr "強制反照率發光（無 Alpha）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2484
+#: src/dxvk/imgui/dxvk_imgui.cpp:2487
 #, c-format
 msgid ""
 "By default, emission is blocked for textures without an alpha channel.\n"
@@ -1780,12 +1780,12 @@ msgstr ""
 "預設情況下，沒有 Alpha 通道的紋理不會發光。\n"
 "啟用此選項可一律強制以反照率完全發光。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2501
+#: src/dxvk/imgui/dxvk_imgui.cpp:2504
 #, c-format
 msgid "Thin Wall Thickness:"
 msgstr "薄壁厚度："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2511
+#: src/dxvk/imgui/dxvk_imgui.cpp:2514
 #, c-format
 msgid ""
 "Overrides the Translucent material's thin wall thickness for this texture.\n"
@@ -1794,21 +1794,21 @@ msgstr ""
 "覆寫此紋理之半透明材質的薄壁厚度。\n"
 "只在上方啟用「薄壁」時套用。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2534
+#: src/dxvk/imgui/dxvk_imgui.cpp:2537
 #, c-format
 msgid "Mesh Hash: %s"
 msgstr "網格雜湊：%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2535
+#: src/dxvk/imgui/dxvk_imgui.cpp:2538
 msgid "Copy Mesh hash"
 msgstr "複製網格雜湊"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2569
+#: src/dxvk/imgui/dxvk_imgui.cpp:2572
 #, c-format
 msgid "Replacement material"
 msgstr "替換材質"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2730
+#: src/dxvk/imgui/dxvk_imgui.cpp:2733
 #, c-format
 msgid ""
 "%s\n"
@@ -1821,7 +1821,7 @@ msgstr ""
 "\n"
 "目前類別：%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2732
+#: src/dxvk/imgui/dxvk_imgui.cpp:2735
 msgid ""
 "\n"
 " - None\n"
@@ -1829,85 +1829,85 @@ msgstr ""
 "\n"
 " - 無\n"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2834 src/dxvk/imgui/dxvk_imgui.h:208
+#: src/dxvk/imgui/dxvk_imgui.cpp:2837 src/dxvk/imgui/dxvk_imgui.h:208
 msgid "Enhancements"
 msgstr "強化內容"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2842
+#: src/dxvk/imgui/dxvk_imgui.cpp:2845
 msgid "Remix Logic"
 msgstr "Remix Logic"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2853
+#: src/dxvk/imgui/dxvk_imgui.cpp:2856
 #, c-format
 msgid "No USD enhancement mods detected. See documentation for how to use enhancements with Remix."
 msgstr "未偵測到 USD 強化模組。請參閱文件，了解如何搭配 Remix 使用強化內容。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2859
+#: src/dxvk/imgui/dxvk_imgui.cpp:2862
 #, c-format
 msgid "Enhancement assets are loading..."
 msgstr "正在載入強化資產..."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2861
+#: src/dxvk/imgui/dxvk_imgui.cpp:2864
 #, c-format
 msgid "Mods Discovered: %zu"
 msgstr "已找到的模組：%zu"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2866
+#: src/dxvk/imgui/dxvk_imgui.cpp:2869
 msgid "Reload Enhancements"
 msgstr "重新載入強化內容"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2871
+#: src/dxvk/imgui/dxvk_imgui.cpp:2874
 msgid "Enable Enhanced Assets"
 msgstr "啟用強化資產"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2876 src/dxvk/imgui/rtx_user_menu.cpp:689
+#: src/dxvk/imgui/dxvk_imgui.cpp:2879 src/dxvk/imgui/rtx_user_menu.cpp:689
 msgid "Enable Enhanced Materials"
 msgstr "啟用強化材質"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2877 src/dxvk/imgui/rtx_user_menu.cpp:690
+#: src/dxvk/imgui/dxvk_imgui.cpp:2880 src/dxvk/imgui/rtx_user_menu.cpp:690
 msgid "Enable Enhanced Meshes"
 msgstr "啟用強化網格"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2878 src/dxvk/imgui/rtx_user_menu.cpp:691
+#: src/dxvk/imgui/dxvk_imgui.cpp:2881 src/dxvk/imgui/rtx_user_menu.cpp:691
 msgid "Enable Enhanced Lights"
 msgstr "啟用強化光源"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2884
+#: src/dxvk/imgui/dxvk_imgui.cpp:2887
 msgid "Reload Enhancements on mod.usda change"
 msgstr "mod.usda 變更時重新載入強化內容"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2886
+#: src/dxvk/imgui/dxvk_imgui.cpp:2889
 msgid "  Reload on any usd file change"
 msgstr "  任何 usd 檔案變更時都重新載入"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2890
+#: src/dxvk/imgui/dxvk_imgui.cpp:2893
 msgid "Highlight Legacy Materials (flash red)"
 msgstr "標示舊版材質（閃爍紅色）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2894
+#: src/dxvk/imgui/dxvk_imgui.cpp:2897
 msgid "Loaded USD Files"
 msgstr "已載入的 USD 檔案"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2898
+#: src/dxvk/imgui/dxvk_imgui.cpp:2901
 #, c-format
 msgid "No USD files currently loaded"
 msgstr "目前沒有已載入的 USD 檔案"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2924
+#: src/dxvk/imgui/dxvk_imgui.cpp:2927
 #, c-format
 msgid "📄 %s (main)"
 msgstr "%s（主檔案）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2941
+#: src/dxvk/imgui/dxvk_imgui.cpp:2944
 #, c-format
 msgid "Manual Controls:"
 msgstr "手動控制："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2943
+#: src/dxvk/imgui/dxvk_imgui.cpp:2946
 msgid "Invalidate Cache & Reload USD Mods"
 msgstr "使快取失效並重新載入 USD 模組"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2958
+#: src/dxvk/imgui/dxvk_imgui.cpp:2961
 #, c-format
 msgid ""
 "Force reload all USD mod files and clear all caches.\n"
@@ -1916,11 +1916,11 @@ msgstr ""
 "強制重新載入所有 USD 模組檔案並清除所有快取。\n"
 "若變更後模組看似卡住或不完整，請使用此功能。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2962
+#: src/dxvk/imgui/dxvk_imgui.cpp:2965
 msgid "Rescan Mods & Reload USD Stage"
 msgstr "重新掃描模組並重新載入 USD stage"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2977
+#: src/dxvk/imgui/dxvk_imgui.cpp:2980
 #, c-format
 msgid ""
 "Rescan the mods directory for new/removed mods and reload all USD stages.\n"
@@ -1929,29 +1929,29 @@ msgstr ""
 "重新掃描模組目錄中新增/移除的模組，並重新載入所有 USD stage。\n"
 "新增、移除或大幅變更模組檔案後，請使用此功能。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2982
+#: src/dxvk/imgui/dxvk_imgui.cpp:2985
 msgid "USD Layer Selection"
 msgstr "USD 圖層選擇"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2983
+#: src/dxvk/imgui/dxvk_imgui.cpp:2986
 #, c-format
 msgid "Choose which USD layers to load:"
 msgstr "選擇要載入的 USD 圖層："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3008
+#: src/dxvk/imgui/dxvk_imgui.cpp:3011
 #, c-format
 msgid "Available layers for %s:"
 msgstr "%s 的可用圖層："
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3012
+#: src/dxvk/imgui/dxvk_imgui.cpp:3015
 msgid "Select All"
 msgstr "全選"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3013
+#: src/dxvk/imgui/dxvk_imgui.cpp:3016
 msgid "Select None"
 msgstr "全不選"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3057
+#: src/dxvk/imgui/dxvk_imgui.cpp:3060
 #, c-format
 msgid ""
 "Depth: %d\n"
@@ -1960,41 +1960,41 @@ msgstr ""
 "深度：%d\n"
 "路徑：%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3078
+#: src/dxvk/imgui/dxvk_imgui.cpp:3081
 #, c-format
 msgid "No USD mods with sublayers found"
 msgstr "找不到含有子圖層的 USD 模組"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3155
+#: src/dxvk/imgui/dxvk_imgui.cpp:3158
 msgid "Select texture definitions for Remix"
 msgstr "為 Remix 選擇紋理定義"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3155
+#: src/dxvk/imgui/dxvk_imgui.cpp:3158
 msgid "Step 1: Categorize Textures"
 msgstr "步驟 1：分類紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3157
+#: src/dxvk/imgui/dxvk_imgui.cpp:3160
 msgid "Preserve discarded textures"
 msgstr "保留已捨棄的紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3177
+#: src/dxvk/imgui/dxvk_imgui.cpp:3180
 #, c-format
 msgid "Texture Thumbnail Scale: %d%%"
 msgstr "紋理縮圖比例：%d%%"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3188
+#: src/dxvk/imgui/dxvk_imgui.cpp:3191
 msgid "Split Texture Category List"
 msgstr "分割紋理類別清單"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3190
+#: src/dxvk/imgui/dxvk_imgui.cpp:3193
 msgid "Only Show Assigned Textures in Category Lists"
 msgstr "類別清單中只顯示已指派的紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3211
+#: src/dxvk/imgui/dxvk_imgui.cpp:3214
 msgid "Migrate user.conf Textures"
 msgstr "遷移 user.conf 紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3212
+#: src/dxvk/imgui/dxvk_imgui.cpp:3215
 msgid ""
 "One-time fix: Move texture hashes from user.conf to rtx.conf.\n"
 "\n"
@@ -2010,7 +2010,7 @@ msgstr ""
 "\n"
 "按下後，請使用「儲存 rtx.conf 層」將變更寫入磁碟。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3233
+#: src/dxvk/imgui/dxvk_imgui.cpp:3236
 msgid ""
 "Hover over an object on screen, or an icon in the grid below.\n"
 "Left click to toggle the currently active category.\n"
@@ -2020,7 +2020,7 @@ msgstr ""
 "按左鍵可切換目前使用中的類別。\n"
 "按右鍵可開啟類別選擇視窗。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3238
+#: src/dxvk/imgui/dxvk_imgui.cpp:3241
 msgid ""
 "Hover over an object on screen, or an icon in the grid below.\n"
 "Left click to open a category selection window."
@@ -2028,260 +2028,260 @@ msgstr ""
 "將游標停留在畫面上的物件，或下方格狀清單中的圖示上。\n"
 "按左鍵可開啟類別選擇視窗。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3279
+#: src/dxvk/imgui/dxvk_imgui.cpp:3282
 msgid "Textures that are not assigned to any category"
 msgstr "未指派到任何類別的紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3279
+#: src/dxvk/imgui/dxvk_imgui.cpp:3282
 msgid "Uncategorized"
 msgstr "未分類"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3297
+#: src/dxvk/imgui/dxvk_imgui.cpp:3300
 msgid "Step 2: Parameter Tuning"
 msgstr "步驟 2：參數調整"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3299
+#: src/dxvk/imgui/dxvk_imgui.cpp:3302
 msgid "Scene Unit Scale"
 msgstr "場景單位比例"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3301
+#: src/dxvk/imgui/dxvk_imgui.cpp:3304
 #, c-format
 msgid "1 cm  =  %.2f game units"
 msgstr "1 cm  =  %.2f 遊戲單位"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3303
+#: src/dxvk/imgui/dxvk_imgui.cpp:3306
 msgid "Scene Z-Up"
 msgstr "場景 Z 軸朝上"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3304
+#: src/dxvk/imgui/dxvk_imgui.cpp:3307
 msgid "Scene Left-Handed Coordinate System"
 msgstr "場景使用左手座標系"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3308
+#: src/dxvk/imgui/dxvk_imgui.cpp:3311
 msgid "Unique Object Search Distance"
 msgstr "唯一物件搜尋距離"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3311
+#: src/dxvk/imgui/dxvk_imgui.cpp:3314
 msgid "Vertex Color Strength"
 msgstr "頂點色彩強度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3312
+#: src/dxvk/imgui/dxvk_imgui.cpp:3315
 msgid "Vertex Color Is Baked Lighting"
 msgstr "頂點色彩為烘焙照明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3313
+#: src/dxvk/imgui/dxvk_imgui.cpp:3316
 msgid "Ignore All Baked Lighting"
 msgstr "忽略所有烘焙照明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3316
+#: src/dxvk/imgui/dxvk_imgui.cpp:3319
 msgid "Heuristics"
 msgstr "啟發式規則"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3318
+#: src/dxvk/imgui/dxvk_imgui.cpp:3321
 msgid "Orthographic Is UI"
 msgstr "正交投影視為 UI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3319
+#: src/dxvk/imgui/dxvk_imgui.cpp:3322
 msgid "Pre-Transformed Vertices Is UI"
 msgstr "預先轉換的頂點視為 UI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3320
+#: src/dxvk/imgui/dxvk_imgui.cpp:3323
 msgid "Allow Cubemaps"
 msgstr "允許立方體貼圖"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3321
+#: src/dxvk/imgui/dxvk_imgui.cpp:3324
 msgid "Always Calculate AABB (For Instance Matching)"
 msgstr "一律計算 AABB（用於實例比對）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3322
+#: src/dxvk/imgui/dxvk_imgui.cpp:3325
 msgid "Skip Sky Fog Values"
 msgstr "略過天空霧值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3323
+#: src/dxvk/imgui/dxvk_imgui.cpp:3326
 msgid "Recompute Texture Hash On Write"
 msgstr "寫入時重新計算紋理雜湊"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3327
+#: src/dxvk/imgui/dxvk_imgui.cpp:3330
 msgid "GMod Diagnostics"
 msgstr "GMod 診斷"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3329
+#: src/dxvk/imgui/dxvk_imgui.cpp:3332
 msgid "Enable Instrumentation"
 msgstr "啟用檢測功能"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3333
+#: src/dxvk/imgui/dxvk_imgui.cpp:3336
 msgid "Texture Parameters"
 msgstr "紋理參數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3335
+#: src/dxvk/imgui/dxvk_imgui.cpp:3338
 msgid "Force Cutout Alpha"
 msgstr "強制鏤空 Alpha"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3336
+#: src/dxvk/imgui/dxvk_imgui.cpp:3339
 msgid "World Space UI Background Offset"
 msgstr "世界空間 UI 背景偏移"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3337
+#: src/dxvk/imgui/dxvk_imgui.cpp:3340
 msgid "Ignore last texture stage"
 msgstr "忽略最後一個紋理階段"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3338
+#: src/dxvk/imgui/dxvk_imgui.cpp:3341
 msgid "Enable Multiple Stage Texture Factor Blending"
 msgstr "啟用多階段紋理因子混合"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3342
+#: src/dxvk/imgui/dxvk_imgui.cpp:3345
 msgid "Shader Support (Experimental)"
 msgstr "著色器支援（實驗性）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3344
+#: src/dxvk/imgui/dxvk_imgui.cpp:3347
 msgid "Capture Vertices from Shader"
 msgstr "從著色器擷取頂點"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3345
+#: src/dxvk/imgui/dxvk_imgui.cpp:3348
 msgid "Capture Normals from Shader"
 msgstr "從著色器擷取法線"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3346
+#: src/dxvk/imgui/dxvk_imgui.cpp:3349
 msgid "Capture Texcoords from Shader"
 msgstr "從著色器擷取紋理座標"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3348
+#: src/dxvk/imgui/dxvk_imgui.cpp:3351
 msgid "Use World Transforms"
 msgstr "使用世界轉換"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3352
+#: src/dxvk/imgui/dxvk_imgui.cpp:3355
 msgid "View Model"
 msgstr "視角模型"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3354
+#: src/dxvk/imgui/dxvk_imgui.cpp:3357
 msgid "Enable View Model"
 msgstr "啟用視角模型"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3355
+#: src/dxvk/imgui/dxvk_imgui.cpp:3358
 msgid "Max Z Threshold"
 msgstr "最大 Z 臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3356
+#: src/dxvk/imgui/dxvk_imgui.cpp:3359
 msgid "Virtual Instances"
 msgstr "虛擬實例"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3357
+#: src/dxvk/imgui/dxvk_imgui.cpp:3360
 msgid "Perspective Correction"
 msgstr "透視校正"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3358 src/dxvk/rtx_render/rtx_debug_view.cpp:1070
+#: src/dxvk/imgui/dxvk_imgui.cpp:3361 src/dxvk/rtx_render/rtx_debug_view.cpp:1070
 msgid "Scale"
 msgstr "縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3362
+#: src/dxvk/imgui/dxvk_imgui.cpp:3365
 msgid "Sky Tuning"
 msgstr "天空調整"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3368
+#: src/dxvk/imgui/dxvk_imgui.cpp:3371
 msgid "First N Untextured Draw Calls"
 msgstr "前 N 個無紋理繪製呼叫"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3369
+#: src/dxvk/imgui/dxvk_imgui.cpp:3372
 msgid "Sky Min Z Threshold"
 msgstr "天空最小 Z 臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3371
+#: src/dxvk/imgui/dxvk_imgui.cpp:3374
 msgid "Use Sky Probe for Primary Rays"
 msgstr "主要光線使用天空探針"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3376
+#: src/dxvk/imgui/dxvk_imgui.cpp:3379
 msgid "Reproject Sky to Main Camera"
 msgstr "將天空重新投影至主攝影機"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3379
+#: src/dxvk/imgui/dxvk_imgui.cpp:3382
 msgid "Reprojected Sky Scale"
 msgstr "重新投影的天空縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3380
+#: src/dxvk/imgui/dxvk_imgui.cpp:3383
 msgid "Force Auto-Detected Sky to Reproject"
 msgstr "強制重新投影自動偵測到的天空"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3383
+#: src/dxvk/imgui/dxvk_imgui.cpp:3386
 msgid "Sky Auto-Detect Unique Camera Search Distance"
 msgstr "天空自動偵測唯一攝影機搜尋距離"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3385
+#: src/dxvk/imgui/dxvk_imgui.cpp:3388
 msgid "Force HDR sky"
 msgstr "強制 HDR 天空"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3387
+#: src/dxvk/imgui/dxvk_imgui.cpp:3390
 msgid "1024 (24MB vidmem)"
 msgstr "1024（24MB 顯示記憶體）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3387
+#: src/dxvk/imgui/dxvk_imgui.cpp:3390
 msgid "256 (1.5MB vidmem)"
 msgstr "256（1.5MB 顯示記憶體）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3387
+#: src/dxvk/imgui/dxvk_imgui.cpp:3390
 msgid "512 (6MB vidmem)"
 msgstr "512（6MB 顯示記憶體）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3388
+#: src/dxvk/imgui/dxvk_imgui.cpp:3391
 msgid "2048 (96MB vidmem)"
 msgstr "2048（96MB 顯示記憶體）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3388
+#: src/dxvk/imgui/dxvk_imgui.cpp:3391
 msgid "4096 (384MB vidmem)"
 msgstr "4096（384MB 顯示記憶體）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3388
+#: src/dxvk/imgui/dxvk_imgui.cpp:3391
 msgid "8192 (1.5GB vidmem)"
 msgstr "8192（1.5GB 顯示記憶體）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3393
+#: src/dxvk/imgui/dxvk_imgui.cpp:3396
 msgid "Sky Probe Extent"
 msgstr "天空探針尺寸"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3403
+#: src/dxvk/imgui/dxvk_imgui.cpp:3406
 msgid "Eyes"
 msgstr "眼睛"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3405
+#: src/dxvk/imgui/dxvk_imgui.cpp:3408
 msgid "Enable eye shading"
 msgstr "啟用眼睛著色"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3407
+#: src/dxvk/imgui/dxvk_imgui.cpp:3410
 msgid "Detect texture-generation draw call as Eye"
 msgstr "將使用紋理座標產生的繪製呼叫偵測為眼睛"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3408
+#: src/dxvk/imgui/dxvk_imgui.cpp:3411
 msgid "Eye Whites Albedo Scale"
 msgstr "眼白反照率縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3409
+#: src/dxvk/imgui/dxvk_imgui.cpp:3412
 msgid "Normals: Eyeball Offset"
 msgstr "法線：眼球偏移"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3410
+#: src/dxvk/imgui/dxvk_imgui.cpp:3413
 msgid "Normals: Cornea Offset"
 msgstr "法線：角膜偏移"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3411
+#: src/dxvk/imgui/dxvk_imgui.cpp:3414
 msgid "Iris Radius"
 msgstr "虹膜半徑"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3412
+#: src/dxvk/imgui/dxvk_imgui.cpp:3415
 msgid "Iris Depth"
 msgstr "虹膜深度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3413
+#: src/dxvk/imgui/dxvk_imgui.cpp:3416
 msgid "Source Iris Size Adjustment"
 msgstr "來源虹膜大小調整"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3423
+#: src/dxvk/imgui/dxvk_imgui.cpp:3426
 msgid "Fog Tuning"
 msgstr "霧調整"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3426
+#: src/dxvk/imgui/dxvk_imgui.cpp:3429
 msgid "Explanation"
 msgstr "說明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3428
+#: src/dxvk/imgui/dxvk_imgui.cpp:3431
 #, c-format
 msgid ""
 "In D3D9, every draw call comes with its own fog settings. In Remix pathtracing, all rays need to use the same fog setting. So Remix will choose the earliest valid non-sky fog to use.\n"
@@ -2300,204 +2300,204 @@ msgstr ""
 "\n"
 "以半透明材質替換某個霧狀態後，該霧就會停用。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3448
+#: src/dxvk/imgui/dxvk_imgui.cpp:3451
 msgid "D3DFOG_NONE"
 msgstr "D3DFOG_NONE"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3449
+#: src/dxvk/imgui/dxvk_imgui.cpp:3452
 msgid "D3DFOG_EXP"
 msgstr "D3DFOG_EXP"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3450
+#: src/dxvk/imgui/dxvk_imgui.cpp:3453
 msgid "D3DFOG_EXP2"
 msgstr "D3DFOG_EXP2"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3451
+#: src/dxvk/imgui/dxvk_imgui.cpp:3454
 msgid "D3DFOG_LINEAR"
 msgstr "D3DFOG_LINEAR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3461
+#: src/dxvk/imgui/dxvk_imgui.cpp:3464
 #, c-format
 msgid "Hash: %s%s%s"
 msgstr "雜湊：%s%s%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3465
+#: src/dxvk/imgui/dxvk_imgui.cpp:3468
 msgid "Copy hash to clipboard"
 msgstr "複製雜湊到剪貼簿"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3469
+#: src/dxvk/imgui/dxvk_imgui.cpp:3472
 #, c-format
 msgid "Mode: %s"
 msgstr "模式：%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3471
+#: src/dxvk/imgui/dxvk_imgui.cpp:3474
 #, c-format
 msgid "Mode: unknown enum value: %u"
 msgstr "模式：未知的列舉值：%u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3473
+#: src/dxvk/imgui/dxvk_imgui.cpp:3476
 #, c-format
 msgid "Color: %.2f %.2f %.2f"
 msgstr "色彩：%.2f %.2f %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3474
+#: src/dxvk/imgui/dxvk_imgui.cpp:3477
 #, c-format
 msgid "Scale: %.2f"
 msgstr "縮放：%.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3475
+#: src/dxvk/imgui/dxvk_imgui.cpp:3478
 #, c-format
 msgid "End: %.2f"
 msgstr "結束：%.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3476
+#: src/dxvk/imgui/dxvk_imgui.cpp:3479
 #, c-format
 msgid "Density: %.2f"
 msgstr "密度：%.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3485
+#: src/dxvk/imgui/dxvk_imgui.cpp:3488
 msgid "Input"
 msgstr "輸入"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3487
+#: src/dxvk/imgui/dxvk_imgui.cpp:3490
 msgid "Restore Mouse Position on Remix UI Close"
 msgstr "關閉 Remix UI 時還原滑鼠位置"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3768
+#: src/dxvk/imgui/dxvk_imgui.cpp:3771
 msgid "Enable V-Sync"
 msgstr "啟用垂直同步"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3778
+#: src/dxvk/imgui/dxvk_imgui.cpp:3781
 #, c-format
 msgid "This setting overrides the native game's V-Sync setting."
 msgstr "此設定會覆寫遊戲原生的垂直同步設定。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3784
+#: src/dxvk/imgui/dxvk_imgui.cpp:3787
 #, c-format
 msgid "When Frame Generation is active, V-Sync is automatically disabled."
 msgstr "畫格生成啟用時，垂直同步會自動停用。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3800
+#: src/dxvk/imgui/dxvk_imgui.cpp:3803
 msgid "Enable DLSS Frame Generation"
 msgstr "啟用 DLSS 畫格生成"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3852
+#: src/dxvk/imgui/dxvk_imgui.cpp:3855
 msgid "Toggle Reflex Stats Window"
 msgstr "切換 Reflex 統計資料視窗"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3864
+#: src/dxvk/imgui/dxvk_imgui.cpp:3867
 msgid "Reflex Latency Stats"
 msgstr "Reflex 延遲統計資料"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3920
+#: src/dxvk/imgui/dxvk_imgui.cpp:3923
 #, c-format
 msgid "Game to Render Duration: %.2f ms"
 msgstr "遊戲至渲染時間：%.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3923
+#: src/dxvk/imgui/dxvk_imgui.cpp:3926
 msgid "This measures the time from the start of the simulation to the end of the GPU rendering as a total game to render latency."
 msgstr "測量從模擬開始到 GPU 渲染結束的時間，作為遊戲至渲染的總延遲。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3944
+#: src/dxvk/imgui/dxvk_imgui.cpp:3947
 #, c-format
 msgid "Simulation Duration: %.2f ms"
 msgstr "模擬時間：%.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3945
+#: src/dxvk/imgui/dxvk_imgui.cpp:3948
 #, c-format
 msgid "Render Submit Duration: %.2f ms"
 msgstr "渲染提交時間：%.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3946
+#: src/dxvk/imgui/dxvk_imgui.cpp:3949
 #, c-format
 msgid "Present Duration: %.2f ms"
 msgstr "呈現時間：%.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3947
+#: src/dxvk/imgui/dxvk_imgui.cpp:3950
 #, c-format
 msgid "Driver Duration: %.2f ms"
 msgstr "驅動程式時間：%.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3948
+#: src/dxvk/imgui/dxvk_imgui.cpp:3951
 #, c-format
 msgid "OS Queue Duration: %.2f ms"
 msgstr "作業系統佇列時間：%.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3949
+#: src/dxvk/imgui/dxvk_imgui.cpp:3952
 #, c-format
 msgid "GPU Render Duration: %.2f ms"
 msgstr "GPU 渲染時間：%.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4012
+#: src/dxvk/imgui/dxvk_imgui.cpp:4015
 msgid "False"
 msgstr "False"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4012
+#: src/dxvk/imgui/dxvk_imgui.cpp:4015
 msgid "On"
 msgstr "開啟"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4012
+#: src/dxvk/imgui/dxvk_imgui.cpp:4015
 msgid "True"
 msgstr "True"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4023 src/dxvk/imgui/rtx_user_menu.cpp:91
+#: src/dxvk/imgui/dxvk_imgui.cpp:4026 src/dxvk/imgui/rtx_user_menu.cpp:91
 msgid "Graphics Preset"
 msgstr "圖形預設"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4044
+#: src/dxvk/imgui/dxvk_imgui.cpp:4047
 msgid "Per-GPU Overrides"
 msgstr "個別 GPU 覆寫"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4066
+#: src/dxvk/imgui/dxvk_imgui.cpp:4069
 #, c-format
 msgid "Per-GPU defaults saved to the Remix Config layer (rtx.conf). Changes apply the next time the graphics preset is applied, such as at startup, when the preset changes, or when deleting user settings resets the preset to Auto."
 msgstr "個別 GPU 的預設值會儲存至 Remix 設定層 (rtx.conf)。變更會在下次套用圖形預設時生效，例如啟動時、預設變更時，或刪除使用者設定使預設重設為「自動」時。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4068
+#: src/dxvk/imgui/dxvk_imgui.cpp:4071
 #, c-format
 msgid "Current GPU: %s (%s)"
 msgstr "目前 GPU：%s (%s)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4096
+#: src/dxvk/imgui/dxvk_imgui.cpp:4099
 msgid "Add Current GPU"
 msgstr "新增目前 GPU"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4111
+#: src/dxvk/imgui/dxvk_imgui.cpp:4114
 #, c-format
 msgid "No per-GPU overrides configured."
 msgstr "未設定任何個別 GPU 覆寫。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4113
+#: src/dxvk/imgui/dxvk_imgui.cpp:4116
 msgid "GPU"
 msgstr "GPU"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4129
+#: src/dxvk/imgui/dxvk_imgui.cpp:4132
 msgid "Not a GPU ID in the form VVVV_DDDD (uppercase hexadecimal); this entry never matches."
 msgstr "不是 VVVV_DDDD 格式（大寫十六進位）的 GPU ID；此項目永遠不會相符。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4133
+#: src/dxvk/imgui/dxvk_imgui.cpp:4136
 #, c-format
 msgid "(current)"
 msgstr "（目前）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4186
+#: src/dxvk/imgui/dxvk_imgui.cpp:4189
 msgid "Only set in layers below their blend threshold; no override is in effect."
 msgstr "只在低於其混合臨界值的層中設定；沒有生效的覆寫。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4187
+#: src/dxvk/imgui/dxvk_imgui.cpp:4190
 msgid "Unrecognized value; this override is ignored."
 msgstr "無法辨識的值；此覆寫會被忽略。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4202
+#: src/dxvk/imgui/dxvk_imgui.cpp:4205
 #, c-format
 msgid "Set in %s"
 msgstr "設定於 %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4208
+#: src/dxvk/imgui/dxvk_imgui.cpp:4211
 msgid "Remove"
 msgstr "移除"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4228
+#: src/dxvk/imgui/dxvk_imgui.cpp:4231
 #, c-format
 msgid ""
 "Disclaimer: The following settings are intended for developers,\n"
@@ -2506,729 +2506,729 @@ msgstr ""
 "免責聲明：下列設定供開發者使用，\n"
 "變更這些設定可能導致不穩定。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4236 src/dxvk/imgui/rtx_user_menu.cpp:215
+#: src/dxvk/imgui/dxvk_imgui.cpp:4239 src/dxvk/imgui/rtx_user_menu.cpp:215
 msgid "General"
 msgstr "一般"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4242
+#: src/dxvk/imgui/dxvk_imgui.cpp:4245
 msgid "Raytracing Enabled"
 msgstr "啟用光線追蹤"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4292 src/dxvk/imgui/dxvk_imgui.cpp:4311
+#: src/dxvk/imgui/dxvk_imgui.cpp:4295 src/dxvk/imgui/dxvk_imgui.cpp:4314
 msgid "Resolution scale"
 msgstr "解析度縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4293 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:222
+#: src/dxvk/imgui/dxvk_imgui.cpp:4296 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:222
 msgid "Sharpness"
 msgstr "銳利度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4294
+#: src/dxvk/imgui/dxvk_imgui.cpp:4297
 msgid "Use FP16"
 msgstr "使用 FP16"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4300 src/dxvk/imgui/rtx_user_menu.cpp:462 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:204
+#: src/dxvk/imgui/dxvk_imgui.cpp:4303 src/dxvk/imgui/rtx_user_menu.cpp:462 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:204
 msgid "Resolution Scale"
 msgstr "解析度縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4320
+#: src/dxvk/imgui/dxvk_imgui.cpp:4323
 msgid "Allow Full Screen Exclusive?"
 msgstr "允許獨佔全螢幕？"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4326 src/dxvk/rtx_render/rtx_dlss_neural_rendering.cpp:240
+#: src/dxvk/imgui/dxvk_imgui.cpp:4329 src/dxvk/rtx_render/rtx_dlss_neural_rendering.cpp:240
 msgid "DLSS 3D-Guided Neural Rendering"
 msgstr "DLSS 3D 引導神經渲染"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4342
+#: src/dxvk/imgui/dxvk_imgui.cpp:4345
 msgid "Pathtracing"
 msgstr "路徑追蹤"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4345
+#: src/dxvk/imgui/dxvk_imgui.cpp:4348
 msgid "RNG: seed with frame index"
 msgstr "RNG：以畫格索引作為種子"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4346
+#: src/dxvk/imgui/dxvk_imgui.cpp:4349
 msgid "Advance time"
 msgstr "時間推進"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4348
+#: src/dxvk/imgui/dxvk_imgui.cpp:4351
 msgid "Resolver"
 msgstr "解析器"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4351
+#: src/dxvk/imgui/dxvk_imgui.cpp:4354
 msgid "Max Primary Interactions"
 msgstr "最大主要交互次數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4352
+#: src/dxvk/imgui/dxvk_imgui.cpp:4355
 msgid "Max PSR Interactions"
 msgstr "最大 PSR 交互次數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4353
+#: src/dxvk/imgui/dxvk_imgui.cpp:4356
 msgid "Max Secondary Interactions"
 msgstr "最大次要交互次數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4354
+#: src/dxvk/imgui/dxvk_imgui.cpp:4357
 msgid "Separate Unordered Approximations"
 msgstr "分離無序近似"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4355
+#: src/dxvk/imgui/dxvk_imgui.cpp:4358
 msgid "Direct Translucent Shadows"
 msgstr "直接半透明陰影"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4356
+#: src/dxvk/imgui/dxvk_imgui.cpp:4359
 msgid "Direct Alpha Blended Shadows"
 msgstr "直接 Alpha 混合陰影"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4357
+#: src/dxvk/imgui/dxvk_imgui.cpp:4360
 msgid "Indirect Translucent Shadows"
 msgstr "間接半透明陰影"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4358
+#: src/dxvk/imgui/dxvk_imgui.cpp:4361
 msgid "Indirect Alpha Blended Shadows"
 msgstr "間接 Alpha 混合陰影"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4359
+#: src/dxvk/imgui/dxvk_imgui.cpp:4362
 msgid "Decal Material Blending"
 msgstr "貼花材質混合"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4360
+#: src/dxvk/imgui/dxvk_imgui.cpp:4363
 msgid "Billboard Orientation Correction"
 msgstr "公告板方向校正"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4363
+#: src/dxvk/imgui/dxvk_imgui.cpp:4366
 msgid "Dev: Use i-prims on primary rays"
 msgstr "開發：主要光線使用 i-prims"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4366
+#: src/dxvk/imgui/dxvk_imgui.cpp:4369
 msgid "Track Particle Object"
 msgstr "追蹤粒子物件"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4368
+#: src/dxvk/imgui/dxvk_imgui.cpp:4371
 msgid "Resolve Transparency Threshold"
 msgstr "解析透明度臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4369
+#: src/dxvk/imgui/dxvk_imgui.cpp:4372
 msgid "Resolve Opaqueness Threshold"
 msgstr "解析不透明度臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4377
+#: src/dxvk/imgui/dxvk_imgui.cpp:4380
 msgid "Reflection PSR Enabled"
 msgstr "啟用反射 PSR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4378
+#: src/dxvk/imgui/dxvk_imgui.cpp:4381
 msgid "Transmission PSR Enabled"
 msgstr "啟用透射 PSR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4381
+#: src/dxvk/imgui/dxvk_imgui.cpp:4384
 msgid "Max Reflection PSR Bounces"
 msgstr "反射 PSR 最大反彈次數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4382
+#: src/dxvk/imgui/dxvk_imgui.cpp:4385
 msgid "Max Transmission PSR Bounces"
 msgstr "透射 PSR 最大反彈次數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4383
+#: src/dxvk/imgui/dxvk_imgui.cpp:4386
 msgid "Outgoing Transmission Approx Enabled"
 msgstr "啟用出射透射近似"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4384
+#: src/dxvk/imgui/dxvk_imgui.cpp:4387
 msgid "Incident Transmission Approx Enabled"
 msgstr "啟用入射透射近似"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4385
+#: src/dxvk/imgui/dxvk_imgui.cpp:4388
 msgid "Reflection PSR Normal Detail Threshold"
 msgstr "反射 PSR 法線細節臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4386
+#: src/dxvk/imgui/dxvk_imgui.cpp:4389
 msgid "Transmission PSR Normal Detail Threshold"
 msgstr "透射 PSR 法線細節臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4391
+#: src/dxvk/imgui/dxvk_imgui.cpp:4394
 msgid "Integrator"
 msgstr "積分器"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4394
+#: src/dxvk/imgui/dxvk_imgui.cpp:4397
 msgid "Enable Secondary Bounces"
 msgstr "啟用次要反彈"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4395
+#: src/dxvk/imgui/dxvk_imgui.cpp:4398
 msgid "Enable Russian Roulette"
 msgstr "啟用俄羅斯輪盤"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4396
+#: src/dxvk/imgui/dxvk_imgui.cpp:4399
 msgid "Enable Probability Dithering Filtering for Primary Bounce"
 msgstr "為主要反彈啟用機率混色過濾"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4397
+#: src/dxvk/imgui/dxvk_imgui.cpp:4400
 msgid "Unordered Resolve in Indirect Rays"
 msgstr "間接光線中的無序解析"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4399
+#: src/dxvk/imgui/dxvk_imgui.cpp:4402
 msgid "Probabilistic Unordered Resolve in Indirect Rays"
 msgstr "間接光線中的機率式無序解析"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4401
+#: src/dxvk/imgui/dxvk_imgui.cpp:4404
 msgid "Unordered Emissive Particles in Indirect Rays"
 msgstr "間接光線中的無序自發光粒子"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4402
+#: src/dxvk/imgui/dxvk_imgui.cpp:4405
 msgid "Transmission Approximation in Indirect Rays"
 msgstr "間接光線中的透射近似"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4405
+#: src/dxvk/imgui/dxvk_imgui.cpp:4408
 msgid "Minimum Path Bounces"
 msgstr "最小路徑反彈次數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4406
+#: src/dxvk/imgui/dxvk_imgui.cpp:4409
 msgid "Maximum Path Bounces"
 msgstr "最大路徑反彈次數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4407
+#: src/dxvk/imgui/dxvk_imgui.cpp:4410
 msgid "Firefly Filtering Luminance Threshold"
 msgstr "亮點過濾亮度臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4408
+#: src/dxvk/imgui/dxvk_imgui.cpp:4411
 msgid "Primary Indirect Specular Firefly Filtering Threshold"
 msgstr "主要間接鏡面亮點過濾臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4409
+#: src/dxvk/imgui/dxvk_imgui.cpp:4412
 msgid "Secondary Specular Firefly Filtering Threshold"
 msgstr "次要鏡面亮點過濾臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4410
+#: src/dxvk/imgui/dxvk_imgui.cpp:4413
 msgid "Opaque Diffuse Lobe Probability Zero Threshold"
 msgstr "不透明漫反射波瓣機率歸零臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4411
+#: src/dxvk/imgui/dxvk_imgui.cpp:4414
 msgid "Min Opaque Diffuse Lobe Probability"
 msgstr "不透明漫反射波瓣最小機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4412
+#: src/dxvk/imgui/dxvk_imgui.cpp:4415
 msgid "Opaque Specular Lobe Probability Zero Threshold"
 msgstr "不透明鏡面波瓣機率歸零臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4413
+#: src/dxvk/imgui/dxvk_imgui.cpp:4416
 msgid "Min Opaque Specular Lobe Probability"
 msgstr "不透明鏡面波瓣最小機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4414
+#: src/dxvk/imgui/dxvk_imgui.cpp:4417
 msgid "Opaque Opacity Transmission Lobe Probability Zero Threshold"
 msgstr "不透明材質不透明度透射波瓣機率歸零臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4415
+#: src/dxvk/imgui/dxvk_imgui.cpp:4418
 msgid "Min Opaque Opacity Transmission Lobe Probability"
 msgstr "不透明材質不透明度透射波瓣最小機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4416
+#: src/dxvk/imgui/dxvk_imgui.cpp:4419
 msgid "Diffuse Transmission Lobe Probability Zero Threshold"
 msgstr "漫透射波瓣機率歸零臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4417
+#: src/dxvk/imgui/dxvk_imgui.cpp:4420
 msgid "Min Diffuse Transmission Lobe Probability"
 msgstr "漫透射波瓣最小機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4418
+#: src/dxvk/imgui/dxvk_imgui.cpp:4421
 msgid "Translucent Specular Lobe Probability Zero Threshold"
 msgstr "半透明鏡面波瓣機率歸零臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4419
+#: src/dxvk/imgui/dxvk_imgui.cpp:4422
 msgid "Min Translucent Specular Lobe Probability"
 msgstr "半透明鏡面波瓣最小機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4420
+#: src/dxvk/imgui/dxvk_imgui.cpp:4423
 msgid "Translucent Transmission Lobe Probability Zero Threshold"
 msgstr "半透明透射波瓣機率歸零臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4421
+#: src/dxvk/imgui/dxvk_imgui.cpp:4424
 msgid "Min Translucent Transmission Lobe Probability"
 msgstr "半透明透射波瓣最小機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4422
+#: src/dxvk/imgui/dxvk_imgui.cpp:4425
 msgid "Indirect Ray Spread Angle Factor"
 msgstr "間接光線擴散角度係數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4424
+#: src/dxvk/imgui/dxvk_imgui.cpp:4427
 msgid "Russian Roulette"
 msgstr "俄羅斯輪盤"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4427
+#: src/dxvk/imgui/dxvk_imgui.cpp:4430
 msgid "1st bounce: Min Continue Probability"
 msgstr "第 1 次反彈：最小繼續機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4428
+#: src/dxvk/imgui/dxvk_imgui.cpp:4431
 msgid "1st bounce: Max Continue Probability"
 msgstr "第 1 次反彈：最大繼續機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4433
+#: src/dxvk/imgui/dxvk_imgui.cpp:4436
 msgid "2nd+ bounce: Max Continue Probability"
 msgstr "第 2+ 次反彈：最大繼續機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4437
+#: src/dxvk/imgui/dxvk_imgui.cpp:4440
 msgid "2nd+ bounce: Diffuse Continue Probability"
 msgstr "第 2+ 次反彈：漫反射繼續機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4438
+#: src/dxvk/imgui/dxvk_imgui.cpp:4441
 msgid "2nd+ bounce: Specular Continue Probability"
 msgstr "第 2+ 次反彈：鏡面繼續機率"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4439
+#: src/dxvk/imgui/dxvk_imgui.cpp:4442
 msgid "2nd+ bounce: Distance Factor"
 msgstr "第 2+ 次反彈：距離係數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4448
+#: src/dxvk/imgui/dxvk_imgui.cpp:4451
 msgid "Opacity Micromap"
 msgstr "不透明度微貼圖"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4451
+#: src/dxvk/imgui/dxvk_imgui.cpp:4454
 msgid "Enable Opacity Micromap"
 msgstr "啟用不透明度微貼圖"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4464
+#: src/dxvk/imgui/dxvk_imgui.cpp:4467
 msgid "Shader Execution Reordering"
 msgstr "著色器執行重新排序"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4468
+#: src/dxvk/imgui/dxvk_imgui.cpp:4471
 msgid "Enable In Integrate Indirect Pass"
 msgstr "在間接積分階段中啟用"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4477 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1120
+#: src/dxvk/imgui/dxvk_imgui.cpp:4480 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1120
 msgid "Lighting"
 msgstr "照明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4482
+#: src/dxvk/imgui/dxvk_imgui.cpp:4485
 msgid "Effect Light"
 msgstr "效果光源"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4485
+#: src/dxvk/imgui/dxvk_imgui.cpp:4488
 #, c-format
 msgid "These settings control the effect lights, which are created by Remix, and attached to objects tagged using the rtx.lightConverter option (found in the texture tagging menu as 'Add Light to Texture')."
 msgstr "這些設定控制效果光源。效果光源由 Remix 建立，並附加到以 rtx.lightConverter 選項標記的物件上（在紋理標記選單中名為「為紋理加入光源」）。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4487
+#: src/dxvk/imgui/dxvk_imgui.cpp:4490
 msgid "Light Intensity"
 msgstr "光源強度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4488 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:111
+#: src/dxvk/imgui/dxvk_imgui.cpp:4491 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:111
 msgid "Light Radius"
 msgstr "光源半徑"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4490
+#: src/dxvk/imgui/dxvk_imgui.cpp:4493
 msgid "Plasma Ball Effect"
 msgstr "電漿球效果"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4492
+#: src/dxvk/imgui/dxvk_imgui.cpp:4495
 msgid "Light Color"
 msgstr "光源色彩"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4499
+#: src/dxvk/imgui/dxvk_imgui.cpp:4502
 msgid "RIS Light Sample Count"
 msgstr "RIS 光源取樣數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4501
+#: src/dxvk/imgui/dxvk_imgui.cpp:4504
 msgid "Direct Lighting Enabled"
 msgstr "啟用直接照明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4502
+#: src/dxvk/imgui/dxvk_imgui.cpp:4505
 msgid "Indirect Lighting Enabled"
 msgstr "啟用間接照明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4504
+#: src/dxvk/imgui/dxvk_imgui.cpp:4507
 msgid "RTXDI"
 msgstr "RTXDI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4507
+#: src/dxvk/imgui/dxvk_imgui.cpp:4510
 msgid "Enable RTXDI"
 msgstr "啟用 RTXDI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4515
+#: src/dxvk/imgui/dxvk_imgui.cpp:4518
 msgid "Indirect Illumination"
 msgstr "間接照明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4545 src/dxvk/rtx_render/rtx_accumulation.cpp:122 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:288 src/dxvk/rtx_render/rtx_nrd_settings.cpp:286
+#: src/dxvk/imgui/dxvk_imgui.cpp:4548 src/dxvk/rtx_render/rtx_accumulation.cpp:122 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:288 src/dxvk/rtx_render/rtx_nrd_settings.cpp:286
 msgid "Reset History"
 msgstr "重設歷史"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4546
+#: src/dxvk/imgui/dxvk_imgui.cpp:4549
 msgid "Enable PT Update Pass"
 msgstr "啟用 PT 更新階段"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4547
+#: src/dxvk/imgui/dxvk_imgui.cpp:4550
 msgid "Enable Resolve"
 msgstr "啟用解析"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4548
+#: src/dxvk/imgui/dxvk_imgui.cpp:4551
 msgid "Combine Update and Query Dispatches"
 msgstr "合併更新與查詢分派"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4579
+#: src/dxvk/imgui/dxvk_imgui.cpp:4582
 #, c-format
 msgid "Number of Update Records: %u"
 msgstr "更新記錄數：%u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4582
+#: src/dxvk/imgui/dxvk_imgui.cpp:4585
 #, c-format
 msgid "Number of Update Records Without Primary Vertices: %u"
 msgstr "不含主要頂點的更新記錄數：%u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4583
+#: src/dxvk/imgui/dxvk_imgui.cpp:4586
 #, c-format
 msgid "Number of Update Paths: %u"
 msgstr "更新路徑數：%u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4585
+#: src/dxvk/imgui/dxvk_imgui.cpp:4588
 #, c-format
 msgid "Number of Update Records: Not Available"
 msgstr "更新記錄數：無法使用"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4588
+#: src/dxvk/imgui/dxvk_imgui.cpp:4591
 msgid "Target Number of Update Records (0: Fixed Grid)"
 msgstr "目標更新記錄數（0：固定格點）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4591
+#: src/dxvk/imgui/dxvk_imgui.cpp:4594
 msgid "Exclude Primary Vertices From Target"
 msgstr "從目標中排除主要頂點"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4592
+#: src/dxvk/imgui/dxvk_imgui.cpp:4595
 msgid "Average Number of Records Per Path"
 msgstr "每條路徑的平均記錄數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4593
+#: src/dxvk/imgui/dxvk_imgui.cpp:4596
 msgid "Number of Frames To Smooth Update Dimensions"
 msgstr "平滑更新尺寸的畫格數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4595
+#: src/dxvk/imgui/dxvk_imgui.cpp:4598
 msgid "Downscale Factor"
 msgstr "縮小倍數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4600
+#: src/dxvk/imgui/dxvk_imgui.cpp:4603
 #, c-format
 msgid "Update Dimension Width Active (Max): %u (%u)"
 msgstr "使用中的更新尺寸寬度（最大）：%u (%u)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4601
+#: src/dxvk/imgui/dxvk_imgui.cpp:4604
 #, c-format
 msgid "Update Dimension Height Active (Max): %u (%u)"
 msgstr "使用中的更新尺寸高度（最大）：%u (%u)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4603
+#: src/dxvk/imgui/dxvk_imgui.cpp:4606
 msgid "Voxel Size"
 msgstr "體素大小"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4604
+#: src/dxvk/imgui/dxvk_imgui.cpp:4607
 msgid "Max Frames to Accumulate"
 msgstr "最大累積畫格數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4605
+#: src/dxvk/imgui/dxvk_imgui.cpp:4608
 msgid "Stale Frame Number"
 msgstr "過時畫格數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4606
+#: src/dxvk/imgui/dxvk_imgui.cpp:4609
 msgid "Perceptual Roughness Threshold"
 msgstr "感知粗糙度臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4607
+#: src/dxvk/imgui/dxvk_imgui.cpp:4610
 msgid "Firefly Clamp Multiplier"
 msgstr "亮點限制倍數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4608 src/dxvk/imgui/dxvk_imgui.cpp:4609 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:311
+#: src/dxvk/imgui/dxvk_imgui.cpp:4611 src/dxvk/imgui/dxvk_imgui.cpp:4612 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:311
 msgid "Jitter Sequence Length"
 msgstr "抖動序列長度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4617
+#: src/dxvk/imgui/dxvk_imgui.cpp:4620
 msgid "NEE Cache"
 msgstr "NEE 快取"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4629
+#: src/dxvk/imgui/dxvk_imgui.cpp:4632
 msgid "Sparse Rendering"
 msgstr "稀疏渲染"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4639
+#: src/dxvk/imgui/dxvk_imgui.cpp:4642
 msgid "RTX Volumetrics (Global)"
 msgstr "RTX 體積效果（全域）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4653
+#: src/dxvk/imgui/dxvk_imgui.cpp:4656
 msgid "Subsurface Scattering"
 msgstr "次表面散射"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4656
+#: src/dxvk/imgui/dxvk_imgui.cpp:4659
 msgid "Enable Thin Opaque"
 msgstr "啟用薄不透明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4657
+#: src/dxvk/imgui/dxvk_imgui.cpp:4660
 msgid "Enable Texture Maps"
 msgstr "啟用紋理貼圖"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4659
+#: src/dxvk/imgui/dxvk_imgui.cpp:4662
 msgid "Enable Diffusion Profile SSS"
 msgstr "啟用擴散設定檔 SSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4662
+#: src/dxvk/imgui/dxvk_imgui.cpp:4665
 msgid "SSS Scale"
 msgstr "SSS 縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4664
+#: src/dxvk/imgui/dxvk_imgui.cpp:4667
 msgid "Enable SSS Transmission"
 msgstr "啟用 SSS 透射"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4666
+#: src/dxvk/imgui/dxvk_imgui.cpp:4669
 msgid "Enable SSS Transmission Single Scattering"
 msgstr "啟用 SSS 透射單次散射"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4667
+#: src/dxvk/imgui/dxvk_imgui.cpp:4670
 msgid "Enable Transmission Diffusion Profile Correction [Experimental]"
 msgstr "啟用透射擴散設定檔校正 [實驗性]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4668
+#: src/dxvk/imgui/dxvk_imgui.cpp:4671
 msgid "SSS Transmission BSDF Sample Count"
 msgstr "SSS 透射 BSDF 取樣數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4669
+#: src/dxvk/imgui/dxvk_imgui.cpp:4672
 msgid "SSS Transmission Single Scattering Sample Count"
 msgstr "SSS 透射單次散射取樣數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4673
+#: src/dxvk/imgui/dxvk_imgui.cpp:4676
 msgid "Diffusion Profile Sampling Debugging Pixel Position"
 msgstr "擴散設定檔取樣偵錯像素位置"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4678
+#: src/dxvk/imgui/dxvk_imgui.cpp:4681
 msgid "Alpha Test/Blending"
 msgstr "Alpha 測試/混合"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4681
+#: src/dxvk/imgui/dxvk_imgui.cpp:4684
 msgid "Render Alpha Blended"
 msgstr "渲染 Alpha 混合"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4682
+#: src/dxvk/imgui/dxvk_imgui.cpp:4685
 msgid "Render Alpha Tested"
 msgstr "渲染 Alpha 測試"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4685
+#: src/dxvk/imgui/dxvk_imgui.cpp:4688
 msgid "Emissive Blend Translation"
 msgstr "自發光混合轉換"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4687
+#: src/dxvk/imgui/dxvk_imgui.cpp:4690
 msgid "Emissive Blend Override"
 msgstr "自發光混合覆寫"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4688
+#: src/dxvk/imgui/dxvk_imgui.cpp:4691
 msgid "Emissive Blend Override Intensity"
 msgstr "自發光混合覆寫強度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4691
+#: src/dxvk/imgui/dxvk_imgui.cpp:4694
 msgid "Particle Softness"
 msgstr "粒子柔和度"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4693
+#: src/dxvk/imgui/dxvk_imgui.cpp:4696
 msgid "Weighted Blended OIT"
 msgstr "加權混合 OIT"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4694 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:720 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:647 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:4697 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:720 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:647 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
 msgid "Enable"
 msgstr "啟用"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4696
+#: src/dxvk/imgui/dxvk_imgui.cpp:4699
 msgid "Energy Compensation"
 msgstr "能量補償"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4697
+#: src/dxvk/imgui/dxvk_imgui.cpp:4700
 msgid "Depth Weight Tuning"
 msgstr "深度權重調整"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4704
+#: src/dxvk/imgui/dxvk_imgui.cpp:4707
 msgid "Denoising"
 msgstr "降噪"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4709
+#: src/dxvk/imgui/dxvk_imgui.cpp:4712
 msgid "Denoising Enabled"
 msgstr "啟用降噪"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4710
+#: src/dxvk/imgui/dxvk_imgui.cpp:4713
 msgid "Reference Mode | Accumulation"
 msgstr "參考模式 | 累積"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4718
+#: src/dxvk/imgui/dxvk_imgui.cpp:4721
 msgid "Settings"
 msgstr "設定"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4720
+#: src/dxvk/imgui/dxvk_imgui.cpp:4723
 msgid "Separate Primary Direct/Indirect Denoiser"
 msgstr "分離主要直接/間接降噪器"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4721
+#: src/dxvk/imgui/dxvk_imgui.cpp:4724
 msgid "Reset History On Settings Change"
 msgstr "設定變更時重設歷史"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4722
+#: src/dxvk/imgui/dxvk_imgui.cpp:4725
 msgid "Replace Direct Specular HitT with Indirect Specular HitT"
 msgstr "以間接鏡面 HitT 取代直接鏡面 HitT"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4723
+#: src/dxvk/imgui/dxvk_imgui.cpp:4726
 msgid "Use Virtual Shading Normals"
 msgstr "使用虛擬著色法線"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4724
+#: src/dxvk/imgui/dxvk_imgui.cpp:4727
 msgid "Adaptive Resolution Denoising"
 msgstr "自適應解析度降噪"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4725
+#: src/dxvk/imgui/dxvk_imgui.cpp:4728
 msgid "Adaptive Accumulation"
 msgstr "自適應累積"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4732
+#: src/dxvk/imgui/dxvk_imgui.cpp:4735
 msgid "DLSS-RR"
 msgstr "DLSS-RR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4744
+#: src/dxvk/imgui/dxvk_imgui.cpp:4747
 msgid "Primary Direct Light Denoiser"
 msgstr "主要直接光降噪器"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4752
+#: src/dxvk/imgui/dxvk_imgui.cpp:4755
 msgid "Primary Indirect Light Denoiser"
 msgstr "主要間接光降噪器"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4760
+#: src/dxvk/imgui/dxvk_imgui.cpp:4763
 msgid "Primary Direct/Indirect Light Denoiser"
 msgstr "主要直接/間接光降噪器"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4769
+#: src/dxvk/imgui/dxvk_imgui.cpp:4772
 msgid "Secondary Direct/Indirect Light Denoiser"
 msgstr "次要直接/間接光降噪器"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4781
+#: src/dxvk/imgui/dxvk_imgui.cpp:4784
 msgid "Post-Processing"
 msgstr "後製處理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4795
+#: src/dxvk/imgui/dxvk_imgui.cpp:4798
 msgid "Auto Exposure"
 msgstr "自動曝光"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4798
+#: src/dxvk/imgui/dxvk_imgui.cpp:4801
 msgid "Tonemapping"
 msgstr "色調對應"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4805
+#: src/dxvk/imgui/dxvk_imgui.cpp:4808
 msgid "Post FX"
 msgstr "後製特效"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4808
+#: src/dxvk/imgui/dxvk_imgui.cpp:4811
 msgid "sRGB + Dither"
 msgstr "sRGB + 混色"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4814
+#: src/dxvk/imgui/dxvk_imgui.cpp:4817
 msgid "Debug"
 msgstr "偵錯"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4820
+#: src/dxvk/imgui/dxvk_imgui.cpp:4823
 msgid "Geometry"
 msgstr "幾何"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4823
+#: src/dxvk/imgui/dxvk_imgui.cpp:4826
 msgid "Enable Triangle Culling (Globally)"
 msgstr "啟用三角形剔除（全域）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4824
+#: src/dxvk/imgui/dxvk_imgui.cpp:4827
 msgid "Enable Triangle Culling (Override Secondary Rays)"
 msgstr "啟用三角形剔除（覆寫次要光線）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4826
+#: src/dxvk/imgui/dxvk_imgui.cpp:4829
 msgid "Min Prims in Dynamic BLAS"
 msgstr "動態 BLAS 最少圖元數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4827
+#: src/dxvk/imgui/dxvk_imgui.cpp:4830
 msgid "Max Prims in Merged BLAS"
 msgstr "合併 BLAS 最多圖元數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4828
+#: src/dxvk/imgui/dxvk_imgui.cpp:4831
 msgid "Force Merge All Meshes"
 msgstr "強制合併所有網格"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4829
+#: src/dxvk/imgui/dxvk_imgui.cpp:4832
 msgid "Minimize BLAS Merging"
 msgstr "盡量減少 BLAS 合併"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4831
+#: src/dxvk/imgui/dxvk_imgui.cpp:4834
 msgid "Portals: Virtual Instance Matching"
 msgstr "傳送門：虛擬實例比對"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4832
+#: src/dxvk/imgui/dxvk_imgui.cpp:4835
 msgid "Portals: Fade In Effect"
 msgstr "傳送門：淡入效果"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4836
+#: src/dxvk/imgui/dxvk_imgui.cpp:4839
 msgid "Shadow Terminator Fix"
 msgstr "陰影明暗交界修正"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4838
+#: src/dxvk/imgui/dxvk_imgui.cpp:4841
 msgid "Enable Terminator Offset"
 msgstr "啟用明暗交界偏移"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4841
+#: src/dxvk/imgui/dxvk_imgui.cpp:4844
 #, c-format
 msgid "NOTE: The options below are metric (ensure a correct scene scale)."
 msgstr "注意：下列選項使用公制單位（請確保場景比例正確）。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4842
+#: src/dxvk/imgui/dxvk_imgui.cpp:4845
 msgid "Area Threshold (in meters^2)"
 msgstr "面積臨界值（平方公尺）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4843
+#: src/dxvk/imgui/dxvk_imgui.cpp:4846
 msgid "Max Offset Length (in meters)"
 msgstr "最大偏移長度（公尺）"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4848
+#: src/dxvk/imgui/dxvk_imgui.cpp:4851
 msgid "Terminator Transition Softening"
 msgstr "明暗交界過渡柔化"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4853
+#: src/dxvk/imgui/dxvk_imgui.cpp:4856
 msgid "Texture Streaming [Experimental]"
 msgstr "紋理串流 [實驗性]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4856
+#: src/dxvk/imgui/dxvk_imgui.cpp:4859
 #, c-format
 msgid "Hot-reloading active."
 msgstr "熱重新載入已啟用。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4862
+#: src/dxvk/imgui/dxvk_imgui.cpp:4865
 msgid "Texture Budget"
 msgstr "紋理預算"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4877
+#: src/dxvk/imgui/dxvk_imgui.cpp:4880
 msgid "Texture Cache"
 msgstr "紋理快取"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4883
+#: src/dxvk/imgui/dxvk_imgui.cpp:4886
 msgid "of VRAM is dedicated to Textures"
 msgstr "的 VRAM 專供紋理使用"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4893
+#: src/dxvk/imgui/dxvk_imgui.cpp:4896
 msgid "Force Fixed Texture Budget"
 msgstr "強制固定紋理預算"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4902
+#: src/dxvk/imgui/dxvk_imgui.cpp:4905
 #, c-format
 msgid "Streamed Texture VRAM usage: %.1f GB"
 msgstr "串流紋理 VRAM 使用量：%.1f GB"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4906
+#: src/dxvk/imgui/dxvk_imgui.cpp:4909
 msgid "Warning: toggling this option will enforce a full texture reload."
 msgstr "警告：切換此選項會強制重新載入所有紋理。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4907
+#: src/dxvk/imgui/dxvk_imgui.cpp:4910
 msgid "Sampler Feedback"
 msgstr "取樣器回饋"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4914
+#: src/dxvk/imgui/dxvk_imgui.cpp:4917
 msgid "Demote All Textures"
 msgstr "降級所有紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4917
+#: src/dxvk/imgui/dxvk_imgui.cpp:4920
 msgid "Reload Textures on Window Resize"
 msgstr "調整視窗大小時重新載入紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4923
+#: src/dxvk/imgui/dxvk_imgui.cpp:4926
 msgid "Terrain [Experimental]"
 msgstr "地形 [實驗性]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4938
+#: src/dxvk/imgui/dxvk_imgui.cpp:4941
 msgid ""
 "'Terrain Baker': rasterize the draw calls marked as 'Terrain' into a single mesh that would be used for ray tracing.\n"
 "\n"
@@ -3238,47 +3238,47 @@ msgstr ""
 "\n"
 "「地形作為貼花」：標記為「地形紋理」的繪製呼叫會以貼花方式進行光線追蹤。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4975
+#: src/dxvk/imgui/dxvk_imgui.cpp:4978
 msgid "Over-modulate Blending"
 msgstr "過度調變混合"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4981
+#: src/dxvk/imgui/dxvk_imgui.cpp:4984
 msgid "Player Model"
 msgstr "玩家模型"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4983
+#: src/dxvk/imgui/dxvk_imgui.cpp:4986
 msgid "Primary Shadows"
 msgstr "主要陰影"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4984
+#: src/dxvk/imgui/dxvk_imgui.cpp:4987
 msgid "Show in Primary Space"
 msgstr "在主要空間中顯示"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4985
+#: src/dxvk/imgui/dxvk_imgui.cpp:4988
 msgid "Create Virtual Instances"
 msgstr "建立虛擬實例"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4986
+#: src/dxvk/imgui/dxvk_imgui.cpp:4989
 msgid "Calibration"
 msgstr "校準"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4988
+#: src/dxvk/imgui/dxvk_imgui.cpp:4991
 msgid "Backward Offset"
 msgstr "向後偏移"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4989
+#: src/dxvk/imgui/dxvk_imgui.cpp:4992
 msgid "Horizontal Detection Distance"
 msgstr "水平偵測距離"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4990
+#: src/dxvk/imgui/dxvk_imgui.cpp:4993
 msgid "Vertical Detection Distance"
 msgstr "垂直偵測距離"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4996
+#: src/dxvk/imgui/dxvk_imgui.cpp:4999
 msgid "Displacement [Experimental]"
 msgstr "位移 [實驗性]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4998
+#: src/dxvk/imgui/dxvk_imgui.cpp:5001
 #, c-format
 msgid ""
 "Warning: This is currently implemented using POM with a simple height map, displacing inwards.  The implementation may change in the future, which could include changes to the texture format or displacing outwards.\n"
@@ -3289,59 +3289,59 @@ msgstr ""
 "光線步進 POM 使用簡單的光線步進演算法，在細薄特徵處與傾斜角度下會出現瑕疵。\n"
 "四元樹 POM 需要以最大值而非平均值產生的自訂 mipmap，可使用 `generate_max_mip.py` 產生。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4999
+#: src/dxvk/imgui/dxvk_imgui.cpp:5002
 msgid "Quadtree POM"
 msgstr "四元樹 POM"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4999
+#: src/dxvk/imgui/dxvk_imgui.cpp:5002
 msgid "Raymarched POM"
 msgstr "光線步進 POM"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5000
+#: src/dxvk/imgui/dxvk_imgui.cpp:5003
 msgid "Enable Direct Lighting"
 msgstr "啟用直接照明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5001
+#: src/dxvk/imgui/dxvk_imgui.cpp:5004
 msgid "Enable Indirect Lighting"
 msgstr "啟用間接照明"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5002
+#: src/dxvk/imgui/dxvk_imgui.cpp:5005
 msgid "Enable Indirect Hit"
 msgstr "啟用間接命中"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5003 src/dxvk/rtx_render/rtx_nee_cache.cpp:77
+#: src/dxvk/imgui/dxvk_imgui.cpp:5006 src/dxvk/rtx_render/rtx_nee_cache.cpp:77
 msgid "Enable NEE Cache"
 msgstr "啟用 NEE 快取"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5004
+#: src/dxvk/imgui/dxvk_imgui.cpp:5007
 msgid "Enable ReSTIR_GI"
 msgstr "啟用 ReSTIR_GI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5005
+#: src/dxvk/imgui/dxvk_imgui.cpp:5008
 msgid "Enable PSR"
 msgstr "啟用 PSR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5006
+#: src/dxvk/imgui/dxvk_imgui.cpp:5009
 msgid "Global Displacement Factor"
 msgstr "全域位移係數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5007
+#: src/dxvk/imgui/dxvk_imgui.cpp:5010
 msgid "Displacement In Factor"
 msgstr "向內位移係數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5008
+#: src/dxvk/imgui/dxvk_imgui.cpp:5011
 msgid "Displacement Out Factor"
 msgstr "向外位移係數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5009
+#: src/dxvk/imgui/dxvk_imgui.cpp:5012
 msgid "Max Iterations"
 msgstr "最大迭代次數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5013
+#: src/dxvk/imgui/dxvk_imgui.cpp:5016
 msgid "Raytraced Render Target [Experimental]"
 msgstr "光線追蹤渲染目標 [實驗性]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5015
+#: src/dxvk/imgui/dxvk_imgui.cpp:5018
 #, c-format
 msgid ""
 "When a screen in-game is displaying the rasterized results of another camera, this can be used to raytrace that scene.\n"
@@ -3350,111 +3350,111 @@ msgstr ""
 "當遊戲中的螢幕顯示另一台攝影機的點陣化結果時，可使用此功能對該場景進行光線追蹤。\n"
 "請注意，必須在紋理選擇選單中，將包含點陣化結果的渲染目標紋理設為 `raytracedRenderTargetTextures`。"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5017
+#: src/dxvk/imgui/dxvk_imgui.cpp:5020
 msgid "Enable Raytraced Render Targets"
 msgstr "啟用光線追蹤渲染目標"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5021
+#: src/dxvk/imgui/dxvk_imgui.cpp:5024
 msgid "View Distance"
 msgstr "可視距離"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5030
+#: src/dxvk/imgui/dxvk_imgui.cpp:5033
 msgid "Distance Threshold"
 msgstr "距離臨界值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5033
+#: src/dxvk/imgui/dxvk_imgui.cpp:5036
 msgid "Distance Fade Min"
 msgstr "距離淡出最小值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5034
+#: src/dxvk/imgui/dxvk_imgui.cpp:5037
 msgid "Distance Fade Max"
 msgstr "距離淡出最大值"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5035
+#: src/dxvk/imgui/dxvk_imgui.cpp:5038
 msgid "Noise Scale"
 msgstr "雜訊縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5042
+#: src/dxvk/imgui/dxvk_imgui.cpp:5045
 msgid "Material Filtering"
 msgstr "材質過濾"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5045
+#: src/dxvk/imgui/dxvk_imgui.cpp:5048
 msgid "Use White Material Textures"
 msgstr "使用白色材質紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5047
+#: src/dxvk/imgui/dxvk_imgui.cpp:5050
 msgid "Linearize sRGB Textures"
 msgstr "線性化 sRGB 紋理"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5050
+#: src/dxvk/imgui/dxvk_imgui.cpp:5053
 msgid "Mip LOD Bias"
 msgstr "Mip LOD 偏差"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5051
+#: src/dxvk/imgui/dxvk_imgui.cpp:5054
 msgid "Upscaling LOD Bias"
 msgstr "升頻 LOD 偏差"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5053
+#: src/dxvk/imgui/dxvk_imgui.cpp:5056
 msgid "Use Anisotropic Filtering"
 msgstr "使用非等向性過濾"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5055
+#: src/dxvk/imgui/dxvk_imgui.cpp:5058
 msgid "Max Anisotropy Samples"
 msgstr "最大非等向性取樣數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5057
+#: src/dxvk/imgui/dxvk_imgui.cpp:5060
 msgid "Translucent Decal Albedo Factor"
 msgstr "半透明貼花反照率係數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5062
+#: src/dxvk/imgui/dxvk_imgui.cpp:5065
 msgid "Anti-Culling"
 msgstr "反剔除"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5067
+#: src/dxvk/imgui/dxvk_imgui.cpp:5070
 msgid "Anti-Culling Objects"
 msgstr "反剔除物件"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5069
+#: src/dxvk/imgui/dxvk_imgui.cpp:5072
 msgid "High precision Anti-Culling"
 msgstr "高精確度反剔除"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5071
+#: src/dxvk/imgui/dxvk_imgui.cpp:5074
 msgid "Infinity Far Frustum"
 msgstr "無限遠視錐"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5073
+#: src/dxvk/imgui/dxvk_imgui.cpp:5076
 msgid "Enable Bounding Box Hash For Duplication Check"
 msgstr "啟用邊界框雜湊以檢查重複"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5074
+#: src/dxvk/imgui/dxvk_imgui.cpp:5077
 msgid "Instance Max Size"
 msgstr "實例最大尺寸"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5075
+#: src/dxvk/imgui/dxvk_imgui.cpp:5078
 msgid "Anti-Culling Fov Scale"
 msgstr "反剔除 FOV 縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5076
+#: src/dxvk/imgui/dxvk_imgui.cpp:5079
 msgid "Anti-Culling Far Plane Scale"
 msgstr "反剔除遠平面縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5079
+#: src/dxvk/imgui/dxvk_imgui.cpp:5082
 msgid "Anti-Culling Lights"
 msgstr "反剔除光源"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5081
+#: src/dxvk/imgui/dxvk_imgui.cpp:5084
 msgid "Max Number Of Lights"
 msgstr "最大光源數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5082
+#: src/dxvk/imgui/dxvk_imgui.cpp:5085
 msgid "Max Number of Frames to keep lights"
 msgstr "光源保留的最大畫格數"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5083
+#: src/dxvk/imgui/dxvk_imgui.cpp:5086
 msgid "Anti-Culling Lights Fov Scale"
 msgstr "反剔除光源 FOV 縮放"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5086
+#: src/dxvk/imgui/dxvk_imgui.cpp:5089
 #, c-format
 msgid ""
 "The game doesn't set up the View Matrix, \n"
@@ -3705,39 +3705,53 @@ msgstr ""
 msgid "Data collected will be used to improve RTX Remix, and is kept in compliance with NVIDIA's Privacy Policy:"
 msgstr "收集的資料將用於改善 RTX Remix，並依照 NVIDIA 隱私權政策保存："
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:115
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:100
+msgid "Show the welcome window at startup"
+msgstr "啟動時顯示歡迎視窗"
+
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:105
+#, c-format
+msgid "Could not save your preference. Check that the settings folder is writable."
+msgstr "無法儲存偏好設定。請檢查設定資料夾是否可寫入。"
+
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:128
 msgid "Welcome to RTX Remix"
 msgstr "歡迎使用 RTX Remix"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:125
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:163
 #, c-format
 msgid "RTX Remix is now active. To open or close the Remix menus press:"
 msgstr "RTX Remix 現已啟用。若要開啟或關閉 Remix 選單，請按："
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:138
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:176
 #, c-format
 msgid "RTX Remix Menus can be navigated using mouse, keyboard, or gamepad. On keyboard, use the arrow keys to navigate and the spacebar to select."
 msgstr "RTX Remix 選單可使用滑鼠、鍵盤或遊戲控制器操作。使用鍵盤時，以方向鍵移動，以空白鍵選取。"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:145
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:183
 #, c-format
 msgid "By using this software, you agree to RTX Remix's License:"
 msgstr "使用本軟體即表示您同意 RTX Remix 的授權條款："
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:148
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:186
 msgid "RTX Remix License"
 msgstr "RTX Remix 授權條款"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:161
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:199
 #, c-format
 msgid "These settings can also be changed at any time in the permissions tab of Remix's User Graphics Settings Menu."
 msgstr "您也可以隨時在 Remix「使用者圖形設定」選單的「權限」分頁中變更這些設定。"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:174
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:206
+#, c-format
+msgid "Automatically closes in %d seconds. Interact with this window to keep it open."
+msgstr "此視窗將在 %d 秒後自動關閉。與視窗互動即可讓它保持開啟。"
+
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:217
 msgid "Close"
 msgstr "關閉"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:180
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:223
 msgid "Never Show This Again"
 msgstr "不再顯示"
 

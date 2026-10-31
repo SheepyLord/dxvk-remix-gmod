@@ -344,7 +344,10 @@ namespace fork_hooks {
     }
     switch (RtxOptions::showUI()) {
       case UIType::None:     return REMIXAPI_UI_STATE_NONE;
-      case UIType::Basic:    return REMIXAPI_UI_STATE_BASIC;
+      case UIType::Basic:
+      case UIType::FirstUseGuide:
+        // Existing clients use this state to release the game cursor for interactive menus.
+        return REMIXAPI_UI_STATE_BASIC;
       case UIType::Advanced: return REMIXAPI_UI_STATE_ADVANCED;
       default:               return REMIXAPI_UI_STATE_NONE;
     }

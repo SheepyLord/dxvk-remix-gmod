@@ -24,6 +24,7 @@
 #include "../../util/rc/util_rc.h"
 #include "../../util/rc/util_rc_ptr.h"
 #include "imgui.h"
+#include "../../util/util_welcome_policy.h"
 
 namespace dxvk {
 
@@ -43,7 +44,13 @@ namespace dxvk {
 
     // Renders the permission checkboxes (crash + performance reporting).
     // Used by the popup and by the User Menu's Permissions tab.
-    static void showPermissionsUI();
+    void showPermissionsUI(bool showWelcomeControl = true);
+    void reset() { m_dismissal.reset(); }
+
+  private:
+    bool saveChoices(bool crash, bool usage, bool neverShow);
+    diagnostics::WelcomeDismissal m_dismissal;
+    bool m_saveFailed = false;
   };
 
 }

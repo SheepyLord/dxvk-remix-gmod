@@ -45,7 +45,7 @@ namespace dxvk {
       }
 
       void load();
-      void save();
+      bool save();
 
       template<typename T>
       T get(const char* key, T fallback = T()) {

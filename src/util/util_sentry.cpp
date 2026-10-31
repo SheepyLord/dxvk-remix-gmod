@@ -41,6 +41,7 @@
 #include "util_string.h"
 #include "util_local_data.h"
 #include "util_crash_report.h"
+#include "util_welcome_policy.h"
 
 #ifndef REMIX_SENTRY_ENABLED
 #define REMIX_SENTRY_ENABLED 1
@@ -279,7 +280,7 @@ namespace sentry {
 
     bool userAllowsCrashReporting() {
       return isAutomationMode()
-        || LocalData::app().get<bool>(kAllowCrashReportingKey, false);
+        || diagnostics::allowCrash(LocalData::app());
     }
 
     bool promptGpuCrashConsent() {
@@ -288,25 +289,24 @@ namespace sentry {
       }
       if (env::isRemixBridgeActive()) {
         // The bridge client shows the combined crash dialog when the server exits.
-        return LocalData::app().get<bool>(kAllowCrashReportingKey, false);
+        return diagnostics::allowCrash(LocalData::app());
       }
-      const bool hasPermission = LocalData::app().get<bool>(kAllowCrashReportingKey, false);
+      const bool hasPermission = diagnostics::allowCrash(LocalData::app());
       const std::wstring message = buildCrashReportMessage(CrashPromptKind::GpuImmediate, hasPermission);
       if (hasPermission) {
         MessageBoxW(nullptr, message.c_str(), kCrashReportDialogTitle, MB_OK | MB_ICONINFORMATION | MB_TOPMOST);
         return true;
       }
-      const int result = MessageBoxW(nullptr, message.c_str(), kCrashReportDialogTitle, MB_YESNO | MB_ICONQUESTION | MB_TOPMOST);
+      const int result = MessageBoxW(nullptr, message.c_str(), kCrashReportDialogTitle, MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_TOPMOST);
       if (result != IDYES) {
         return false;
       }
-      LocalData::app().set(kAllowCrashReportingKey, true);
-      LocalData::app().save();
-      return true;
+      return diagnostics::saveChoices(LocalData::app(), true, diagnostics::allowUsage(LocalData::app()),
+                                      LocalData::app().get<bool>(diagnostics::kNeverShowKey, false));
     }
 
     void syncConsentFromUserSettingsUnlocked() {
-      if (LocalData::app().get<bool>(kAllowCrashReportingKey, false)) {
+      if (diagnostics::allowCrash(LocalData::app())) {
         sentry_user_consent_give();
       } else {
         sentry_user_consent_revoke();
@@ -334,7 +334,7 @@ namespace sentry {
         return;
       }
 
-      if (!LocalData::app().get<bool>(kAllowUsageReportingKey, false)) {
+      if (!diagnostics::allowUsage(LocalData::app())) {
         sentry_transaction_finish(tx);
         return;
       }
@@ -515,6 +515,10 @@ namespace sentry {
     }
 
     const auto logsDir = util::RtxFileSys::path(util::RtxFileSys::Logs);
+    if (!diagnostics::initializePolicy(LocalData::app(), logsDir / ".sentry-native")) {
+      Logger::warn("Sentry: could not persist diagnostic opt-out; reporting remains disabled.");
+      return;
+    }
     const std::string sentryDbPathUtf8 = pathToUtf8(logsDir / ".sentry-native");
     const std::string handlerPathUtf8 = pathToUtf8(dllDir / "crashpad_handler.exe");
     sentry_options_t* options = sentry_options_new();
@@ -581,7 +585,7 @@ namespace sentry {
     Logger::info(str::format("Sentry session id (Use this to search for uploaded crash reports): ", sessionIdStr));
 
     sentry_transaction_context_t* txCtx = sentry_transaction_context_new("App Startup", "app.lifecycle");
-    sentry_transaction_context_set_sampled(txCtx, 1);
+    sentry_transaction_context_set_sampled(txCtx, diagnostics::allowUsage(LocalData::app()));
     s_startupTransaction.store(sentry_transaction_start(txCtx, sentry_value_new_null()), std::memory_order_release);
 
     if (isAutomationMode()) {
@@ -612,7 +616,7 @@ namespace sentry {
       return true;
     }
 
-    const bool hasPermission = LocalData::app().get<bool>(kAllowCrashReportingKey, false);
+    const bool hasPermission = diagnostics::allowCrash(LocalData::app());
     const std::wstring message = buildCrashReportMessage(CrashPromptKind::CpuNextLaunch, hasPermission);
 
     if (hasPermission) {
@@ -620,11 +624,13 @@ namespace sentry {
       return true;
     }
 
-    const int result = MessageBoxW(nullptr, message.c_str(), kCrashReportDialogTitle, MB_YESNO | MB_ICONQUESTION);
+    const int result = MessageBoxW(nullptr, message.c_str(), kCrashReportDialogTitle, MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION);
 
     if (result == IDYES) {
-      LocalData::app().set(kAllowCrashReportingKey, true);
-      LocalData::app().save();
+      if (!diagnostics::saveChoices(LocalData::app(), true, diagnostics::allowUsage(LocalData::app()),
+                                    LocalData::app().get<bool>(diagnostics::kNeverShowKey, false))) {
+        return false;
+      }
       sentry_user_consent_give();
       return true;
     }

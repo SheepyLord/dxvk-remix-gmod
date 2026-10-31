@@ -278,11 +278,11 @@ msgstr "카메라 요 회전"
 msgid "Texture Quality"
 msgstr "텍스처 품질"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:262 src/dxvk/imgui/dxvk_imgui.cpp:393 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:94 src/dxvk/imgui/rtx_user_menu.cpp:128 src/dxvk/imgui/rtx_user_menu.cpp:136 src/dxvk/imgui/rtx_user_menu.cpp:144 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:209 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:104
+#: src/dxvk/imgui/dxvk_imgui.cpp:262 src/dxvk/imgui/dxvk_imgui.cpp:393 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:94 src/dxvk/imgui/rtx_user_menu.cpp:128 src/dxvk/imgui/rtx_user_menu.cpp:136 src/dxvk/imgui/rtx_user_menu.cpp:144 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:209 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:104
 msgid "High"
 msgstr "높음"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:263 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:96 src/dxvk/imgui/rtx_user_menu.cpp:127 src/dxvk/imgui/rtx_user_menu.cpp:145 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:207
+#: src/dxvk/imgui/dxvk_imgui.cpp:263 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:96 src/dxvk/imgui/rtx_user_menu.cpp:127 src/dxvk/imgui/rtx_user_menu.cpp:145 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:207
 msgid "Low"
 msgstr "낮음"
 
@@ -338,7 +338,7 @@ msgstr "월드 변환에 포함"
 msgid "Sky Auto-Detect"
 msgstr "하늘 자동 감지"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:297 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/imgui/dxvk_imgui.cpp:4999 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:68 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:78 src/dxvk/rtx_render/rtx_nrd_settings.cpp:52 src/dxvk/rtx_render/rtx_nrd_settings.cpp:60
+#: src/dxvk/imgui/dxvk_imgui.cpp:297 src/dxvk/imgui/dxvk_imgui.cpp:4015 src/dxvk/imgui/dxvk_imgui.cpp:5002 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:68 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:78 src/dxvk/rtx_render/rtx_nrd_settings.cpp:52 src/dxvk/rtx_render/rtx_nrd_settings.cpp:60
 msgid "Off"
 msgstr "끄기"
 
@@ -358,7 +358,7 @@ msgstr "업스케일러 유형"
 msgid "NIS"
 msgstr "NIS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:307 src/dxvk/imgui/dxvk_imgui.cpp:318 src/dxvk/imgui/dxvk_imgui.cpp:4788
+#: src/dxvk/imgui/dxvk_imgui.cpp:307 src/dxvk/imgui/dxvk_imgui.cpp:318 src/dxvk/imgui/dxvk_imgui.cpp:4791
 msgid "TAA-U"
 msgstr "TAA-U"
 
@@ -374,27 +374,27 @@ msgstr "FSR"
 msgid "DLSS"
 msgstr "DLSS"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:324 src/dxvk/imgui/dxvk_imgui.cpp:4024
+#: src/dxvk/imgui/dxvk_imgui.cpp:324 src/dxvk/imgui/dxvk_imgui.cpp:4027
 msgid "DLSS Mode"
 msgstr "DLSS 모드"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:326 src/dxvk/imgui/dxvk_imgui.cpp:351 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:82 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:56 src/dxvk/rtx_render/rtx_dlss.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:326 src/dxvk/imgui/dxvk_imgui.cpp:351 src/dxvk/imgui/dxvk_imgui.cpp:4011 src/dxvk/imgui/rtx_user_menu.cpp:82 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:56 src/dxvk/rtx_render/rtx_dlss.cpp:41
 msgid "Ultra Performance"
 msgstr "울트라 성능"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1327 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
+#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4011 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1327 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
 msgid "Performance"
 msgstr "성능"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:328 src/dxvk/imgui/dxvk_imgui.cpp:353 src/dxvk/imgui/dxvk_imgui.cpp:4009 src/dxvk/imgui/rtx_user_menu.cpp:73 src/dxvk/imgui/rtx_user_menu.cpp:84 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:58 src/dxvk/rtx_render/rtx_dlss.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:328 src/dxvk/imgui/dxvk_imgui.cpp:353 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/imgui/rtx_user_menu.cpp:73 src/dxvk/imgui/rtx_user_menu.cpp:84 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:58 src/dxvk/rtx_render/rtx_dlss.cpp:41
 msgid "Balanced"
 msgstr "균형"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:329 src/dxvk/imgui/dxvk_imgui.cpp:354 src/dxvk/imgui/dxvk_imgui.cpp:4009 src/dxvk/imgui/rtx_user_menu.cpp:74 src/dxvk/imgui/rtx_user_menu.cpp:85 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:59 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:685
+#: src/dxvk/imgui/dxvk_imgui.cpp:329 src/dxvk/imgui/dxvk_imgui.cpp:354 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/imgui/rtx_user_menu.cpp:74 src/dxvk/imgui/rtx_user_menu.cpp:85 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:59 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:685
 msgid "Quality"
 msgstr "품질"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:330 src/dxvk/imgui/dxvk_imgui.cpp:4009 src/dxvk/rtx_render/rtx_dlss.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:330 src/dxvk/imgui/dxvk_imgui.cpp:4012 src/dxvk/rtx_render/rtx_dlss.cpp:41
 msgid "Full Resolution"
 msgstr "전체 해상도"
 
@@ -478,7 +478,7 @@ msgstr ""
 "중요도 샘플링. 중요도 샘플링 모드는 일반적인 GI 샘플링을 사용하며, 노이즈가 가장 많은 결과를 내므로 일반적인 용도로는 권장하지 않습니다.\n"
 "다른 간접 적분 모드를 검증하기 위한 기준 적분 모드 역할을 합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:376 src/dxvk/imgui/dxvk_imgui.cpp:4520
+#: src/dxvk/imgui/dxvk_imgui.cpp:376 src/dxvk/imgui/dxvk_imgui.cpp:4523
 msgid "ReSTIR GI"
 msgstr "ReSTIR GI"
 
@@ -486,7 +486,7 @@ msgstr "ReSTIR GI"
 msgid "ReSTIR GI provides improved indirect path sampling over \"Importance Sampled\" mode with better indirect diffuse and specular GI quality at increased performance cost."
 msgstr "ReSTIR GI는 \"중요도 샘플링\" 모드보다 개선된 간접 경로 샘플링을 제공하여, 성능 부담이 늘어나는 대신 간접 디퓨즈 및 스페큘러 GI 품질이 향상됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:378 src/dxvk/imgui/dxvk_imgui.cpp:4529
+#: src/dxvk/imgui/dxvk_imgui.cpp:378 src/dxvk/imgui/dxvk_imgui.cpp:4532
 msgid "RTX Neural Radiance Cache"
 msgstr "RTX 신경망 방사휘도 캐시"
 
@@ -502,7 +502,7 @@ msgstr ""
 "NRC는 무한 바운스를 지원하며 ReSTIR GI보다 기준 결과에 더 가까운 결과를 내는 경우가 많고,\n"
 "광선 경로의 바운스가 평균 2회 이상인 상황에서는 성능도 향상됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:383 src/dxvk/imgui/dxvk_imgui.cpp:4539
+#: src/dxvk/imgui/dxvk_imgui.cpp:383 src/dxvk/imgui/dxvk_imgui.cpp:4542
 msgid "Spatially Hashed Radiance Cache"
 msgstr "공간 해시 방사휘도 캐시"
 
@@ -518,11 +518,11 @@ msgstr ""
 msgid "SHaRC Quality Preset"
 msgstr "SHaRC 품질 프리셋"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:392 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:93 src/dxvk/imgui/rtx_user_menu.cpp:135 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:210 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:103
+#: src/dxvk/imgui/dxvk_imgui.cpp:392 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:93 src/dxvk/imgui/rtx_user_menu.cpp:135 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:210 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:103
 msgid "Ultra"
 msgstr "울트라"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:394 src/dxvk/imgui/dxvk_imgui.cpp:4005 src/dxvk/imgui/rtx_user_menu.cpp:95 src/dxvk/imgui/rtx_user_menu.cpp:137 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:208 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:105
+#: src/dxvk/imgui/dxvk_imgui.cpp:394 src/dxvk/imgui/dxvk_imgui.cpp:4008 src/dxvk/imgui/rtx_user_menu.cpp:95 src/dxvk/imgui/rtx_user_menu.cpp:137 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:208 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:105
 msgid "Medium"
 msgstr "중간"
 
@@ -558,7 +558,7 @@ msgstr "Reflex"
 msgid "Disabled"
 msgstr "비활성화됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:431 src/dxvk/imgui/dxvk_imgui.cpp:1992 src/dxvk/imgui/rtx_user_menu.cpp:64 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:142 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:318
+#: src/dxvk/imgui/dxvk_imgui.cpp:431 src/dxvk/imgui/dxvk_imgui.cpp:1995 src/dxvk/imgui/rtx_user_menu.cpp:64 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:142 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:318
 msgid "Enabled"
 msgstr "활성화됨"
 
@@ -602,7 +602,7 @@ msgstr "VolumeIntegrateRaytracing"
 msgid "GBufferPrimaryRays"
 msgstr "GBufferPrimaryRays"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:447 src/dxvk/imgui/dxvk_imgui.cpp:4374
+#: src/dxvk/imgui/dxvk_imgui.cpp:447 src/dxvk/imgui/dxvk_imgui.cpp:4377
 msgid "PSR"
 msgstr "PSR"
 
@@ -670,7 +670,7 @@ msgstr "NRD"
 msgid "CompositionAlphaBlend"
 msgstr "CompositionAlphaBlend"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:464 src/dxvk/imgui/dxvk_imgui.cpp:4784
+#: src/dxvk/imgui/dxvk_imgui.cpp:464 src/dxvk/imgui/dxvk_imgui.cpp:4787
 msgid "Composition"
 msgstr "Composition"
 
@@ -690,7 +690,7 @@ msgstr "TAA"
 msgid "DustParticles"
 msgstr "DustParticles"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:473 src/dxvk/imgui/dxvk_imgui.cpp:4792
+#: src/dxvk/imgui/dxvk_imgui.cpp:473 src/dxvk/imgui/dxvk_imgui.cpp:4795
 msgid "Bloom"
 msgstr "Bloom"
 
@@ -814,7 +814,7 @@ msgstr "VK_IMAGE_VIEW_TYPE_CUBE"
 msgid "VK_IMAGE_VIEW_TYPE_CUBE_ARRAY"
 msgstr "VK_IMAGE_VIEW_TYPE_CUBE_ARRAY"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:538 src/dxvk/imgui/dxvk_imgui.cpp:546 src/dxvk/imgui/dxvk_imgui.cpp:4999
+#: src/dxvk/imgui/dxvk_imgui.cpp:538 src/dxvk/imgui/dxvk_imgui.cpp:546 src/dxvk/imgui/dxvk_imgui.cpp:5002
 msgid "Mode"
 msgstr "모드"
 
@@ -838,7 +838,7 @@ msgstr "레거시 테마"
 msgid "NVIDIA Theme"
 msgstr "NVIDIA 테마"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:575 src/dxvk/imgui/dxvk_imgui.cpp:4025
+#: src/dxvk/imgui/dxvk_imgui.cpp:575 src/dxvk/imgui/dxvk_imgui.cpp:4028
 msgid "Ray Reconstruction"
 msgstr "Ray Reconstruction"
 
@@ -885,7 +885,7 @@ msgstr "불투명도"
 msgid "Emissive Color"
 msgstr "이미시브 색상"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:832 src/dxvk/imgui/dxvk_imgui.cpp:4497 src/dxvk/rtx_render/rtx_terrain_baker.cpp:799
+#: src/dxvk/imgui/dxvk_imgui.cpp:832 src/dxvk/imgui/dxvk_imgui.cpp:4500 src/dxvk/rtx_render/rtx_terrain_baker.cpp:799
 msgid "Emissive Intensity"
 msgstr "이미시브 강도"
 
@@ -1019,28 +1019,28 @@ msgstr "박막 두께"
 msgid "Enable Diffuse Layer"
 msgstr "디퓨즈 레이어 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1087
+#: src/dxvk/imgui/dxvk_imgui.cpp:1090
 msgid "RTX Remix Developer Menu"
 msgstr "RTX Remix 개발자 메뉴"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1091
+#: src/dxvk/imgui/dxvk_imgui.cpp:1094
 msgid "Graphics Settings Menu"
 msgstr "그래픽 설정 메뉴"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1096
+#: src/dxvk/imgui/dxvk_imgui.cpp:1099
 msgid "Default Menu"
 msgstr "기본 메뉴"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1167
+#: src/dxvk/imgui/dxvk_imgui.cpp:1170
 msgid "Settings Management"
 msgstr "설정 관리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1170
+#: src/dxvk/imgui/dxvk_imgui.cpp:1173
 #, c-format
 msgid "User Settings (user.conf):"
 msgstr "사용자 설정(user.conf):"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1172
+#: src/dxvk/imgui/dxvk_imgui.cpp:1175
 #, c-format
 msgid ""
 "Your personal preferences. Saved to `user.conf`.\n"
@@ -1051,34 +1051,34 @@ msgstr ""
 "그래픽 프리셋 선택, 직접 지정한 그래픽 설정,\n"
 "UI 구성 같은 기타 사용자별 환경설정이 포함됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1178 src/dxvk/imgui/dxvk_imgui.cpp:1239
+#: src/dxvk/imgui/dxvk_imgui.cpp:1181 src/dxvk/imgui/dxvk_imgui.cpp:1242
 #, c-format
 msgid "(unsaved changes)"
 msgstr "(저장되지 않은 변경 사항)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1180
+#: src/dxvk/imgui/dxvk_imgui.cpp:1183
 #, c-format
 msgid "Changes have been made since the user.conf file was last saved."
 msgstr "user.conf 파일을 마지막으로 저장한 후 변경 사항이 있습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1186 src/dxvk/imgui/dxvk_imgui.cpp:1247
+#: src/dxvk/imgui/dxvk_imgui.cpp:1189 src/dxvk/imgui/dxvk_imgui.cpp:1250
 msgid "View Changes"
 msgstr "변경 사항 보기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1195
+#: src/dxvk/imgui/dxvk_imgui.cpp:1198
 msgid "User"
 msgstr "사용자"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1205
+#: src/dxvk/imgui/dxvk_imgui.cpp:1208
 #, c-format
 msgid "Developer settings to migrate: %u"
 msgstr "이전할 개발자 설정: %u개"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1211
+#: src/dxvk/imgui/dxvk_imgui.cpp:1214
 msgid "Migrate developer settings to rtx.conf"
 msgstr "개발자 설정을 rtx.conf로 이전"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1220
+#: src/dxvk/imgui/dxvk_imgui.cpp:1223
 #, c-format
 msgid ""
 "The user.conf file should only contain end user options (preferences and graphics quality settings).\n"
@@ -1091,12 +1091,12 @@ msgstr ""
 "이 버튼은 그 밖의 모든 설정을 user.conf에서 rtx.conf로 옮깁니다.\n"
 "변경 사항을 저장하지는 않습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1231
+#: src/dxvk/imgui/dxvk_imgui.cpp:1234
 #, c-format
 msgid "Remix Config (rtx.conf):"
 msgstr "Remix 설정(rtx.conf):"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1233
+#: src/dxvk/imgui/dxvk_imgui.cpp:1236
 #, c-format
 msgid ""
 "The main place where Remix configuration is stored.\n"
@@ -1107,21 +1107,21 @@ msgstr ""
 "rtx.conf에 저장됩니다. 모드 개발자는\n"
 "게임별 설정을 이곳에서 구성해야 합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1241
+#: src/dxvk/imgui/dxvk_imgui.cpp:1244
 #, c-format
 msgid "Changes have been made since the rtx.conf file was last saved."
 msgstr "rtx.conf 파일을 마지막으로 저장한 후 변경 사항이 있습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1262
+#: src/dxvk/imgui/dxvk_imgui.cpp:1265
 #, c-format
 msgid "User settings to migrate: %u"
 msgstr "이전할 사용자 설정: %u개"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1268
+#: src/dxvk/imgui/dxvk_imgui.cpp:1271
 msgid "Migrate user settings to user.conf"
 msgstr "사용자 설정을 user.conf로 이전"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1277
+#: src/dxvk/imgui/dxvk_imgui.cpp:1280
 #, c-format
 msgid ""
 "The rtx.conf file contains settings that should be in user.conf (end user options that should not be in mods).\n"
@@ -1134,21 +1134,21 @@ msgstr ""
 "이 버튼은 해당 설정을 rtx.conf에서 user.conf로 옮깁니다.\n"
 "변경 사항을 저장하지는 않습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1288
+#: src/dxvk/imgui/dxvk_imgui.cpp:1291
 #, c-format
 msgid "Create .conf file for Logic:"
 msgstr "Logic용 .conf 파일 만들기:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1289
+#: src/dxvk/imgui/dxvk_imgui.cpp:1292
 #, c-format
 msgid "(Only unsaved Remix Config changes will be exported)"
 msgstr "(저장되지 않은 Remix 설정 변경 사항만 내보냅니다)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1295
+#: src/dxvk/imgui/dxvk_imgui.cpp:1298
 msgid "Create"
 msgstr "만들기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1303
+#: src/dxvk/imgui/dxvk_imgui.cpp:1306
 #, c-format
 msgid ""
 "Create a .conf file containing only the unsaved changes from rtx.conf.\n"
@@ -1157,16 +1157,16 @@ msgstr ""
 "rtx.conf의 저장되지 않은 변경 사항만 담은 .conf 파일을 만듭니다.\n"
 "파일이 이미 있으면 변경 사항을 그 파일에 병합합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1305
+#: src/dxvk/imgui/dxvk_imgui.cpp:1308
 #, c-format
 msgid "No unsaved changes in rtx.conf to export."
 msgstr "rtx.conf에 내보낼 저장되지 않은 변경 사항이 없습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1318
+#: src/dxvk/imgui/dxvk_imgui.cpp:1321
 msgid "Revert All Unsaved Changes"
 msgstr "저장되지 않은 변경 사항 모두 되돌리기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1329
+#: src/dxvk/imgui/dxvk_imgui.cpp:1332
 #, c-format
 msgid ""
 "Reload rtx.conf and user.conf from disk,\n"
@@ -1175,374 +1175,374 @@ msgstr ""
 "디스크에서 rtx.conf와 user.conf를 다시 불러오고,\n"
 "두 레이어의 저장되지 않은 변경 사항을 모두 버립니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1331
+#: src/dxvk/imgui/dxvk_imgui.cpp:1334
 #, c-format
 msgid "No unsaved changes to revert."
 msgstr "되돌릴 저장되지 않은 변경 사항이 없습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1337
+#: src/dxvk/imgui/dxvk_imgui.cpp:1340
 msgid "Hide UI"
 msgstr "UI 숨기기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1341
+#: src/dxvk/imgui/dxvk_imgui.cpp:1344
 #, c-format
 msgid "[Alt + Del] Toggle cursor        [Alt + Backspace] Toggle game input"
 msgstr "[Alt + Del] 커서 전환        [Alt + Backspace] 게임 입력 전환"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1484
+#: src/dxvk/imgui/dxvk_imgui.cpp:1487
 msgid "HUD"
 msgstr "HUD"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1523
+#: src/dxvk/imgui/dxvk_imgui.cpp:1526
 msgid "Take Screenshot"
 msgstr "스크린샷 찍기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1527
+#: src/dxvk/imgui/dxvk_imgui.cpp:1530
 msgid "Screenshot will be dumped to, '<exe-dir>/Screenshots'"
 msgstr "스크린샷 저장 위치: '<exe-dir>/Screenshots'"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1530
+#: src/dxvk/imgui/dxvk_imgui.cpp:1533
 msgid "Include G-Buffer"
 msgstr "G버퍼 포함"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1534
+#: src/dxvk/imgui/dxvk_imgui.cpp:1537
 msgid "Nsight Graphics Capture"
 msgstr "Nsight Graphics 캡처"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1538
+#: src/dxvk/imgui/dxvk_imgui.cpp:1541
 msgid "Enable Nsight Graphics Capture On Launch"
 msgstr "시작 시 Nsight Graphics 캡처 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1539
+#: src/dxvk/imgui/dxvk_imgui.cpp:1542
 msgid "Nsight Graphics Install Path"
 msgstr "Nsight Graphics 설치 경로"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1540
+#: src/dxvk/imgui/dxvk_imgui.cpp:1543
 msgid "Capture Output Directory"
 msgstr "캡처 출력 디렉터리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1541
+#: src/dxvk/imgui/dxvk_imgui.cpp:1544
 msgid "Capture Output File"
 msgstr "캡처 출력 파일"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1543
+#: src/dxvk/imgui/dxvk_imgui.cpp:1546
 msgid "Capture Frames"
 msgstr "캡처할 프레임 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1546
+#: src/dxvk/imgui/dxvk_imgui.cpp:1549
 msgid "Show Nsight HUD"
 msgstr "Nsight HUD 표시"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1548
+#: src/dxvk/imgui/dxvk_imgui.cpp:1551
 #, c-format
 msgid "Status: %s"
 msgstr "상태: %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1549
+#: src/dxvk/imgui/dxvk_imgui.cpp:1552
 #, c-format
 msgid "Last Result: %s"
 msgstr "마지막 결과: %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1552
+#: src/dxvk/imgui/dxvk_imgui.cpp:1555
 msgid "Trigger Nsight Graphics Capture"
 msgstr "Nsight Graphics 캡처 실행"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1557
+#: src/dxvk/imgui/dxvk_imgui.cpp:1560
 #, c-format
 msgid "Nsight Graphics capture requires an x64 or ARM64EC build. See the build instructions in README.md."
 msgstr "Nsight Graphics 캡처에는 x64 또는 ARM64EC 빌드가 필요합니다. README.md의 빌드 안내를 참조하십시오."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1575
+#: src/dxvk/imgui/dxvk_imgui.cpp:1578
 msgid "Recompile Shaders"
 msgstr "셰이더 다시 컴파일"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1582
+#: src/dxvk/imgui/dxvk_imgui.cpp:1585
 msgid "Live shader edit mode"
 msgstr "실시간 셰이더 편집 모드"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1592
+#: src/dxvk/imgui/dxvk_imgui.cpp:1595
 msgid "Idle"
 msgstr "대기 중"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1596
+#: src/dxvk/imgui/dxvk_imgui.cpp:1599
 msgid "Working (SPIR-V Recompilation)"
 msgstr "작업 중(SPIR-V 다시 컴파일)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1600
+#: src/dxvk/imgui/dxvk_imgui.cpp:1603
 msgid "Working (Shader Recreation)"
 msgstr "작업 중(셰이더 재생성)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1612
+#: src/dxvk/imgui/dxvk_imgui.cpp:1615
 msgid "Failure"
 msgstr "실패"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1616
+#: src/dxvk/imgui/dxvk_imgui.cpp:1619
 msgid "Success"
 msgstr "성공"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1621
+#: src/dxvk/imgui/dxvk_imgui.cpp:1624
 msgid "Shader Reload Phase:"
 msgstr "셰이더 리로드 단계:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1627
+#: src/dxvk/imgui/dxvk_imgui.cpp:1630
 msgid "Last Shader Reload Status:"
 msgstr "마지막 셰이더 리로드 상태:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1644
+#: src/dxvk/imgui/dxvk_imgui.cpp:1647
 msgid "Arm Crash Hotkey"
 msgstr "크래시 단축키 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1676
+#: src/dxvk/imgui/dxvk_imgui.cpp:1679
 msgid "Camera"
 msgstr "카메라"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1684
+#: src/dxvk/imgui/dxvk_imgui.cpp:1687
 msgid "Types"
 msgstr "유형"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1687
+#: src/dxvk/imgui/dxvk_imgui.cpp:1690
 msgid "Main"
 msgstr "메인"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1688
+#: src/dxvk/imgui/dxvk_imgui.cpp:1691
 msgid "ViewModel"
 msgstr "뷰모델"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1689
+#: src/dxvk/imgui/dxvk_imgui.cpp:1692
 msgid "Portal0"
 msgstr "포털0"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1690
+#: src/dxvk/imgui/dxvk_imgui.cpp:1693
 msgid "Portal1"
 msgstr "포털1"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1691
+#: src/dxvk/imgui/dxvk_imgui.cpp:1694
 msgid "Sky"
 msgstr "하늘"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1692
+#: src/dxvk/imgui/dxvk_imgui.cpp:1695
 msgid "RenderToTexture"
 msgstr "텍스처로 렌더링"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1707 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:263
+#: src/dxvk/imgui/dxvk_imgui.cpp:1710 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:263
 #, c-format
 msgid "Position: %.2f %.2f %.2f"
 msgstr "위치: %.2f %.2f %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1708 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:264
+#: src/dxvk/imgui/dxvk_imgui.cpp:1711 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:264
 #, c-format
 msgid "Direction: %.2f %.2f %.2f"
 msgstr "방향: %.2f %.2f %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1709
+#: src/dxvk/imgui/dxvk_imgui.cpp:1712
 #, c-format
 msgid "Vertical FOV: %.1f"
 msgstr "수직 FOV: %.1f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1710
+#: src/dxvk/imgui/dxvk_imgui.cpp:1713
 #, c-format
 msgid "Near / Far plane: %.1f / %.1f"
 msgstr "근거리 / 원거리 평면: %.1f / %.1f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1711 src/dxvk/imgui/dxvk_imgui.cpp:1712
+#: src/dxvk/imgui/dxvk_imgui.cpp:1714 src/dxvk/imgui/dxvk_imgui.cpp:1715
 msgid "Left-handed"
 msgstr "왼손 좌표계"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1711
+#: src/dxvk/imgui/dxvk_imgui.cpp:1714
 #, c-format
 msgid "Projection Handedness: %s"
 msgstr "투영 좌표계: %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1711 src/dxvk/imgui/dxvk_imgui.cpp:1712
+#: src/dxvk/imgui/dxvk_imgui.cpp:1714 src/dxvk/imgui/dxvk_imgui.cpp:1715
 msgid "Right-handed"
 msgstr "오른손 좌표계"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1712
+#: src/dxvk/imgui/dxvk_imgui.cpp:1715
 #, c-format
 msgid "Overall Handedness: %s"
 msgstr "전체 좌표계: %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1714
+#: src/dxvk/imgui/dxvk_imgui.cpp:1717
 #, c-format
 msgid "Position: -"
 msgstr "위치: -"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1715
+#: src/dxvk/imgui/dxvk_imgui.cpp:1718
 #, c-format
 msgid "Direction: -"
 msgstr "방향: -"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1716
+#: src/dxvk/imgui/dxvk_imgui.cpp:1719
 #, c-format
 msgid "Vertical FOV: -"
 msgstr "수직 FOV: -"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1717
+#: src/dxvk/imgui/dxvk_imgui.cpp:1720
 #, c-format
 msgid "Near / Far plane: -"
 msgstr "근거리 / 원거리 평면: -"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1733
+#: src/dxvk/imgui/dxvk_imgui.cpp:1736
 msgid "Camera Animation"
 msgstr "카메라 애니메이션"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1734
+#: src/dxvk/imgui/dxvk_imgui.cpp:1737
 msgid "Animate Camera"
 msgstr "카메라 애니메이션 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1736
+#: src/dxvk/imgui/dxvk_imgui.cpp:1739
 msgid "Animation Amplitude"
 msgstr "애니메이션 진폭"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1737
+#: src/dxvk/imgui/dxvk_imgui.cpp:1740
 msgid "Shake Period"
 msgstr "흔들림 주기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1740 src/dxvk/imgui/dxvk_imgui.cpp:3373 src/dxvk/imgui/dxvk_imgui.cpp:4900 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:830 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
+#: src/dxvk/imgui/dxvk_imgui.cpp:1743 src/dxvk/imgui/dxvk_imgui.cpp:3376 src/dxvk/imgui/dxvk_imgui.cpp:4903 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:830 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
 msgid "Advanced"
 msgstr "고급"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1742
+#: src/dxvk/imgui/dxvk_imgui.cpp:1745
 msgid "Portals: Camera History Correction"
 msgstr "포털: 카메라 히스토리 보정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1743
+#: src/dxvk/imgui/dxvk_imgui.cpp:1746
 msgid "Portals: Camera In-Between Portals Correction"
 msgstr "포털: 포털 사이 카메라 보정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1748
+#: src/dxvk/imgui/dxvk_imgui.cpp:1751
 msgid "Portals: Camera In-Between Portals Correction Threshold"
 msgstr "포털: 포털 사이 카메라 보정 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1753
+#: src/dxvk/imgui/dxvk_imgui.cpp:1756
 msgid "Skip Objects Rendered with Unknown Camera"
 msgstr "알 수 없는 카메라로 렌더링된 오브젝트 건너뛰기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1755
+#: src/dxvk/imgui/dxvk_imgui.cpp:1758
 msgid "Override Near Plane (if less than original)"
 msgstr "근거리 평면 재정의(원래 값보다 작은 경우)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1757
+#: src/dxvk/imgui/dxvk_imgui.cpp:1760
 msgid "Desired Near Plane Distance"
 msgstr "원하는 근거리 평면 거리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1763
+#: src/dxvk/imgui/dxvk_imgui.cpp:1766
 msgid "Camera Sequence"
 msgstr "카메라 시퀀스"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1769
+#: src/dxvk/imgui/dxvk_imgui.cpp:1772
 msgid "Developer Options"
 msgstr "개발자 옵션"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1771
+#: src/dxvk/imgui/dxvk_imgui.cpp:1774
 msgid "Enable Preserve Path"
 msgstr "보존 경로 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1772
+#: src/dxvk/imgui/dxvk_imgui.cpp:1775
 msgid "Enable Instance Debugging"
 msgstr "인스턴스 디버깅 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1773
+#: src/dxvk/imgui/dxvk_imgui.cpp:1776
 msgid "Disable Draw Calls Post RTX Injection"
 msgstr "RTX 주입 이후 드로우 콜 비활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1774
+#: src/dxvk/imgui/dxvk_imgui.cpp:1777
 msgid "Break into Debugger On Press of Key 'B'"
 msgstr "'B' 키를 누르면 디버거로 중단"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1775
+#: src/dxvk/imgui/dxvk_imgui.cpp:1778
 msgid "Block Input to Game in UI"
 msgstr "UI 사용 중 게임 입력 차단"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1776
+#: src/dxvk/imgui/dxvk_imgui.cpp:1779
 msgid "Force Camera Jitter"
 msgstr "카메라 지터 강제"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1777
+#: src/dxvk/imgui/dxvk_imgui.cpp:1780
 msgid "Force Static Scene Motion Vectors"
 msgstr "정적 장면 모션 벡터 강제"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1778
+#: src/dxvk/imgui/dxvk_imgui.cpp:1781
 msgid "Camera Jitter Sequence Length"
 msgstr "카메라 지터 시퀀스 길이"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1780
+#: src/dxvk/imgui/dxvk_imgui.cpp:1783
 msgid "Draw Call Range Filter"
 msgstr "드로우 콜 범위 필터"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1781
+#: src/dxvk/imgui/dxvk_imgui.cpp:1784
 msgid "Instance Index Start"
 msgstr "인스턴스 인덱스 시작"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1782
+#: src/dxvk/imgui/dxvk_imgui.cpp:1785
 msgid "Instance Index Range"
 msgstr "인스턴스 인덱스 범위"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1783
+#: src/dxvk/imgui/dxvk_imgui.cpp:1786
 msgid "Instance World Offset"
 msgstr "인스턴스 월드 오프셋"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1784
+#: src/dxvk/imgui/dxvk_imgui.cpp:1787
 msgid "Instance - Print Hash"
 msgstr "인스턴스 - 해시 출력"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1787
+#: src/dxvk/imgui/dxvk_imgui.cpp:1790
 msgid "Throttle presents"
 msgstr "프레젠트 제한"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1790
+#: src/dxvk/imgui/dxvk_imgui.cpp:1793
 msgid "Present delay"
 msgstr "프레젠트 지연"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1793
+#: src/dxvk/imgui/dxvk_imgui.cpp:1796
 msgid "Hash Collision Detection"
 msgstr "해시 충돌 감지"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1794
+#: src/dxvk/imgui/dxvk_imgui.cpp:1797
 msgid "Validate CPU index data"
 msgstr "CPU 인덱스 데이터 검증"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1797
+#: src/dxvk/imgui/dxvk_imgui.cpp:1800
 msgid "Resource Aliasing Query"
 msgstr "리소스 에일리어싱 조회"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1805
+#: src/dxvk/imgui/dxvk_imgui.cpp:1808
 msgid "Aliasing Width"
 msgstr "에일리어싱 너비"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1806
+#: src/dxvk/imgui/dxvk_imgui.cpp:1809
 msgid "Aliasing Height"
 msgstr "에일리어싱 높이"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1810
+#: src/dxvk/imgui/dxvk_imgui.cpp:1813
 msgid "Aliasing Depth"
 msgstr "에일리어싱 깊이"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1812
+#: src/dxvk/imgui/dxvk_imgui.cpp:1815
 msgid "Aliasing Layer"
 msgstr "에일리어싱 레이어"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1816
+#: src/dxvk/imgui/dxvk_imgui.cpp:1819
 msgid "Check aliasing for a new resource"
 msgstr "새 리소스의 에일리어싱 확인"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1817
+#: src/dxvk/imgui/dxvk_imgui.cpp:1820
 msgid "Make sure to check the resources can be aliased under all major settings. For example, DLSS-RR or NRD, NRC or ReSTIR-GI."
 msgstr "모든 주요 설정에서 리소스를 에일리어싱할 수 있는지 반드시 확인하십시오. 예: DLSS-RR 또는 NRD, NRC 또는 ReSTIR-GI."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1822
+#: src/dxvk/imgui/dxvk_imgui.cpp:1825
 msgid "Resource Aliasing Query Result: ("
 msgstr "리소스 에일리어싱 조회 결과: ("
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1839
+#: src/dxvk/imgui/dxvk_imgui.cpp:1842
 msgid "Check aliasing for current resources"
 msgstr "현재 리소스의 에일리어싱 확인"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1839
+#: src/dxvk/imgui/dxvk_imgui.cpp:1842
 msgid "Make sure the resources are being active when checking for aliasing."
 msgstr "에일리어싱을 확인할 때는 리소스가 활성 상태인지 확인하십시오."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1845
+#: src/dxvk/imgui/dxvk_imgui.cpp:1848
 #, c-format
 msgid ""
 "Available Aliasing:\n"
@@ -1551,27 +1551,27 @@ msgstr ""
 "사용 가능한 에일리어싱:\n"
 "%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1851
+#: src/dxvk/imgui/dxvk_imgui.cpp:1854
 msgid "Option Layers"
 msgstr "옵션 레이어"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1851
+#: src/dxvk/imgui/dxvk_imgui.cpp:1854
 msgid "View what options are present in each layer, and alter the blend strength and threshold for them."
 msgstr "각 레이어에 어떤 옵션이 있는지 확인하고, 레이어의 블렌드 강도와 임계값을 변경합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1855
+#: src/dxvk/imgui/dxvk_imgui.cpp:1858
 msgid "RtxOption Display Filter"
 msgstr "RtxOption 표시 필터"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1856
+#: src/dxvk/imgui/dxvk_imgui.cpp:1859
 msgid "Filter options displayed in the Contents sections. Only options containing this text will be shown."
 msgstr "내용 섹션에 표시되는 옵션을 필터링합니다. 이 텍스트가 포함된 옵션만 표시됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1858
+#: src/dxvk/imgui/dxvk_imgui.cpp:1861
 msgid "Pause Graph Execution"
 msgstr "그래프 실행 일시 정지"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1861
+#: src/dxvk/imgui/dxvk_imgui.cpp:1864
 #, c-format
 msgid ""
 "Many graphs set `enable`, `blendStrength`, and `blendThreshold` every frame.\n"
@@ -1580,24 +1580,24 @@ msgstr ""
 "많은 그래프가 매 프레임 `enable`, `blendStrength`, `blendThreshold`를 설정합니다.\n"
 "그래프 실행을 일시 정지하면 간섭 없이 이 값들을 제어할 수 있습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1939
+#: src/dxvk/imgui/dxvk_imgui.cpp:1942
 msgid "Quality preset settings (highest priority). Empty when Graphics Preset is Custom."
 msgstr "품질 프리셋 설정(최고 우선순위)입니다. 그래픽 프리셋이 사용자 지정이면 비어 있습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1941
+#: src/dxvk/imgui/dxvk_imgui.cpp:1944
 msgid "A User's local graphics settings.  Overrides all other layers except Quality Presets."
 msgstr "사용자의 로컬 그래픽 설정입니다. 품질 프리셋을 제외한 다른 모든 레이어를 재정의합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1943
+#: src/dxvk/imgui/dxvk_imgui.cpp:1946
 msgid "Default values for each option, as defined in RtxOptions.md."
 msgstr "RtxOptions.md에 정의된 각 옵션의 기본값입니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1965
+#: src/dxvk/imgui/dxvk_imgui.cpp:1968
 #, c-format
 msgid "Priority: MAX"
 msgstr "우선순위: MAX"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1967
+#: src/dxvk/imgui/dxvk_imgui.cpp:1970
 #, c-format
 msgid ""
 "Highest possible priority - quality preset settings control these options when preset is not Custom.\n"
@@ -1606,12 +1606,12 @@ msgstr ""
 "가장 높은 우선순위 - 프리셋이 사용자 지정이 아니면 품질 프리셋 설정이 이 옵션들을 제어합니다.\n"
 "그래픽 프리셋이 사용자 지정으로 설정되면 이 레이어는 비어 있습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1970
+#: src/dxvk/imgui/dxvk_imgui.cpp:1973
 #, c-format
 msgid "Priority: MAX - 1"
 msgstr "우선순위: MAX - 1"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1972
+#: src/dxvk/imgui/dxvk_imgui.cpp:1975
 #, c-format
 msgid ""
 "Second highest priority - user settings that override all layers except Quality Presets.\n"
@@ -1620,22 +1620,22 @@ msgstr ""
 "두 번째로 높은 우선순위 - 품질 프리셋을 제외한 모든 레이어를 재정의하는 사용자 설정입니다.\n"
 "그래픽 프리셋이 사용자 지정이면 이 레이어가 실질적인 최고 우선순위 레이어가 됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1975
+#: src/dxvk/imgui/dxvk_imgui.cpp:1978
 #, c-format
 msgid "Priority: 0"
 msgstr "우선순위: 0"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1977
+#: src/dxvk/imgui/dxvk_imgui.cpp:1980
 #, c-format
 msgid "Lowest possible priority - every other layer will be applied on top of this layer."
 msgstr "가장 낮은 우선순위 - 다른 모든 레이어가 이 레이어 위에 적용됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1980
+#: src/dxvk/imgui/dxvk_imgui.cpp:1983
 #, c-format
 msgid "Priority: %u"
 msgstr "우선순위: %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1983
+#: src/dxvk/imgui/dxvk_imgui.cpp:1986
 #, c-format
 msgid ""
 "Layers are applied starting with the lowest priority layer, ending with the highest.\n"
@@ -1648,56 +1648,56 @@ msgstr ""
 "레이어의 blendWeight가 1이 아니고 옵션이 float 또는 Vector 유형이면,\n"
 "값은 LERP(previousValue, layerValue, blendWeight)로 계산됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1993
+#: src/dxvk/imgui/dxvk_imgui.cpp:1996
 msgid " Strength"
 msgstr " 강도"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1994
+#: src/dxvk/imgui/dxvk_imgui.cpp:1997
 msgid " Threshold"
 msgstr " 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1996
+#: src/dxvk/imgui/dxvk_imgui.cpp:1999
 msgid "Check to enable the option layer. Uncheck to disable it."
 msgstr "체크하면 옵션 레이어를 활성화하고, 체크를 해제하면 비활성화합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2001
+#: src/dxvk/imgui/dxvk_imgui.cpp:2004
 msgid "Adjusts the blending strength of this option layer (0 = off, 1 = full effect)."
 msgstr "이 옵션 레이어의 블렌딩 강도를 조정합니다(0 = 끄기, 1 = 최대 효과)."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2006
+#: src/dxvk/imgui/dxvk_imgui.cpp:2009
 msgid "Sets the blending strength threshold for this option layer."
 msgstr "이 옵션 레이어의 블렌딩 강도 임계값을 설정합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2017
+#: src/dxvk/imgui/dxvk_imgui.cpp:2020
 msgid "Contents"
 msgstr "내용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2031
+#: src/dxvk/imgui/dxvk_imgui.cpp:2034
 msgid "UI Options"
 msgstr "UI 옵션"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2040
+#: src/dxvk/imgui/dxvk_imgui.cpp:2043
 msgid "Compact UI"
 msgstr "컴팩트 UI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2046
+#: src/dxvk/imgui/dxvk_imgui.cpp:2049
 msgid "Always Developer Menu"
 msgstr "항상 개발자 메뉴"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2048
+#: src/dxvk/imgui/dxvk_imgui.cpp:2051
 msgid "Background Alpha"
 msgstr "배경 알파"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2053
+#: src/dxvk/imgui/dxvk_imgui.cpp:2056
 msgid "Use Large UI"
 msgstr "큰 UI 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2061
+#: src/dxvk/imgui/dxvk_imgui.cpp:2064
 #, c-format
 msgid "GUI Theme:"
 msgstr "GUI 테마:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2148
+#: src/dxvk/imgui/dxvk_imgui.cpp:2151
 msgid ""
 "\n"
 "\n"
@@ -1707,7 +1707,7 @@ msgstr ""
 "\n"
 "이 해시의 레이어별 상태:\n"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2336
+#: src/dxvk/imgui/dxvk_imgui.cpp:2339
 #, c-format
 msgid ""
 "Texture Info:\n"
@@ -1716,49 +1716,49 @@ msgstr ""
 "텍스처 정보:\n"
 "%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2337
+#: src/dxvk/imgui/dxvk_imgui.cpp:2340
 msgid "Copy Texture hash"
 msgstr "텍스처 해시 복사"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2384
+#: src/dxvk/imgui/dxvk_imgui.cpp:2387
 #, c-format
 msgid "Emissive Strength:"
 msgstr "이미시브 강도:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2395
+#: src/dxvk/imgui/dxvk_imgui.cpp:2398
 #, c-format
 msgid "Controls the brightness of emissive glow for this texture (default: 2.0)"
 msgstr "이 텍스처의 이미시브 발광 밝기를 조절합니다(기본값: 2.0)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2400 src/dxvk/imgui/dxvk_imgui.cpp:2443 src/dxvk/imgui/dxvk_imgui.cpp:2515
+#: src/dxvk/imgui/dxvk_imgui.cpp:2403 src/dxvk/imgui/dxvk_imgui.cpp:2446 src/dxvk/imgui/dxvk_imgui.cpp:2518
 msgid "Reset"
 msgstr "초기화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2406
+#: src/dxvk/imgui/dxvk_imgui.cpp:2409
 #, c-format
 msgid "Reset to default intensity (2.0)"
 msgstr "기본 강도(2.0)로 초기화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2420
+#: src/dxvk/imgui/dxvk_imgui.cpp:2423
 #, c-format
 msgid "Emissive Color Tint:"
 msgstr "이미시브 색조:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2438
+#: src/dxvk/imgui/dxvk_imgui.cpp:2441
 #, c-format
 msgid "Tints the emissive glow color for this texture (default: white)"
 msgstr "이 텍스처의 이미시브 발광 색에 색조를 입힙니다(기본값: 흰색)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2449
+#: src/dxvk/imgui/dxvk_imgui.cpp:2452
 #, c-format
 msgid "Reset to default color (white)"
 msgstr "기본 색상(흰색)으로 초기화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2456
+#: src/dxvk/imgui/dxvk_imgui.cpp:2459
 msgid "Invert Alpha Mask"
 msgstr "알파 마스크 반전"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2467
+#: src/dxvk/imgui/dxvk_imgui.cpp:2470
 #, c-format
 msgid ""
 "When enabled: black alpha = full emission, white alpha = no emission\n"
@@ -1767,11 +1767,11 @@ msgstr ""
 "활성화 시: 검은색 알파 = 최대 방출, 흰색 알파 = 방출 없음\n"
 "비활성화 시: 검은색 알파 = 방출 없음, 흰색 알파 = 최대 방출"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2474
+#: src/dxvk/imgui/dxvk_imgui.cpp:2477
 msgid "Force Albedo Emission (No Alpha)"
 msgstr "알베도 방출 강제(알파 없음)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2484
+#: src/dxvk/imgui/dxvk_imgui.cpp:2487
 #, c-format
 msgid ""
 "By default, emission is blocked for textures without an alpha channel.\n"
@@ -1780,12 +1780,12 @@ msgstr ""
 "기본적으로 알파 채널이 없는 텍스처는 방출이 차단됩니다.\n"
 "이 옵션을 활성화하면 이와 관계없이 알베도 기반 방출을 최대로 강제합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2501
+#: src/dxvk/imgui/dxvk_imgui.cpp:2504
 #, c-format
 msgid "Thin Wall Thickness:"
 msgstr "얇은 벽 두께:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2511
+#: src/dxvk/imgui/dxvk_imgui.cpp:2514
 #, c-format
 msgid ""
 "Overrides the Translucent material's thin wall thickness for this texture.\n"
@@ -1794,21 +1794,21 @@ msgstr ""
 "이 텍스처에 대해 반투명 머티리얼의 얇은 벽 두께를 재정의합니다.\n"
 "위의 얇은 벽 옵션이 활성화되어 있을 때만 적용됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2534
+#: src/dxvk/imgui/dxvk_imgui.cpp:2537
 #, c-format
 msgid "Mesh Hash: %s"
 msgstr "메시 해시: %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2535
+#: src/dxvk/imgui/dxvk_imgui.cpp:2538
 msgid "Copy Mesh hash"
 msgstr "메시 해시 복사"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2569
+#: src/dxvk/imgui/dxvk_imgui.cpp:2572
 #, c-format
 msgid "Replacement material"
 msgstr "교체 머티리얼"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2730
+#: src/dxvk/imgui/dxvk_imgui.cpp:2733
 #, c-format
 msgid ""
 "%s\n"
@@ -1821,7 +1821,7 @@ msgstr ""
 "\n"
 "현재 카테고리:%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2732
+#: src/dxvk/imgui/dxvk_imgui.cpp:2735
 msgid ""
 "\n"
 " - None\n"
@@ -1829,85 +1829,85 @@ msgstr ""
 "\n"
 " - 없음\n"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2834 src/dxvk/imgui/dxvk_imgui.h:208
+#: src/dxvk/imgui/dxvk_imgui.cpp:2837 src/dxvk/imgui/dxvk_imgui.h:208
 msgid "Enhancements"
 msgstr "향상"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2842
+#: src/dxvk/imgui/dxvk_imgui.cpp:2845
 msgid "Remix Logic"
 msgstr "Remix Logic"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2853
+#: src/dxvk/imgui/dxvk_imgui.cpp:2856
 #, c-format
 msgid "No USD enhancement mods detected. See documentation for how to use enhancements with Remix."
 msgstr "USD 향상 모드가 감지되지 않았습니다. Remix에서 향상 기능을 사용하는 방법은 문서를 참조하십시오."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2859
+#: src/dxvk/imgui/dxvk_imgui.cpp:2862
 #, c-format
 msgid "Enhancement assets are loading..."
 msgstr "향상 에셋을 로드하는 중..."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2861
+#: src/dxvk/imgui/dxvk_imgui.cpp:2864
 #, c-format
 msgid "Mods Discovered: %zu"
 msgstr "발견된 모드: %zu"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2866
+#: src/dxvk/imgui/dxvk_imgui.cpp:2869
 msgid "Reload Enhancements"
 msgstr "향상 에셋 다시 로드"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2871
+#: src/dxvk/imgui/dxvk_imgui.cpp:2874
 msgid "Enable Enhanced Assets"
 msgstr "향상된 에셋 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2876 src/dxvk/imgui/rtx_user_menu.cpp:689
+#: src/dxvk/imgui/dxvk_imgui.cpp:2879 src/dxvk/imgui/rtx_user_menu.cpp:689
 msgid "Enable Enhanced Materials"
 msgstr "향상된 머티리얼 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2877 src/dxvk/imgui/rtx_user_menu.cpp:690
+#: src/dxvk/imgui/dxvk_imgui.cpp:2880 src/dxvk/imgui/rtx_user_menu.cpp:690
 msgid "Enable Enhanced Meshes"
 msgstr "향상된 메시 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2878 src/dxvk/imgui/rtx_user_menu.cpp:691
+#: src/dxvk/imgui/dxvk_imgui.cpp:2881 src/dxvk/imgui/rtx_user_menu.cpp:691
 msgid "Enable Enhanced Lights"
 msgstr "향상된 조명 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2884
+#: src/dxvk/imgui/dxvk_imgui.cpp:2887
 msgid "Reload Enhancements on mod.usda change"
 msgstr "mod.usda 변경 시 향상 에셋 다시 로드"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2886
+#: src/dxvk/imgui/dxvk_imgui.cpp:2889
 msgid "  Reload on any usd file change"
 msgstr "  usd 파일이 하나라도 바뀌면 다시 로드"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2890
+#: src/dxvk/imgui/dxvk_imgui.cpp:2893
 msgid "Highlight Legacy Materials (flash red)"
 msgstr "레거시 머티리얼 강조(빨간색 깜빡임)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2894
+#: src/dxvk/imgui/dxvk_imgui.cpp:2897
 msgid "Loaded USD Files"
 msgstr "로드된 USD 파일"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2898
+#: src/dxvk/imgui/dxvk_imgui.cpp:2901
 #, c-format
 msgid "No USD files currently loaded"
 msgstr "현재 로드된 USD 파일이 없습니다"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2924
+#: src/dxvk/imgui/dxvk_imgui.cpp:2927
 #, c-format
 msgid "📄 %s (main)"
 msgstr "%s (메인)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2941
+#: src/dxvk/imgui/dxvk_imgui.cpp:2944
 #, c-format
 msgid "Manual Controls:"
 msgstr "수동 제어:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2943
+#: src/dxvk/imgui/dxvk_imgui.cpp:2946
 msgid "Invalidate Cache & Reload USD Mods"
 msgstr "캐시 무효화 및 USD 모드 다시 로드"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2958
+#: src/dxvk/imgui/dxvk_imgui.cpp:2961
 #, c-format
 msgid ""
 "Force reload all USD mod files and clear all caches.\n"
@@ -1916,11 +1916,11 @@ msgstr ""
 "모든 USD 모드 파일을 강제로 다시 로드하고 모든 캐시를 지웁니다.\n"
 "변경 후 모드가 멈춘 것처럼 보이거나 불완전하게 보이면 사용하십시오."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2962
+#: src/dxvk/imgui/dxvk_imgui.cpp:2965
 msgid "Rescan Mods & Reload USD Stage"
 msgstr "모드 다시 검색 및 USD 스테이지 다시 로드"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2977
+#: src/dxvk/imgui/dxvk_imgui.cpp:2980
 #, c-format
 msgid ""
 "Rescan the mods directory for new/removed mods and reload all USD stages.\n"
@@ -1929,29 +1929,29 @@ msgstr ""
 "mods 디렉터리에서 추가/제거된 모드를 다시 검색하고 모든 USD 스테이지를 다시 로드합니다.\n"
 "모드 파일을 추가, 제거하거나 크게 변경한 후에 사용하십시오."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2982
+#: src/dxvk/imgui/dxvk_imgui.cpp:2985
 msgid "USD Layer Selection"
 msgstr "USD 레이어 선택"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2983
+#: src/dxvk/imgui/dxvk_imgui.cpp:2986
 #, c-format
 msgid "Choose which USD layers to load:"
 msgstr "로드할 USD 레이어를 선택하십시오:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3008
+#: src/dxvk/imgui/dxvk_imgui.cpp:3011
 #, c-format
 msgid "Available layers for %s:"
 msgstr "%s에 사용 가능한 레이어:"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3012
+#: src/dxvk/imgui/dxvk_imgui.cpp:3015
 msgid "Select All"
 msgstr "모두 선택"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3013
+#: src/dxvk/imgui/dxvk_imgui.cpp:3016
 msgid "Select None"
 msgstr "모두 선택 해제"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3057
+#: src/dxvk/imgui/dxvk_imgui.cpp:3060
 #, c-format
 msgid ""
 "Depth: %d\n"
@@ -1960,41 +1960,41 @@ msgstr ""
 "깊이: %d\n"
 "경로: %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3078
+#: src/dxvk/imgui/dxvk_imgui.cpp:3081
 #, c-format
 msgid "No USD mods with sublayers found"
 msgstr "하위 레이어가 있는 USD 모드를 찾지 못했습니다"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3155
+#: src/dxvk/imgui/dxvk_imgui.cpp:3158
 msgid "Select texture definitions for Remix"
 msgstr "Remix용 텍스처 정의 선택"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3155
+#: src/dxvk/imgui/dxvk_imgui.cpp:3158
 msgid "Step 1: Categorize Textures"
 msgstr "1단계: 텍스처 분류"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3157
+#: src/dxvk/imgui/dxvk_imgui.cpp:3160
 msgid "Preserve discarded textures"
 msgstr "버려진 텍스처 보존"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3177
+#: src/dxvk/imgui/dxvk_imgui.cpp:3180
 #, c-format
 msgid "Texture Thumbnail Scale: %d%%"
 msgstr "텍스처 썸네일 크기: %d%%"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3188
+#: src/dxvk/imgui/dxvk_imgui.cpp:3191
 msgid "Split Texture Category List"
 msgstr "텍스처 카테고리 목록 분할"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3190
+#: src/dxvk/imgui/dxvk_imgui.cpp:3193
 msgid "Only Show Assigned Textures in Category Lists"
 msgstr "카테고리 목록에 지정된 텍스처만 표시"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3211
+#: src/dxvk/imgui/dxvk_imgui.cpp:3214
 msgid "Migrate user.conf Textures"
 msgstr "user.conf 텍스처 이전"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3212
+#: src/dxvk/imgui/dxvk_imgui.cpp:3215
 msgid ""
 "One-time fix: Move texture hashes from user.conf to rtx.conf.\n"
 "\n"
@@ -2010,7 +2010,7 @@ msgstr ""
 "\n"
 "클릭한 후 rtx.conf 레이어의 '저장'을 사용하여 변경 사항을 디스크에 기록하십시오."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3233
+#: src/dxvk/imgui/dxvk_imgui.cpp:3236
 msgid ""
 "Hover over an object on screen, or an icon in the grid below.\n"
 "Left click to toggle the currently active category.\n"
@@ -2020,7 +2020,7 @@ msgstr ""
 "왼쪽 클릭하면 현재 활성 카테고리를 전환합니다.\n"
 "오른쪽 클릭하면 카테고리 선택 창을 엽니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3238
+#: src/dxvk/imgui/dxvk_imgui.cpp:3241
 msgid ""
 "Hover over an object on screen, or an icon in the grid below.\n"
 "Left click to open a category selection window."
@@ -2028,260 +2028,260 @@ msgstr ""
 "화면의 오브젝트나 아래 그리드의 아이콘 위에 마우스를 올리십시오.\n"
 "왼쪽 클릭하면 카테고리 선택 창을 엽니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3279
+#: src/dxvk/imgui/dxvk_imgui.cpp:3282
 msgid "Textures that are not assigned to any category"
 msgstr "어떤 카테고리에도 지정되지 않은 텍스처"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3279
+#: src/dxvk/imgui/dxvk_imgui.cpp:3282
 msgid "Uncategorized"
 msgstr "미분류"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3297
+#: src/dxvk/imgui/dxvk_imgui.cpp:3300
 msgid "Step 2: Parameter Tuning"
 msgstr "2단계: 매개변수 조정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3299
+#: src/dxvk/imgui/dxvk_imgui.cpp:3302
 msgid "Scene Unit Scale"
 msgstr "장면 단위 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3301
+#: src/dxvk/imgui/dxvk_imgui.cpp:3304
 #, c-format
 msgid "1 cm  =  %.2f game units"
 msgstr "1 cm  =  %.2f 게임 단위"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3303
+#: src/dxvk/imgui/dxvk_imgui.cpp:3306
 msgid "Scene Z-Up"
 msgstr "장면 Z축 위쪽"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3304
+#: src/dxvk/imgui/dxvk_imgui.cpp:3307
 msgid "Scene Left-Handed Coordinate System"
 msgstr "장면 왼손 좌표계"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3308
+#: src/dxvk/imgui/dxvk_imgui.cpp:3311
 msgid "Unique Object Search Distance"
 msgstr "고유 오브젝트 검색 거리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3311
+#: src/dxvk/imgui/dxvk_imgui.cpp:3314
 msgid "Vertex Color Strength"
 msgstr "버텍스 색상 강도"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3312
+#: src/dxvk/imgui/dxvk_imgui.cpp:3315
 msgid "Vertex Color Is Baked Lighting"
 msgstr "버텍스 색상을 베이크된 조명으로 간주"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3313
+#: src/dxvk/imgui/dxvk_imgui.cpp:3316
 msgid "Ignore All Baked Lighting"
 msgstr "베이크된 조명 모두 무시"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3316
+#: src/dxvk/imgui/dxvk_imgui.cpp:3319
 msgid "Heuristics"
 msgstr "휴리스틱"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3318
+#: src/dxvk/imgui/dxvk_imgui.cpp:3321
 msgid "Orthographic Is UI"
 msgstr "직교 투영을 UI로 간주"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3319
+#: src/dxvk/imgui/dxvk_imgui.cpp:3322
 msgid "Pre-Transformed Vertices Is UI"
 msgstr "사전 변환 버텍스를 UI로 간주"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3320
+#: src/dxvk/imgui/dxvk_imgui.cpp:3323
 msgid "Allow Cubemaps"
 msgstr "큐브맵 허용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3321
+#: src/dxvk/imgui/dxvk_imgui.cpp:3324
 msgid "Always Calculate AABB (For Instance Matching)"
 msgstr "항상 AABB 계산(인스턴스 매칭용)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3322
+#: src/dxvk/imgui/dxvk_imgui.cpp:3325
 msgid "Skip Sky Fog Values"
 msgstr "하늘 안개 값 건너뛰기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3323
+#: src/dxvk/imgui/dxvk_imgui.cpp:3326
 msgid "Recompute Texture Hash On Write"
 msgstr "쓰기 시 텍스처 해시 재계산"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3327
+#: src/dxvk/imgui/dxvk_imgui.cpp:3330
 msgid "GMod Diagnostics"
 msgstr "GMod 진단"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3329
+#: src/dxvk/imgui/dxvk_imgui.cpp:3332
 msgid "Enable Instrumentation"
 msgstr "계측 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3333
+#: src/dxvk/imgui/dxvk_imgui.cpp:3336
 msgid "Texture Parameters"
 msgstr "텍스처 매개변수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3335
+#: src/dxvk/imgui/dxvk_imgui.cpp:3338
 msgid "Force Cutout Alpha"
 msgstr "컷아웃 알파 강제"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3336
+#: src/dxvk/imgui/dxvk_imgui.cpp:3339
 msgid "World Space UI Background Offset"
 msgstr "월드 공간 UI 배경 오프셋"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3337
+#: src/dxvk/imgui/dxvk_imgui.cpp:3340
 msgid "Ignore last texture stage"
 msgstr "마지막 텍스처 스테이지 무시"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3338
+#: src/dxvk/imgui/dxvk_imgui.cpp:3341
 msgid "Enable Multiple Stage Texture Factor Blending"
 msgstr "다중 스테이지 텍스처 팩터 블렌딩 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3342
+#: src/dxvk/imgui/dxvk_imgui.cpp:3345
 msgid "Shader Support (Experimental)"
 msgstr "셰이더 지원(실험적)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3344
+#: src/dxvk/imgui/dxvk_imgui.cpp:3347
 msgid "Capture Vertices from Shader"
 msgstr "셰이더에서 버텍스 캡처"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3345
+#: src/dxvk/imgui/dxvk_imgui.cpp:3348
 msgid "Capture Normals from Shader"
 msgstr "셰이더에서 노멀 캡처"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3346
+#: src/dxvk/imgui/dxvk_imgui.cpp:3349
 msgid "Capture Texcoords from Shader"
 msgstr "셰이더에서 텍스처 좌표 캡처"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3348
+#: src/dxvk/imgui/dxvk_imgui.cpp:3351
 msgid "Use World Transforms"
 msgstr "월드 변환 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3352
+#: src/dxvk/imgui/dxvk_imgui.cpp:3355
 msgid "View Model"
 msgstr "뷰모델"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3354
+#: src/dxvk/imgui/dxvk_imgui.cpp:3357
 msgid "Enable View Model"
 msgstr "뷰모델 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3355
+#: src/dxvk/imgui/dxvk_imgui.cpp:3358
 msgid "Max Z Threshold"
 msgstr "최대 Z 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3356
+#: src/dxvk/imgui/dxvk_imgui.cpp:3359
 msgid "Virtual Instances"
 msgstr "가상 인스턴스"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3357
+#: src/dxvk/imgui/dxvk_imgui.cpp:3360
 msgid "Perspective Correction"
 msgstr "원근 보정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3358 src/dxvk/rtx_render/rtx_debug_view.cpp:1070
+#: src/dxvk/imgui/dxvk_imgui.cpp:3361 src/dxvk/rtx_render/rtx_debug_view.cpp:1070
 msgid "Scale"
 msgstr "배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3362
+#: src/dxvk/imgui/dxvk_imgui.cpp:3365
 msgid "Sky Tuning"
 msgstr "하늘 조정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3368
+#: src/dxvk/imgui/dxvk_imgui.cpp:3371
 msgid "First N Untextured Draw Calls"
 msgstr "텍스처 없는 처음 N개 드로우 콜"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3369
+#: src/dxvk/imgui/dxvk_imgui.cpp:3372
 msgid "Sky Min Z Threshold"
 msgstr "하늘 최소 Z 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3371
+#: src/dxvk/imgui/dxvk_imgui.cpp:3374
 msgid "Use Sky Probe for Primary Rays"
 msgstr "1차 광선에 하늘 프로브 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3376
+#: src/dxvk/imgui/dxvk_imgui.cpp:3379
 msgid "Reproject Sky to Main Camera"
 msgstr "하늘을 메인 카메라로 재투영"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3379
+#: src/dxvk/imgui/dxvk_imgui.cpp:3382
 msgid "Reprojected Sky Scale"
 msgstr "재투영된 하늘 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3380
+#: src/dxvk/imgui/dxvk_imgui.cpp:3383
 msgid "Force Auto-Detected Sky to Reproject"
 msgstr "자동 감지된 하늘 강제 재투영"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3383
+#: src/dxvk/imgui/dxvk_imgui.cpp:3386
 msgid "Sky Auto-Detect Unique Camera Search Distance"
 msgstr "하늘 자동 감지 고유 카메라 검색 거리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3385
+#: src/dxvk/imgui/dxvk_imgui.cpp:3388
 msgid "Force HDR sky"
 msgstr "HDR 하늘 강제"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3387
+#: src/dxvk/imgui/dxvk_imgui.cpp:3390
 msgid "1024 (24MB vidmem)"
 msgstr "1024 (24MB 비디오 메모리)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3387
+#: src/dxvk/imgui/dxvk_imgui.cpp:3390
 msgid "256 (1.5MB vidmem)"
 msgstr "256 (1.5MB 비디오 메모리)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3387
+#: src/dxvk/imgui/dxvk_imgui.cpp:3390
 msgid "512 (6MB vidmem)"
 msgstr "512 (6MB 비디오 메모리)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3388
+#: src/dxvk/imgui/dxvk_imgui.cpp:3391
 msgid "2048 (96MB vidmem)"
 msgstr "2048 (96MB 비디오 메모리)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3388
+#: src/dxvk/imgui/dxvk_imgui.cpp:3391
 msgid "4096 (384MB vidmem)"
 msgstr "4096 (384MB 비디오 메모리)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3388
+#: src/dxvk/imgui/dxvk_imgui.cpp:3391
 msgid "8192 (1.5GB vidmem)"
 msgstr "8192 (1.5GB 비디오 메모리)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3393
+#: src/dxvk/imgui/dxvk_imgui.cpp:3396
 msgid "Sky Probe Extent"
 msgstr "하늘 프로브 크기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3403
+#: src/dxvk/imgui/dxvk_imgui.cpp:3406
 msgid "Eyes"
 msgstr "눈"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3405
+#: src/dxvk/imgui/dxvk_imgui.cpp:3408
 msgid "Enable eye shading"
 msgstr "눈 셰이딩 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3407
+#: src/dxvk/imgui/dxvk_imgui.cpp:3410
 msgid "Detect texture-generation draw call as Eye"
 msgstr "텍스처 생성 드로우 콜을 눈으로 감지"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3408
+#: src/dxvk/imgui/dxvk_imgui.cpp:3411
 msgid "Eye Whites Albedo Scale"
 msgstr "흰자위 알베도 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3409
+#: src/dxvk/imgui/dxvk_imgui.cpp:3412
 msgid "Normals: Eyeball Offset"
 msgstr "노멀: 안구 오프셋"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3410
+#: src/dxvk/imgui/dxvk_imgui.cpp:3413
 msgid "Normals: Cornea Offset"
 msgstr "노멀: 각막 오프셋"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3411
+#: src/dxvk/imgui/dxvk_imgui.cpp:3414
 msgid "Iris Radius"
 msgstr "홍채 반경"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3412
+#: src/dxvk/imgui/dxvk_imgui.cpp:3415
 msgid "Iris Depth"
 msgstr "홍채 깊이"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3413
+#: src/dxvk/imgui/dxvk_imgui.cpp:3416
 msgid "Source Iris Size Adjustment"
 msgstr "원본 홍채 크기 조정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3423
+#: src/dxvk/imgui/dxvk_imgui.cpp:3426
 msgid "Fog Tuning"
 msgstr "안개 조정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3426
+#: src/dxvk/imgui/dxvk_imgui.cpp:3429
 msgid "Explanation"
 msgstr "설명"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3428
+#: src/dxvk/imgui/dxvk_imgui.cpp:3431
 #, c-format
 msgid ""
 "In D3D9, every draw call comes with its own fog settings. In Remix pathtracing, all rays need to use the same fog setting. So Remix will choose the earliest valid non-sky fog to use.\n"
@@ -2300,204 +2300,204 @@ msgstr ""
 "\n"
 "특정 안개 상태를 반투명 머티리얼로 교체하면 해당 안개는 비활성화됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3448
+#: src/dxvk/imgui/dxvk_imgui.cpp:3451
 msgid "D3DFOG_NONE"
 msgstr "D3DFOG_NONE"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3449
+#: src/dxvk/imgui/dxvk_imgui.cpp:3452
 msgid "D3DFOG_EXP"
 msgstr "D3DFOG_EXP"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3450
+#: src/dxvk/imgui/dxvk_imgui.cpp:3453
 msgid "D3DFOG_EXP2"
 msgstr "D3DFOG_EXP2"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3451
+#: src/dxvk/imgui/dxvk_imgui.cpp:3454
 msgid "D3DFOG_LINEAR"
 msgstr "D3DFOG_LINEAR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3461
+#: src/dxvk/imgui/dxvk_imgui.cpp:3464
 #, c-format
 msgid "Hash: %s%s%s"
 msgstr "해시: %s%s%s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3465
+#: src/dxvk/imgui/dxvk_imgui.cpp:3468
 msgid "Copy hash to clipboard"
 msgstr "해시를 클립보드에 복사"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3469
+#: src/dxvk/imgui/dxvk_imgui.cpp:3472
 #, c-format
 msgid "Mode: %s"
 msgstr "모드: %s"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3471
+#: src/dxvk/imgui/dxvk_imgui.cpp:3474
 #, c-format
 msgid "Mode: unknown enum value: %u"
 msgstr "모드: 알 수 없는 열거형 값: %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3473
+#: src/dxvk/imgui/dxvk_imgui.cpp:3476
 #, c-format
 msgid "Color: %.2f %.2f %.2f"
 msgstr "색상: %.2f %.2f %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3474
+#: src/dxvk/imgui/dxvk_imgui.cpp:3477
 #, c-format
 msgid "Scale: %.2f"
 msgstr "배율: %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3475
+#: src/dxvk/imgui/dxvk_imgui.cpp:3478
 #, c-format
 msgid "End: %.2f"
 msgstr "끝: %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3476
+#: src/dxvk/imgui/dxvk_imgui.cpp:3479
 #, c-format
 msgid "Density: %.2f"
 msgstr "밀도: %.2f"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3485
+#: src/dxvk/imgui/dxvk_imgui.cpp:3488
 msgid "Input"
 msgstr "입력"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3487
+#: src/dxvk/imgui/dxvk_imgui.cpp:3490
 msgid "Restore Mouse Position on Remix UI Close"
 msgstr "Remix UI를 닫을 때 마우스 위치 복원"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3768
+#: src/dxvk/imgui/dxvk_imgui.cpp:3771
 msgid "Enable V-Sync"
 msgstr "수직 동기화 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3778
+#: src/dxvk/imgui/dxvk_imgui.cpp:3781
 #, c-format
 msgid "This setting overrides the native game's V-Sync setting."
 msgstr "이 설정은 게임 자체의 수직 동기화 설정을 재정의합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3784
+#: src/dxvk/imgui/dxvk_imgui.cpp:3787
 #, c-format
 msgid "When Frame Generation is active, V-Sync is automatically disabled."
 msgstr "프레임 생성이 활성화되어 있으면 수직 동기화가 자동으로 비활성화됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3800
+#: src/dxvk/imgui/dxvk_imgui.cpp:3803
 msgid "Enable DLSS Frame Generation"
 msgstr "DLSS 프레임 생성 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3852
+#: src/dxvk/imgui/dxvk_imgui.cpp:3855
 msgid "Toggle Reflex Stats Window"
 msgstr "Reflex 통계 창 전환"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3864
+#: src/dxvk/imgui/dxvk_imgui.cpp:3867
 msgid "Reflex Latency Stats"
 msgstr "Reflex 지연 시간 통계"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3920
+#: src/dxvk/imgui/dxvk_imgui.cpp:3923
 #, c-format
 msgid "Game to Render Duration: %.2f ms"
 msgstr "게임-렌더링 소요 시간: %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3923
+#: src/dxvk/imgui/dxvk_imgui.cpp:3926
 msgid "This measures the time from the start of the simulation to the end of the GPU rendering as a total game to render latency."
 msgstr "시뮬레이션 시작부터 GPU 렌더링 종료까지의 시간을 측정하여 게임-렌더링 전체 지연 시간으로 나타냅니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3944
+#: src/dxvk/imgui/dxvk_imgui.cpp:3947
 #, c-format
 msgid "Simulation Duration: %.2f ms"
 msgstr "시뮬레이션 소요 시간: %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3945
+#: src/dxvk/imgui/dxvk_imgui.cpp:3948
 #, c-format
 msgid "Render Submit Duration: %.2f ms"
 msgstr "렌더링 제출 소요 시간: %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3946
+#: src/dxvk/imgui/dxvk_imgui.cpp:3949
 #, c-format
 msgid "Present Duration: %.2f ms"
 msgstr "프레젠트 소요 시간: %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3947
+#: src/dxvk/imgui/dxvk_imgui.cpp:3950
 #, c-format
 msgid "Driver Duration: %.2f ms"
 msgstr "드라이버 소요 시간: %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3948
+#: src/dxvk/imgui/dxvk_imgui.cpp:3951
 #, c-format
 msgid "OS Queue Duration: %.2f ms"
 msgstr "OS 대기열 소요 시간: %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:3949
+#: src/dxvk/imgui/dxvk_imgui.cpp:3952
 #, c-format
 msgid "GPU Render Duration: %.2f ms"
 msgstr "GPU 렌더링 소요 시간: %.2f ms"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4012
+#: src/dxvk/imgui/dxvk_imgui.cpp:4015
 msgid "False"
 msgstr "False"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4012
+#: src/dxvk/imgui/dxvk_imgui.cpp:4015
 msgid "On"
 msgstr "켜기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4012
+#: src/dxvk/imgui/dxvk_imgui.cpp:4015
 msgid "True"
 msgstr "True"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4023 src/dxvk/imgui/rtx_user_menu.cpp:91
+#: src/dxvk/imgui/dxvk_imgui.cpp:4026 src/dxvk/imgui/rtx_user_menu.cpp:91
 msgid "Graphics Preset"
 msgstr "그래픽 프리셋"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4044
+#: src/dxvk/imgui/dxvk_imgui.cpp:4047
 msgid "Per-GPU Overrides"
 msgstr "GPU별 재정의"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4066
+#: src/dxvk/imgui/dxvk_imgui.cpp:4069
 #, c-format
 msgid "Per-GPU defaults saved to the Remix Config layer (rtx.conf). Changes apply the next time the graphics preset is applied, such as at startup, when the preset changes, or when deleting user settings resets the preset to Auto."
 msgstr "GPU별 기본값은 Remix 설정 레이어(rtx.conf)에 저장됩니다. 변경 사항은 다음에 그래픽 프리셋이 적용될 때 반영됩니다. 예를 들어 시작 시, 프리셋이 바뀔 때, 또는 사용자 설정을 삭제하여 프리셋이 자동으로 초기화될 때입니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4068
+#: src/dxvk/imgui/dxvk_imgui.cpp:4071
 #, c-format
 msgid "Current GPU: %s (%s)"
 msgstr "현재 GPU: %s (%s)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4096
+#: src/dxvk/imgui/dxvk_imgui.cpp:4099
 msgid "Add Current GPU"
 msgstr "현재 GPU 추가"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4111
+#: src/dxvk/imgui/dxvk_imgui.cpp:4114
 #, c-format
 msgid "No per-GPU overrides configured."
 msgstr "구성된 GPU별 재정의가 없습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4113
+#: src/dxvk/imgui/dxvk_imgui.cpp:4116
 msgid "GPU"
 msgstr "GPU"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4129
+#: src/dxvk/imgui/dxvk_imgui.cpp:4132
 msgid "Not a GPU ID in the form VVVV_DDDD (uppercase hexadecimal); this entry never matches."
 msgstr "VVVV_DDDD 형식(대문자 16진수)의 GPU ID가 아닙니다. 이 항목은 절대 일치하지 않습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4133
+#: src/dxvk/imgui/dxvk_imgui.cpp:4136
 #, c-format
 msgid "(current)"
 msgstr "(현재)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4186
+#: src/dxvk/imgui/dxvk_imgui.cpp:4189
 msgid "Only set in layers below their blend threshold; no override is in effect."
 msgstr "블렌드 임계값 미만인 레이어에서만 설정되어 있어 적용 중인 재정의가 없습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4187
+#: src/dxvk/imgui/dxvk_imgui.cpp:4190
 msgid "Unrecognized value; this override is ignored."
 msgstr "인식할 수 없는 값입니다. 이 재정의는 무시됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4202
+#: src/dxvk/imgui/dxvk_imgui.cpp:4205
 #, c-format
 msgid "Set in %s"
 msgstr "%s에서 설정됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4208
+#: src/dxvk/imgui/dxvk_imgui.cpp:4211
 msgid "Remove"
 msgstr "제거"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4228
+#: src/dxvk/imgui/dxvk_imgui.cpp:4231
 #, c-format
 msgid ""
 "Disclaimer: The following settings are intended for developers,\n"
@@ -2506,729 +2506,729 @@ msgstr ""
 "주의: 다음 설정은 개발자용이며,\n"
 "변경하면 불안정해질 수 있습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4236 src/dxvk/imgui/rtx_user_menu.cpp:215
+#: src/dxvk/imgui/dxvk_imgui.cpp:4239 src/dxvk/imgui/rtx_user_menu.cpp:215
 msgid "General"
 msgstr "일반"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4242
+#: src/dxvk/imgui/dxvk_imgui.cpp:4245
 msgid "Raytracing Enabled"
 msgstr "레이 트레이싱 활성화됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4292 src/dxvk/imgui/dxvk_imgui.cpp:4311
+#: src/dxvk/imgui/dxvk_imgui.cpp:4295 src/dxvk/imgui/dxvk_imgui.cpp:4314
 msgid "Resolution scale"
 msgstr "해상도 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4293 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:222
+#: src/dxvk/imgui/dxvk_imgui.cpp:4296 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:222
 msgid "Sharpness"
 msgstr "선명도"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4294
+#: src/dxvk/imgui/dxvk_imgui.cpp:4297
 msgid "Use FP16"
 msgstr "FP16 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4300 src/dxvk/imgui/rtx_user_menu.cpp:462 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:204
+#: src/dxvk/imgui/dxvk_imgui.cpp:4303 src/dxvk/imgui/rtx_user_menu.cpp:462 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:204
 msgid "Resolution Scale"
 msgstr "해상도 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4320
+#: src/dxvk/imgui/dxvk_imgui.cpp:4323
 msgid "Allow Full Screen Exclusive?"
 msgstr "전체 화면 독점 모드 허용?"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4326 src/dxvk/rtx_render/rtx_dlss_neural_rendering.cpp:240
+#: src/dxvk/imgui/dxvk_imgui.cpp:4329 src/dxvk/rtx_render/rtx_dlss_neural_rendering.cpp:240
 msgid "DLSS 3D-Guided Neural Rendering"
 msgstr "DLSS 3D 가이드 뉴럴 렌더링"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4342
+#: src/dxvk/imgui/dxvk_imgui.cpp:4345
 msgid "Pathtracing"
 msgstr "패스 트레이싱"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4345
+#: src/dxvk/imgui/dxvk_imgui.cpp:4348
 msgid "RNG: seed with frame index"
 msgstr "RNG: 프레임 인덱스로 시드 설정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4346
+#: src/dxvk/imgui/dxvk_imgui.cpp:4349
 msgid "Advance time"
 msgstr "시간 진행"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4348
+#: src/dxvk/imgui/dxvk_imgui.cpp:4351
 msgid "Resolver"
 msgstr "리졸버"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4351
+#: src/dxvk/imgui/dxvk_imgui.cpp:4354
 msgid "Max Primary Interactions"
 msgstr "최대 1차 상호작용 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4352
+#: src/dxvk/imgui/dxvk_imgui.cpp:4355
 msgid "Max PSR Interactions"
 msgstr "최대 PSR 상호작용 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4353
+#: src/dxvk/imgui/dxvk_imgui.cpp:4356
 msgid "Max Secondary Interactions"
 msgstr "최대 2차 상호작용 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4354
+#: src/dxvk/imgui/dxvk_imgui.cpp:4357
 msgid "Separate Unordered Approximations"
 msgstr "순서 없는 근사 분리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4355
+#: src/dxvk/imgui/dxvk_imgui.cpp:4358
 msgid "Direct Translucent Shadows"
 msgstr "직접 반투명 그림자"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4356
+#: src/dxvk/imgui/dxvk_imgui.cpp:4359
 msgid "Direct Alpha Blended Shadows"
 msgstr "직접 알파 블렌딩 그림자"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4357
+#: src/dxvk/imgui/dxvk_imgui.cpp:4360
 msgid "Indirect Translucent Shadows"
 msgstr "간접 반투명 그림자"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4358
+#: src/dxvk/imgui/dxvk_imgui.cpp:4361
 msgid "Indirect Alpha Blended Shadows"
 msgstr "간접 알파 블렌딩 그림자"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4359
+#: src/dxvk/imgui/dxvk_imgui.cpp:4362
 msgid "Decal Material Blending"
 msgstr "데칼 머티리얼 블렌딩"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4360
+#: src/dxvk/imgui/dxvk_imgui.cpp:4363
 msgid "Billboard Orientation Correction"
 msgstr "빌보드 방향 보정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4363
+#: src/dxvk/imgui/dxvk_imgui.cpp:4366
 msgid "Dev: Use i-prims on primary rays"
 msgstr "개발: 1차 광선에 i-prim 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4366
+#: src/dxvk/imgui/dxvk_imgui.cpp:4369
 msgid "Track Particle Object"
 msgstr "파티클 오브젝트 추적"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4368
+#: src/dxvk/imgui/dxvk_imgui.cpp:4371
 msgid "Resolve Transparency Threshold"
 msgstr "리졸브 투명도 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4369
+#: src/dxvk/imgui/dxvk_imgui.cpp:4372
 msgid "Resolve Opaqueness Threshold"
 msgstr "리졸브 불투명 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4377
+#: src/dxvk/imgui/dxvk_imgui.cpp:4380
 msgid "Reflection PSR Enabled"
 msgstr "반사 PSR 활성화됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4378
+#: src/dxvk/imgui/dxvk_imgui.cpp:4381
 msgid "Transmission PSR Enabled"
 msgstr "투과 PSR 활성화됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4381
+#: src/dxvk/imgui/dxvk_imgui.cpp:4384
 msgid "Max Reflection PSR Bounces"
 msgstr "최대 반사 PSR 바운스"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4382
+#: src/dxvk/imgui/dxvk_imgui.cpp:4385
 msgid "Max Transmission PSR Bounces"
 msgstr "최대 투과 PSR 바운스"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4383
+#: src/dxvk/imgui/dxvk_imgui.cpp:4386
 msgid "Outgoing Transmission Approx Enabled"
 msgstr "나가는 투과 근사 활성화됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4384
+#: src/dxvk/imgui/dxvk_imgui.cpp:4387
 msgid "Incident Transmission Approx Enabled"
 msgstr "입사 투과 근사 활성화됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4385
+#: src/dxvk/imgui/dxvk_imgui.cpp:4388
 msgid "Reflection PSR Normal Detail Threshold"
 msgstr "반사 PSR 노멀 디테일 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4386
+#: src/dxvk/imgui/dxvk_imgui.cpp:4389
 msgid "Transmission PSR Normal Detail Threshold"
 msgstr "투과 PSR 노멀 디테일 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4391
+#: src/dxvk/imgui/dxvk_imgui.cpp:4394
 msgid "Integrator"
 msgstr "적분기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4394
+#: src/dxvk/imgui/dxvk_imgui.cpp:4397
 msgid "Enable Secondary Bounces"
 msgstr "2차 바운스 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4395
+#: src/dxvk/imgui/dxvk_imgui.cpp:4398
 msgid "Enable Russian Roulette"
 msgstr "러시안 룰렛 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4396
+#: src/dxvk/imgui/dxvk_imgui.cpp:4399
 msgid "Enable Probability Dithering Filtering for Primary Bounce"
 msgstr "1차 바운스에 확률 디더링 필터링 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4397
+#: src/dxvk/imgui/dxvk_imgui.cpp:4400
 msgid "Unordered Resolve in Indirect Rays"
 msgstr "간접 광선에서 순서 없는 리졸브"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4399
+#: src/dxvk/imgui/dxvk_imgui.cpp:4402
 msgid "Probabilistic Unordered Resolve in Indirect Rays"
 msgstr "간접 광선에서 확률적 순서 없는 리졸브"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4401
+#: src/dxvk/imgui/dxvk_imgui.cpp:4404
 msgid "Unordered Emissive Particles in Indirect Rays"
 msgstr "간접 광선에서 순서 없는 이미시브 파티클"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4402
+#: src/dxvk/imgui/dxvk_imgui.cpp:4405
 msgid "Transmission Approximation in Indirect Rays"
 msgstr "간접 광선에서 투과 근사"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4405
+#: src/dxvk/imgui/dxvk_imgui.cpp:4408
 msgid "Minimum Path Bounces"
 msgstr "최소 경로 바운스"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4406
+#: src/dxvk/imgui/dxvk_imgui.cpp:4409
 msgid "Maximum Path Bounces"
 msgstr "최대 경로 바운스"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4407
+#: src/dxvk/imgui/dxvk_imgui.cpp:4410
 msgid "Firefly Filtering Luminance Threshold"
 msgstr "파이어플라이 필터링 휘도 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4408
+#: src/dxvk/imgui/dxvk_imgui.cpp:4411
 msgid "Primary Indirect Specular Firefly Filtering Threshold"
 msgstr "1차 간접 스페큘러 파이어플라이 필터링 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4409
+#: src/dxvk/imgui/dxvk_imgui.cpp:4412
 msgid "Secondary Specular Firefly Filtering Threshold"
 msgstr "2차 스페큘러 파이어플라이 필터링 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4410
+#: src/dxvk/imgui/dxvk_imgui.cpp:4413
 msgid "Opaque Diffuse Lobe Probability Zero Threshold"
 msgstr "불투명 디퓨즈 로브 확률 0 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4411
+#: src/dxvk/imgui/dxvk_imgui.cpp:4414
 msgid "Min Opaque Diffuse Lobe Probability"
 msgstr "최소 불투명 디퓨즈 로브 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4412
+#: src/dxvk/imgui/dxvk_imgui.cpp:4415
 msgid "Opaque Specular Lobe Probability Zero Threshold"
 msgstr "불투명 스페큘러 로브 확률 0 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4413
+#: src/dxvk/imgui/dxvk_imgui.cpp:4416
 msgid "Min Opaque Specular Lobe Probability"
 msgstr "최소 불투명 스페큘러 로브 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4414
+#: src/dxvk/imgui/dxvk_imgui.cpp:4417
 msgid "Opaque Opacity Transmission Lobe Probability Zero Threshold"
 msgstr "불투명 불투명도 투과 로브 확률 0 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4415
+#: src/dxvk/imgui/dxvk_imgui.cpp:4418
 msgid "Min Opaque Opacity Transmission Lobe Probability"
 msgstr "최소 불투명 불투명도 투과 로브 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4416
+#: src/dxvk/imgui/dxvk_imgui.cpp:4419
 msgid "Diffuse Transmission Lobe Probability Zero Threshold"
 msgstr "디퓨즈 투과 로브 확률 0 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4417
+#: src/dxvk/imgui/dxvk_imgui.cpp:4420
 msgid "Min Diffuse Transmission Lobe Probability"
 msgstr "최소 디퓨즈 투과 로브 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4418
+#: src/dxvk/imgui/dxvk_imgui.cpp:4421
 msgid "Translucent Specular Lobe Probability Zero Threshold"
 msgstr "반투명 스페큘러 로브 확률 0 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4419
+#: src/dxvk/imgui/dxvk_imgui.cpp:4422
 msgid "Min Translucent Specular Lobe Probability"
 msgstr "최소 반투명 스페큘러 로브 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4420
+#: src/dxvk/imgui/dxvk_imgui.cpp:4423
 msgid "Translucent Transmission Lobe Probability Zero Threshold"
 msgstr "반투명 투과 로브 확률 0 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4421
+#: src/dxvk/imgui/dxvk_imgui.cpp:4424
 msgid "Min Translucent Transmission Lobe Probability"
 msgstr "최소 반투명 투과 로브 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4422
+#: src/dxvk/imgui/dxvk_imgui.cpp:4425
 msgid "Indirect Ray Spread Angle Factor"
 msgstr "간접 광선 확산 각도 계수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4424
+#: src/dxvk/imgui/dxvk_imgui.cpp:4427
 msgid "Russian Roulette"
 msgstr "러시안 룰렛"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4427
+#: src/dxvk/imgui/dxvk_imgui.cpp:4430
 msgid "1st bounce: Min Continue Probability"
 msgstr "1차 바운스: 최소 계속 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4428
+#: src/dxvk/imgui/dxvk_imgui.cpp:4431
 msgid "1st bounce: Max Continue Probability"
 msgstr "1차 바운스: 최대 계속 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4433
+#: src/dxvk/imgui/dxvk_imgui.cpp:4436
 msgid "2nd+ bounce: Max Continue Probability"
 msgstr "2차 이상 바운스: 최대 계속 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4437
+#: src/dxvk/imgui/dxvk_imgui.cpp:4440
 msgid "2nd+ bounce: Diffuse Continue Probability"
 msgstr "2차 이상 바운스: 디퓨즈 계속 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4438
+#: src/dxvk/imgui/dxvk_imgui.cpp:4441
 msgid "2nd+ bounce: Specular Continue Probability"
 msgstr "2차 이상 바운스: 스페큘러 계속 확률"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4439
+#: src/dxvk/imgui/dxvk_imgui.cpp:4442
 msgid "2nd+ bounce: Distance Factor"
 msgstr "2차 이상 바운스: 거리 계수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4448
+#: src/dxvk/imgui/dxvk_imgui.cpp:4451
 msgid "Opacity Micromap"
 msgstr "불투명도 마이크로맵"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4451
+#: src/dxvk/imgui/dxvk_imgui.cpp:4454
 msgid "Enable Opacity Micromap"
 msgstr "불투명도 마이크로맵 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4464
+#: src/dxvk/imgui/dxvk_imgui.cpp:4467
 msgid "Shader Execution Reordering"
 msgstr "셰이더 실행 재정렬"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4468
+#: src/dxvk/imgui/dxvk_imgui.cpp:4471
 msgid "Enable In Integrate Indirect Pass"
 msgstr "간접 적분 패스에서 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4477 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1120
+#: src/dxvk/imgui/dxvk_imgui.cpp:4480 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1120
 msgid "Lighting"
 msgstr "조명"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4482
+#: src/dxvk/imgui/dxvk_imgui.cpp:4485
 msgid "Effect Light"
 msgstr "효과 조명"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4485
+#: src/dxvk/imgui/dxvk_imgui.cpp:4488
 #, c-format
 msgid "These settings control the effect lights, which are created by Remix, and attached to objects tagged using the rtx.lightConverter option (found in the texture tagging menu as 'Add Light to Texture')."
 msgstr "이 설정은 효과 조명을 제어합니다. 효과 조명은 Remix가 생성하며, rtx.lightConverter 옵션(텍스처 태그 지정 메뉴의 '텍스처에 조명 추가')으로 태그된 오브젝트에 부착됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4487
+#: src/dxvk/imgui/dxvk_imgui.cpp:4490
 msgid "Light Intensity"
 msgstr "조명 강도"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4488 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:111
+#: src/dxvk/imgui/dxvk_imgui.cpp:4491 src/dxvk/rtx_render/rtx_light_manager_gui.cpp:111
 msgid "Light Radius"
 msgstr "조명 반경"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4490
+#: src/dxvk/imgui/dxvk_imgui.cpp:4493
 msgid "Plasma Ball Effect"
 msgstr "플라스마 볼 효과"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4492
+#: src/dxvk/imgui/dxvk_imgui.cpp:4495
 msgid "Light Color"
 msgstr "조명 색상"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4499
+#: src/dxvk/imgui/dxvk_imgui.cpp:4502
 msgid "RIS Light Sample Count"
 msgstr "RIS 조명 샘플 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4501
+#: src/dxvk/imgui/dxvk_imgui.cpp:4504
 msgid "Direct Lighting Enabled"
 msgstr "직접 조명 활성화됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4502
+#: src/dxvk/imgui/dxvk_imgui.cpp:4505
 msgid "Indirect Lighting Enabled"
 msgstr "간접 조명 활성화됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4504
+#: src/dxvk/imgui/dxvk_imgui.cpp:4507
 msgid "RTXDI"
 msgstr "RTXDI"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4507
+#: src/dxvk/imgui/dxvk_imgui.cpp:4510
 msgid "Enable RTXDI"
 msgstr "RTXDI 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4515
+#: src/dxvk/imgui/dxvk_imgui.cpp:4518
 msgid "Indirect Illumination"
 msgstr "간접 조명"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4545 src/dxvk/rtx_render/rtx_accumulation.cpp:122 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:288 src/dxvk/rtx_render/rtx_nrd_settings.cpp:286
+#: src/dxvk/imgui/dxvk_imgui.cpp:4548 src/dxvk/rtx_render/rtx_accumulation.cpp:122 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:288 src/dxvk/rtx_render/rtx_nrd_settings.cpp:286
 msgid "Reset History"
 msgstr "히스토리 초기화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4546
+#: src/dxvk/imgui/dxvk_imgui.cpp:4549
 msgid "Enable PT Update Pass"
 msgstr "PT 업데이트 패스 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4547
+#: src/dxvk/imgui/dxvk_imgui.cpp:4550
 msgid "Enable Resolve"
 msgstr "리졸브 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4548
+#: src/dxvk/imgui/dxvk_imgui.cpp:4551
 msgid "Combine Update and Query Dispatches"
 msgstr "업데이트 및 쿼리 디스패치 결합"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4579
+#: src/dxvk/imgui/dxvk_imgui.cpp:4582
 #, c-format
 msgid "Number of Update Records: %u"
 msgstr "업데이트 레코드 수: %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4582
+#: src/dxvk/imgui/dxvk_imgui.cpp:4585
 #, c-format
 msgid "Number of Update Records Without Primary Vertices: %u"
 msgstr "1차 버텍스를 제외한 업데이트 레코드 수: %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4583
+#: src/dxvk/imgui/dxvk_imgui.cpp:4586
 #, c-format
 msgid "Number of Update Paths: %u"
 msgstr "업데이트 경로 수: %u"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4585
+#: src/dxvk/imgui/dxvk_imgui.cpp:4588
 #, c-format
 msgid "Number of Update Records: Not Available"
 msgstr "업데이트 레코드 수: 사용할 수 없음"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4588
+#: src/dxvk/imgui/dxvk_imgui.cpp:4591
 msgid "Target Number of Update Records (0: Fixed Grid)"
 msgstr "목표 업데이트 레코드 수(0: 고정 그리드)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4591
+#: src/dxvk/imgui/dxvk_imgui.cpp:4594
 msgid "Exclude Primary Vertices From Target"
 msgstr "목표에서 1차 버텍스 제외"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4592
+#: src/dxvk/imgui/dxvk_imgui.cpp:4595
 msgid "Average Number of Records Per Path"
 msgstr "경로당 평균 레코드 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4593
+#: src/dxvk/imgui/dxvk_imgui.cpp:4596
 msgid "Number of Frames To Smooth Update Dimensions"
 msgstr "업데이트 크기를 평활화할 프레임 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4595
+#: src/dxvk/imgui/dxvk_imgui.cpp:4598
 msgid "Downscale Factor"
 msgstr "다운스케일 계수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4600
+#: src/dxvk/imgui/dxvk_imgui.cpp:4603
 #, c-format
 msgid "Update Dimension Width Active (Max): %u (%u)"
 msgstr "업데이트 크기 너비 활성(최대): %u (%u)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4601
+#: src/dxvk/imgui/dxvk_imgui.cpp:4604
 #, c-format
 msgid "Update Dimension Height Active (Max): %u (%u)"
 msgstr "업데이트 크기 높이 활성(최대): %u (%u)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4603
+#: src/dxvk/imgui/dxvk_imgui.cpp:4606
 msgid "Voxel Size"
 msgstr "복셀 크기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4604
+#: src/dxvk/imgui/dxvk_imgui.cpp:4607
 msgid "Max Frames to Accumulate"
 msgstr "누적할 최대 프레임 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4605
+#: src/dxvk/imgui/dxvk_imgui.cpp:4608
 msgid "Stale Frame Number"
 msgstr "오래된 프레임 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4606
+#: src/dxvk/imgui/dxvk_imgui.cpp:4609
 msgid "Perceptual Roughness Threshold"
 msgstr "지각적 거칠기 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4607
+#: src/dxvk/imgui/dxvk_imgui.cpp:4610
 msgid "Firefly Clamp Multiplier"
 msgstr "파이어플라이 클램프 배수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4608 src/dxvk/imgui/dxvk_imgui.cpp:4609 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:311
+#: src/dxvk/imgui/dxvk_imgui.cpp:4611 src/dxvk/imgui/dxvk_imgui.cpp:4612 src/dxvk/rtx_render/rtx_neural_radiance_cache.cpp:311
 msgid "Jitter Sequence Length"
 msgstr "지터 시퀀스 길이"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4617
+#: src/dxvk/imgui/dxvk_imgui.cpp:4620
 msgid "NEE Cache"
 msgstr "NEE 캐시"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4629
+#: src/dxvk/imgui/dxvk_imgui.cpp:4632
 msgid "Sparse Rendering"
 msgstr "희소 렌더링"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4639
+#: src/dxvk/imgui/dxvk_imgui.cpp:4642
 msgid "RTX Volumetrics (Global)"
 msgstr "RTX 볼류메트릭(전역)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4653
+#: src/dxvk/imgui/dxvk_imgui.cpp:4656
 msgid "Subsurface Scattering"
 msgstr "표면 하 산란"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4656
+#: src/dxvk/imgui/dxvk_imgui.cpp:4659
 msgid "Enable Thin Opaque"
 msgstr "얇은 불투명 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4657
+#: src/dxvk/imgui/dxvk_imgui.cpp:4660
 msgid "Enable Texture Maps"
 msgstr "텍스처 맵 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4659
+#: src/dxvk/imgui/dxvk_imgui.cpp:4662
 msgid "Enable Diffusion Profile SSS"
 msgstr "확산 프로파일 SSS 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4662
+#: src/dxvk/imgui/dxvk_imgui.cpp:4665
 msgid "SSS Scale"
 msgstr "SSS 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4664
+#: src/dxvk/imgui/dxvk_imgui.cpp:4667
 msgid "Enable SSS Transmission"
 msgstr "SSS 투과 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4666
+#: src/dxvk/imgui/dxvk_imgui.cpp:4669
 msgid "Enable SSS Transmission Single Scattering"
 msgstr "SSS 투과 단일 산란 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4667
+#: src/dxvk/imgui/dxvk_imgui.cpp:4670
 msgid "Enable Transmission Diffusion Profile Correction [Experimental]"
 msgstr "투과 확산 프로파일 보정 활성화 [실험적]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4668
+#: src/dxvk/imgui/dxvk_imgui.cpp:4671
 msgid "SSS Transmission BSDF Sample Count"
 msgstr "SSS 투과 BSDF 샘플 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4669
+#: src/dxvk/imgui/dxvk_imgui.cpp:4672
 msgid "SSS Transmission Single Scattering Sample Count"
 msgstr "SSS 투과 단일 산란 샘플 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4673
+#: src/dxvk/imgui/dxvk_imgui.cpp:4676
 msgid "Diffusion Profile Sampling Debugging Pixel Position"
 msgstr "확산 프로파일 샘플링 디버깅 픽셀 위치"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4678
+#: src/dxvk/imgui/dxvk_imgui.cpp:4681
 msgid "Alpha Test/Blending"
 msgstr "알파 테스트/블렌딩"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4681
+#: src/dxvk/imgui/dxvk_imgui.cpp:4684
 msgid "Render Alpha Blended"
 msgstr "알파 블렌딩 렌더링"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4682
+#: src/dxvk/imgui/dxvk_imgui.cpp:4685
 msgid "Render Alpha Tested"
 msgstr "알파 테스트 렌더링"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4685
+#: src/dxvk/imgui/dxvk_imgui.cpp:4688
 msgid "Emissive Blend Translation"
 msgstr "이미시브 블렌드 변환"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4687
+#: src/dxvk/imgui/dxvk_imgui.cpp:4690
 msgid "Emissive Blend Override"
 msgstr "이미시브 블렌드 재정의"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4688
+#: src/dxvk/imgui/dxvk_imgui.cpp:4691
 msgid "Emissive Blend Override Intensity"
 msgstr "이미시브 블렌드 재정의 강도"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4691
+#: src/dxvk/imgui/dxvk_imgui.cpp:4694
 msgid "Particle Softness"
 msgstr "파티클 부드러움"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4693
+#: src/dxvk/imgui/dxvk_imgui.cpp:4696
 msgid "Weighted Blended OIT"
 msgstr "가중 블렌딩 OIT"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4694 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:720 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:647 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:4697 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:720 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:647 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
 msgid "Enable"
 msgstr "활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4696
+#: src/dxvk/imgui/dxvk_imgui.cpp:4699
 msgid "Energy Compensation"
 msgstr "에너지 보정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4697
+#: src/dxvk/imgui/dxvk_imgui.cpp:4700
 msgid "Depth Weight Tuning"
 msgstr "깊이 가중치 조정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4704
+#: src/dxvk/imgui/dxvk_imgui.cpp:4707
 msgid "Denoising"
 msgstr "디노이징"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4709
+#: src/dxvk/imgui/dxvk_imgui.cpp:4712
 msgid "Denoising Enabled"
 msgstr "디노이징 활성화됨"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4710
+#: src/dxvk/imgui/dxvk_imgui.cpp:4713
 msgid "Reference Mode | Accumulation"
 msgstr "레퍼런스 모드 | 누적"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4718
+#: src/dxvk/imgui/dxvk_imgui.cpp:4721
 msgid "Settings"
 msgstr "설정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4720
+#: src/dxvk/imgui/dxvk_imgui.cpp:4723
 msgid "Separate Primary Direct/Indirect Denoiser"
 msgstr "1차 직접/간접 디노이저 분리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4721
+#: src/dxvk/imgui/dxvk_imgui.cpp:4724
 msgid "Reset History On Settings Change"
 msgstr "설정 변경 시 히스토리 초기화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4722
+#: src/dxvk/imgui/dxvk_imgui.cpp:4725
 msgid "Replace Direct Specular HitT with Indirect Specular HitT"
 msgstr "직접 스페큘러 HitT를 간접 스페큘러 HitT로 대체"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4723
+#: src/dxvk/imgui/dxvk_imgui.cpp:4726
 msgid "Use Virtual Shading Normals"
 msgstr "가상 셰이딩 노멀 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4724
+#: src/dxvk/imgui/dxvk_imgui.cpp:4727
 msgid "Adaptive Resolution Denoising"
 msgstr "적응형 해상도 디노이징"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4725
+#: src/dxvk/imgui/dxvk_imgui.cpp:4728
 msgid "Adaptive Accumulation"
 msgstr "적응형 누적"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4732
+#: src/dxvk/imgui/dxvk_imgui.cpp:4735
 msgid "DLSS-RR"
 msgstr "DLSS-RR"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4744
+#: src/dxvk/imgui/dxvk_imgui.cpp:4747
 msgid "Primary Direct Light Denoiser"
 msgstr "1차 직접 조명 디노이저"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4752
+#: src/dxvk/imgui/dxvk_imgui.cpp:4755
 msgid "Primary Indirect Light Denoiser"
 msgstr "1차 간접 조명 디노이저"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4760
+#: src/dxvk/imgui/dxvk_imgui.cpp:4763
 msgid "Primary Direct/Indirect Light Denoiser"
 msgstr "1차 직접/간접 조명 디노이저"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4769
+#: src/dxvk/imgui/dxvk_imgui.cpp:4772
 msgid "Secondary Direct/Indirect Light Denoiser"
 msgstr "2차 직접/간접 조명 디노이저"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4781
+#: src/dxvk/imgui/dxvk_imgui.cpp:4784
 msgid "Post-Processing"
 msgstr "후처리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4795
+#: src/dxvk/imgui/dxvk_imgui.cpp:4798
 msgid "Auto Exposure"
 msgstr "자동 노출"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4798
+#: src/dxvk/imgui/dxvk_imgui.cpp:4801
 msgid "Tonemapping"
 msgstr "톤 매핑"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4805
+#: src/dxvk/imgui/dxvk_imgui.cpp:4808
 msgid "Post FX"
 msgstr "후처리 효과"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4808
+#: src/dxvk/imgui/dxvk_imgui.cpp:4811
 msgid "sRGB + Dither"
 msgstr "sRGB + 디더"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4814
+#: src/dxvk/imgui/dxvk_imgui.cpp:4817
 msgid "Debug"
 msgstr "디버그"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4820
+#: src/dxvk/imgui/dxvk_imgui.cpp:4823
 msgid "Geometry"
 msgstr "지오메트리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4823
+#: src/dxvk/imgui/dxvk_imgui.cpp:4826
 msgid "Enable Triangle Culling (Globally)"
 msgstr "삼각형 컬링 활성화(전역)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4824
+#: src/dxvk/imgui/dxvk_imgui.cpp:4827
 msgid "Enable Triangle Culling (Override Secondary Rays)"
 msgstr "삼각형 컬링 활성화(2차 광선 재정의)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4826
+#: src/dxvk/imgui/dxvk_imgui.cpp:4829
 msgid "Min Prims in Dynamic BLAS"
 msgstr "동적 BLAS의 최소 프리미티브 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4827
+#: src/dxvk/imgui/dxvk_imgui.cpp:4830
 msgid "Max Prims in Merged BLAS"
 msgstr "병합 BLAS의 최대 프리미티브 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4828
+#: src/dxvk/imgui/dxvk_imgui.cpp:4831
 msgid "Force Merge All Meshes"
 msgstr "모든 메시 강제 병합"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4829
+#: src/dxvk/imgui/dxvk_imgui.cpp:4832
 msgid "Minimize BLAS Merging"
 msgstr "BLAS 병합 최소화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4831
+#: src/dxvk/imgui/dxvk_imgui.cpp:4834
 msgid "Portals: Virtual Instance Matching"
 msgstr "포털: 가상 인스턴스 매칭"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4832
+#: src/dxvk/imgui/dxvk_imgui.cpp:4835
 msgid "Portals: Fade In Effect"
 msgstr "포털: 페이드 인 효과"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4836
+#: src/dxvk/imgui/dxvk_imgui.cpp:4839
 msgid "Shadow Terminator Fix"
 msgstr "그림자 터미네이터 수정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4838
+#: src/dxvk/imgui/dxvk_imgui.cpp:4841
 msgid "Enable Terminator Offset"
 msgstr "터미네이터 오프셋 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4841
+#: src/dxvk/imgui/dxvk_imgui.cpp:4844
 #, c-format
 msgid "NOTE: The options below are metric (ensure a correct scene scale)."
 msgstr "참고: 아래 옵션은 미터법 단위입니다(장면 배율이 올바른지 확인하십시오)."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4842
+#: src/dxvk/imgui/dxvk_imgui.cpp:4845
 msgid "Area Threshold (in meters^2)"
 msgstr "면적 임계값(제곱미터 단위)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4843
+#: src/dxvk/imgui/dxvk_imgui.cpp:4846
 msgid "Max Offset Length (in meters)"
 msgstr "최대 오프셋 길이(미터 단위)"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4848
+#: src/dxvk/imgui/dxvk_imgui.cpp:4851
 msgid "Terminator Transition Softening"
 msgstr "터미네이터 전환 완화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4853
+#: src/dxvk/imgui/dxvk_imgui.cpp:4856
 msgid "Texture Streaming [Experimental]"
 msgstr "텍스처 스트리밍 [실험적]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4856
+#: src/dxvk/imgui/dxvk_imgui.cpp:4859
 #, c-format
 msgid "Hot-reloading active."
 msgstr "핫 리로드 활성 상태입니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4862
+#: src/dxvk/imgui/dxvk_imgui.cpp:4865
 msgid "Texture Budget"
 msgstr "텍스처 예산"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4877
+#: src/dxvk/imgui/dxvk_imgui.cpp:4880
 msgid "Texture Cache"
 msgstr "텍스처 캐시"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4883
+#: src/dxvk/imgui/dxvk_imgui.cpp:4886
 msgid "of VRAM is dedicated to Textures"
 msgstr "의 VRAM을 텍스처 전용으로 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4893
+#: src/dxvk/imgui/dxvk_imgui.cpp:4896
 msgid "Force Fixed Texture Budget"
 msgstr "고정 텍스처 예산 강제"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4902
+#: src/dxvk/imgui/dxvk_imgui.cpp:4905
 #, c-format
 msgid "Streamed Texture VRAM usage: %.1f GB"
 msgstr "스트리밍된 텍스처 VRAM 사용량: %.1f GB"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4906
+#: src/dxvk/imgui/dxvk_imgui.cpp:4909
 msgid "Warning: toggling this option will enforce a full texture reload."
 msgstr "경고: 이 옵션을 전환하면 텍스처 전체를 다시 로드합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4907
+#: src/dxvk/imgui/dxvk_imgui.cpp:4910
 msgid "Sampler Feedback"
 msgstr "샘플러 피드백"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4914
+#: src/dxvk/imgui/dxvk_imgui.cpp:4917
 msgid "Demote All Textures"
 msgstr "모든 텍스처 강등"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4917
+#: src/dxvk/imgui/dxvk_imgui.cpp:4920
 msgid "Reload Textures on Window Resize"
 msgstr "창 크기 변경 시 텍스처 다시 로드"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4923
+#: src/dxvk/imgui/dxvk_imgui.cpp:4926
 msgid "Terrain [Experimental]"
 msgstr "지형 [실험적]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4938
+#: src/dxvk/imgui/dxvk_imgui.cpp:4941
 msgid ""
 "'Terrain Baker': rasterize the draw calls marked as 'Terrain' into a single mesh that would be used for ray tracing.\n"
 "\n"
@@ -3238,47 +3238,47 @@ msgstr ""
 "\n"
 "'지형을 데칼로': '지형'으로 표시된 드로우 콜을 데칼로 레이 트레이싱합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4975
+#: src/dxvk/imgui/dxvk_imgui.cpp:4978
 msgid "Over-modulate Blending"
 msgstr "과변조 블렌딩"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4981
+#: src/dxvk/imgui/dxvk_imgui.cpp:4984
 msgid "Player Model"
 msgstr "플레이어 모델"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4983
+#: src/dxvk/imgui/dxvk_imgui.cpp:4986
 msgid "Primary Shadows"
 msgstr "1차 그림자"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4984
+#: src/dxvk/imgui/dxvk_imgui.cpp:4987
 msgid "Show in Primary Space"
 msgstr "1차 공간에 표시"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4985
+#: src/dxvk/imgui/dxvk_imgui.cpp:4988
 msgid "Create Virtual Instances"
 msgstr "가상 인스턴스 생성"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4986
+#: src/dxvk/imgui/dxvk_imgui.cpp:4989
 msgid "Calibration"
 msgstr "보정"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4988
+#: src/dxvk/imgui/dxvk_imgui.cpp:4991
 msgid "Backward Offset"
 msgstr "후방 오프셋"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4989
+#: src/dxvk/imgui/dxvk_imgui.cpp:4992
 msgid "Horizontal Detection Distance"
 msgstr "수평 감지 거리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4990
+#: src/dxvk/imgui/dxvk_imgui.cpp:4993
 msgid "Vertical Detection Distance"
 msgstr "수직 감지 거리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4996
+#: src/dxvk/imgui/dxvk_imgui.cpp:4999
 msgid "Displacement [Experimental]"
 msgstr "디스플레이스먼트 [실험적]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4998
+#: src/dxvk/imgui/dxvk_imgui.cpp:5001
 #, c-format
 msgid ""
 "Warning: This is currently implemented using POM with a simple height map, displacing inwards.  The implementation may change in the future, which could include changes to the texture format or displacing outwards.\n"
@@ -3289,59 +3289,59 @@ msgstr ""
 "레이마칭 POM은 단순한 레이마칭 알고리즘을 사용하므로 얇은 부분과 비스듬한 각도에서 아티팩트가 나타납니다.\n"
 "쿼드트리 POM은 평균값 대신 최댓값을 담은 사용자 지정 밉맵이 필요하며, 이는 `generate_max_mip.py`로 생성할 수 있습니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4999
+#: src/dxvk/imgui/dxvk_imgui.cpp:5002
 msgid "Quadtree POM"
 msgstr "쿼드트리 POM"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4999
+#: src/dxvk/imgui/dxvk_imgui.cpp:5002
 msgid "Raymarched POM"
 msgstr "레이마칭 POM"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5000
+#: src/dxvk/imgui/dxvk_imgui.cpp:5003
 msgid "Enable Direct Lighting"
 msgstr "직접 조명 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5001
+#: src/dxvk/imgui/dxvk_imgui.cpp:5004
 msgid "Enable Indirect Lighting"
 msgstr "간접 조명 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5002
+#: src/dxvk/imgui/dxvk_imgui.cpp:5005
 msgid "Enable Indirect Hit"
 msgstr "간접 히트 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5003 src/dxvk/rtx_render/rtx_nee_cache.cpp:77
+#: src/dxvk/imgui/dxvk_imgui.cpp:5006 src/dxvk/rtx_render/rtx_nee_cache.cpp:77
 msgid "Enable NEE Cache"
 msgstr "NEE 캐시 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5004
+#: src/dxvk/imgui/dxvk_imgui.cpp:5007
 msgid "Enable ReSTIR_GI"
 msgstr "ReSTIR_GI 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5005
+#: src/dxvk/imgui/dxvk_imgui.cpp:5008
 msgid "Enable PSR"
 msgstr "PSR 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5006
+#: src/dxvk/imgui/dxvk_imgui.cpp:5009
 msgid "Global Displacement Factor"
 msgstr "전역 디스플레이스먼트 계수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5007
+#: src/dxvk/imgui/dxvk_imgui.cpp:5010
 msgid "Displacement In Factor"
 msgstr "안쪽 디스플레이스먼트 계수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5008
+#: src/dxvk/imgui/dxvk_imgui.cpp:5011
 msgid "Displacement Out Factor"
 msgstr "바깥쪽 디스플레이스먼트 계수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5009
+#: src/dxvk/imgui/dxvk_imgui.cpp:5012
 msgid "Max Iterations"
 msgstr "최대 반복 횟수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5013
+#: src/dxvk/imgui/dxvk_imgui.cpp:5016
 msgid "Raytraced Render Target [Experimental]"
 msgstr "레이 트레이싱 렌더 타깃 [실험적]"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5015
+#: src/dxvk/imgui/dxvk_imgui.cpp:5018
 #, c-format
 msgid ""
 "When a screen in-game is displaying the rasterized results of another camera, this can be used to raytrace that scene.\n"
@@ -3350,111 +3350,111 @@ msgstr ""
 "게임 내 화면이 다른 카메라의 래스터화 결과를 표시할 때, 이 기능으로 해당 장면을 레이 트레이싱할 수 있습니다.\n"
 "래스터화 결과가 담긴 렌더 타깃 텍스처를 텍스처 선택 메뉴에서 `raytracedRenderTargetTextures`로 지정해야 합니다."
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5017
+#: src/dxvk/imgui/dxvk_imgui.cpp:5020
 msgid "Enable Raytraced Render Targets"
 msgstr "레이 트레이싱 렌더 타깃 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5021
+#: src/dxvk/imgui/dxvk_imgui.cpp:5024
 msgid "View Distance"
 msgstr "가시 거리"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5030
+#: src/dxvk/imgui/dxvk_imgui.cpp:5033
 msgid "Distance Threshold"
 msgstr "거리 임계값"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5033
+#: src/dxvk/imgui/dxvk_imgui.cpp:5036
 msgid "Distance Fade Min"
 msgstr "거리 페이드 최소"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5034
+#: src/dxvk/imgui/dxvk_imgui.cpp:5037
 msgid "Distance Fade Max"
 msgstr "거리 페이드 최대"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5035
+#: src/dxvk/imgui/dxvk_imgui.cpp:5038
 msgid "Noise Scale"
 msgstr "노이즈 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5042
+#: src/dxvk/imgui/dxvk_imgui.cpp:5045
 msgid "Material Filtering"
 msgstr "머티리얼 필터링"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5045
+#: src/dxvk/imgui/dxvk_imgui.cpp:5048
 msgid "Use White Material Textures"
 msgstr "흰색 머티리얼 텍스처 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5047
+#: src/dxvk/imgui/dxvk_imgui.cpp:5050
 msgid "Linearize sRGB Textures"
 msgstr "sRGB 텍스처 선형화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5050
+#: src/dxvk/imgui/dxvk_imgui.cpp:5053
 msgid "Mip LOD Bias"
 msgstr "밉 LOD 바이어스"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5051
+#: src/dxvk/imgui/dxvk_imgui.cpp:5054
 msgid "Upscaling LOD Bias"
 msgstr "업스케일링 LOD 바이어스"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5053
+#: src/dxvk/imgui/dxvk_imgui.cpp:5056
 msgid "Use Anisotropic Filtering"
 msgstr "이방성 필터링 사용"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5055
+#: src/dxvk/imgui/dxvk_imgui.cpp:5058
 msgid "Max Anisotropy Samples"
 msgstr "최대 이방성 샘플 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5057
+#: src/dxvk/imgui/dxvk_imgui.cpp:5060
 msgid "Translucent Decal Albedo Factor"
 msgstr "반투명 데칼 알베도 계수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5062
+#: src/dxvk/imgui/dxvk_imgui.cpp:5065
 msgid "Anti-Culling"
 msgstr "안티 컬링"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5067
+#: src/dxvk/imgui/dxvk_imgui.cpp:5070
 msgid "Anti-Culling Objects"
 msgstr "안티 컬링 오브젝트"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5069
+#: src/dxvk/imgui/dxvk_imgui.cpp:5072
 msgid "High precision Anti-Culling"
 msgstr "고정밀 안티 컬링"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5071
+#: src/dxvk/imgui/dxvk_imgui.cpp:5074
 msgid "Infinity Far Frustum"
 msgstr "무한 원거리 절두체"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5073
+#: src/dxvk/imgui/dxvk_imgui.cpp:5076
 msgid "Enable Bounding Box Hash For Duplication Check"
 msgstr "중복 검사용 바운딩 박스 해시 활성화"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5074
+#: src/dxvk/imgui/dxvk_imgui.cpp:5077
 msgid "Instance Max Size"
 msgstr "인스턴스 최대 크기"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5075
+#: src/dxvk/imgui/dxvk_imgui.cpp:5078
 msgid "Anti-Culling Fov Scale"
 msgstr "안티 컬링 FOV 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5076
+#: src/dxvk/imgui/dxvk_imgui.cpp:5079
 msgid "Anti-Culling Far Plane Scale"
 msgstr "안티 컬링 원거리 평면 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5079
+#: src/dxvk/imgui/dxvk_imgui.cpp:5082
 msgid "Anti-Culling Lights"
 msgstr "안티 컬링 조명"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5081
+#: src/dxvk/imgui/dxvk_imgui.cpp:5084
 msgid "Max Number Of Lights"
 msgstr "최대 조명 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5082
+#: src/dxvk/imgui/dxvk_imgui.cpp:5085
 msgid "Max Number of Frames to keep lights"
 msgstr "조명을 유지할 최대 프레임 수"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5083
+#: src/dxvk/imgui/dxvk_imgui.cpp:5086
 msgid "Anti-Culling Lights Fov Scale"
 msgstr "안티 컬링 조명 FOV 배율"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:5086
+#: src/dxvk/imgui/dxvk_imgui.cpp:5089
 #, c-format
 msgid ""
 "The game doesn't set up the View Matrix, \n"
@@ -3705,39 +3705,53 @@ msgstr ""
 msgid "Data collected will be used to improve RTX Remix, and is kept in compliance with NVIDIA's Privacy Policy:"
 msgstr "수집된 데이터는 RTX Remix 개선에 사용되며 NVIDIA 개인정보 처리방침에 따라 보관됩니다:"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:115
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:100
+msgid "Show the welcome window at startup"
+msgstr "시작할 때 환영 창 표시"
+
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:105
+#, c-format
+msgid "Could not save your preference. Check that the settings folder is writable."
+msgstr "설정을 저장하지 못했습니다. 설정 폴더에 쓸 수 있는지 확인하세요."
+
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:128
 msgid "Welcome to RTX Remix"
 msgstr "RTX Remix에 오신 것을 환영합니다"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:125
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:163
 #, c-format
 msgid "RTX Remix is now active. To open or close the Remix menus press:"
 msgstr "RTX Remix가 활성화되었습니다. Remix 메뉴를 열거나 닫으려면 다음 키를 누르십시오:"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:138
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:176
 #, c-format
 msgid "RTX Remix Menus can be navigated using mouse, keyboard, or gamepad. On keyboard, use the arrow keys to navigate and the spacebar to select."
 msgstr "RTX Remix 메뉴는 마우스, 키보드 또는 게임패드로 탐색할 수 있습니다. 키보드에서는 화살표 키로 이동하고 스페이스바로 선택합니다."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:145
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:183
 #, c-format
 msgid "By using this software, you agree to RTX Remix's License:"
 msgstr "이 소프트웨어를 사용하면 RTX Remix 라이선스에 동의하는 것으로 간주됩니다:"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:148
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:186
 msgid "RTX Remix License"
 msgstr "RTX Remix 라이선스"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:161
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:199
 #, c-format
 msgid "These settings can also be changed at any time in the permissions tab of Remix's User Graphics Settings Menu."
 msgstr "이 설정은 Remix 사용자 그래픽 설정 메뉴의 권한 탭에서 언제든지 변경할 수도 있습니다."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:174
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:206
+#, c-format
+msgid "Automatically closes in %d seconds. Interact with this window to keep it open."
+msgstr "%d초 후에 자동으로 닫힙니다. 이 창을 조작하면 열린 상태로 유지됩니다."
+
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:217
 msgid "Close"
 msgstr "닫기"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:180
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:223
 msgid "Never Show This Again"
 msgstr "다시 표시하지 않음"
 

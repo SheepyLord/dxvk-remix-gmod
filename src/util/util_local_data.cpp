@@ -90,22 +90,22 @@ namespace dxvk {
     m_config = Config::getOptionLayerConfig(filePath);
   }
 
-  void LocalData::Scope::save() {
+  bool LocalData::Scope::save() {
     std::lock_guard<std::mutex> lock(m_mutex);
 
     const auto filePath = m_pathFn();
     if (filePath.empty()) {
-      return;
+      return false;
     }
 
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path(filePath).parent_path(), ec);
     if (ec) {
       Logger::warn(str::format("[LocalData] Failed to create settings directory: ", ec.message()));
-      return;
+      return false;
     }
 
-    Config::serializeCustomConfig(m_config, filePath);
+    return Config::serializeCustomConfig(m_config, filePath);
   }
 
   // --- Static accessors ---

@@ -27,13 +27,13 @@
 #include "../../util/util_env.h"
 #include "../../util/util_sentry.h"
 #include "../../util/util_local_data.h"
+#include "../../util/log/log.h"
 
 namespace dxvk {
 
   static constexpr const char* kLicenseUrl = "https://github.com/NVIDIAGameWorks/dxvk-remix/blob/main/LICENSE-MIT";
   static constexpr const char* kPrivacyPolicyUrl = "https://www.nvidia.com/en-us/about-nvidia/privacy-policy/";
   static constexpr const char* kNeverShowFirstUseGuideKey = "neverShowFirstUseGuide";
-  static constexpr const char* kallowUsageReportingKey = "allowUsageReporting";
 
   namespace {
 
@@ -82,20 +82,33 @@ namespace dxvk {
            && !RtxOptions::Automation::disableBlockingDialogBoxes();
   }
 
-  void ImGuiFirstUseGuide::showPermissionsUI() {
-    bool allowCrash = LocalData::app().get<bool>(sentry::kAllowCrashReportingKey, true);
-    bool allowUsage = LocalData::app().get<bool>(sentry::kAllowUsageReportingKey, true);
+  bool ImGuiFirstUseGuide::saveChoices(bool crash, bool usage, bool neverShow) {
+    m_saveFailed = !diagnostics::saveChoices(LocalData::app(), crash, usage, neverShow);
+    sentry::syncConsentFromUserSettings();
+    return !m_saveFailed;
+  }
+
+  void ImGuiFirstUseGuide::showPermissionsUI(bool showWelcomeControl) {
+    bool allowCrash = diagnostics::allowCrash(LocalData::app());
+    bool allowUsage = diagnostics::allowUsage(LocalData::app());
 
     if (showPermissionsCheckboxes(allowCrash, allowUsage)) {
-      LocalData::app().set(sentry::kAllowCrashReportingKey, allowCrash);
-      LocalData::app().set(sentry::kAllowUsageReportingKey, allowUsage);
-      LocalData::app().save();
-      sentry::syncConsentFromUserSettings();
+      saveChoices(allowCrash, allowUsage, LocalData::app().get<bool>(kNeverShowFirstUseGuideKey, false));
+    }
+    if (showWelcomeControl) {
+      bool showWelcome = !LocalData::app().get<bool>(kNeverShowFirstUseGuideKey, false);
+      if (ImGui::Checkbox("Show the welcome window at startup", &showWelcome)) {
+        saveChoices(allowCrash, allowUsage, !showWelcome);
+      }
+    }
+    if (m_saveFailed) {
+      ImGui::TextWrapped("Could not save your preference. Check that the settings folder is writable.");
     }
   }
 
   bool ImGuiFirstUseGuide::show(ImFont* boldFont) {
     bool wantClose = false;
+    bool permanent = false;
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const ImVec2 windowSize(520.0f, 0.0f);
@@ -116,6 +129,30 @@ namespace dxvk {
       ImGui::End();
       return false;
     }
+
+    const auto& io = ImGui::GetIO();
+    if (!m_dismissal.started()) {
+      Logger::info("Remix welcome: shown; unattended timeout is 12 seconds.");
+    }
+    const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+    bool mouseInput = hovered && (io.MouseWheel != 0.f || io.MouseWheelH != 0.f);
+    for (int button = 0; button < 5; ++button) {
+      mouseInput |= hovered && ImGui::IsMouseClicked(button);
+    }
+    // Cursor release/warping is automatic. Only actual clicks, scrolling and navigation cancel dismissal.
+    bool navigation = false;
+    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows)) {
+      navigation = ImGui::IsAnyItemActive();
+      for (ImGuiKey key : {ImGuiKey_Tab, ImGuiKey_Enter, ImGuiKey_Space, ImGuiKey_Escape,
+                           ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_UpArrow, ImGuiKey_DownArrow}) {
+        navigation |= ImGui::IsKeyPressed(key, false);
+      }
+      for (float input : io.NavInputs) {
+        navigation |= input > 0.f;
+      }
+    }
+    const bool timedOut = m_dismissal.update(ImGui::GetTime(), mouseInput || navigation);
+    wantClose = timedOut;
 
     ImGui::Spacing();
 
@@ -156,13 +193,18 @@ namespace dxvk {
     ImGui::Separator();
     ImGui::Spacing();
 
-    showPermissionsUI();
+    showPermissionsUI(false);
     ImGui::Spacing();
     ImGui::TextWrapped("These settings can also be changed at any time in the permissions tab of Remix's User Graphics Settings Menu.");
 
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
+
+    if (!m_dismissal.interacted()) {
+      ImGui::TextWrapped("Automatically closes in %d seconds. Interact with this window to keep it open.",
+                         m_dismissal.secondsLeft(ImGui::GetTime()));
+    }
 
     {
       const float buttonWidth = 180.0f;
@@ -178,22 +220,21 @@ namespace dxvk {
       ImGui::SameLine();
 
       if (ImGui::Button("Never Show This Again", ImVec2(buttonWidth, 0))) {
-        LocalData::app().set(kNeverShowFirstUseGuideKey, true);
+        permanent = true;
         wantClose = true;
       }
     }
 
     if (wantClose) {
-      // Persist whatever consent state is currently shown (including defaults if the user
-      // did not interact with the checkboxes), so closing the dialog always leaves a
-      // stored preference. showPermissionsUI already saves+syncs when checkboxes change,
-      // so this is a no-op for values the user explicitly set this frame.
-      bool allowCrash = LocalData::app().get<bool>(sentry::kAllowCrashReportingKey, true);
-      bool allowUsage = LocalData::app().get<bool>(sentry::kAllowUsageReportingKey, true);
-      LocalData::app().set(sentry::kAllowCrashReportingKey, allowCrash);
-      LocalData::app().set(sentry::kAllowUsageReportingKey, allowUsage);
-      LocalData::app().save();
-      sentry::syncConsentFromUserSettings();
+      const bool saved = saveChoices(diagnostics::allowCrash(LocalData::app()), diagnostics::allowUsage(LocalData::app()),
+                                    permanent || LocalData::app().get<bool>(kNeverShowFirstUseGuideKey, false));
+      // Temporary dismissal still works when storage is unavailable; permanent dismissal must be saved.
+      wantClose = saved || !permanent;
+      if (wantClose) {
+        Logger::info(permanent ? "Remix welcome: permanently dismissed."
+                              : timedOut ? "Remix welcome: unattended timeout."
+                                         : "Remix welcome: closed by user.");
+      }
     }
 
     ImGui::Spacing();

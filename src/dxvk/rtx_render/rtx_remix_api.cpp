@@ -1793,7 +1793,9 @@ namespace {
 
     dxvk::Config newSetting;
     newSetting.setOptionMove(std::move(strKey), std::string{ value });
-    option->readOption(newSetting, dxvk::RtxOptionLayer::getUserLayer());
+    // NoSave options such as showUI are transient. A User-layer API write would otherwise
+    // override the Derived-layer Close/timeout action and leave the menu stuck open.
+    option->readOption(newSetting, option->getTargetLayer(dxvk::RtxOptionLayer::getUserLayer()));
 
     return REMIXAPI_ERROR_CODE_SUCCESS;
   }

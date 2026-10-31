@@ -235,7 +235,7 @@ namespace dxvk {
 
         if (ImGui::BeginTabItem("Permissions", nullptr, tab_item_flags)) {
           beginTabChild("##tab_child_permissions");
-          ImGuiFirstUseGuide::showPermissionsUI();
+          m_firstUseGuide->showPermissionsUI();
           endTabChild();
           ImGui::EndTabItem();
         }
