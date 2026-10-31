@@ -3718,40 +3718,40 @@ msgstr "無法儲存偏好設定。請檢查設定資料夾是否可寫入。"
 msgid "Welcome to RTX Remix"
 msgstr "歡迎使用 RTX Remix"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:163
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:162
 #, c-format
 msgid "RTX Remix is now active. To open or close the Remix menus press:"
 msgstr "RTX Remix 現已啟用。若要開啟或關閉 Remix 選單，請按："
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:176
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:175
 #, c-format
 msgid "RTX Remix Menus can be navigated using mouse, keyboard, or gamepad. On keyboard, use the arrow keys to navigate and the spacebar to select."
 msgstr "RTX Remix 選單可使用滑鼠、鍵盤或遊戲控制器操作。使用鍵盤時，以方向鍵移動，以空白鍵選取。"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:183
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:182
 #, c-format
 msgid "By using this software, you agree to RTX Remix's License:"
 msgstr "使用本軟體即表示您同意 RTX Remix 的授權條款："
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:186
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:185
 msgid "RTX Remix License"
 msgstr "RTX Remix 授權條款"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:199
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:198
 #, c-format
 msgid "These settings can also be changed at any time in the permissions tab of Remix's User Graphics Settings Menu."
 msgstr "您也可以隨時在 Remix「使用者圖形設定」選單的「權限」分頁中變更這些設定。"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:206
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:205
 #, c-format
 msgid "Automatically closes in %d seconds. Interact with this window to keep it open."
 msgstr "此視窗將在 %d 秒後自動關閉。與視窗互動即可讓它保持開啟。"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:217
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:216
 msgid "Close"
 msgstr "關閉"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:223
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:222
 msgid "Never Show This Again"
 msgstr "不再顯示"
 
@@ -10018,6 +10018,14 @@ msgstr "監看 USD 檔案的變更，並在儲存時於遊戲中重新載入。�
 #: src/dxvk/rtx_render/rtx_mod_usd.h:80
 msgid "When reloadOnChanged is True, also triggers a reload when a USD file this mod actually depends on changes (sublayers, references, payloads - anything composed into the mod's stage), not just mod.usda itself. Useful when textures or mesh data live in separate USD files that mod.usda references."
 msgstr "當 reloadOnChanged 為 True 時，若此模組實際相依的 USD 檔案（子圖層、參照、payload，即任何組合進模組 stage 的內容）發生變更，也會觸發重新載入，而不只限於 mod.usda 本身。適用於紋理或網格資料位於 mod.usda 所參照之獨立 USD 檔案中的情況。"
+
+#: src/dxvk/rtx_render/rtx_model_layers.h:9
+msgid "Hide inverted outline shells that can cover or darken the model."
+msgstr "隱藏可能遮蓋模型或使模型變黑的反向描邊外殼。"
+
+#: src/dxvk/rtx_render/rtx_model_layers.h:9
+msgid "Outline textures hidden by the GMod companion for this session. Other texture categories are unchanged."
+msgstr "由 GMod 配套附加元件在本次執行期間隱藏的描邊貼圖。其他貼圖分類維持原樣。"
 
 #: src/dxvk/rtx_render/rtx_nee_cache.cpp:41
 msgid "Enable Mode After First Bounce"

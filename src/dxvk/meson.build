@@ -292,6 +292,7 @@ dxvk_src = files([
   'rtx_render/rtx_light_utils.h',
   'rtx_render/rtx_materials.cpp',
   'rtx_render/rtx_materials.h',
+  'rtx_render/rtx_model_layers.h',
   'rtx_render/rtx_material_data.h',
   'rtx_render/rtx_matrix_helpers.h',
   'rtx_render/rtx_mipmap.cpp',

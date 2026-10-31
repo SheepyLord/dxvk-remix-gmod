@@ -145,4 +145,9 @@ if dxvk_is_x64 and get_option('remix_with_shim')
   tests += exe
 endif
 
+exe = executable('test_model_layers', files('test_model_layers.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_model_layers', exe, env: test_env)
+tests += exe
+
 alias_target('unit_tests', tests)

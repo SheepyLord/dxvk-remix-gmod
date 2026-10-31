@@ -3718,40 +3718,40 @@ msgstr "설정을 저장하지 못했습니다. 설정 폴더에 쓸 수 있는�
 msgid "Welcome to RTX Remix"
 msgstr "RTX Remix에 오신 것을 환영합니다"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:163
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:162
 #, c-format
 msgid "RTX Remix is now active. To open or close the Remix menus press:"
 msgstr "RTX Remix가 활성화되었습니다. Remix 메뉴를 열거나 닫으려면 다음 키를 누르십시오:"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:176
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:175
 #, c-format
 msgid "RTX Remix Menus can be navigated using mouse, keyboard, or gamepad. On keyboard, use the arrow keys to navigate and the spacebar to select."
 msgstr "RTX Remix 메뉴는 마우스, 키보드 또는 게임패드로 탐색할 수 있습니다. 키보드에서는 화살표 키로 이동하고 스페이스바로 선택합니다."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:183
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:182
 #, c-format
 msgid "By using this software, you agree to RTX Remix's License:"
 msgstr "이 소프트웨어를 사용하면 RTX Remix 라이선스에 동의하는 것으로 간주됩니다:"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:186
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:185
 msgid "RTX Remix License"
 msgstr "RTX Remix 라이선스"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:199
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:198
 #, c-format
 msgid "These settings can also be changed at any time in the permissions tab of Remix's User Graphics Settings Menu."
 msgstr "이 설정은 Remix 사용자 그래픽 설정 메뉴의 권한 탭에서 언제든지 변경할 수도 있습니다."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:206
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:205
 #, c-format
 msgid "Automatically closes in %d seconds. Interact with this window to keep it open."
 msgstr "%d초 후에 자동으로 닫힙니다. 이 창을 조작하면 열린 상태로 유지됩니다."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:217
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:216
 msgid "Close"
 msgstr "닫기"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:223
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:222
 msgid "Never Show This Again"
 msgstr "다시 표시하지 않음"
 
@@ -10018,6 +10018,14 @@ msgstr "USD 파일의 변경을 감시하다가 저장되면 게임 안에서 �
 #: src/dxvk/rtx_render/rtx_mod_usd.h:80
 msgid "When reloadOnChanged is True, also triggers a reload when a USD file this mod actually depends on changes (sublayers, references, payloads - anything composed into the mod's stage), not just mod.usda itself. Useful when textures or mesh data live in separate USD files that mod.usda references."
 msgstr "reloadOnChanged가 True이면 mod.usda 자체뿐 아니라 이 모드가 실제로 의존하는 USD 파일(하위 레이어, 참조, 페이로드 등 모드 스테이지에 합성되는 모든 것)이 바뀔 때도 다시 로드합니다. 텍스처나 메시 데이터가 mod.usda가 참조하는 별도의 USD 파일에 있을 때 유용합니다."
+
+#: src/dxvk/rtx_render/rtx_model_layers.h:9
+msgid "Hide inverted outline shells that can cover or darken the model."
+msgstr "모델을 덮거나 어둡게 만드는 뒤집힌 외곽선 셸을 숨깁니다."
+
+#: src/dxvk/rtx_render/rtx_model_layers.h:9
+msgid "Outline textures hidden by the GMod companion for this session. Other texture categories are unchanged."
+msgstr "현재 세션에서 GMod 보조 애드온이 숨기는 외곽선 텍스처입니다. 다른 텍스처 분류는 변경하지 않습니다."
 
 #: src/dxvk/rtx_render/rtx_nee_cache.cpp:41
 msgid "Enable Mode After First Bounce"

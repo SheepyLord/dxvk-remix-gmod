@@ -3305,7 +3305,7 @@ void geometryPSRResolver(inout GeometryPSRResolverState psrResolverState) {
     // so the surface to exit transmission on is still hit, while opaque geometry the game culls (single-sided shells,
     // the inner layer of double-layered cloth) stays hidden under water the same as above it.
     uint flags = RAY_FLAG_CULL_BACK_FACING_TRIANGLES;
-    flags |= RAY_FLAG_FORCE_OPAQUE;
+
 
     RESOLVE_RAY_TRACE(
       extraArgs, secondaryRay, flags, GBUFFER_SBT_OFFSET_STANDARD,
@@ -3365,7 +3365,7 @@ void geometryResolver(ivec2 pixelCoordinate) {
     // Note: Back faces are culled even when starting inside a medium. Translucent instances never cull theirs
     // (determineInstanceFlags), so the exit is still detected.
     uint flags = RAY_FLAG_CULL_BACK_FACING_TRIANGLES;
-    flags |= RAY_FLAG_FORCE_OPAQUE;
+
 
     // Raytrace
 

@@ -43,17 +43,29 @@
 #include <rtx_shaders/gbuffer_psr_sharc_miss.h>
 
 #include <rtx_shaders/gbuffer_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/gbuffer_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/gbuffer_material_rayportal_closestHit.h>
+#include <rtx_shaders/gbuffer_material_rayportal_anyHit.h>
 #include <rtx_shaders/gbuffer_nrc_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/gbuffer_nrc_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/gbuffer_nrc_material_rayportal_closestHit.h>
+#include <rtx_shaders/gbuffer_nrc_material_rayportal_anyHit.h>
 #include <rtx_shaders/gbuffer_sharc_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/gbuffer_sharc_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/gbuffer_sharc_material_rayportal_closestHit.h>
+#include <rtx_shaders/gbuffer_sharc_material_rayportal_anyHit.h>
 #include <rtx_shaders/gbuffer_psr_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/gbuffer_psr_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/gbuffer_psr_material_rayportal_closestHit.h>
+#include <rtx_shaders/gbuffer_psr_material_rayportal_anyHit.h>
 #include <rtx_shaders/gbuffer_psr_nrc_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/gbuffer_psr_nrc_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/gbuffer_psr_nrc_material_rayportal_closestHit.h>
+#include <rtx_shaders/gbuffer_psr_nrc_material_rayportal_anyHit.h>
 #include <rtx_shaders/gbuffer_psr_sharc_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/gbuffer_psr_sharc_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/gbuffer_psr_sharc_material_rayportal_closestHit.h>
+#include <rtx_shaders/gbuffer_psr_sharc_material_rayportal_anyHit.h>
 
 #include <rtx_shaders/gbuffer_miss_wboit.h>
 #include <rtx_shaders/gbuffer_nrc_miss_wboit.h>
@@ -63,17 +75,29 @@
 #include <rtx_shaders/gbuffer_psr_sharc_miss_wboit.h>
 
 #include <rtx_shaders/gbuffer_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_nrc_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_nrc_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_nrc_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_nrc_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_sharc_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_sharc_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_sharc_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_sharc_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_psr_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_psr_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_psr_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_psr_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_psr_nrc_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_psr_nrc_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_psr_nrc_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_psr_nrc_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_psr_sharc_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_psr_sharc_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/gbuffer_psr_sharc_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/gbuffer_psr_sharc_material_rayportal_anyHit_wboit.h>
 
 #include "dxvk_scoped_annotation.h"
 #include "rtx_context.h"
@@ -535,56 +559,104 @@ namespace dxvk {
       }
     }
 
-    Rc<DxvkShader> getGbufferClosestHitShader(const uint32_t key) {
+    Rc<DxvkShader> getGbufferHitShader(const uint32_t key, bool anyHit) {
       switch (key) {
       case 0:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_opaque_translucent_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_opaque_translucent_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_opaque_translucent_closestHit);
       case kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_rayportal_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_rayportal_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_rayportal_closestHit);
       case kGbufferVariantNRC:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_opaque_translucent_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_opaque_translucent_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_opaque_translucent_closestHit);
       case kGbufferVariantNRC | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_rayportal_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_rayportal_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_rayportal_closestHit);
       case kGbufferVariantSHARC:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_opaque_translucent_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_opaque_translucent_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_opaque_translucent_closestHit);
       case kGbufferVariantSHARC | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_rayportal_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_rayportal_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_rayportal_closestHit);
       case kGbufferVariantPSR:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_opaque_translucent_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_opaque_translucent_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_opaque_translucent_closestHit);
       case kGbufferVariantPSR | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_rayportal_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_rayportal_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_rayportal_closestHit);
       case kGbufferVariantPSR | kGbufferVariantNRC:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_opaque_translucent_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_opaque_translucent_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_opaque_translucent_closestHit);
       case kGbufferVariantPSR | kGbufferVariantNRC | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_rayportal_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_rayportal_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_rayportal_closestHit);
       case kGbufferVariantPSR | kGbufferVariantSHARC:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_opaque_translucent_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_opaque_translucent_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_opaque_translucent_closestHit);
       case kGbufferVariantPSR | kGbufferVariantSHARC | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_rayportal_closestHit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_rayportal_anyHit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_rayportal_closestHit);
       case kGbufferVariantWBOIT:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_opaque_translucent_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_opaque_translucent_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_opaque_translucent_closestHit_wboit);
       case kGbufferVariantWBOIT | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_rayportal_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_rayportal_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_material_rayportal_closestHit_wboit);
       case kGbufferVariantNRC | kGbufferVariantWBOIT:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_opaque_translucent_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_opaque_translucent_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_opaque_translucent_closestHit_wboit);
       case kGbufferVariantNRC | kGbufferVariantWBOIT | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_rayportal_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_rayportal_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_nrc_material_rayportal_closestHit_wboit);
       case kGbufferVariantSHARC | kGbufferVariantWBOIT:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_opaque_translucent_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_opaque_translucent_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_opaque_translucent_closestHit_wboit);
       case kGbufferVariantSHARC | kGbufferVariantWBOIT | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_rayportal_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_rayportal_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_sharc_material_rayportal_closestHit_wboit);
       case kGbufferVariantPSR | kGbufferVariantWBOIT:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_opaque_translucent_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_opaque_translucent_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_opaque_translucent_closestHit_wboit);
       case kGbufferVariantPSR | kGbufferVariantWBOIT | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_rayportal_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_rayportal_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_material_rayportal_closestHit_wboit);
       case kGbufferVariantPSR | kGbufferVariantNRC | kGbufferVariantWBOIT:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_opaque_translucent_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_opaque_translucent_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_opaque_translucent_closestHit_wboit);
       case kGbufferVariantPSR | kGbufferVariantNRC | kGbufferVariantWBOIT | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_rayportal_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_rayportal_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_nrc_material_rayportal_closestHit_wboit);
       case kGbufferVariantPSR | kGbufferVariantSHARC | kGbufferVariantWBOIT:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_opaque_translucent_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_opaque_translucent_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_opaque_translucent_closestHit_wboit);
       case kGbufferVariantPSR | kGbufferVariantSHARC | kGbufferVariantWBOIT | kGbufferVariantPortals:
-        return GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_rayportal_closestHit_wboit);
+        return anyHit
+          ? GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_rayportal_anyHit_wboit)
+          : GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, GbufferClosestHitShader, gbuffer_psr_sharc_material_rayportal_closestHit_wboit);
       default:
         assert(false && "Invalid GBuffer closest hit shader variant");
         return nullptr;
@@ -995,7 +1067,7 @@ namespace dxvk {
 
       shaders.addGeneralShader(getGbufferTraceRayGenShader(rayGenKey));
       shaders.addGeneralShader(getGbufferMissShader(passKey));
-      shaders.addHitGroup(getGbufferClosestHitShader(closestHitKey), nullptr, nullptr);
+      shaders.addHitGroup(getGbufferHitShader(closestHitKey, false), getGbufferHitShader(closestHitKey, true), nullptr);
       shaders.debugName = isPSRPass ? "GBuffer PSR TraceRay (RGS)" : "GBuffer TraceRay (RGS)";
     }
 

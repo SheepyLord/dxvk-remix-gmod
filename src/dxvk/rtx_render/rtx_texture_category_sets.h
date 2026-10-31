@@ -1,6 +1,7 @@
 #pragma once
 
 #include "rtx_options.h"
+#include "rtx_model_layers.h"
 
 #include <initializer_list>
 #include <limits>
@@ -29,7 +30,7 @@ namespace dxvk {
              &beamTextures, &decalTextures, &dynamicDecalTextures, &singleOffsetDecalTextures, &nonOffsetDecalTextures,
              &animatedWaterTextures, &playerModelTextures, &playerModelBodyTextures, &terrainTextures, &skyBoxTextures,
              &particleEmitterTextures, &hairCardTextures, &allowBakedLightingTextures, &lightmapTextures,
-             &smoothNormalsTextures, &raytracedRenderTargetTextures }) {
+             &smoothNormalsTextures, &raytracedRenderTargetTextures, &ignoredOutlineTextures }) {
         set->refreshLocked();
       }
     }
@@ -62,6 +63,7 @@ namespace dxvk {
     RtxOptionHashSetCopy lightmapTextures { RtxOptions::lightmapTexturesObject() };
     RtxOptionHashSetCopy smoothNormalsTextures { RtxOptions::smoothNormalsTexturesObject() };
     RtxOptionHashSetCopy raytracedRenderTargetTextures { RtxOptions::raytracedRenderTargetTexturesObject() };
+    RtxOptionHashSetCopy ignoredOutlineTextures { RtxModelLayers::ignoredOutlineTexturesObject() };
 
   private:
     uint64_t m_revision = std::numeric_limits<uint64_t>::max();

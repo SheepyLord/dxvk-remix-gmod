@@ -1655,6 +1655,7 @@ void integrateIndirectPath(
     Ray secondaryRay;
     secondaryRay.origin = pathState.origin;
     secondaryRay.coneRadius = pathState.coneRadius;
+    secondaryRay.spreadAngle = pathState.coneSpreadAngle;
     secondaryRay.direction = pathState.direction;
     secondaryRay.tMax = floatMax;
 
@@ -1663,7 +1664,7 @@ void integrateIndirectPath(
     // Note: Back faces are culled inside a solid translucent object too. Translucent instances never cull theirs
     // (determineInstanceFlags), so the other side of the object is still hit.
     uint flags = RAY_FLAG_CULL_BACK_FACING_TRIANGLES;
-    flags |= RAY_FLAG_FORCE_OPAQUE;
+
 
     RESOLVE_RAY_TRACE(
       indirectPathTextures, secondaryRay, flags, indirectSbtOffset,

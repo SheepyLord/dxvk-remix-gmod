@@ -78,46 +78,86 @@
 #include <rtx_shaders/integrate_indirect_rayquery_sharc_combined.h>
 
 #include <rtx_shaders/integrate_indirect_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_pom_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_pom_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_nrc_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_nrc_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_nrc_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_nrc_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_nrc_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_nrc_pom_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_nrc_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_nrc_pom_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_pom_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_pom_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_pom_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_pom_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_pom_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_pom_material_rayportal_anyHit.h>
 
 #include <rtx_shaders/integrate_indirect_neeCache_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_neeCache_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_neeCache_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_neeCache_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_neeCache_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_neeCache_pom_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_neeCache_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_neeCache_pom_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_nrc_neeCache_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_nrc_neeCache_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_nrc_neeCache_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_nrc_neeCache_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_nrc_neeCache_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_nrc_neeCache_pom_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_neeCache_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_neeCache_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_neeCache_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_neeCache_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_neeCache_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_neeCache_pom_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_neeCache_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_neeCache_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_neeCache_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_neeCache_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_neeCache_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_neeCache_pom_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_anyHit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_closestHit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_anyHit.h>
 
 #include <rtx_shaders/integrate_indirect_miss.h>
 #include <rtx_shaders/integrate_indirect_miss_neeCache.h>
@@ -175,45 +215,85 @@
 #include <rtx_shaders/integrate_indirect_rayquery_sharc_combined_wboit.h>
 
 #include <rtx_shaders/integrate_indirect_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_pom_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_nrc_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_nrc_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_nrc_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_nrc_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_nrc_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_nrc_pom_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_nrc_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_nrc_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_pom_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_pom_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_neeCache_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_neeCache_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_neeCache_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_neeCache_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_neeCache_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_neeCache_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_neeCache_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_neeCache_pom_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_nrc_neeCache_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_nrc_neeCache_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_nrc_neeCache_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_nrc_neeCache_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_nrc_neeCache_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_nrc_neeCache_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_neeCache_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_neeCache_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_neeCache_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_neeCache_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_neeCache_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_neeCache_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_neeCache_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_neeCache_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_neeCache_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_neeCache_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_neeCache_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_neeCache_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_pom_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_anyHit_wboit.h>
 #include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_closestHit_wboit.h>
+#include <rtx_shaders/integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_anyHit_wboit.h>
 
 #include <rtx_shaders/integrate_indirect_miss_wboit.h>
 #include <rtx_shaders/integrate_indirect_miss_neeCache_wboit.h>
@@ -956,29 +1036,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           }
@@ -986,29 +1074,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           }
@@ -1016,29 +1112,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           }
@@ -1046,29 +1150,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           }
@@ -1076,29 +1188,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_rayportal_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_rayportal_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_rayportal_anyHit_wboit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_opaque_translucent_closestHit_wboit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_opaque_translucent_closestHit_wboit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_opaque_translucent_anyHit_wboit), nullptr);
               }
             }
           }
@@ -1248,29 +1368,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_neeCache_material_opaque_translucent_anyHit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_nrc_material_opaque_translucent_anyHit), nullptr);
               }
             }
           }
@@ -1278,29 +1406,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_neeCache_material_opaque_translucent_anyHit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_combined_material_opaque_translucent_anyHit), nullptr);
               }
             }
           }
@@ -1308,29 +1444,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_neeCache_material_opaque_translucent_anyHit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_update_material_opaque_translucent_anyHit), nullptr);
               }
             }
           }
@@ -1338,29 +1482,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_neeCache_material_opaque_translucent_anyHit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_sharc_query_material_opaque_translucent_anyHit), nullptr);
               }
             }
           }
@@ -1368,29 +1520,37 @@ namespace dxvk {
           if (useNeeCache) {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_neeCache_material_opaque_translucent_anyHit), nullptr);
               }
             }
           } else {
             if (pomEnabled) {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_pom_material_opaque_translucent_anyHit), nullptr);
               }
             } else {
               if (includePortals) {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_rayportal_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_rayportal_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_rayportal_anyHit), nullptr);
               } else {
-                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_opaque_translucent_closestHit), nullptr, nullptr);
+                shaders.addHitGroup(GET_SHADER_VARIANT(VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_opaque_translucent_closestHit),
+                  GET_SHADER_VARIANT(VK_SHADER_STAGE_ANY_HIT_BIT_KHR, IntegrateIndirectClosestHitShader, integrate_indirect_material_opaque_translucent_anyHit), nullptr);
               }
             }
           }

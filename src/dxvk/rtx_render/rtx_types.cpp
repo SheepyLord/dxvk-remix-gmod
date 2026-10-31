@@ -405,7 +405,8 @@ namespace dxvk {
     setCategory(InstanceCategories::IgnoreOpacityMicromap, sets.opacityMicromapIgnoreTextures.contains(textureHash) || isUsingRaytracedRenderTarget);
     setCategory(InstanceCategories::IgnoreAlphaChannel, sets.ignoreAlphaOnTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::Hidden, sets.hideInstanceTextures.contains(textureHash));
+    setCategory(InstanceCategories::Hidden, sets.hideInstanceTextures.contains(textureHash) ||
+      sets.ignoredOutlineTextures.contains(textureHash));
 
     setCategory(InstanceCategories::Particle, sets.particleTextures.contains(textureHash));
     setCategory(InstanceCategories::Beam, sets.beamTextures.contains(textureHash));

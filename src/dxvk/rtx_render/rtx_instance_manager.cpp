@@ -28,6 +28,7 @@
 #include "rtx_context.h"
 #include "rtx_scene_manager.h"
 #include "rtx_instance_manager.h"
+#include "rtx_model_layers.h"
 #include "rtx_camera_manager.h"
 #include "rtx_options.h"
 #include "rtx_materials.h"
@@ -1048,7 +1049,11 @@ namespace dxvk {
     currentInstance.surface.isPreservePath = false;
 
     // These can change in the Runtime UI so need to check during update
-    currentInstance.m_isHidden = currentInstance.testCategoryFlags(InstanceCategories::Hidden);
+    currentInstance.m_isHidden = currentInstance.testCategoryFlags(InstanceCategories::Hidden) ||
+      (RtxModelLayers::ignoreOutlineMeshes() && materialData->getType() == MaterialDataType::Opaque &&
+       drawCall.getCullMode() == VK_CULL_MODE_FRONT_BIT &&
+       !drawCall.testCategoryFlags(InstanceCategories::Particle, InstanceCategories::Beam, InstanceCategories::HairCards,
+         InstanceCategories::Sky, InstanceCategories::Terrain, InstanceCategories::WorldUI, DECAL_CATEGORY_FLAGS));
     currentInstance.m_isPlayerModel = currentInstance.testCategoryFlags(InstanceCategories::ThirdPersonPlayerModel);
     currentInstance.m_isWorldSpaceUI = currentInstance.testCategoryFlags(InstanceCategories::WorldUI);
     currentInstance.m_isLegacyEmissive = currentInstance.testCategoryFlags(InstanceCategories::LegacyEmissive);

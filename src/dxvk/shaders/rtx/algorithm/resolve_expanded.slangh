@@ -156,6 +156,19 @@ void TraceRayCustom<payload_t : IBasePayloadState>(
                                                                                           \
       while (rayQuery.Proceed())                                                          \
       {                                                                                   \
+        if (rayQuery.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE)                      \
+        {                                                                                 \
+          RayHitInfo candidateInfo;                                                       \
+          RAY_HIT_INFO_CREATE_RAY_QUERY_CANDIDATE(candidateInfo, rayQuery)                 \
+          Ray candidateRay = ray;                                                         \
+          candidateRay.origin = currentRay.Origin;                                         \
+          candidateRay.direction = currentRay.Direction;                                   \
+          candidateRay.coneRadius = payload.coneRadius;                                    \
+          if (!rejectCutoutCandidate(candidateRay, candidateInfo))                          \
+          {                                                                               \
+            rayQuery.CommitNonOpaqueTriangleHit();                                        \
+          }                                                                               \
+        }                                                                                 \
       };                                                                                  \
                                                                                           \
       /* Construct hit info from the hit */                                               \
@@ -268,4 +281,3 @@ void TraceRayCustom<payload_t : IBasePayloadState>(
   RESOLVE_RAY_QUERY(extraArgs, ray, flags, hitFunction, maxInteractions, payload, segmentHitDistance, interactionsDebugView1, interactionsDebugView2, allowWriteToInteractionsDebugViews)
 
 #endif
-   

@@ -77,6 +77,9 @@ OPTION_MACROS = {"RTX_OPTION": 4, "RTX_OPTION_ARGS": 4, "RTX_OPTION_ENV": 5, "RT
 
 # Text a function returns that the menus pass through translateUiText; the extractor cannot see it.
 EXTRA_MESSAGES = {
+    "src/dxvk/rtx_render/rtx_model_layers.h:9": [
+        "Hide inverted outline shells that can cover or darken the model.",
+        "Outline textures hidden by the GMod companion for this session. Other texture categories are unchanged."],
     "src/dxvk/rtx_render/rtx_dlss.cpp:41": [  # dlssProfileToString
         "Ultra Performance", "Max Performance", "Balanced", "Max Quality", "Auto", "Full Resolution"],
 }

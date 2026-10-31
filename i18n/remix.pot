@@ -3616,40 +3616,40 @@ msgstr ""
 msgid "Welcome to RTX Remix"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:163
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:162
 #, c-format
 msgid "RTX Remix is now active. To open or close the Remix menus press:"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:176
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:175
 #, c-format
 msgid "RTX Remix Menus can be navigated using mouse, keyboard, or gamepad. On keyboard, use the arrow keys to navigate and the spacebar to select."
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:183
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:182
 #, c-format
 msgid "By using this software, you agree to RTX Remix's License:"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:186
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:185
 msgid "RTX Remix License"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:199
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:198
 #, c-format
 msgid "These settings can also be changed at any time in the permissions tab of Remix's User Graphics Settings Menu."
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:206
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:205
 #, c-format
 msgid "Automatically closes in %d seconds. Interact with this window to keep it open."
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:217
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:216
 msgid "Close"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:223
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:222
 msgid "Never Show This Again"
 msgstr ""
 
@@ -9622,6 +9622,14 @@ msgstr ""
 #. option rtx.usd.watchDependencies
 #: src/dxvk/rtx_render/rtx_mod_usd.h:80
 msgid "When reloadOnChanged is True, also triggers a reload when a USD file this mod actually depends on changes (sublayers, references, payloads - anything composed into the mod's stage), not just mod.usda itself. Useful when textures or mesh data live in separate USD files that mod.usda references."
+msgstr ""
+
+#: src/dxvk/rtx_render/rtx_model_layers.h:9
+msgid "Hide inverted outline shells that can cover or darken the model."
+msgstr ""
+
+#: src/dxvk/rtx_render/rtx_model_layers.h:9
+msgid "Outline textures hidden by the GMod companion for this session. Other texture categories are unchanged."
 msgstr ""
 
 #: src/dxvk/rtx_render/rtx_nee_cache.cpp:41

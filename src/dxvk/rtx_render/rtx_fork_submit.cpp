@@ -16,6 +16,7 @@
 
 #include "rtx_asset_replacer.h"   // AssetReplacer, AssetReplacement
 #include "rtx_options.h"          // RtxOptions::*, fast_unordered_set, InstanceCategories
+#include "rtx_model_layers.h"
 #include "rtx_scene_manager.h"    // SceneManager, DrawCallMetaInfo
 
 #include "dxvk_device.h"          // DxvkDevice::getCommon()->getResources()
@@ -98,6 +99,7 @@ namespace fork_hooks {
       applyCategory(RtxOptions::antiCullingTextures(), InstanceCategories::IgnoreAntiCulling);
       applyCategory(RtxOptions::motionBlurMaskOutTextures(), InstanceCategories::IgnoreMotionBlur);
       applyCategory(RtxOptions::hideInstanceTextures(), InstanceCategories::Hidden);
+      applyCategory(RtxModelLayers::ignoredOutlineTextures(), InstanceCategories::Hidden);
     }
   }
 

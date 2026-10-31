@@ -19,6 +19,7 @@
 * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 * DEALINGS IN THE SOFTWARE.
 */
+#include <algorithm>
 #include <assert.h>
 #include <cstring>
 #include <mutex>
@@ -714,7 +715,12 @@ namespace dxvk {
         blasEntry->buildRanges.size() == expectedGeometryCount &&
         instance->billboardIndices.size() == expectedGeometryCount &&
         instance->indexOffsets.size() == expectedGeometryCount;
-      if (blasGeometryChanged || billboardGeometryChanged || !hasCachedGeometryInfo) {
+      const bool geometryFlagsChanged = hasCachedGeometryInfo &&
+        std::any_of(blasEntry->buildGeometries.begin(), blasEntry->buildGeometries.end(),
+          [instance](const VkAccelerationStructureGeometryKHR& geometry) {
+            return geometry.flags != instance->getGeometryFlags();
+          });
+      if (blasGeometryChanged || billboardGeometryChanged || geometryFlagsChanged || !hasCachedGeometryInfo) {
         fillGeometryInfoFromBlasEntry(*blasEntry, *instance, opacityMicromapManager);
       }
 
@@ -811,6 +817,17 @@ namespace dxvk {
       assert(blasEntry->buildGeometries.size() == 1); // dynamic BLAS should always have this
       assert(blasEntry->buildRanges.size() == 1); // dynamic BLAS should always have this
 
+      // Shared geometry must run any-hit for every instance that needs alpha testing.
+      VkGeometryFlagsKHR combinedFlags = VK_GEOMETRY_OPAQUE_BIT_KHR;
+      for (const RtInstance* instance : uniqueBlasEntry.instances) {
+        const VkGeometryFlagsKHR flags = instance->getGeometryFlags();
+        if (!(flags & VK_GEOMETRY_OPAQUE_BIT_KHR)) {
+          combinedFlags &= ~VK_GEOMETRY_OPAQUE_BIT_KHR;
+        }
+        combinedFlags |= flags & ~VK_GEOMETRY_OPAQUE_BIT_KHR;
+      }
+      blasEntry->buildGeometries[0].flags = combinedFlags;
+
       bool forceRebuild = false;
       XXH64_hash_t boundOpacityMicromapHash = kEmptyHash;
       if (opacityMicromapManager) {
@@ -872,7 +889,7 @@ namespace dxvk {
 
       // Validate that the selected blas is compatible with the current build info for update purposes
       bool update = blasEntry->frameLastUpdated == currentFrame;
-      if (update && !build && !validateUpdateMode(selectedBlas->buildInfo, buildInfo)) {
+      if (!build && !validateUpdateMode(selectedBlas->buildInfo, buildInfo)) {
         // If an update is requested but the BLAS is not compatible with the current build info then force a rebuild
         update = false;
         build = true;

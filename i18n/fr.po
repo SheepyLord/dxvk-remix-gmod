@@ -3718,40 +3718,40 @@ msgstr "Impossible d’enregistrer votre préférence. Vérifiez que le dossier 
 msgid "Welcome to RTX Remix"
 msgstr "Bienvenue dans RTX Remix"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:163
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:162
 #, c-format
 msgid "RTX Remix is now active. To open or close the Remix menus press:"
 msgstr "RTX Remix est maintenant actif. Pour ouvrir ou fermer les menus de Remix, appuyez sur :"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:176
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:175
 #, c-format
 msgid "RTX Remix Menus can be navigated using mouse, keyboard, or gamepad. On keyboard, use the arrow keys to navigate and the spacebar to select."
 msgstr "Vous pouvez parcourir les menus de RTX Remix à la souris, au clavier ou à la manette. Au clavier, utilisez les touches fléchées pour vous déplacer et la barre d'espace pour sélectionner."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:183
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:182
 #, c-format
 msgid "By using this software, you agree to RTX Remix's License:"
 msgstr "En utilisant ce logiciel, vous acceptez la licence de RTX Remix :"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:186
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:185
 msgid "RTX Remix License"
 msgstr "Licence RTX Remix"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:199
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:198
 #, c-format
 msgid "These settings can also be changed at any time in the permissions tab of Remix's User Graphics Settings Menu."
 msgstr "Ces paramètres peuvent aussi être modifiés à tout moment dans l'onglet Autorisations du menu des paramètres graphiques utilisateur de Remix."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:206
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:205
 #, c-format
 msgid "Automatically closes in %d seconds. Interact with this window to keep it open."
 msgstr "Fermeture automatique dans %d secondes. Interagissez avec cette fenêtre pour la garder ouverte."
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:217
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:216
 msgid "Close"
 msgstr "Fermer"
 
-#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:223
+#: src/dxvk/imgui/dxvk_imgui_first_use_guide.cpp:222
 msgid "Never Show This Again"
 msgstr "Ne plus afficher"
 
@@ -10018,6 +10018,14 @@ msgstr "Surveille les modifications des fichiers USD et les recharge en jeu lors
 #: src/dxvk/rtx_render/rtx_mod_usd.h:80
 msgid "When reloadOnChanged is True, also triggers a reload when a USD file this mod actually depends on changes (sublayers, references, payloads - anything composed into the mod's stage), not just mod.usda itself. Useful when textures or mesh data live in separate USD files that mod.usda references."
 msgstr "Lorsque reloadOnChanged vaut True, déclenche aussi un rechargement quand un fichier USD dont ce mod dépend réellement est modifié (sous-couches, références, payloads - tout ce qui est composé dans le stage du mod), et pas seulement mod.usda lui-même. Utile lorsque des textures ou des données de maillage se trouvent dans des fichiers USD distincts référencés par mod.usda."
+
+#: src/dxvk/rtx_render/rtx_model_layers.h:9
+msgid "Hide inverted outline shells that can cover or darken the model."
+msgstr "Masque les coques de contour inversées qui peuvent recouvrir ou assombrir le modèle."
+
+#: src/dxvk/rtx_render/rtx_model_layers.h:9
+msgid "Outline textures hidden by the GMod companion for this session. Other texture categories are unchanged."
+msgstr "Textures de contour masquées par le module compagnon de GMod pour cette session. Les autres catégories de textures sont conservées."
 
 #: src/dxvk/rtx_render/rtx_nee_cache.cpp:41
 msgid "Enable Mode After First Bounce"
