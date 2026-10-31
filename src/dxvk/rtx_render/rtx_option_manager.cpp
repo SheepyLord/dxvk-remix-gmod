@@ -108,7 +108,14 @@ namespace dxvk {
     if (config) {
       layer = std::make_unique<RtxOptionLayer>(*config, configPath, effectiveLayerKey, blendStrength, blendThreshold);
     } else if (!configPath.empty()) {
-      layer = std::make_unique<RtxOptionLayer>(Config::getOptionLayerConfig(configPath), configPath, effectiveLayerKey, blendStrength, blendThreshold);
+      bool loaded = false;
+      layer = std::make_unique<RtxOptionLayer>(Config::getOptionLayerConfig(configPath, &loaded), configPath, effectiveLayerKey, blendStrength, blendThreshold);
+      if (!loaded) {
+        // An existing file that could not be read must not be replaced by this session's values.
+        layer->m_readFailed = true;
+        Logger::err(str::format("[RTX Option]: Could not read '", configPath, "' for layer '", layerName,
+                                "'. Saving it is blocked until it is read again."));
+      }
     } else {
       // Create an empty layer with no file
       layer = std::make_unique<RtxOptionLayer>(Config(), configPath, effectiveLayerKey, blendStrength, blendThreshold);

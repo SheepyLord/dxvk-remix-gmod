@@ -87,14 +87,27 @@ namespace dxvk {
       return;
     }
 
-    m_config = Config::getOptionLayerConfig(filePath);
+    bool loaded = false;
+    m_config = Config::getOptionLayerConfig(filePath, &loaded);
+    m_readFailed = !loaded;
+    if (m_readFailed) {
+      Logger::err(str::format("[LocalData] Could not read '", filePath, "'. The preferences in it are kept: "
+                              "nothing is saved to it until a later start reads it."));
+    }
   }
 
   bool LocalData::Scope::save() {
+    // Never write a scope that was not read first: that would drop what the file holds.
+    ensureLoaded();
     std::lock_guard<std::mutex> lock(m_mutex);
 
     const auto filePath = m_pathFn();
     if (filePath.empty()) {
+      return false;
+    }
+    if (m_readFailed) {
+      Logger::err(str::format("[LocalData] Not saving '", filePath, "': it could not be read, so saving would replace "
+                              "the preferences in it."));
       return false;
     }
 

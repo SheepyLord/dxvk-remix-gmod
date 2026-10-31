@@ -260,17 +260,21 @@ namespace dxvk {
 
       const RtxOptionLayer* userLayer = RtxOptionLayer::getUserLayer();
       const bool unsavedChanges = userLayer && userLayer->hasUnsavedChanges();
+      const bool readFailed = userLayer && userLayer->readFailed();
+      const bool saveFailed = unsavedChanges && userLayer->saveFailed();
       
-      // Disable button when no unsaved changes
-      ImGui::BeginDisabled(!unsavedChanges);
+      // Disable button when no unsaved changes, or while user.conf could not be read
+      ImGui::BeginDisabled(!unsavedChanges || readFailed);
       
       if (unsavedChanges) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.7f, 0.35f, 0.14f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.78f, 0.43f, 0.22f, 1.0f));
+        // Red after a failed save, until a save succeeds
+        ImGui::PushStyleColor(ImGuiCol_Button, saveFailed ? ImVec4(0.7f, 0.16f, 0.16f, 1.0f) : ImVec4(0.7f, 0.35f, 0.14f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, saveFailed ? ImVec4(0.78f, 0.24f, 0.24f, 1.0f) : ImVec4(0.78f, 0.43f, 0.22f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyle().Colors[ImGuiCol_ButtonHovered]);
       }
 
       if (ImGui::Button("Save Settings", buttonSize)) {
+        // A failed save keeps the changes unsaved and sets saveFailed(): the button turns red and its tooltip says why.
         const_cast<RtxOptionLayer*>(userLayer)->save();
       }
 
@@ -281,7 +285,13 @@ namespace dxvk {
       ImGui::EndDisabled();
       
       if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-        if (unsavedChanges) {
+        if (readFailed) {
+          ImGui::SetTooltip("Could not read %s. Saving it is blocked so the settings it holds are not lost. Restart the game, or press Discard Changes under Settings Management in the developer menu to read it again.",
+                            userLayer->getFilePath().c_str());
+        } else if (saveFailed) {
+          ImGui::SetTooltip("Could not save %s. The file on disk was kept and the changes are still unsaved. The log has the Windows error.",
+                            userLayer->getFilePath().c_str());
+        } else if (unsavedChanges) {
           // Only build the expensive tooltip when hovered
           std::string tooltip = OptionLayerUI::renderToString(userLayer, "user.conf");
           tooltip += fork_hooks::translateUiText("\nSome settings may only take effect on next launch.");

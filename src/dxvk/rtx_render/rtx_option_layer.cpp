@@ -409,6 +409,12 @@ namespace dxvk {
       Logger::warn(str::format("[RTX Option]: Cannot save layer '", getName(), "' - no associated config file."));
       return false;
     }
+    if (m_readFailed) {
+      // Saving would replace the file with only this session's values.
+      Logger::err(str::format("[RTX Option]: Not saving '", getFilePath(), "': it could not be read, so the settings in it are unknown. "
+                              "Discard Changes (reload) reads it again."));
+      return false;
+    }
     
     // Keep rtx keys that no option manages (e.g. a dynamic namespace registered later) and values
     // that failed dynamic option parsing. Managed values written below take precedence.
@@ -427,9 +433,12 @@ namespace dxvk {
     
     // Save the config to disk using the layer's stored file path
     if (!Config::serializeCustomConfig(layerConfig, getFilePath(), "rtx.")) {
+      m_saveFailed = true;
+      Logger::err(str::format("[RTX Option]: Layer '", getName(), "' was not saved; its changes remain unsaved."));
       return false;
     }
     setConfig(layerConfig);
+    m_saveFailed = false;
     
     // Clear the unsaved changes cache since we just saved
     m_hasUnsavedChanges = false;
@@ -452,6 +461,9 @@ namespace dxvk {
       Logger::err(str::format("[RTX Option]: Cannot reload '", getFilePath(), "'. Current values kept."));
       return false;
     }
+    // A missing file reads as complete and empty, so its unsaved values are discarded too.
+    m_readFailed = false;
+    m_saveFailed = false;
     // Remove values only after a complete read (NoReset options are preserved).
     removeFromAllOptions();
     setConfig(reloadedConfig);
@@ -478,8 +490,20 @@ namespace dxvk {
       return false;
     }
 
+    if (m_readFailed) {
+      Logger::err(str::format("[RTX Option]: Not exporting layer '", getName(), "': '", getFilePath(),
+                              "' could not be read, so its unsaved changes are unknown."));
+      return false;
+    }
+
     // Load existing config from export path (or create empty if file doesn't exist)
-    Config exportConfig = Config::getOptionLayerConfig(exportPath);
+    bool loaded = false;
+    Config exportConfig = Config::getOptionLayerConfig(exportPath, &loaded);
+    if (!loaded) {
+      // Merging into an empty config would replace the file with only these changes.
+      Logger::err(str::format("[RTX Option]: Not exporting to '", exportPath, "': it exists but could not be read."));
+      return false;
+    }
     const bool isNewFile = exportConfig.getOptions().empty();
     
     // Lambda to process a single option and add it to the export config

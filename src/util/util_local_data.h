@@ -45,7 +45,16 @@ namespace dxvk {
       }
 
       void load();
+      // Refuses (returns false) while the file exists but could not be read: saving would replace it
+      // with only what this session set. The next load at a later start reads it again.
       bool save();
+
+      // True when the file exists but could not be read; get() then returns fallbacks.
+      bool readFailed() {
+        ensureLoaded();
+        std::lock_guard<std::mutex> lock(m_mutex);
+        return m_readFailed;
+      }
 
       template<typename T>
       T get(const char* key, T fallback = T()) {
@@ -67,6 +76,7 @@ namespace dxvk {
       PathFn m_pathFn;
       Config m_config;
       std::atomic<bool> m_loaded{ false };
+      bool m_readFailed = false;
       std::mutex m_mutex;
     };
 

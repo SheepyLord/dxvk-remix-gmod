@@ -64,6 +64,36 @@ namespace dxvk {
     return dot(cross(x, y), z) < 0;
   }
 
+  bool RtxModelLayers::isIgnoredOutline(const DrawCallState& drawCall, MaterialDataType materialType) {
+    if (!ignoreOutlineMeshes() || materialType != MaterialDataType::Opaque ||
+        drawCall.getCullMode() != VK_CULL_MODE_FRONT_BIT) {
+      return false;
+    }
+    // Flipped view models and their hands, and replacement meshes with their own culling
+    // (USD leftHanded and doubleSided = false), cull this way to keep their front faces.
+    if (drawCall.cameraType == CameraType::ViewModel || drawCall.getGeometryData().forceCullBit) {
+      return false;
+    }
+    if (drawCall.testCategoryFlags(InstanceCategories::Particle, InstanceCategories::Beam, InstanceCategories::HairCards,
+                                   InstanceCategories::Sky, InstanceCategories::Terrain, InstanceCategories::WorldUI,
+                                   DECAL_CATEGORY_FLAGS)) {
+      return false;
+    }
+    // Mirrored geometry (a negative scale such as Seamless Portals faces) likewise. A skinned draw is
+    // mirrored by its bones: test the rigid bone, or the first bone the vertices use.
+    if (isMirrorTransform(drawCall.getTransformData().objectToWorld)) {
+      return false;
+    }
+    const SkinningData& skinning = drawCall.getSkinningState();
+    if (skinning.numBones > 0) {
+      const size_t bone = skinning.rigidBoneIndex >= 0 ? size_t(skinning.rigidBoneIndex) : size_t(skinning.minBoneIndex);
+      if (bone < skinning.pBoneMatrices.size() && isMirrorTransform(skinning.pBoneMatrices[bone])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   static uint32_t determineInstanceFlags(const DrawCallState& drawCall, const RtSurface& surface, const MaterialDataType materialType) {
     // Determine if the view inverts face winding globally
     const Matrix4 worldToProjection = drawCall.getTransformData().viewToProjection * drawCall.getTransformData().worldToView;
@@ -1050,10 +1080,7 @@ namespace dxvk {
 
     // These can change in the Runtime UI so need to check during update
     currentInstance.m_isHidden = currentInstance.testCategoryFlags(InstanceCategories::Hidden) ||
-      (RtxModelLayers::ignoreOutlineMeshes() && materialData->getType() == MaterialDataType::Opaque &&
-       drawCall.getCullMode() == VK_CULL_MODE_FRONT_BIT &&
-       !drawCall.testCategoryFlags(InstanceCategories::Particle, InstanceCategories::Beam, InstanceCategories::HairCards,
-         InstanceCategories::Sky, InstanceCategories::Terrain, InstanceCategories::WorldUI, DECAL_CATEGORY_FLAGS));
+      RtxModelLayers::isIgnoredOutline(drawCall, materialData->getType());
     currentInstance.m_isPlayerModel = currentInstance.testCategoryFlags(InstanceCategories::ThirdPersonPlayerModel);
     currentInstance.m_isWorldSpaceUI = currentInstance.testCategoryFlags(InstanceCategories::WorldUI);
     currentInstance.m_isLegacyEmissive = currentInstance.testCategoryFlags(InstanceCategories::LegacyEmissive);

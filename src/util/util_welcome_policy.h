@@ -45,6 +45,11 @@ namespace dxvk::diagnostics {
   }
 
   inline bool initializePolicy(LocalData::Scope& scope, const std::filesystem::path& database) {
+    // Unreadable preferences hold unknown choices: change neither them nor the SDK database, and
+    // report failure so reporting stays off for this session.
+    if (scope.readFailed()) {
+      return false;
+    }
     const bool current = scope.get<int>(kPolicyKey, 0) >= kPolicyVersion;
     if (current && allowCrash(scope)) {
       return true;

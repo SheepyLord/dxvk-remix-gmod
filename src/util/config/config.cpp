@@ -1036,6 +1036,8 @@ namespace dxvk {
   }
 
   // NV-DXVK start: Configuration parsing logic moved out for sharing between multiple configuration loading functions
+  // *loaded reports a complete read. A file that does not exist is a complete, empty configuration;
+  // one that exists but cannot be opened or read is not.
   static Config parseConfigFile(std::string filePath, bool* loaded = nullptr) {
     Config config;
     if (loaded) {
@@ -1043,10 +1045,23 @@ namespace dxvk {
     }
     
     // Open the file if it exists
-    std::ifstream stream(str::tows(filePath.c_str()).c_str());
+    const std::wstring widePath = str::tows(filePath.c_str());
+    std::ifstream stream(widePath.c_str());
 
     if (!stream) {
-      Logger::info(str::format("No config file found at: ", filePath));
+      // ifstream does not say why it failed: only a missing file or folder counts as empty.
+      const DWORD attributes = GetFileAttributesW(widePath.c_str());
+      const DWORD error = attributes == INVALID_FILE_ATTRIBUTES ? GetLastError() : ERROR_SUCCESS;
+      if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) {
+        Logger::info(str::format("No config file found at: ", filePath));
+        if (loaded) {
+          *loaded = true;
+        }
+      } else if (error != ERROR_SUCCESS) {
+        Logger::err(str::format("Could not read config file: ", filePath, " (Windows error ", error, ")"));
+      } else {
+        Logger::err(str::format("Could not read config file: ", filePath, " (it exists but could not be opened)"));
+      }
       return config;
     }
     
@@ -1486,6 +1501,90 @@ namespace dxvk {
   }
 
   // NV-DXVK start: Preserve the last complete file until a flushed replacement is ready
+  namespace {
+    // Antivirus, search indexers and sync clients briefly hold files they inspect.
+    bool isTransientFileError(DWORD error) {
+      return error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION || error == ERROR_ACCESS_DENIED;
+    }
+
+    constexpr uint32_t kTransientAttempts = 10;
+    constexpr DWORD kTransientRetryMs = 50;
+
+    // A symbolic link or other reparse point, or a file with several hard links, keeps its identity
+    // only if its contents are rewritten: replacing the name would leave the shared target stale.
+    bool mustRewriteInPlace(const std::wstring& path) {
+      const DWORD attributes = GetFileAttributesW(path.c_str());
+      if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        return false;
+      }
+      if (attributes & FILE_ATTRIBUTE_REPARSE_POINT) {
+        return true;
+      }
+      const HANDLE file = CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+      if (file == INVALID_HANDLE_VALUE) {
+        return false;
+      }
+      BY_HANDLE_FILE_INFORMATION information {};
+      const bool linked = GetFileInformationByHandle(file, &information) && information.nNumberOfLinks > 1;
+      CloseHandle(file);
+      return linked;
+    }
+
+    bool writeAll(HANDLE file, const std::string& contents) {
+      size_t offset = 0;
+      while (offset < contents.size()) {
+        const DWORD count = static_cast<DWORD>(std::min<size_t>(contents.size() - offset, MAXDWORD));
+        DWORD written = 0;
+        if (!WriteFile(file, contents.data() + offset, count, &written, nullptr) || !written) {
+          return false;
+        }
+        offset += written;
+      }
+      return true;
+    }
+
+    // Rewrites the file the path resolves to (through a link). The space is reserved before the old
+    // contents are overwritten; *modified tells whether the file may now be incomplete.
+    DWORD rewriteInPlace(const std::wstring& path, const std::string& contents, bool* modified) {
+      *modified = false;
+      HANDLE file = INVALID_HANDLE_VALUE;
+      for (uint32_t attempt = 0;; ++attempt) {
+        file = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
+        if (file != INVALID_HANDLE_VALUE) {
+          break;
+        }
+        const DWORD error = GetLastError();
+        if (attempt + 1 >= kTransientAttempts || !isTransientFileError(error)) {
+          return error;
+        }
+        Sleep(kTransientRetryMs);
+      }
+      LARGE_INTEGER size {};
+      LARGE_INTEGER length {};
+      length.QuadPart = static_cast<LONGLONG>(contents.size());
+      const LARGE_INTEGER start {};
+      bool done = GetFileSizeEx(file, &size);
+      if (done && length.QuadPart > size.QuadPart) {
+        done = SetFilePointerEx(file, length, nullptr, FILE_BEGIN) && SetEndOfFile(file);
+      }
+      if (done) {
+        *modified = true;
+        done = SetFilePointerEx(file, start, nullptr, FILE_BEGIN) && writeAll(file, contents) &&
+               SetFilePointerEx(file, length, nullptr, FILE_BEGIN) && SetEndOfFile(file) && FlushFileBuffers(file);
+      }
+      DWORD error = done ? ERROR_SUCCESS : GetLastError();
+      if (!done && error == ERROR_SUCCESS) {
+        error = ERROR_WRITE_FAULT;
+      }
+      if (!CloseHandle(file) && done) {
+        return GetLastError();
+      }
+      return error;
+    }
+  }
+
   bool Config::serializeCustomConfig(const Config& config, std::string filePath, std::string filterStr) {
     std::ostringstream stream;
     for (const auto& line : config.m_options) {
@@ -1521,24 +1620,41 @@ namespace dxvk {
     };
 
     const std::string contents = stream.str();
-    size_t offset = 0;
-    while (offset < contents.size()) {
-      const DWORD count = static_cast<DWORD>(std::min<size_t>(contents.size() - offset, MAXDWORD));
-      DWORD written = 0;
-      if (!WriteFile(file, contents.data() + offset, count, &written, nullptr) || !written) {
-        return fail(GetLastError());
-      }
-      offset += written;
-    }
-    if (!FlushFileBuffers(file)) {
+    if (!writeAll(file, contents) || !FlushFileBuffers(file)) {
       return fail(GetLastError());
     }
-    if (!CloseHandle(file)) {
-      return fail(GetLastError());
-    }
+    const bool closed = CloseHandle(file);
     file = INVALID_HANDLE_VALUE;
-    if (!MoveFileExW(temporaryPath.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    if (!closed) {
       return fail(GetLastError());
+    }
+
+    if (mustRewriteInPlace(path)) {
+      bool modified = false;
+      const DWORD error = rewriteInPlace(path, contents, &modified);
+      if (error != ERROR_SUCCESS) {
+        if (!modified) {
+          return fail(error);
+        }
+        // The linked file may now be incomplete; the staged copy holds the complete new contents.
+        Logger::err(str::format("Failed to save config '", filePath, "' through its link (Windows error ", error,
+                                "). The new contents are in '", str::fromws(temporaryPath.c_str()), "'."));
+        return false;
+      }
+      DeleteFileW(temporaryPath.c_str());
+      Logger::info(str::format("Saved config file: ", filePath, " (rewritten in place: it is a link)"));
+      return true;
+    }
+
+    for (uint32_t attempt = 0;; ++attempt) {
+      if (MoveFileExW(temporaryPath.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        break;
+      }
+      const DWORD error = GetLastError();
+      if (attempt + 1 >= kTransientAttempts || !isTransientFileError(error)) {
+        return fail(error);
+      }
+      Sleep(kTransientRetryMs);
     }
     Logger::info(str::format("Saved config file: ", filePath));
     return true;

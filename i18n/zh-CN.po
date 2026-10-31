@@ -1860,15 +1860,15 @@ msgstr "重新加载增强"
 msgid "Enable Enhanced Assets"
 msgstr "启用增强资产"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2879 src/dxvk/imgui/rtx_user_menu.cpp:689
+#: src/dxvk/imgui/dxvk_imgui.cpp:2879 src/dxvk/imgui/rtx_user_menu.cpp:699
 msgid "Enable Enhanced Materials"
 msgstr "启用增强材质"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2880 src/dxvk/imgui/rtx_user_menu.cpp:690
+#: src/dxvk/imgui/dxvk_imgui.cpp:2880 src/dxvk/imgui/rtx_user_menu.cpp:700
 msgid "Enable Enhanced Meshes"
 msgstr "启用增强网格"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:2881 src/dxvk/imgui/rtx_user_menu.cpp:691
+#: src/dxvk/imgui/dxvk_imgui.cpp:2881 src/dxvk/imgui/rtx_user_menu.cpp:701
 msgid "Enable Enhanced Lights"
 msgstr "启用增强光源"
 
@@ -2526,7 +2526,7 @@ msgstr "锐度"
 msgid "Use FP16"
 msgstr "使用 FP16"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4303 src/dxvk/imgui/rtx_user_menu.cpp:462 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:204
+#: src/dxvk/imgui/dxvk_imgui.cpp:4303 src/dxvk/imgui/rtx_user_menu.cpp:472 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:204
 msgid "Resolution Scale"
 msgstr "分辨率缩放"
 
@@ -3755,11 +3755,11 @@ msgstr "关闭"
 msgid "Never Show This Again"
 msgstr "不再显示"
 
-#: src/dxvk/imgui/dxvk_imgui_splash.cpp:86
+#: src/dxvk/imgui/dxvk_imgui_splash.cpp:88
 msgid "Splash Message"
 msgstr "启动画面消息"
 
-#: src/dxvk/imgui/dxvk_imgui_splash.cpp:106
+#: src/dxvk/imgui/dxvk_imgui_splash.cpp:107
 msgid "Welcome Message"
 msgstr "欢迎消息"
 
@@ -3819,11 +3819,21 @@ msgstr "权限"
 msgid "Developer Settings Menu"
 msgstr "开发者设置菜单"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:273
+#: src/dxvk/imgui/rtx_user_menu.cpp:276
 msgid "Save Settings"
 msgstr "保存设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:287
+#: src/dxvk/imgui/rtx_user_menu.cpp:289 src/dxvk/rtx_render/rtx_option_layer_gui.cpp:311 src/dxvk/rtx_render/rtx_option_layer_gui.cpp:360
+#, c-format
+msgid "Could not read %s. Saving it is blocked so the settings it holds are not lost. Restart the game, or press Discard Changes under Settings Management in the developer menu to read it again."
+msgstr "无法读取 %s。为避免其中的设置丢失，已禁止保存该文件。请重启游戏，或在开发者菜单的“设置管理”中点击“放弃更改”重新读取。"
+
+#: src/dxvk/imgui/rtx_user_menu.cpp:292 src/dxvk/rtx_render/rtx_option_layer_gui.cpp:363
+#, c-format
+msgid "Could not save %s. The file on disk was kept and the changes are still unsaved. The log has the Windows error."
+msgstr "无法保存 %s。磁盘上的文件保持不变，更改仍未保存。日志中记录了 Windows 错误。"
+
+#: src/dxvk/imgui/rtx_user_menu.cpp:297
 msgid ""
 "\n"
 "Some settings may only take effect on next launch."
@@ -3831,7 +3841,7 @@ msgstr ""
 "\n"
 "某些设置可能要在下次启动时才会生效。"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:290
+#: src/dxvk/imgui/rtx_user_menu.cpp:300
 msgid ""
 "No unsaved changes in user.conf.\n"
 "Some settings may only take effect on next launch."
@@ -3839,109 +3849,109 @@ msgstr ""
 "user.conf 中没有未保存的更改。\n"
 "某些设置可能要在下次启动时才会生效。"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:297
+#: src/dxvk/imgui/rtx_user_menu.cpp:307
 msgid "Delete All User Settings"
 msgstr "删除所有用户设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:302
+#: src/dxvk/imgui/rtx_user_menu.cpp:312
 msgid "Resets all user settings to their default values."
 msgstr "将所有用户设置重置为默认值。"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:339
+#: src/dxvk/imgui/rtx_user_menu.cpp:349
 msgid "General performance settings. Enabling upscaling is recommended to significantly increase performance."
 msgstr "常规性能设置。建议启用超分辨率以显著提升性能。"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:343
+#: src/dxvk/imgui/rtx_user_menu.cpp:353
 msgid "General performance settings. Enabling the DLSS preset is recommended to significantly increase performance."
 msgstr "常规性能设置。建议启用 DLSS 预设以显著提升性能。"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:355 src/dxvk/imgui/rtx_user_menu.cpp:537
+#: src/dxvk/imgui/rtx_user_menu.cpp:365 src/dxvk/imgui/rtx_user_menu.cpp:547
 msgid "Preset Settings"
 msgstr "预设设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:376
+#: src/dxvk/imgui/rtx_user_menu.cpp:386
 msgid "Upscaling Settings"
 msgstr "超分辨率设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:429
+#: src/dxvk/imgui/rtx_user_menu.cpp:439
 #, c-format
 msgid "Computed DLSS Mode: %s, Render Resolution: %s"
 msgstr "计算得出的 DLSS 模式：%s，渲染分辨率：%s"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:441
+#: src/dxvk/imgui/rtx_user_menu.cpp:451
 #, c-format
 msgid "NIS Resolution Scale: %s"
 msgstr "NIS 分辨率缩放：%s"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:453
+#: src/dxvk/imgui/rtx_user_menu.cpp:463
 #, c-format
 msgid "TAA-U Resolution Scale: %s"
 msgstr "TAA-U 分辨率缩放：%s"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:471
+#: src/dxvk/imgui/rtx_user_menu.cpp:481
 #, c-format
 msgid "Render Resolution: %s"
 msgstr "渲染分辨率：%s"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:496
+#: src/dxvk/imgui/rtx_user_menu.cpp:506
 msgid "Frame Generation Settings"
 msgstr "帧生成设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:504
+#: src/dxvk/imgui/rtx_user_menu.cpp:514
 msgid "Latency Reduction Settings"
 msgstr "延迟降低设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:531
+#: src/dxvk/imgui/rtx_user_menu.cpp:541
 #, c-format
 msgid "Rendering-specific settings. Complexity of rendering may be adjusted to balance between performance and quality."
 msgstr "渲染相关设置。可调整渲染复杂度，以在性能和质量之间取得平衡。"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:550
+#: src/dxvk/imgui/rtx_user_menu.cpp:560
 msgid "Path Tracing Settings"
 msgstr "路径追踪设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:559
+#: src/dxvk/imgui/rtx_user_menu.cpp:569
 msgid "Controls the quality of particles in indirect (reflection/GI) rays."
 msgstr "控制间接（反射/GI）光线中粒子的质量。"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:592
+#: src/dxvk/imgui/rtx_user_menu.cpp:602
 msgid "RTX Volumetrics Settings"
 msgstr "RTX 体积效果设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:595 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:358
+#: src/dxvk/imgui/rtx_user_menu.cpp:605 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:358
 msgid "Enable Volumetric Lighting"
 msgstr "启用体积光照"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:607
+#: src/dxvk/imgui/rtx_user_menu.cpp:617
 msgid "Post Effect Settings"
 msgstr "后期效果设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:613
+#: src/dxvk/imgui/rtx_user_menu.cpp:623
 msgid "Enable Post Effects"
 msgstr "启用后期效果"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:626
+#: src/dxvk/imgui/rtx_user_menu.cpp:636
 msgid "Enable Motion Blur"
 msgstr "启用动态模糊"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:627
+#: src/dxvk/imgui/rtx_user_menu.cpp:637
 msgid "Enable Chromatic Aberration"
 msgstr "启用色差"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:628
+#: src/dxvk/imgui/rtx_user_menu.cpp:638
 msgid "Enable Vignette"
 msgstr "启用暗角"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:642
+#: src/dxvk/imgui/rtx_user_menu.cpp:652
 msgid "Other Settings"
 msgstr "其他设置"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:677
+#: src/dxvk/imgui/rtx_user_menu.cpp:687
 #, c-format
 msgid "Content-specific settings. Allows control of what types of assets Remix should replace (if any)."
 msgstr "内容相关设置。可控制 Remix 应替换哪些类型的资产（如有）。"
 
-#: src/dxvk/imgui/rtx_user_menu.cpp:681
+#: src/dxvk/imgui/rtx_user_menu.cpp:691
 msgid "Enable All Enhanced Assets"
 msgstr "启用所有增强资产"
 
@@ -8453,7 +8463,7 @@ msgstr "调整 FSR 缩放系数，以质量换取性能。"
 msgid "Enables FSR 3 frame generation which generates interpolated frames to increase framerate."
 msgstr "启用 FSR 3 帧生成，通过生成插值帧来提高帧率。"
 
-#: src/dxvk/rtx_render/rtx_fork_i18n.cpp:418
+#: src/dxvk/rtx_render/rtx_fork_i18n.cpp:420
 msgid "Language"
 msgstr "语言"
 
@@ -11599,38 +11609,38 @@ msgstr "解除阻止选项"
 msgid "Same action as 'Unblock Option', but will also remember this decision so you will not be asked again. (stored as rtx.autoUnblockOptionEdits in the User layer)"
 msgstr "与“解除阻止选项”的操作相同，但还会记住此决定，之后不会再询问。（以 rtx.autoUnblockOptionEdits 的形式存储在用户层中）"
 
-#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:302
+#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:303
 msgid "Save"
 msgstr "保存"
 
-#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:308
+#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:314
 #, c-format
 msgid "Save unsaved changes to %s."
 msgstr "将未保存的更改保存到 %s。"
 
-#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:315
+#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:322
 msgid "Discard Changes"
 msgstr "放弃更改"
 
-#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:321
+#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:328
 #, c-format
 msgid "Reload from disk, discarding unsaved changes."
 msgstr "从磁盘重新加载，并丢弃未保存的更改。"
 
-#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:327
+#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:334
 msgid "Delete All"
 msgstr "全部删除"
 
-#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:333
+#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:340
 #, c-format
 msgid "Clear all settings from this layer, resulting in an empty file if saved."
 msgstr "清除此层中的所有设置，保存后将得到一个空文件。"
 
-#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:339
+#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:346
 msgid "Remove Dupes"
 msgstr "移除重复项"
 
-#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:345
+#: src/dxvk/rtx_render/rtx_option_layer_gui.cpp:352
 #, c-format
 msgid ""
 "Remove entries that have no effect. If this layer's value\n"

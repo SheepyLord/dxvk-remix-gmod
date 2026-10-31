@@ -35,6 +35,7 @@
 #include <sstream>
 #include <string>
 #include <filesystem>
+#include <thread>
 
 namespace dxvk {
   // Logger needed by some shared code used in this Unit Test.
@@ -705,6 +706,190 @@ namespace option_layer_export_test {
     fs::remove_all(root);
   }
 
+  // A file that does not exist is a complete, empty configuration: Discard Changes and Revert All must
+  // discard edits on a fresh profile, where user.conf (or rtx.conf) does not exist yet.
+  void testReloadWithoutFile() {
+    std::cout << "Testing: Reload of a layer whose file does not exist..." << std::endl;
+    const std::string path = "test_absent_settings.conf";
+    cleanupTestFile(path);
+    bool loaded = false;
+    TEST_ASSERT(Config::getOptionLayerConfig(path, &loaded).getOptions().empty() && loaded, "A missing file was not read as empty");
+    loaded = false;
+    Config::getOptionLayerConfig("absent-settings-dir/user.conf", &loaded);
+    TEST_ASSERT(loaded, "A file in a missing folder was not read as empty");
+
+    auto* layer = const_cast<RtxOptionLayer*>(RtxOptionManager::acquireLayer(path, kTestLayerKey));
+    TEST_ASSERT(layer && !layer->readFailed(), "A missing file blocked its layer");
+    TestExportOptions::testFloatOption.setImmediately(0.5f, layer);
+    TEST_ASSERT(layer->hasUnsavedChanges(), "An edit was not unsaved");
+    TEST_ASSERT(layer->reload(), "Reloading a missing file failed");
+    TEST_ASSERT(!layer->hasUnsavedChanges() && !layer->hasValues(), "Reloading a missing file kept the edit");
+    TEST_ASSERT(!std::filesystem::exists(path), "Reloading created the file");
+    RtxOptionManager::releaseLayer(layer);
+    std::cout << "  PASSED" << std::endl;
+  }
+
+  // A file that exists but cannot be read when its layer is created (held by a sync or backup tool)
+  // must not be replaced by a save or an export of this session's values until a reload reads it.
+  void testUnreadableLayerFile() {
+    std::cout << "Testing: Save and export are blocked while the layer's file could not be read..." << std::endl;
+    const std::string path = "test_unreadable_settings.conf";
+    const std::string exportPath = "test_unreadable_export.conf";
+    cleanupTestFile(path);
+    cleanupTestFile(exportPath);
+    Config original;
+    original.setOption("rtx.test.export.testIntOption", 7);
+    original.setOption("rtx.unregistered.keep", std::string("authored"));
+    TEST_ASSERT(Config::serializeCustomConfig(original, path), "Fixture save failed");
+
+    HANDLE exclusive = CreateFileA(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    TEST_ASSERT(exclusive != INVALID_HANDLE_VALUE, "Could not hold the file");
+    bool loaded = true;
+    Config::getOptionLayerConfig(path, &loaded);
+    auto* layer = const_cast<RtxOptionLayer*>(RtxOptionManager::acquireLayer(path, kTestLayerKey));
+    CloseHandle(exclusive);
+    TEST_ASSERT(!loaded, "An unreadable file was read as complete");
+    TEST_ASSERT(layer && layer->readFailed(), "An unreadable file did not block its layer");
+
+    TestExportOptions::testFloatOption.setImmediately(0.25f, layer);
+    TEST_ASSERT(layer->hasUnsavedChanges(), "An edit was not unsaved");
+    TEST_ASSERT(!layer->save() && layer->hasUnsavedChanges(), "Save replaced a file it never read");
+    TEST_ASSERT(!layer->exportUnsavedChanges(exportPath) && !std::filesystem::exists(exportPath), "Export ran without the saved settings");
+    TEST_ASSERT(readOptionFromFile(path, "rtx.test.export.testIntOption") == "7" &&
+                readOptionFromFile(path, "rtx.unregistered.keep") == "authored" &&
+                readOptionFromFile(path, "rtx.test.export.testFloatOption").empty(), "The unread file changed");
+
+    TEST_ASSERT(layer->reload() && !layer->readFailed() && !layer->hasUnsavedChanges(), "Reload did not read the file");
+    TestExportOptions::testFloatOption.setImmediately(0.75f, layer);
+    TEST_ASSERT(layer->save(), "Save after a successful reload failed");
+    TEST_ASSERT(readOptionFromFile(path, "rtx.test.export.testIntOption") == "7" &&
+                readOptionFromFile(path, "rtx.unregistered.keep") == "authored" &&
+                readOptionFromFile(path, "rtx.test.export.testFloatOption") == "0.75", "Saved settings were lost");
+
+    // An export target that exists but cannot be read is not replaced with only these changes either.
+    TestExportOptions::testFloatOption.setImmediately(1.5f, layer);
+    Config exported;
+    exported.setOption("rtx.test.export.testStringOption", std::string("kept"));
+    TEST_ASSERT(Config::serializeCustomConfig(exported, exportPath), "Export fixture failed");
+    exclusive = CreateFileA(exportPath.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    TEST_ASSERT(exclusive != INVALID_HANDLE_VALUE, "Could not hold the export file");
+    const bool exportedWhileHeld = layer->exportUnsavedChanges(exportPath);
+    CloseHandle(exclusive);
+    TEST_ASSERT(!exportedWhileHeld && readOptionFromFile(exportPath, "rtx.test.export.testStringOption") == "kept" &&
+                readOptionFromFile(exportPath, "rtx.test.export.testFloatOption").empty(), "Export replaced an unread file");
+    TEST_ASSERT(layer->exportUnsavedChanges(exportPath) && readOptionFromFile(exportPath, "rtx.test.export.testStringOption") == "kept" &&
+                readOptionFromFile(exportPath, "rtx.test.export.testFloatOption") == "1.5", "Export did not merge");
+
+    RtxOptionManager::releaseLayer(layer);
+    cleanupTestFile(path);
+    cleanupTestFile(exportPath);
+    std::cout << "  PASSED" << std::endl;
+  }
+
+  // Preferences that exist but cannot be read hold choices this session does not know: the policy
+  // must neither archive the SDK database nor save over them.
+  void testUnreadablePreferences() {
+    std::cout << "Testing: Unreadable preferences are not replaced..." << std::endl;
+    namespace fs = std::filesystem;
+    const fs::path root = "test_unreadable_preferences";
+    fs::remove_all(root);
+    fs::create_directories(root / "sdk");
+    const auto preferences = root / "preferences.conf";
+    const auto consent = root / "sdk/user-consent";
+    Config saved;
+    saved.setOption(diagnostics::kPolicyKey, diagnostics::kPolicyVersion);
+    saved.setOption(diagnostics::kCrashKey, false);
+    saved.setOption(diagnostics::kUsageKey, true);
+    saved.setOption(diagnostics::kNeverShowKey, true);
+    saved.setOption("unrelated", std::string("kept"));
+    TEST_ASSERT(Config::serializeCustomConfig(saved, preferences.string()), "Fixture save failed");
+    { std::ofstream stream(consent); stream << "1"; }
+
+    const HANDLE exclusive = CreateFileA(preferences.string().c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    TEST_ASSERT(exclusive != INVALID_HANDLE_VALUE, "Could not hold preferences");
+    LocalData::Scope scope([&] { return preferences.string(); });
+    const bool readFailed = scope.readFailed();
+    CloseHandle(exclusive);
+    TEST_ASSERT(readFailed, "Unreadable preferences were read as empty");
+    TEST_ASSERT(!diagnostics::allowCrash(scope) && !diagnostics::allowUsage(scope), "Unknown choices granted reporting");
+    TEST_ASSERT(!diagnostics::initializePolicy(scope, root / "sdk"), "The policy ran on unknown choices");
+    TEST_ASSERT(fs::exists(consent) && !fs::exists(root / "sdk.before-default-decline.0") &&
+                !fs::exists(root / "sdk/user-consent.before-default-decline.0"), "SDK data was archived");
+    TEST_ASSERT(!diagnostics::saveChoices(scope, false, false, false) && !scope.save(), "Unread preferences were saved over");
+
+    LocalData::Scope restart([&] { return preferences.string(); });
+    TEST_ASSERT(!restart.readFailed() && restart.get<int>(diagnostics::kPolicyKey, 0) == diagnostics::kPolicyVersion &&
+                restart.get<bool>(diagnostics::kUsageKey, false) && restart.get<bool>(diagnostics::kNeverShowKey, false) &&
+                restart.get<std::string>("unrelated", "") == "kept", "Unread preferences changed");
+
+    LocalData::Scope fresh([&] { return (root / "absent.conf").string(); });
+    TEST_ASSERT(!fresh.readFailed() && diagnostics::saveChoices(fresh, false, true, false) && fs::exists(root / "absent.conf"),
+                "Missing preferences could not be created");
+    fs::remove_all(root);
+    std::cout << "  PASSED" << std::endl;
+  }
+
+  // Saves wait out a brief handle on the file (antivirus, indexer, sync client), and a file reached through
+  // a hard or symbolic link is rewritten in place, so every name keeps seeing the saved settings.
+  void testSaveRetriesAndLinks() {
+    std::cout << "Testing: Saves retry briefly held files and keep links..." << std::endl;
+    const std::string path = "test_link_settings.conf";
+    const std::string hardLink = "test_link_settings_hard.conf";
+    const std::string symbolicLink = "test_link_settings_symbolic.conf";
+    for (const auto& file : { path, hardLink }) {
+      cleanupTestFile(file);
+    }
+    DeleteFileA(symbolicLink.c_str());
+    Config first;
+    first.setOption("rtx.test.value", 1);
+    first.setOption("rtx.test.other", std::string("a longer value than the next save writes"));
+    TEST_ASSERT(Config::serializeCustomConfig(first, path), "Fixture save failed");
+
+    const HANDLE transient = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    TEST_ASSERT(transient != INVALID_HANDLE_VALUE, "Could not hold the file");
+    std::thread release([transient] { Sleep(100); CloseHandle(transient); });
+    Config second;
+    second.setOption("rtx.test.value", 2);
+    const bool savedAfterWait = Config::serializeCustomConfig(second, path);
+    release.join();
+    TEST_ASSERT(savedAfterWait && readOptionFromFile(path, "rtx.test.value") == "2", "A briefly held file was not saved");
+
+    TEST_ASSERT(Config::serializeCustomConfig(first, path), "Fixture save failed");
+    TEST_ASSERT(CreateHardLinkA(hardLink.c_str(), path.c_str(), nullptr), "Could not create a hard link");
+    TEST_ASSERT(Config::serializeCustomConfig(second, hardLink), "Save through a hard link failed");
+    TEST_ASSERT(readOptionFromFile(path, "rtx.test.value") == "2" && readOptionFromFile(path, "rtx.test.other").empty(),
+                "The other name of a hard link went stale or kept old text");
+    const HANDLE linked = CreateFileA(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr, OPEN_EXISTING, 0, nullptr);
+    BY_HANDLE_FILE_INFORMATION information {};
+    const bool stillLinked = linked != INVALID_HANDLE_VALUE && GetFileInformationByHandle(linked, &information) &&
+                             information.nNumberOfLinks == 2;
+    if (linked != INVALID_HANDLE_VALUE) {
+      CloseHandle(linked);
+    }
+    TEST_ASSERT(stillLinked, "The hard link was broken");
+
+    if (CreateSymbolicLinkA(symbolicLink.c_str(), path.c_str(), SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) {
+      Config third;
+      third.setOption("rtx.test.value", 3);
+      TEST_ASSERT(Config::serializeCustomConfig(third, symbolicLink), "Save through a symbolic link failed");
+      const DWORD attributes = GetFileAttributesA(symbolicLink.c_str());
+      TEST_ASSERT(attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+                  readOptionFromFile(path, "rtx.test.value") == "3", "The symbolic link was replaced by a plain file");
+      DeleteFileA(symbolicLink.c_str());
+    } else {
+      std::cout << "  (symbolic link case skipped: Windows error " << GetLastError() << ")" << std::endl;
+    }
+
+    for (const auto& file : { path, hardLink }) {
+      cleanupTestFile(file);
+    }
+    for (const auto& entry : std::filesystem::directory_iterator(".")) {
+      TEST_ASSERT(entry.path().filename().string().find("test_link_settings") != 0, "A staged file leaked");
+    }
+    std::cout << "  PASSED" << std::endl;
+  }
+
   // Test Runner
   // ============================================================================
   
@@ -723,6 +908,10 @@ namespace option_layer_export_test {
       testExportNoUnsavedChanges();
       testSaveFailureAndReload();
       testWelcomePolicy();
+      testReloadWithoutFile();
+      testUnreadableLayerFile();
+      testUnreadablePreferences();
+      testSaveRetriesAndLinks();
       
       std::cout << "\n=== All Option Layer Export Tests PASSED ===" << std::endl;
     } catch (const DxvkError& e) {

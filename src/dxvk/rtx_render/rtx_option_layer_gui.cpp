@@ -291,21 +291,28 @@ namespace dxvk {
     
     bool anyClicked = false;
     const bool hasUnsaved = layer->hasUnsavedChanges();
+    const bool readFailed = layer->readFailed();
     
     // Calculate button width if not provided
     if (buttonWidth <= 0) {
       buttonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 3) / 4;
     }
     
-    // Save button (disabled if no unsaved changes)
-    ImGui::BeginDisabled(!hasUnsaved);
+    // Save button (disabled if no unsaved changes, or while the file could not be read)
+    ImGui::BeginDisabled(!hasUnsaved || readFailed);
     const std::string saveId = std::string("Save##") + idSuffix;
     if (ImGui::Button(saveId.c_str(), ImVec2(buttonWidth, 0))) {
+      // A failed save keeps the changes unsaved and sets saveFailed(), reported below.
       layer->save();
       anyClicked = true;
     }
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-      ImGui::SetTooltip("Save unsaved changes to %s.", layer->getFilePath().c_str());
+      if (readFailed) {
+        ImGui::SetTooltip("Could not read %s. Saving it is blocked so the settings it holds are not lost. Restart the game, or press Discard Changes under Settings Management in the developer menu to read it again.",
+                          layer->getFilePath().c_str());
+      } else {
+        ImGui::SetTooltip("Save unsaved changes to %s.", layer->getFilePath().c_str());
+      }
     }
     ImGui::EndDisabled();
     
@@ -344,6 +351,19 @@ namespace dxvk {
     if (ImGui::IsItemHovered()) {
       ImGui::SetTooltip("Remove entries that have no effect. If this layer's value\n"
                         "matches what lower layers already resolve to, it's removed.");
+    }
+    
+    // Read and save failures, in the colour of entries a save would remove
+    if (readFailed || (hasUnsaved && layer->saveFailed())) {
+      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.4f, 0.4f, 1.0f));
+      if (readFailed) {
+        ImGui::TextWrapped("Could not read %s. Saving it is blocked so the settings it holds are not lost. Restart the game, or press Discard Changes under Settings Management in the developer menu to read it again.",
+                           layer->getFilePath().c_str());
+      } else {
+        ImGui::TextWrapped("Could not save %s. The file on disk was kept and the changes are still unsaved. The log has the Windows error.",
+                           layer->getFilePath().c_str());
+      }
+      ImGui::PopStyleColor();
     }
     
     return anyClicked;

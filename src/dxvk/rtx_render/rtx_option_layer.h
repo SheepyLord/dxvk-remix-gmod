@@ -213,6 +213,13 @@ namespace dxvk {
       return !m_filePath.empty();
     }
 
+    // True while the layer's file exists but could not be read (in use, unreadable): the layer lacks
+    // the settings saved in it, so save() and exportUnsavedChanges() refuse until reload() reads it.
+    bool readFailed() const { return m_readFailed; }
+
+    // True when the last save() failed; cleared by a successful save() or reload().
+    bool saveFailed() const { return m_saveFailed; }
+
     // Get the pending enabled state for UI display (returns current state if no pending request)
     bool getPendingEnabled() const {
       if (m_pendingEnabledRequest != EnabledRequest::NoRequest) {
@@ -385,6 +392,9 @@ namespace dxvk {
     mutable std::mutex m_rejectedKeysMutex;
     mutable std::unordered_set<std::string> m_rejectedKeys;
     mutable std::atomic<uint64_t> m_generation;
+
+    bool m_readFailed = false;  // Set by RtxOptionManager::acquireLayer, cleared by a successful reload()
+    bool m_saveFailed = false;
 
     Config m_config;
 
