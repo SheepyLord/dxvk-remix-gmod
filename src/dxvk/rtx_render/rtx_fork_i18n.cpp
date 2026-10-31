@@ -24,6 +24,7 @@
 #include "../imgui/imgui_internal.h"
 #include "../../util/log/log.h"
 #include "../../util/util_string.h"
+#include "../../util/util_startup_message.h"
 
 #include <NotoSansSC.otf.h>
 #include <NotoSansTC.otf.h>
@@ -245,6 +246,7 @@ namespace dxvk {
       for (size_t i = 0; i < i18n_data::kLanguageCount; i++) {
         addCodepoints(i18n_data::kLanguages[i].name, extra);
       }
+      addCodepoints(StartupMessage::load("garrysmod/data/nativeloader_ui", RtxForkI18n::language()), extra);
       s_ui.extraRanges = toRanges(std::move(extra));
 
       // The selected language's font gets all of its characters; every other font only the names of its languages.

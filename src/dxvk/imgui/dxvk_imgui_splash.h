@@ -26,6 +26,7 @@
 #include "imgui.h"
 
 #include <chrono>
+#include <string>
 
 namespace dxvk {
   class DxvkContext;
@@ -41,6 +42,8 @@ namespace dxvk {
 
   private:
     bool m_hasStarted = false;
+    std::string m_messageLanguage;
+    std::string m_message;
     std::chrono::system_clock::time_point m_startTime;
   };
 }

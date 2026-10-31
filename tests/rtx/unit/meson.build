@@ -150,4 +150,10 @@ exe = executable('test_model_layers', files('test_model_layers.cpp'),
 test('test_model_layers', exe, env: test_env)
 tests += exe
 
+exe = executable('test_splash_message', files('test_splash_message.cpp'),
+  include_directories: test_include_path, dependencies: test_unit_deps,
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_splash_message', exe, env: test_env, args: [meson.current_build_dir() / 'splash-fixture'])
+tests += exe
+
 alias_target('unit_tests', tests)

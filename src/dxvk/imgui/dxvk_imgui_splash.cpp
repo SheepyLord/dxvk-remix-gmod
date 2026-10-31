@@ -26,6 +26,8 @@
 
 #include "imgui.h"
 #include "../rtx_render/rtx_options.h"
+#include "../rtx_render/rtx_fork_i18n.h"
+#include "../../util/util_startup_message.h"
 #include "../rtx_render/rtx_bridge_message_channel.h"
 #include "../rtx_render/rtx_utils.h"
 #include "../util/util_math.h"
@@ -85,14 +87,13 @@ namespace dxvk {
 
       if (ImGui::Begin("Splash Message", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove)) {
         const auto keyBindDescriptor = buildKeyBindDescriptorStringForDisplay(RtxOptions::remixMenuKeyBinds());
-        std::string message = str::format("Welcome to Garry's Mod RTX.  At any point during gameplay press : ", keyBindDescriptor, " to access the Remix Menu.\n"
-                                        "\n"
-                                        "This is a work in progress, report any bugs you find to https://github.com/Xenthio/garrys-mod-rtx-remixed \n"
-                                        "Please read the 'Known Issues' section on the GitHub page before reporting one. \n"
-                                        "If you need support, please find us on the RTX Remix Showcase Discord server \n"
-                                        "\n"
-                                        "Closing in ", clampedSecondsRemaining);
-        ImGui::Text(message.c_str());
+        const auto language = StartupMessage::language(RtxForkI18n::language());
+        if (language != m_messageLanguage) {
+          m_messageLanguage = language;
+          m_message = StartupMessage::load("garrysmod/data/nativeloader_ui", language);
+        }
+        const auto message = StartupMessage::format(m_message, keyBindDescriptor, static_cast<unsigned>(clampedSecondsRemaining));
+        ImGui::TextUnformatted(message.c_str());
       }
       ImGui::End();
 
