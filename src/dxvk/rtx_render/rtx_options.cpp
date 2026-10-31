@@ -477,8 +477,8 @@ namespace dxvk {
     bool isRayReconstruction = RtxOptions::isRayReconstructionEnabled();
 
     auto lowGraphicsPresetCommonSettings = [&]() {
-      pathMinBounces.setDeferred(0);
-      pathMaxBounces.setDeferred(2);
+      pathMinBounces.setDeferred(1);
+      pathMaxBounces.setDeferred(12);
       enableTransmissionApproximationInIndirectRays.setDeferred(true);
       enableUnorderedEmissiveParticlesInIndirectRays.setDeferred(false);
       denoiseDirectAndIndirectLightingSeparately.setDeferred(false);
@@ -536,7 +536,7 @@ namespace dxvk {
 
     if (graphicsPreset() == GraphicsPreset::Ultra) {
       pathMinBounces.setDeferred(1);
-      pathMaxBounces.setDeferred(4);
+      pathMaxBounces.setDeferred(12);
       enableTransmissionApproximationInIndirectRays.setDeferred(false);
       enableUnorderedEmissiveParticlesInIndirectRays.setDeferred(true);
       denoiseDirectAndIndirectLightingSeparately.setDeferred(true);
@@ -557,8 +557,8 @@ namespace dxvk {
       applySparseRenderingPreset(0.357f, 0.69f, true);
 
     } else if (graphicsPreset() == GraphicsPreset::High) {
-      pathMinBounces.setDeferred(0);
-      pathMaxBounces.setDeferred(2);
+      pathMinBounces.setDeferred(1);
+      pathMaxBounces.setDeferred(12);
       enableTransmissionApproximationInIndirectRays.setDeferred(true);
       enableUnorderedEmissiveParticlesInIndirectRays.setDeferred(false);
       denoiseDirectAndIndirectLightingSeparately.setDeferred(false);

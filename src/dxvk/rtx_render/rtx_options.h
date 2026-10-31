@@ -865,7 +865,7 @@ namespace dxvk {
                    args.onChangeCallback = &pathMinBouncesOnChange,
                    args.flags = RtxOptionFlags::UserSetting);
     public: static void pathMaxBouncesOnChange(DxvkDevice* device);
-    RTX_OPTION_ARGS("rtx", uint8_t, pathMaxBounces, 4,
+    RTX_OPTION_ARGS("rtx", uint8_t, pathMaxBounces, 12,
                    "The maximum number of indirect bounces the path will be allowed to complete. Must be < 16.\n"
                    "Higher values result in better indirect lighting quality due to biasing the signal less, lower values result in better performance.\n"
                    "Very high values are not recommended however as while long paths may be technically needed for unbiased rendering, in practice the contributions from higher bounces have diminishing returns.",
