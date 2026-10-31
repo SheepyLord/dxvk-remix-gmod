@@ -37,6 +37,9 @@
 #include "rtx_render/rtx_atmosphere.h"
 #include "rtx_render/rtx_precipitation.h"
 // NV-DXVK end
+// NV-DXVK start: Local memory diagnostics
+#include "rtx_render/rtx_memory_stats.h"
+// NV-DXVK end
 #include "rtx_render/rtx_global_volumetrics.h"
 #include "rtx_render/rtx_pathtracer_gbuffer.h"
 #include "rtx_render/rtx_pathtracer_integrate_direct.h"
@@ -106,6 +109,12 @@ namespace dxvk {
     DxvkMemoryAllocator& memoryManager() {
       return m_memoryManager;
     }
+
+    // NV-DXVK start: Local memory diagnostics
+    RtxMemoryDiagnostics& metaMemoryDiagnostics() {
+      return m_memoryDiagnostics.get();
+    }
+    // NV-DXVK end
 
     DxvkRenderPassPool& renderPassPool() {
       return m_renderPassPool;
@@ -377,6 +386,10 @@ namespace dxvk {
     DxvkDevice*                       m_device;
 
     DxvkMemoryAllocator               m_memoryManager;
+
+    // NV-DXVK start: Local memory diagnostics
+    Active<RtxMemoryDiagnostics>       m_memoryDiagnostics;
+    // NV-DXVK end
     DxvkRenderPassPool                m_renderPassPool;
     DxvkPipelineManager               m_pipelineManager;
 

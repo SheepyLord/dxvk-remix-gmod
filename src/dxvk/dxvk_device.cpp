@@ -536,6 +536,9 @@ namespace dxvk {
   DxvkObjects::DxvkObjects(DxvkDevice* device)
     : m_device(device),
     m_memoryManager(device),
+    // NV-DXVK start: Local memory diagnostics
+    m_memoryDiagnostics(device),
+    // NV-DXVK end
     m_renderPassPool(device),
     m_pipelineManager(device, &m_renderPassPool),
     m_eventPool(device),

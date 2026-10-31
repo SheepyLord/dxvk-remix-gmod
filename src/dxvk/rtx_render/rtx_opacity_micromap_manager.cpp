@@ -187,7 +187,8 @@ namespace dxvk {
     }
   
     if (m_budget != m_prevBudget && m_budget == 0) {
-      ONCE(Logger::info("[RTX Opacity Micromap] Free Vidmem dropped below a limit. Setting budget to 0."));
+      m_device->getCommon()->metaMemoryDiagnostics().logOmmBudgetDropped(
+        {m_vidmemFreeSize, m_prevBudget, m_used, hardMinFreeVidmemToNotAllocate, softMinFreeVidmemToNotAllocate});
     }
 
     // Invalidate m_vidmemFreeSize to make sure we use it only when it was set at the end of the frame again
@@ -196,7 +197,7 @@ namespace dxvk {
 
   bool OpacityMicromapMemoryManager::allocate(VkDeviceSize size) {
     if (size > getAvailable()) {
-      ONCE(Logger::info(str::format("[RTX Opacity Micromap] Out of memory budget. Requested: ", size, " bytes. Free: ", getAvailable(), " bytes, Budget: ", getBudget(), " bytes")));
+      m_device->getCommon()->metaMemoryDiagnostics().logOmmAllocationDenied(size, getAvailable(), getBudget());
       return false;
     }
 

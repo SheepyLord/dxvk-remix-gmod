@@ -156,4 +156,9 @@ exe = executable('test_splash_message', files('test_splash_message.cpp'),
 test('test_splash_message', exe, env: test_env, args: [meson.current_build_dir() / 'splash-fixture'])
 tests += exe
 
+exe = executable('test_memory_diagnostics', files('test_memory_diagnostics.cpp', '../../../src/dxvk/rtx_render/rtx_memory_stats_data.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_memory_diagnostics', exe, args: [meson.current_build_dir() / 'memory-fixture'])
+tests += exe
+
 alias_target('unit_tests', tests)

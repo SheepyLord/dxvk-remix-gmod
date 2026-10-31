@@ -293,7 +293,7 @@ namespace dxvk {
 
     // Report the GPU crash and terminate the process. Only the first thread to observe device loss
     // performs the handling; any other thread blocks here until the process is killed.
-    void handleDeviceLost();
+    void handleDeviceLost(const char* reason);
     // NV-DXVK end
     
     // NV-DXVK start: DLFG integration

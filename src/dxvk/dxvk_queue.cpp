@@ -145,6 +145,8 @@ namespace dxvk {
       return;
     }
 
+    m_device->getCommon()->metaMemoryDiagnostics().onDeviceLoss(reason);
+
     // The submission queue is destroyed and its threads are joined before the
     // device's common objects, so the scene manager and recorder are alive here.
     m_device->getCommon()->getSceneManager().getAccelManager().dumpCrashState(reason);
@@ -302,8 +304,7 @@ namespace dxvk {
         // Aftermath only produces a GPU crash dump for device loss. Other
         // submission failures retain their existing handling without a stall.
         if (status == VK_ERROR_DEVICE_LOST) {
-          onGpuCrash("queue submission");
-          handleDeviceLost();
+          handleDeviceLost("queue submission");
         } else {
           waitForAftermathDump();
           m_device->waitForIdle();
@@ -353,8 +354,7 @@ namespace dxvk {
 
         // NV-DXVK start: GPU crash diagnostics and handling on device loss
         if (status == VK_ERROR_DEVICE_LOST) {
-          onGpuCrash("fence synchronization");
-          handleDeviceLost();
+          handleDeviceLost("fence synchronization");
         } else {
           m_device->waitForIdle();
         }
@@ -404,7 +404,7 @@ namespace dxvk {
     }
   }
 
-  void DxvkSubmissionQueue::handleDeviceLost() {
+  void DxvkSubmissionQueue::handleDeviceLost(const char* reason) {
     // Both the submit and finish threads can observe device loss; ensure only the first one performs
     // crash handling. Any other thread blocks here until the process is terminated below.
     static std::atomic<bool> s_handlingDeviceLoss(false);
@@ -418,6 +418,7 @@ namespace dxvk {
     // prepare the crash dialog window before the slow Sentry capture/upload below.
     BridgeMessageChannel::get().send(kGpuCrashNotifyMsgName, 0, 0);
 
+    onGpuCrash(reason);
     waitForAftermathDump();
     // Capture/upload the GPU crash (no-op if Sentry is inactive) before tearing down.
     sentry::processPendingGpuCrashReports();

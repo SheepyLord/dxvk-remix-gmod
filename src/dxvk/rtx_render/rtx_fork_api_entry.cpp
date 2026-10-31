@@ -861,36 +861,24 @@ namespace fork_hooks {
     *out_stats = {};
 
     auto device = remixDevice->GetDXVKDevice();
-    const VkPhysicalDeviceMemoryProperties memProps = device->adapter()->memoryProperties();
-    for (uint32_t i = 0; i < memProps.memoryHeapCount; i++) {
-      const bool isDeviceLocal = (memProps.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0;
-      if (!isDeviceLocal) {
-        continue;
-      }
-      const DxvkMemoryStats stats = device->getMemoryStats(i);
-      out_stats->totalAllocatedBytes               += stats.totalAllocated();
-      out_stats->totalUsedBytes                    += stats.totalUsed();
-      out_stats->usedReplacementGeometryBytes      += stats.usedByCategory(DxvkMemoryStats::Category::RTXReplacementGeometry);
-      out_stats->usedBufferBytes                   += stats.usedByCategory(DxvkMemoryStats::Category::RTXBuffer);
-      out_stats->usedAccelerationStructureBytes    += stats.usedByCategory(DxvkMemoryStats::Category::RTXAccelerationStructure);
-      out_stats->usedOpacityMicromapBytes          += stats.usedByCategory(DxvkMemoryStats::Category::RTXOpacityMicromap);
-      out_stats->usedMaterialTextureBytes          += stats.usedByCategory(DxvkMemoryStats::Category::RTXMaterialTexture);
-      out_stats->usedRenderTargetBytes             += stats.usedByCategory(DxvkMemoryStats::Category::RTXRenderTarget);
-      out_stats->usedAppTextureBytes               += stats.usedByCategory(DxvkMemoryStats::Category::AppTexture);
-      out_stats->usedAppBufferBytes                += stats.usedByCategory(DxvkMemoryStats::Category::AppBuffer);
-    }
+    const auto stats = device->getCommon()->metaMemoryDiagnostics().capture();
+    out_stats->totalAllocatedBytes               = stats.allocated;
+    out_stats->totalUsedBytes                    = stats.used;
+    out_stats->usedReplacementGeometryBytes      = stats.categories[MemorySnapshot::ReplacementGeometry];
+    out_stats->usedBufferBytes                   = stats.categories[MemorySnapshot::Buffer];
+    out_stats->usedAccelerationStructureBytes    = stats.categories[MemorySnapshot::AccelerationStructure];
+    out_stats->usedOpacityMicromapBytes          = stats.categories[MemorySnapshot::OpacityMicromap];
+    out_stats->usedMaterialTextureBytes          = stats.categories[MemorySnapshot::MaterialTexture];
+    out_stats->usedRenderTargetBytes             = stats.categories[MemorySnapshot::RenderTarget];
+    out_stats->usedAppTextureBytes               = stats.categories[MemorySnapshot::AppTexture];
+    out_stats->usedAppBufferBytes                = stats.categories[MemorySnapshot::AppBuffer];
     out_stats->poolRetainedBytes =
       (out_stats->totalAllocatedBytes > out_stats->totalUsedBytes)
         ? (out_stats->totalAllocatedBytes - out_stats->totalUsedBytes)
         : 0;
 
-    const DxvkAdapterMemoryInfo memHeapInfo = device->adapter()->getMemoryHeapInfo();
-    for (uint32_t i = 0; i < memHeapInfo.heapCount; i++) {
-      if (memHeapInfo.heaps[i].heapFlags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
-        out_stats->driverAllocatedBytes += memHeapInfo.heaps[i].memoryAllocated;
-        out_stats->driverBudgetBytes    += memHeapInfo.heaps[i].memoryBudget;
-      }
-    }
+    out_stats->driverAllocatedBytes = stats.driverUsage;
+    out_stats->driverBudgetBytes = stats.driverBudget;
 
     out_stats->forkTextureCacheCount =
       static_cast<uint32_t>(device->getCommon()->getTextureManager().getTextureTable().size());
