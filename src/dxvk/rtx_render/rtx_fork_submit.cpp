@@ -100,6 +100,8 @@ namespace fork_hooks {
       applyCategory(RtxOptions::motionBlurMaskOutTextures(), InstanceCategories::IgnoreMotionBlur);
       applyCategory(RtxOptions::hideInstanceTextures(), InstanceCategories::Hidden);
       applyCategory(RtxModelLayers::ignoredOutlineTextures(), InstanceCategories::Hidden);
+      applyCategory(RtxOptions::smoothNormalsTextures(), InstanceCategories::SmoothNormals);
+      applyCategory(RtxModelLayers::importedModelSmoothNormalTextures(), InstanceCategories::SmoothNormals);
     }
   }
 

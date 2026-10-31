@@ -1287,7 +1287,8 @@ namespace dxvk {
       const XXH64_hash_t textureHash = m_activeDrawCallState.materialData.getColorTexture().getImageHash();
 
       // Flag smooth normals category at the d3d9 layer
-      m_activeDrawCallState.setCategory(InstanceCategories::SmoothNormals, m_textureCategories.smoothNormalsTextures.contains(textureHash));
+      m_activeDrawCallState.setCategory(InstanceCategories::SmoothNormals,
+        m_textureCategories.smoothNormalsTextures.contains(textureHash) || m_textureCategories.importedModelSmoothNormalTextures.contains(textureHash));
       if (textureHash != kEmptyHash) {
         m_parent->EmitCs([textureHash](DxvkContext* ctx) {
           static_cast<RtxContext*>(ctx)->getSceneManager().trackReplacementMaterialHash(textureHash);

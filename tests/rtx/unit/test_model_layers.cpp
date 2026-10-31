@@ -17,9 +17,11 @@ int main() {
   if (!user || !derived || user == derived ||
       RtxModelLayers::ignoredOutlineTexturesObject().getTargetLayer(user) != derived ||
       RtxModelLayers::ignoreOutlineMeshesObject().getTargetLayer(user) != derived ||
+      RtxModelLayers::importedModelSmoothNormalTexturesObject().getTargetLayer(user) != derived ||
       !(RtxModelLayers::ignoredOutlineTexturesObject().getFlags() & RtxOptionFlags::InvalidatesDrawcallTranslation) ||
-      !(RtxModelLayers::ignoreOutlineMeshesObject().getFlags() & RtxOptionFlags::InvalidatesDrawcallTranslation)) {
-    std::cerr << "Outline controls must invalidate cached draws and remain outside persistent user settings\n";
+      !(RtxModelLayers::ignoreOutlineMeshesObject().getFlags() & RtxOptionFlags::InvalidatesDrawcallTranslation) ||
+      !(RtxModelLayers::importedModelSmoothNormalTexturesObject().getFlags() & RtxOptionFlags::InvalidatesDrawcallTranslation)) {
+    std::cerr << "Model controls must invalidate cached draws and remain outside persistent user settings\n";
     return 1;
   }
   std::cout << "Outline option lifetime tests passed\n";

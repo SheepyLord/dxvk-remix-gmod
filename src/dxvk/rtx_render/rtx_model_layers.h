@@ -13,5 +13,8 @@ namespace dxvk {
     RTX_OPTION_ARGS("rtx.gmod", fast_unordered_set, ignoredOutlineTextures, {},
       "Outline textures hidden by the GMod companion for this session. Other texture categories are unchanged.",
       args.flags = RtxOptionFlags::NoSave | RtxOptionFlags::InvalidatesDrawcallTranslation);
+    RTX_OPTION_ARGS("rtx.gmod", fast_unordered_set, importedModelSmoothNormalTextures, {},
+      "Imported model textures whose normals are recalculated for this session. Saved smooth-normal tags are preserved.",
+      args.flags = RtxOptionFlags::NoSave | RtxOptionFlags::InvalidatesDrawcallTranslation);
   };
 }

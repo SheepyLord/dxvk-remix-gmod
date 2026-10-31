@@ -30,7 +30,8 @@ namespace dxvk {
              &beamTextures, &decalTextures, &dynamicDecalTextures, &singleOffsetDecalTextures, &nonOffsetDecalTextures,
              &animatedWaterTextures, &playerModelTextures, &playerModelBodyTextures, &terrainTextures, &skyBoxTextures,
              &particleEmitterTextures, &hairCardTextures, &allowBakedLightingTextures, &lightmapTextures,
-             &smoothNormalsTextures, &raytracedRenderTargetTextures, &ignoredOutlineTextures }) {
+             &smoothNormalsTextures, &raytracedRenderTargetTextures, &ignoredOutlineTextures,
+             &importedModelSmoothNormalTextures }) {
         set->refreshLocked();
       }
     }
@@ -64,6 +65,7 @@ namespace dxvk {
     RtxOptionHashSetCopy smoothNormalsTextures { RtxOptions::smoothNormalsTexturesObject() };
     RtxOptionHashSetCopy raytracedRenderTargetTextures { RtxOptions::raytracedRenderTargetTexturesObject() };
     RtxOptionHashSetCopy ignoredOutlineTextures { RtxModelLayers::ignoredOutlineTexturesObject() };
+    RtxOptionHashSetCopy importedModelSmoothNormalTextures { RtxModelLayers::importedModelSmoothNormalTexturesObject() };
 
   private:
     uint64_t m_revision = std::numeric_limits<uint64_t>::max();
