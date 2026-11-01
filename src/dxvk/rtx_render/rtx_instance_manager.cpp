@@ -193,7 +193,7 @@ namespace dxvk {
   namespace {
     template<int RtInstanceSize> struct CheckRtInstanceSize {
       // The second line of the build error should contain the new size of RtInstance in the template argument, i.e. `dxvk::CheckRtInstanceSize<newSize>`
-      static_assert(RtInstanceSize == 776, "RtInstance size has changed.  Fix the copy constructor above this message, then update the expected size.");
+      static_assert(RtInstanceSize == 784, "RtInstance size has changed.  Fix the copy constructor above this message, then update the expected size.");
     };
     CheckRtInstanceSize<sizeof(RtInstance)> _rtInstanceSizeTest;
   }
@@ -251,6 +251,7 @@ namespace dxvk {
     m_linkedBlas = src.m_linkedBlas;
     m_materialHash = src.m_materialHash;
     m_materialDataHash = src.m_materialDataHash;
+    m_mmdAlphaKey = src.m_mmdAlphaKey;
     m_texcoordHash = src.m_texcoordHash;
     m_indexHash = src.m_indexHash;
     m_vkInstance = src.m_vkInstance;
@@ -1122,11 +1123,13 @@ namespace dxvk {
 
         const XXH64_hash_t materialInstanceHash = materialData->getHash();
         currentInstance.m_materialDataHash = drawCall.getMaterialData().getHash();
+        const bool seenBefore = currentInstance.m_materialHash != kEmptyHash;
+        const uint32_t mmdKey = mmdAlphaKey(alphaState);
         currentInstance.surface.hasMaterialChanged =
-          (currentInstance.m_materialHash != kEmptyHash && currentInstance.m_materialHash != materialInstanceHash) ||
-          currentInstance.surface.alphaState.isMmdAlpha != alphaState.isMmdAlpha ||
-          currentInstance.surface.alphaState.mmdAlphaCutoff != alphaState.mmdAlphaCutoff;
+          (seenBefore && currentInstance.m_materialHash != materialInstanceHash) ||
+          mmdAlphaChanged(seenBefore, currentInstance.m_mmdAlphaKey, mmdKey);
         currentInstance.m_materialHash = materialInstanceHash;
+        currentInstance.m_mmdAlphaKey = mmdKey;
 
         if (currentInstance.surface.hasMaterialChanged) {
           notifySceneChanged();

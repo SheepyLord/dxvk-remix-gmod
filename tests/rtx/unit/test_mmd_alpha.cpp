@@ -104,5 +104,17 @@ int main() {
   a = b;
   ++b.alphaState.mmdAlphaCutoff;
   require(ommHash(a) != ommHash(b), "OMM cache identity omitted cutoff changes");
-  std::cout << "MMD alpha: option lifetime, categories, precedence, boundaries, packing and OMM identity passed\n";
+
+  // History: only a real change of the rule between two frames' first draws discards denoiser history.
+  const uint32_t taggedKey = mmdAlphaKey(tested), plainKey = mmdAlphaKey(original);
+  require(taggedKey != 0 && plainKey == 0 && mmdAlphaKey(opaque) == 0, "MMD key must tell tagged draws apart");
+  require(!mmdAlphaChanged(false, 0, taggedKey),
+    "A new instance's first tagged draw must not discard history (every frame for re-created instances)");
+  require(!mmdAlphaChanged(true, taggedKey, taggedKey), "An unchanged rule must keep history");
+  require(mmdAlphaChanged(true, plainKey, taggedKey) && mmdAlphaChanged(true, taggedKey, plainKey),
+    "Tagging or untagging an existing instance is a material change");
+  auto otherCutoff = original;
+  applyMmdAlphaState(otherCutoff, true, true, false, 0.25f);
+  require(mmdAlphaChanged(true, taggedKey, mmdAlphaKey(otherCutoff)), "A cutoff change is a material change");
+  std::cout << "MMD alpha: option lifetime, categories, precedence, boundaries, packing, OMM identity and history passed\n";
 }

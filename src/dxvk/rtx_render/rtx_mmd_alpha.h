@@ -28,4 +28,18 @@ namespace dxvk {
       state.alphaTestReferenceValue = uint8_t(cutoff * 255.f);
     }
   }
+
+  // The MMD alpha rule a draw used: 0 for none, else a flag bit and the fixed-point cutoff.
+  inline uint32_t mmdAlphaKey(const RtSurface::AlphaState& state) {
+    return state.isMmdAlpha ? (1u << 16) | state.mmdAlphaCutoff : 0u;
+  }
+
+  // A changed rule is a changed material for the denoisers (which then discard the pixels' history).
+  // Compare only the first draw of consecutive frames of an instance that existed before: a new
+  // instance, or a later draw merged into this frame's alpha state, changed nothing. Comparing the
+  // merged state flagged Model Hotloader characters every frame (R8, 2026-11-01): full-character
+  // noise that DLSS Ray Reconstruction showed most.
+  inline bool mmdAlphaChanged(bool seenBefore, uint32_t previousKey, uint32_t key) {
+    return seenBefore && previousKey != key;
+  }
 }
