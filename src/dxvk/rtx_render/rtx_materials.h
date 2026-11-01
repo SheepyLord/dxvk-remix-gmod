@@ -286,11 +286,12 @@ struct RtSurface {
 
     textureFlags |= eyeParams ? (1 << 14) : 0;
     textureFlags |= eyeParams && eyeUseRadialIrisMask ? (1 << 15) : 0;
-    // textureFlags bit 16 unused
+    textureFlags |= alphaState.isMmdAlpha ? (1u << 16) : 0;
 
     static_assert(static_cast<uint32_t>(TexGenMode::Count) <= 4);
     textureFlags |= ((static_cast<uint32_t>(texgenMode) & 0x3) << 17);
-    // textureFlags bits 19-30 unused
+    // A 12-bit fixed-point cutoff stores 0..1 in steps of 1/2048, including exact 0.5.
+    textureFlags |= uint32_t(alphaState.mmdAlphaCutoff) << 19;
 
     writeGPUHelper(data, offset, textureFlags);
 
@@ -475,13 +476,16 @@ struct RtSurface {
     bool emissiveBlend = false;
     bool isParticle = false;
     bool isDecal = false;
+    bool isMmdAlpha = false;
+    uint16_t mmdAlphaCutoff = 0;
   } alphaState;
 
   // Original draw call state
   DxvkBlendMode blendModeState;
 
   // Static validation to detect any changes that require an alignment re-check
-  static_assert(sizeof(AlphaState) == 9);
+  static_assert(sizeof(AlphaState) == 12);
+  static_assert(offsetof(AlphaState, mmdAlphaCutoff) == 10);
 
   Matrix4 objectToWorld;
   Matrix4 prevObjectToWorld;

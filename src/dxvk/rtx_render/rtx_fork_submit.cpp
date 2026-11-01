@@ -102,6 +102,8 @@ namespace fork_hooks {
       applyCategory(RtxModelLayers::ignoredOutlineTextures(), InstanceCategories::Hidden);
       applyCategory(RtxOptions::smoothNormalsTextures(), InstanceCategories::SmoothNormals);
       applyCategory(RtxModelLayers::importedModelSmoothNormalTextures(), InstanceCategories::SmoothNormals);
+      applyCategory(RtxModelLayers::mmdAlphaTextures(), InstanceCategories::MmdAlpha);
+      applyCategory(RtxModelLayers::mmdAlphaTexturesForSession(), InstanceCategories::MmdAlpha);
     }
   }
 

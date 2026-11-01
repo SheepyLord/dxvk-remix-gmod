@@ -1231,7 +1231,8 @@ namespace dxvk {
       std::piecewise_construct,
       std::forward_as_tuple(ommSrcHash),
       std::forward_as_tuple(*m_device, OpacityMicromapCacheState::eStep0_Unprocessed, OpacityMicromapOptions::Building::subdivisionLevel(), 
-                            OpacityMicromapOptions::Building::enableVertexAndTextureOperations(), m_device->getCurrentFrameId(),
+                            OpacityMicromapOptions::Building::enableVertexAndTextureOperations() || instance.surface.alphaState.isMmdAlpha,
+                            m_device->getCurrentFrameId(),
                             lastElementIterator, cacheStateListIter, ommRequest));
 
     return true;

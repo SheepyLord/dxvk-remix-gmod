@@ -59,6 +59,12 @@ enum class AlphaTestType : uint8_t {
 
 static const uint32_t alphaTestTypeMask = 0x7u;
 
+// Shared by ray material evaluation, OMM baking and the CPU regression test.
+// Apply after alpha/texture/vertex operations and blend inversion, before lighting.
+inline float mmdAlphaPromoteOpacity(float opacity, bool enabled, float cutoff) {
+  return enabled && opacity >= cutoff ? 1.0f : opacity;
+}
+
 enum class RtTextureArgSource : uint8_t {
   None = 0,
   Texture,

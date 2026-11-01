@@ -27,5 +27,14 @@ namespace dxvk {
     RTX_OPTION_ARGS("rtx.gmod", fast_unordered_set, importedModelSmoothNormalTextures, {},
       "Imported model textures whose normals are recalculated for this session. Saved smooth-normal tags are preserved.",
       args.flags = RtxOptionFlags::NoSave | RtxOptionFlags::InvalidatesDrawcallTranslation);
+    RTX_OPTION_ARGS("rtx", fast_unordered_set, mmdAlphaTextures, {},
+      "Textures using MMD alpha: a fixed cutout reference and opaque blended texels at or above mmdAlphaCutoff. Explicit replacement alpha and forced cutouts take precedence.",
+      args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
+    RTX_OPTION_ARGS("rtx.gmod", fast_unordered_set, mmdAlphaTexturesForSession, {},
+      "Model Hotloader alpha textures for this session, joined with the saved rtx.mmdAlphaTextures category.",
+      args.flags = RtxOptionFlags::NoSave | RtxOptionFlags::InvalidatesDrawcallTranslation);
+    RTX_OPTION_ARGS("rtx", float, mmdAlphaCutoff, 0.5f,
+      "MMD alpha cutoff, clamped to 0..1 and rounded to 1/2048 for the surface and opacity micromap cache. Default 0.5 is exact.",
+      args.flags = RtxOptionFlags::InvalidatesDrawcallTranslation);
   };
 }

@@ -409,6 +409,8 @@ namespace dxvk {
       sets.ignoredOutlineTextures.contains(textureHash));
     setCategory(InstanceCategories::SmoothNormals, sets.smoothNormalsTextures.contains(textureHash) ||
       sets.importedModelSmoothNormalTextures.contains(textureHash));
+    setCategory(InstanceCategories::MmdAlpha, sets.mmdAlphaTextures.contains(textureHash) ||
+      sets.mmdAlphaTexturesForSession.contains(textureHash));
 
     setCategory(InstanceCategories::Particle, sets.particleTextures.contains(textureHash));
     setCategory(InstanceCategories::Beam, sets.beamTextures.contains(textureHash));

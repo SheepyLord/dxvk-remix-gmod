@@ -29,6 +29,7 @@
 #include "rtx_scene_manager.h"
 #include "rtx_instance_manager.h"
 #include "rtx_model_layers.h"
+#include "rtx_mmd_alpha.h"
 #include "rtx_camera_manager.h"
 #include "rtx_options.h"
 #include "rtx_materials.h"
@@ -938,6 +939,9 @@ namespace dxvk {
     out.isFullyOpaque = !blendEnabled && out.alphaTestType == AlphaTestType::kAlways; // use the blend/test type from the output, rather than legacy for this so replacements can override
     out.isBlendingDisabled = !blendEnabled;
 
+    applyMmdAlphaState(out, drawCall.testCategoryFlags(InstanceCategories::MmdAlpha),
+      useLegacyAlphaState, forceAlphaTest, RtxModelLayers::mmdAlphaCutoff());
+
     return out;
   }
 
@@ -1118,7 +1122,10 @@ namespace dxvk {
 
         const XXH64_hash_t materialInstanceHash = materialData->getHash();
         currentInstance.m_materialDataHash = drawCall.getMaterialData().getHash();
-        currentInstance.surface.hasMaterialChanged = currentInstance.m_materialHash != kEmptyHash && currentInstance.m_materialHash != materialInstanceHash;
+        currentInstance.surface.hasMaterialChanged =
+          (currentInstance.m_materialHash != kEmptyHash && currentInstance.m_materialHash != materialInstanceHash) ||
+          currentInstance.surface.alphaState.isMmdAlpha != alphaState.isMmdAlpha ||
+          currentInstance.surface.alphaState.mmdAlphaCutoff != alphaState.mmdAlphaCutoff;
         currentInstance.m_materialHash = materialInstanceHash;
 
         if (currentInstance.surface.hasMaterialChanged) {

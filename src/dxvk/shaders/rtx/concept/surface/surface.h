@@ -407,7 +407,7 @@ struct Surface
 
   property float16_t alphaTestReferenceValue
   {
-    get { return float16_t((uint8_t) ((data2.w >> 6) & 0xFFu)) / float16_t(0xFFu); }
+    get { return isMmdAlpha ? mmdAlphaCutoff : float16_t((uint8_t) ((data2.w >> 6) & 0xFFu)) / float16_t(0xFFu); }
     set
     {
       uint8_t v = uint8_t(float(newValue) * 0xFF);
@@ -461,6 +461,17 @@ struct Surface
   {
     get { return uint8_t((data13.z >> 17) & 0x3); }
     set { data13.z = (data13.z & ~(0x3 << 17)) | (uint32_t(newValue & 0x3) << 17); }
+  }
+
+  property bool isMmdAlpha
+  {
+    get { return packedFlagGet(data13.z, 1u << 16); }
+    set { data13.z = newValue ? packedFlagSet(data13.z, 1u << 16) : packedFlagUnset(data13.z, 1u << 16); }
+  }
+
+  property float16_t mmdAlphaCutoff
+  {
+    get { return float16_t((data13.z >> 19) & 0xfffu) / float16_t(2048.0f); }
   }
 
   property bool isEye

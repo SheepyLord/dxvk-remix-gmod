@@ -189,6 +189,10 @@ void calcOpaqueSurfaceMaterialOpacity(
 
     break;
   }
+
+  // Shared by primary/visibility/indirect material evaluation and OMM baking.
+  // Promote the final blend opacity before lighting or stochastic classification.
+  opacity = mmdAlphaPromoteOpacity(opacity, surface.isMmdAlpha, surface.mmdAlphaCutoff);
 }
 
 // Generic function choosing texture argument

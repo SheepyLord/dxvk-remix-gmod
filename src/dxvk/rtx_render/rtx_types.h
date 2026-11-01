@@ -734,6 +734,7 @@ enum class InstanceCategories : uint32_t {
   SmoothNormals,
   HairCards,
   LegacyEmissive,
+  MmdAlpha,
 
   Count,
 };

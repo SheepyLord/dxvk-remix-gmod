@@ -58,6 +58,7 @@ namespace dxvk {
     { "remix_category:smooth_normals",            "Smooth Normals",            "rtx.smoothNormalsTextures" },
     { "remix_category:hair_cards",                "Hair Cards",                "rtx.hairCardTextures" },
     { "remix_category:legacy_emissive",           "Legacy Emissive",           "rtx.legacyEmissiveTextures" },
+    { "remix_category:mmd_alpha",                 "MMD Alpha",                 "rtx.mmdAlphaTextures" },
   };
   // NV-DXVK end
 }

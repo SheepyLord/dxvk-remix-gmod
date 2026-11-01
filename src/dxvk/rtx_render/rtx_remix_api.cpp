@@ -883,7 +883,9 @@ namespace {
       if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_HAIR_CARDS)                { result.set(InstanceCategories::HairCards); }
       if (flags & REMIXAPI_INSTANCE_CATEGORY_BIT_LEGACY_EMISSIVE)           { result.set(InstanceCategories::LegacyEmissive); }
       
-      static_assert((int)InstanceCategories::Count == 26, "Instance categories changed, please update Remix SDK");
+      // MmdAlpha is selected by the texture-category hook (also for API submissions)
+      // or a USD category, not a new public SDK bit. Preserve every published ABI bit.
+      static_assert((int)InstanceCategories::Count == 27, "Instance categories changed, please update Remix SDK mapping");
       return result;
     }
 

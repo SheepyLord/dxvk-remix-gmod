@@ -31,7 +31,7 @@ namespace dxvk {
              &animatedWaterTextures, &playerModelTextures, &playerModelBodyTextures, &terrainTextures, &skyBoxTextures,
              &particleEmitterTextures, &hairCardTextures, &allowBakedLightingTextures, &lightmapTextures,
              &smoothNormalsTextures, &raytracedRenderTargetTextures, &ignoredOutlineTextures,
-             &importedModelSmoothNormalTextures }) {
+             &importedModelSmoothNormalTextures, &mmdAlphaTextures, &mmdAlphaTexturesForSession }) {
         set->refreshLocked();
       }
     }
@@ -66,6 +66,8 @@ namespace dxvk {
     RtxOptionHashSetCopy raytracedRenderTargetTextures { RtxOptions::raytracedRenderTargetTexturesObject() };
     RtxOptionHashSetCopy ignoredOutlineTextures { RtxModelLayers::ignoredOutlineTexturesObject() };
     RtxOptionHashSetCopy importedModelSmoothNormalTextures { RtxModelLayers::importedModelSmoothNormalTexturesObject() };
+    RtxOptionHashSetCopy mmdAlphaTextures { RtxModelLayers::mmdAlphaTexturesObject() };
+    RtxOptionHashSetCopy mmdAlphaTexturesForSession { RtxModelLayers::mmdAlphaTexturesForSessionObject() };
 
   private:
     uint64_t m_revision = std::numeric_limits<uint64_t>::max();
