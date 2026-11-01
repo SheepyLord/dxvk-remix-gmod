@@ -495,6 +495,7 @@ namespace {
           TextureRef(),
           src.getAnisotropyConstant(),
           src.getEmissiveIntensity(),
+          src.getEmissiveAdaptiveIntensity(),
           src.getAlbedoConstant(),
           src.getOpacityConstant(),
           src.getRoughnessConstant(),
@@ -603,6 +604,7 @@ namespace {
           {},
           extOpaque->anisotropy,
           info.emissiveIntensity,
+          0.f, // Adaptive emission is authored through USD; the public API remains unchanged.
           tovec3(extOpaque->albedoConstant),
           extOpaque->opacityConstant,
           extOpaque->roughnessConstant,

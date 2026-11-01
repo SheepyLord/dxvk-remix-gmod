@@ -554,7 +554,9 @@ void overrideMaterialInteractionForEye(
 
   opaqueSurfaceMaterialInteraction.emissiveRadiance =
     irisSample.rgb * irisBlend *
-    opaqueSurfaceMaterial.emissiveIntensity;
+    adaptiveEmissionIntensity(opaqueSurfaceMaterial.emissiveIntensity,
+      opaqueSurfaceMaterial.getEmissiveAdaptiveIntensity(), cb.enableAdaptiveEmission,
+      cb.adaptiveEmissionScaleLuminance);
 }
 
 // Opaque Surface Material Interaction Functions
@@ -945,11 +947,14 @@ OpaqueSurfaceMaterialInteraction opaqueSurfaceMaterialInteractionCreate(
     opaqueSurfaceMaterialInteraction.isotropicRoughness,
     opaqueSurfaceMaterialInteraction.anisotropicRoughness);
 
-  opaqueSurfaceMaterialInteraction.emissiveRadiance = emissiveBlendOverrideInfluence * emissiveColor * opaqueSurfaceMaterial.emissiveIntensity;
+  opaqueSurfaceMaterialInteraction.emissiveRadiance = emissiveBlendOverrideInfluence * emissiveColor *
+    adaptiveEmissionIntensity(opaqueSurfaceMaterial.emissiveIntensity,
+      opaqueSurfaceMaterial.getEmissiveAdaptiveIntensity(), cb.enableAdaptiveEmission,
+      cb.adaptiveEmissionScaleLuminance);
 
   opaqueSurfaceMaterialInteraction.subsurfaceMaterialInteraction =
-    subSurfaceMaterialReadHelper(opaqueSurfaceMaterial.subsurfaceMaterialIndex, surfaceInteraction, opaqueSurfaceMaterial.samplerIndex);
-  opaqueSurfaceMaterialInteraction.dlssControlMask = opaqueSurfaceMaterial.dlssControlMask;
+    subSurfaceMaterialReadHelper(opaqueSurfaceMaterial.getSubsurfaceMaterialIndex(), surfaceInteraction, opaqueSurfaceMaterial.samplerIndex);
+  opaqueSurfaceMaterialInteraction.dlssControlMask = opaqueSurfaceMaterial.getDlssControlMask();
 
   // For an eye, load a secondary texture (iris) and blend on top of primary texture (whites)
   if (cb.eyeArgs.enableEyes && surface.isEye)

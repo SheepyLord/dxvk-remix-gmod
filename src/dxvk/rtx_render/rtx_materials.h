@@ -25,6 +25,7 @@
 #include <memory>
 #include <variant>
 
+#include "rtx/utility/adaptive_emission.h"
 #include "rtx_texture.h"
 #include "rtx_option.h"
 #include "../../util/util_color.h"
@@ -590,12 +591,14 @@ struct RtOpaqueSurfaceMaterial {
     uint16_t samplerFeedbackStamp,
     uint32_t secondaryTextureIndex = 0,
     bool albedoTextureIsSrgb = false, bool emissiveTextureIsSrgb = false,
-    bool skyLitParticle = false
+    bool skyLitParticle = false,
+    float emissiveAdaptiveIntensity = 0.f
   ) :
     m_albedoOpacityTextureIndex{ albedoOpacityTextureIndex }, m_secondaryTextureIndex{secondaryTextureIndex}, m_normalTextureIndex{ normalTextureIndex },
     m_tangentTextureIndex { tangentTextureIndex }, m_heightTextureIndex { heightTextureIndex }, m_roughnessTextureIndex{ roughnessTextureIndex },
     m_metallicTextureIndex{ metallicTextureIndex }, m_emissiveColorTextureIndex{ emissiveColorTextureIndex },
     m_anisotropy{ anisotropy }, m_emissiveIntensity{ emissiveIntensity },
+    m_emissiveAdaptiveIntensity{ emissiveAdaptiveIntensity },
     m_albedoOpacityConstant{ albedoOpacityConstant },
     m_roughnessConstant{ roughnessConstant }, m_metallicConstant{ metallicConstant },
     m_emissiveColorConstant{ emissiveColorConstant }, m_enableEmission{ enableEmission }, m_emissiveAlphaMask{ emissiveAlphaMask }, m_emissiveAlphaInvert{ emissiveAlphaInvert },
@@ -731,11 +734,14 @@ struct RtOpaqueSurfaceMaterial {
     // data[27]
     writeGPUHelperExplicit<2>(data, offset, m_samplerFeedbackStamp);
 
-    // data[28 - 29]
-    writeGPUHelper(data, offset, m_subsurfaceMaterialIndex < MATERIAL_INDEX_MAX_VALUE ? m_subsurfaceMaterialIndex : MATERIAL_INDEX_INVALID);
-
-    // data[30 - 31]
-    writeGPUHelper(data, offset, m_cachedDLSSControlMask);
+    // data[28 - 31]: two spare high bytes hold the optional half-float intensity.
+    static_assert(MATERIAL_INDEX_MAX_VALUE <= 0x00ffffffu);
+    const auto adaptiveBits = glm::packHalf1x16(m_enableEmission ?
+      std::clamp(m_emissiveAdaptiveIntensity, 0.f, FLOAT16_MAX) : 0.f);
+    const uint32_t subsurfaceIndex = m_subsurfaceMaterialIndex < MATERIAL_INDEX_MAX_VALUE ?
+      m_subsurfaceMaterialIndex : MATERIAL_INDEX_INVALID;
+    writeGPUHelper(data, offset, packAdaptiveEmissionIndex(subsurfaceIndex, adaptiveBits));
+    writeGPUHelper(data, offset, packAdaptiveEmissionMask(m_cachedDLSSControlMask, adaptiveBits));
     assert(offset - oldOffset == kSurfaceMaterialGPUSize);
   }
 
@@ -864,6 +870,7 @@ private:
       uint32_t emissiveColorTextureIndex;
       float anisotropy;
       float emissiveIntensity;
+      float emissiveAdaptiveIntensity;
       Vector4 albedoOpacityConstant;
       float roughnessConstant;
       float metallicConstant;
@@ -900,6 +907,7 @@ private:
       m_emissiveColorTextureIndex,
       m_anisotropy,
       m_emissiveIntensity,
+      m_emissiveAdaptiveIntensity,
       m_albedoOpacityConstant,
       m_roughnessConstant,
       m_metallicConstant,
@@ -935,6 +943,7 @@ private:
       &HashStruct::emissiveColorTextureIndex,
       &HashStruct::anisotropy,
       &HashStruct::emissiveIntensity,
+      &HashStruct::emissiveAdaptiveIntensity,
       &HashStruct::albedoOpacityConstant,
       &HashStruct::roughnessConstant,
       &HashStruct::metallicConstant,
@@ -989,6 +998,7 @@ private:
 
   float m_anisotropy;
   float m_emissiveIntensity;
+  float m_emissiveAdaptiveIntensity;
 
   Vector4 m_albedoOpacityConstant;
   float m_roughnessConstant;

@@ -648,6 +648,7 @@ namespace dxvk {
       TextureRef(), TextureRef(), TextureRef(), TextureRef(), TextureRef(), // SSS textures
       Material::Properties::roughnessAnisotropy(),
       Material::Properties::emissiveIntensity(),
+      0.f, // Terrain baking retains fixed emission.
       Vector3(1, 1, 1), // AlbedoConstant - unused since the AlbedoOpacity texture must be always present for baking
       1.f, // OpacityConstant - unused since the AlbedoOpacity texture must be always present for baking
       Material::Properties::roughnessConstant(),

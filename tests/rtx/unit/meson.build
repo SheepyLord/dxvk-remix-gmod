@@ -65,6 +65,11 @@ exe = executable('test_d3d9_texture_hash', files('test_d3d9_texture_hash.cpp'), 
 test('test_d3d9_texture_hash', exe, env: test_env)
 tests += exe
 
+exe = executable('test_adaptive_emission', files('test_adaptive_emission.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_adaptive_emission', exe, env: test_env)
+tests += exe
+
 exe = executable('test_translucent_material', files('test_translucent_material.cpp'),
   include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_translucent_material', exe, env: test_env)

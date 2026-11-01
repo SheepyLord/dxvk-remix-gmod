@@ -2321,7 +2321,8 @@ namespace dxvk {
         samplerFeedbackStamp,
         secondaryTextureIndex,
         albedoTextureIsSrgb, emissiveTextureIsSrgb,
-        opaqueMaterialData.getSkyLitParticle()
+        opaqueMaterialData.getSkyLitParticle(),
+        opaqueMaterialData.getEmissiveAdaptiveIntensity()
       };
 
       surfaceMaterial.emplace(opaqueSurfaceMaterial);

@@ -31,6 +31,9 @@ RWTexture1D<float> OutExposure;
 layout(binding = AUTO_EXPOSURE_DEBUG_VIEW_OUTPUT)
 RWTexture2D<float4> DebugView;
 
+layout(binding = AUTO_EXPOSURE_ADAPTATION_OUTPUT)
+RWStructuredBuffer<float2> OutAdaptation;
+
 layout(push_constant)
 ConstantBuffer<ToneMappingAutoExposureArgs> cb;
 
@@ -163,6 +166,8 @@ void main(uint2 threadId : SV_DispatchThreadID, uint linearIndex : SV_GroupIndex
         logPrev, logTarget, cb.deltaTime, tau);
 
     OutExposure[0] = max(exp2(logNew), 1e-6f);
+    // Preserve the actual geometric mean, including when exposure is capped.
+    OutAdaptation[0] = float2(adaptedYf, OutExposure[0]);
   }
 
   if (cb.debugMode)

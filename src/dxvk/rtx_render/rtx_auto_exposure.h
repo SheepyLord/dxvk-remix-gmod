@@ -21,6 +21,9 @@
 */
 #pragma once
 
+#include <array>
+#include <chrono>
+
 #include "dxvk_format.h"
 #include "dxvk_include.h"
 #include "dxvk_context.h"
@@ -46,6 +49,21 @@ namespace dxvk {
       const float frameTimeMilliseconds,
       bool resetHistory = false);
 
+    float updateAdaptiveEmission(uint32_t frameId, bool cameraCut);
+
+    struct AdaptiveEmission {
+      RTX_OPTION("rtx.adaptiveEmission", bool, enable, true,
+        "Use emissive_adaptive_intensity on opaque materials when greater than zero; otherwise retain emissive_intensity.");
+      RTX_OPTION("rtx.adaptiveEmission", float, scale, 1.f,
+        "Global multiplier on scene-adaptive emission. Nonnegative; default 1.");
+      RTX_OPTION("rtx.adaptiveEmission", float, minLuminance, 0.f,
+        "Lower clamp on adapted scene Yf. Default 0 lets emission fade in darkness; raising it can make dark scenes glow.");
+      RTX_OPTION("rtx.adaptiveEmission", float, maxLuminance, 64.f,
+        "Upper clamp on adapted scene Yf. Default 64 limits emission in exceptionally bright scenes; never below minLuminance.");
+      RTX_OPTION("rtx.adaptiveEmission", float, fallbackLuminance, 0.18f,
+        "Scene Yf used with auto exposure off or before its first completed readback. Default 0.18 (neutral mid-gray).");
+    };
+
     void showImguiSettings();
 
     void createResources(Rc<DxvkContext> ctx);
@@ -63,6 +81,23 @@ namespace dxvk {
 
     Resources::Resource m_exposure;
     Resources::Resource m_exposureHistogram;
+
+    static constexpr uint32_t kReadbackFrames = 3;
+    struct AdaptationSample {
+      float adaptedYf;
+      float exposure;
+    };
+    struct ReadbackSlot {
+      Rc<DxvkBuffer> buffer;
+      uint32_t frameId = 0;
+      bool pending = false;
+    };
+    Rc<DxvkBuffer> m_adaptationState;
+    std::array<ReadbackSlot, kReadbackFrames> m_adaptationReadback;
+    AdaptationSample m_adaptationSample = { 0.18f, 1.f };
+    uint32_t m_sampleFrameId = 0;
+    bool m_hasAdaptationSample = false;
+    std::chrono::steady_clock::time_point m_nextAdaptationLog = {};
 
     bool m_resetState = true;
 

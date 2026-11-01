@@ -57,6 +57,7 @@
   X(AnisotropyConstant,               anisotropy,                             float,          0.f,                        1.f,                       0.f) \
   /* Note: Maximum clamped to float 16 max due to GPU encoding requirements. */ \
   X(EmissiveIntensity,                emissive_intensity,                     float,          0.f,                        65504.0f,                  40.f) \
+  X(EmissiveAdaptiveIntensity,        emissive_adaptive_intensity,            float,          0.f,                        65504.0f,                  0.f) \
   X(AlbedoConstant,                   diffuse_color_constant,                 Vector3,        Vector3(0.f),               Vector3(1.f),              Vector3(0.2f, 0.2f, 0.2f)) \
   X(OpacityConstant,                  opacity_constant,                       float,          0.f,                        1.f,                       1.f) \
   X(RoughnessConstant,                reflection_roughness_constant,          float,          0.f,                        1.f,                       .5f) \

@@ -20,6 +20,8 @@
 * DEALINGS IN THE SOFTWARE.
 */
 #pragma once
+
+#include "rtx/utility/adaptive_emission.h"
 #include "rtx/utility/shader_types.h"
 
 #include "../../utility/shared_constants.h"
@@ -100,10 +102,22 @@ struct OpaqueSurfaceMaterial
   uint16_t samplerFeedbackStamp;
 
   // 28-29
-  uint subsurfaceMaterialIndex;
+  uint packedSubsurfaceMaterialIndex;
 
   // 30-31
-  uint dlssControlMask;
+  uint packedDlssControlMask;
+
+  uint getSubsurfaceMaterialIndex() {
+    return unpackAdaptiveEmissionIndex(packedSubsurfaceMaterialIndex);
+  }
+
+  uint getDlssControlMask() {
+    return unpackAdaptiveEmissionMask(packedDlssControlMask);
+  }
+
+  float getEmissiveAdaptiveIntensity() {
+    return uint16BitsToF32(uint16_t(unpackAdaptiveEmissionBits(packedSubsurfaceMaterialIndex, packedDlssControlMask)));
+  }
 
   // Todo: Fixed function blend state info here in the future (Actually this should go on a Legacy Material, or some sort of non-PBR Legacy Surface)
 

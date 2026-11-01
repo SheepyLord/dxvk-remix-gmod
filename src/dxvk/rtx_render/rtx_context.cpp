@@ -1158,6 +1158,9 @@ namespace dxvk {
     const uint32_t frameIdx = m_device->getCurrentFrameId();
 
     constants.camera = camera.getShaderConstants();
+    constants.adaptiveEmissionScaleLuminance = m_common->metaAutoExposure().updateAdaptiveEmission(
+      frameIdx, getSceneManager().getCameraManager().isCameraCutThisFrame());
+    constants.enableAdaptiveEmission = DxvkAutoExposure::AdaptiveEmission::enable();
 
     // Set the Raytraced Render Target camera matrices
     auto const& renderTargetCamera { getSceneManager().getCameraManager().getCamera(CameraType::RenderToTexture) };

@@ -39,6 +39,8 @@ OpaqueSurfaceMaterial opaqueSurfaceMaterialCreate(MemoryPolymorphicSurfaceMateri
     opaqueSurfaceMaterial.anisotropy = 0.h;
     opaqueSurfaceMaterial.emissiveColorConstant = 0.h;
     opaqueSurfaceMaterial.emissiveIntensity = 0.h;
+    opaqueSurfaceMaterial.packedSubsurfaceMaterialIndex &= 0x00ffffffu;
+    opaqueSurfaceMaterial.packedDlssControlMask |= 0xff000000u;
     return opaqueSurfaceMaterial;
   }
   else
@@ -73,5 +75,5 @@ uint getSubsurfaceMaterialIndex(const MemoryPolymorphicSurfaceMaterial memoryPol
 {
   OpaqueSurfaceMaterial opaqueSurfaceMaterial = opaqueSurfaceMaterialCreate(memoryPolymorphicSurfaceMaterial);
   samplerIndex = opaqueSurfaceMaterial.samplerIndex;
-  return opaqueSurfaceMaterial.subsurfaceMaterialIndex;
+  return opaqueSurfaceMaterial.getSubsurfaceMaterialIndex();
 }

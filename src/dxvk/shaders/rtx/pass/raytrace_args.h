@@ -445,6 +445,10 @@ struct RaytraceArgs {
   uint writeSecondaryDenoisingGuides;
   uint writePrimaryVirtualMotionVector;
 
+  // Completed auto-exposure readback, shared by every opaque material evaluation.
+  float adaptiveEmissionScaleLuminance;
+  uint enableAdaptiveEmission;
+
   // NOTE: Add structs to the top section of RaytraceArgs, not the bottom.
   // NOTE: bool does not work in debug builds, use uint instead.
 };

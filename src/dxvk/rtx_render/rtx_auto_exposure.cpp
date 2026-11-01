@@ -19,6 +19,9 @@
 * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 * DEALINGS IN THE SOFTWARE.
 */
+#include <cmath>
+
+#include "rtx/utility/adaptive_emission.h"
 #include "rtx_tone_mapping.h"
 #include "dxvk_device.h"
 #include "dxvk_scoped_annotation.h"
@@ -59,6 +62,7 @@ namespace dxvk {
         RW_TEXTURE1D(AUTO_EXPOSURE_HISTOGRAM_INPUT_OUTPUT)
         RW_TEXTURE1D(AUTO_EXPOSURE_EXPOSURE_INPUT_OUTPUT)
         RW_TEXTURE2D(AUTO_EXPOSURE_DEBUG_VIEW_OUTPUT)
+        RW_STRUCTURED_BUFFER(AUTO_EXPOSURE_ADAPTATION_OUTPUT)
       END_PARAMETER()
     };
 
@@ -70,6 +74,49 @@ namespace dxvk {
   }
 
   DxvkAutoExposure::~DxvkAutoExposure()  {  }
+
+  float DxvkAutoExposure::updateAdaptiveEmission(uint32_t frameId, bool cameraCut) {
+    ScopedCpuProfileZone();
+    for (auto& slot : m_adaptationReadback) {
+      if (!enabled()) {
+        slot.pending = false;
+        m_hasAdaptationSample = false;
+      }
+      // Never map an outstanding transfer or wait for the GPU. Under load keep the last completed sample.
+      if (!slot.pending || uint32_t(frameId - slot.frameId) < kReadbackFrames - 1 || slot.buffer->isInUse()) {
+        continue;
+      }
+      const auto sample = *static_cast<const AdaptationSample*>(slot.buffer->mapPtr(0));
+      if (std::isfinite(sample.adaptedYf) && sample.adaptedYf >= 0.f &&
+          std::isfinite(sample.exposure) && sample.exposure > 0.f &&
+          (!m_hasAdaptationSample || uint32_t(frameId - slot.frameId) < uint32_t(frameId - m_sampleFrameId))) {
+        m_adaptationSample = sample;
+        m_sampleFrameId = slot.frameId;
+        m_hasAdaptationSample = true;
+      }
+      slot.pending = false;
+    }
+
+    const auto finiteOr = [](float value, float fallback) { return std::isfinite(value) ? value : fallback; };
+    const bool useSample = enabled() && m_hasAdaptationSample;
+    const float luminance = adaptiveEmissionLuminance(useSample, m_adaptationSample.adaptedYf,
+      finiteOr(AdaptiveEmission::fallbackLuminance(), 0.18f),
+      finiteOr(AdaptiveEmission::minLuminance(), 0.f), finiteOr(AdaptiveEmission::maxLuminance(), 64.f));
+    const float scale = std::max(finiteOr(AdaptiveEmission::scale(), 1.f), 0.f);
+
+    const auto now = std::chrono::steady_clock::now();
+    if (cameraCut || now >= m_nextAdaptationLog) {
+      Logger::info(str::format("[RTX Adaptive Emission] event=", cameraCut ? "camera_cut" : "interval",
+        " frame=", frameId, " source=", useSample ? "auto_exposure" : "fallback",
+        " sample_frame=", useSample ? std::to_string(m_sampleFrameId) : "none",
+        " age_frames=", useSample ? std::to_string(uint32_t(frameId - m_sampleFrameId)) : "none",
+        " adapted_yf=", useSample ? m_adaptationSample.adaptedYf : luminance,
+        " exposure=", useSample ? m_adaptationSample.exposure : 1.f,
+        " luminance=", luminance, " scale=", scale, " enabled=", AdaptiveEmission::enable()));
+      m_nextAdaptationLog = now + std::chrono::minutes(5);
+    }
+    return scale * luminance;
+  }
 
   void DxvkAutoExposure::showImguiSettings() {
     RemixGui::Checkbox("Perceptual Eye Adaptation", &enabledObject());
@@ -123,6 +170,23 @@ namespace dxvk {
     m_exposureHistogram.image = device()->createImage(desc, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::RTXRenderTarget, "autoexposure histogram");
     m_exposureHistogram.view = device()->createImageView(m_exposureHistogram.image, viewInfo);
     ctx->changeImageLayout(m_exposureHistogram.image, VK_IMAGE_LAYOUT_GENERAL);
+
+    static_assert(sizeof(AdaptationSample) == sizeof(float) * 2);
+    DxvkBufferCreateInfo bufferInfo;
+    bufferInfo.size = sizeof(AdaptationSample);
+    bufferInfo.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    bufferInfo.stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+    bufferInfo.access = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_READ_BIT;
+    m_adaptationState = device()->createBuffer(bufferInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+      DxvkMemoryStats::Category::RTXBuffer, "Auto exposure adaptation state");
+    bufferInfo.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    bufferInfo.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_HOST_BIT;
+    bufferInfo.access = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_HOST_READ_BIT;
+    for (auto& slot : m_adaptationReadback) {
+      slot.buffer = device()->createBuffer(bufferInfo,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        DxvkMemoryStats::Category::RTXBuffer, "Auto exposure adaptation readback");
+    }
   }
 
   void DxvkAutoExposure::dispatchAutoExposure(
@@ -186,8 +250,17 @@ namespace dxvk {
       ctx->bindResourceView(AUTO_EXPOSURE_HISTOGRAM_INPUT_OUTPUT, m_exposureHistogram.view, nullptr);
       ctx->bindResourceView(AUTO_EXPOSURE_EXPOSURE_INPUT_OUTPUT, m_exposure.view, nullptr);
       ctx->bindResourceView(AUTO_EXPOSURE_DEBUG_VIEW_OUTPUT, debugView.getDebugOutput(), nullptr);
+      ctx->bindResourceBuffer(AUTO_EXPOSURE_ADAPTATION_OUTPUT, DxvkBufferSlice(m_adaptationState));
       ctx->bindShader(VK_SHADER_STAGE_COMPUTE_BIT, AutoExposureShader::getShader());
       ctx->dispatch(1, 1, 1);
+    }
+
+    const uint32_t frameId = device()->getCurrentFrameId();
+    auto& slot = m_adaptationReadback[frameId % kReadbackFrames];
+    if (!slot.pending && !slot.buffer->isInUse()) {
+      ctx->copyBuffer(slot.buffer, 0, m_adaptationState, 0, sizeof(AdaptationSample));
+      slot.frameId = frameId;
+      slot.pending = true;
     }
   }
 
