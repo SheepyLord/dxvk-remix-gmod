@@ -24,6 +24,7 @@
 
 #include "rtx_asset_replacer.h"
 #include "rtx_mod_usd.h"
+#include "rtx_fallback_mods.h"
 
 #include "rtx_options.h"
 
@@ -83,9 +84,15 @@ void ModManager::publishSearchPaths() const {
   // Keep any lock taken from within this call, or setSearchPaths, consistent with that order.
   std::vector<Mod::Path> flattened;
   std::lock_guard<std::mutex> lock(m_searchPathMutex);
-  for (const auto& mod : m_mods) {
-    const auto& paths = mod->searchPaths();
-    flattened.insert(flattened.end(), paths.begin(), paths.end());
+  // Generated fallback mods rank last for replacements but come first here, where the last path wins.
+  for (const bool fallbackPass : { true, false }) {
+    for (const auto& mod : m_mods) {
+      if ((mod->m_priority != 0) != fallbackPass) {
+        continue;
+      }
+      const auto& paths = mod->searchPaths();
+      flattened.insert(flattened.end(), paths.begin(), paths.end());
+    }
   }
   AssetDataManager::get().setSearchPaths(flattened);
 }
@@ -175,7 +182,12 @@ ModManager::Mods ModManager::enumerateModsInDir(const Path& modsDirPath) {
       const auto modDirPath = modsDirEntry.path();
       const auto [bModExists, modDesc] = modExists(modDirPath);
       if (bModExists) {
-        mods.emplace(modDesc.typeInfo->construct(modDesc.filePath));
+        auto mod = modDesc.typeInfo->construct(modDesc.filePath);
+        // A generated fallback mod (ToPBR's ~gmod_topbr) ranks after every authored mod, whatever its
+        // folder name sorts as. UTF-8: a name outside the ANSI code page must not throw here.
+        const auto name = modDirPath.filename().u8string();
+        mod->m_priority = RtxFallbackMods::isFallback(std::string(name.begin(), name.end())) ? 1 : 0;
+        mods.emplace(std::move(mod));
       }
     }
   }

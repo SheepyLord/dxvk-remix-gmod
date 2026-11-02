@@ -172,6 +172,12 @@ exe = executable('test_mmd_alpha', files('test_mmd_alpha.cpp'),
 test('test_mmd_alpha', exe, env: test_env)
 tests += exe
 
+exe = executable('test_fallback_mods', files('test_fallback_mods.cpp'),
+  include_directories: test_include_path, dependencies: [d3d9_dep, test_unit_deps],
+  link_with: [dxvk_lib], win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_fallback_mods', exe, env: test_env)
+tests += exe
+
 exe = executable('test_eye_whites', files('test_eye_whites.cpp'),
   include_directories: test_include_path, dependencies: [d3d9_dep, test_unit_deps],
   link_with: [dxvk_lib], win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
