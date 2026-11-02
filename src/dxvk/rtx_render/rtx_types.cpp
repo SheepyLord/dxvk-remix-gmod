@@ -392,7 +392,8 @@ namespace dxvk {
   void DrawCallState::setupCategoriesForTexture(const TextureCategorySets& sets) {
     // TODO (REMIX-231): It would probably be much more efficient to use a map of texture hash to category flags, rather
     //                   than doing N lookups per texture hash for each category.
-    const XXH64_hash_t& textureHash = materialData.getColorTexture().getImageHash();
+    // A proxy is only an eye-surface identity. Preserve the atlas's alpha, normal and saved tags.
+    const XXH64_hash_t textureHash = sets.eyeWhiteAliases.original(materialData.getColorTexture().getImageHash());
 
     setCategory(InstanceCategories::WorldUI, sets.worldSpaceUiTextures.contains(textureHash));
     setCategory(InstanceCategories::WorldMatte, sets.worldSpaceUiBackgroundTextures.contains(textureHash));

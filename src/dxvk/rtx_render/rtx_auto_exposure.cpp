@@ -20,6 +20,8 @@
 * DEALINGS IN THE SOFTWARE.
 */
 #include <cmath>
+#include "rtx_eye_whites.h"
+#include "rtx_model_layers.h"
 
 #include "rtx/utility/adaptive_emission.h"
 #include "rtx_tone_mapping.h"
@@ -102,7 +104,8 @@ namespace dxvk {
     const float luminance = adaptiveEmissionLuminance(useSample, m_adaptationSample.adaptedYf,
       finiteOr(AdaptiveEmission::fallbackLuminance(), 0.18f),
       finiteOr(AdaptiveEmission::minLuminance(), 0.f), finiteOr(AdaptiveEmission::maxLuminance(), 64.f));
-    const float scale = std::max(finiteOr(AdaptiveEmission::scale(), 1.f), 0.f);
+    const float scale = std::max(finiteOr(AdaptiveEmission::scale(), 1.f), 0.f) *
+      eyeWhiteBrightness(RtxModelLayers::eyeWhiteBrightness());
 
     const auto now = std::chrono::steady_clock::now();
     if (cameraCut || now >= m_nextAdaptationLog) {

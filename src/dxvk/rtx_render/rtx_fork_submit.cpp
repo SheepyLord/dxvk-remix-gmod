@@ -17,6 +17,7 @@
 #include "rtx_asset_replacer.h"   // AssetReplacer, AssetReplacement
 #include "rtx_options.h"          // RtxOptions::*, fast_unordered_set, InstanceCategories
 #include "rtx_model_layers.h"
+#include "rtx_eye_whites.h"
 #include "rtx_scene_manager.h"    // SceneManager, DrawCallMetaInfo
 
 #include "dxvk_device.h"          // DxvkDevice::getCommon()->getResources()
@@ -80,8 +81,11 @@ namespace fork_hooks {
     }
 
     if (outTextureHash != 0 && outTextureHash != kEmptyHash) {
+      static thread_local EyeWhiteAliasCopy eyeWhiteAliases;
+      eyeWhiteAliases.refresh();
+      const auto categoryHash = eyeWhiteAliases.original(outTextureHash);
       auto applyCategory = [&](const fast_unordered_set& hashSet, InstanceCategories cat) {
-        if (hashSet.find(outTextureHash) != hashSet.end()) {
+        if (hashSet.find(categoryHash) != hashSet.end()) {
           drawCall.setCategory(cat, true);
         }
       };

@@ -11,6 +11,15 @@ namespace dxvk {
 
   class RtxModelLayers {
   public:
+    RTX_OPTION_ARGS("rtx.gmod", std::string, eyeWhiteAliases, "",
+      "Session-only eye-white proxy=original texture hash pairs. Original mod materials take precedence over automatic albedo emission.",
+      args.flags = RtxOptionFlags::NoSave | RtxOptionFlags::InvalidatesDrawcallTranslation);
+    RTX_OPTION_ARGS("rtx.gmod", bool, automaticEyeWhites, true,
+      "Apply scene-adaptive albedo emission to registered eye-white proxies without a replacement material.",
+      args.flags = RtxOptionFlags::NoSave | RtxOptionFlags::InvalidatesDrawcallTranslation);
+    RTX_OPTION_ARGS("rtx.gmod", float, eyeWhiteBrightness, 1.f,
+      "Session-only brightness multiplier (0..2) for automatic eye whites and authored scene-adaptive eye emission.",
+      args.flags = RtxOptionFlags::NoSave);
     // Whether ignoreOutlineMeshes hides this draw as an inverted outline shell: an opaque model draw
     // that culls its front faces (D3DCULL_CW) without a reason of its own. View models (flipped
     // SWEP.ViewModelFlip weapons and their hands), mirrored geometry (a negative determinant in its

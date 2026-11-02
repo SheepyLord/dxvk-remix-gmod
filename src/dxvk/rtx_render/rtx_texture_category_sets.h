@@ -2,6 +2,7 @@
 
 #include "rtx_options.h"
 #include "rtx_model_layers.h"
+#include "rtx_eye_whites.h"
 
 #include <initializer_list>
 #include <limits>
@@ -23,6 +24,7 @@ namespace dxvk {
       std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
       // Read again under the mutex: the copies below include every change up to this revision.
       m_revision = RtxOptionImpl::getAnyResolvedRevision();
+      eyeWhiteAliases.refreshLocked();
       for (RtxOptionHashSetCopy* set : {
              &uiTextures, &worldSpaceUiTextures, &worldSpaceUiBackgroundTextures, &legacyEmissiveTextures,
              &ignoreTextures, &ignoreLights, &antiCullingTextures, &motionBlurMaskOutTextures,
@@ -68,6 +70,7 @@ namespace dxvk {
     RtxOptionHashSetCopy importedModelSmoothNormalTextures { RtxModelLayers::importedModelSmoothNormalTexturesObject() };
     RtxOptionHashSetCopy mmdAlphaTextures { RtxModelLayers::mmdAlphaTexturesObject() };
     RtxOptionHashSetCopy mmdAlphaTexturesForSession { RtxModelLayers::mmdAlphaTexturesForSessionObject() };
+    EyeWhiteAliasCopy eyeWhiteAliases;
 
   private:
     uint64_t m_revision = std::numeric_limits<uint64_t>::max();

@@ -28,6 +28,8 @@
 #include <vector>
 
 #include "rtx_asset_replacer.h"
+#include "rtx_eye_whites.h"
+#include "rtx_model_layers.h"
 #include "rtx_fork_hooks.h"
 #include "rtx_weather.h"
 #include "rtx_scene_manager.h"
@@ -1129,7 +1131,11 @@ namespace dxvk {
     } 
 
     // test if any direct material replacements exist
-    const XXH64_hash_t legacyMaterialHash = input.getMaterialData().getHash();
+    const XXH64_hash_t proxyHash = input.getMaterialData().getHash();
+    static thread_local EyeWhiteAliasCopy aliases;
+    aliases.refresh();
+    const XXH64_hash_t legacyMaterialHash = aliases.original(proxyHash);
+    const bool eyeWhite = legacyMaterialHash != proxyHash;
     std::shared_ptr<MaterialData> pReplacementMaterial = m_pReplacer->getReplacementMaterial(legacyMaterialHash);
     if (pReplacementMaterial != nullptr) {
       // Make a copy - dont modify the replacement data.
@@ -1141,7 +1147,7 @@ namespace dxvk {
 
     // Check if a Ray Portal override is needed
     size_t rayPortalTextureIndex;
-    if (RtxOptions::getRayPortalTextureIndex(input.getMaterialData().getHash(), rayPortalTextureIndex)) {
+    if (RtxOptions::getRayPortalTextureIndex(legacyMaterialHash, rayPortalTextureIndex)) {
       assert(rayPortalTextureIndex < maxRayPortalCount);
       assert(rayPortalTextureIndex < (std::numeric_limits<uint8_t>::max)());
 
@@ -1151,7 +1157,12 @@ namespace dxvk {
     }
 
     // Standard legacy material conversion
-    return input.getMaterialData().as<OpaqueMaterialData>();
+    auto material = input.getMaterialData().as<OpaqueMaterialData>();
+    if (eyeWhite && RtxModelLayers::automaticEyeWhites()) {
+      applyAutomaticEyeWhite(material);
+      material.setEmissiveColorTexture(input.getMaterialData().getColorTexture());
+    }
+    return material;
   }
 
   void SceneManager::createEffectLight(Rc<DxvkContext> ctx, const DrawCallState& input, const RtInstance* instance) {
