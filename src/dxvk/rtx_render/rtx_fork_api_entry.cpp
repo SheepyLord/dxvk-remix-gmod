@@ -431,7 +431,8 @@ namespace fork_hooks {
       // Keep that API result without forcing a GPU allocation during a metadata query.
       if (commonTexture->IsManaged() &&
           commonTexture->GetMapMode() == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED) {
-        *out_hash = 0;
+        // R13: an image released for the budget keeps reporting the hash it had.
+        *out_hash = commonTexture->GetStableHash();
         return REMIXAPI_ERROR_CODE_SUCCESS;
       }
       // Texture might be in system memory (not GPU).

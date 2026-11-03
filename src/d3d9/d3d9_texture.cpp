@@ -98,6 +98,9 @@ namespace dxvk {
     // and purely rely on AddDirtyRect to notify D3D9 that contents have changed.
     // We have no way of knowing which mip levels were actually changed.
     m_texture.SetAllNeedUpload();
+    // NV-DXVK start: R13 such a texture keeps its CPU copy, which that pointer writes into
+    m_texture.KeepHostCopy();
+    // NV-DXVK end
     return D3D_OK;
   }
 

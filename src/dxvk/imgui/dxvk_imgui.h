@@ -49,6 +49,9 @@ namespace dxvk {
   class DxvkDevice;
   class DxvkContext;
   class RtxGraphGUI;
+  // NV-DXVK start: R13 managed texture memory
+  class DxvkImage;
+  // NV-DXVK end
 
   /**
    * \brief DXVK ImGUI
@@ -96,6 +99,9 @@ namespace dxvk {
     
     static void AddTexture(const XXH64_hash_t hash, const Rc<DxvkImageView>& imageView, uint32_t textureFeatureFlags);
     static void ReleaseTexture(const XXH64_hash_t hash);
+    // NV-DXVK start: R13 drop the entry only if it holds this image (textures may share a hash)
+    static void ReleaseTextureImage(const XXH64_hash_t hash, const DxvkImage* image);
+    // NV-DXVK end
     static bool checkHotkeyState(const VirtualKeys& virtKeys, const bool allowContinuousPress = false);
     static void SetFogStates(const fast_unordered_cache<FogState>& fogStates, XXH64_hash_t usedFogHash);
 

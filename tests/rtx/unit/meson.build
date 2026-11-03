@@ -184,4 +184,9 @@ exe = executable('test_eye_whites', files('test_eye_whites.cpp'),
 test('test_eye_whites', exe, env: test_env)
 tests += exe
 
+exe = executable('test_managed_texture_memory', files('test_managed_texture_memory.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_managed_texture_memory', exe)
+tests += exe
+
 alias_target('unit_tests', tests)

@@ -48,11 +48,15 @@ namespace dxvk {
     m_supportsFetch4 = DetermineFetch4Compatibility();
 
     // NV-DXVK start: keep the existing CPU backing; allocate static managed 2D images on demand
-    const bool deferImage = m_device->GetOptions()->deferManagedTextures &&
+    // R13: the same class of textures has its memory managed (one copy, idle image release).
+    const bool staticManaged2D =
       !m_device->GetOptions()->evictManagedOnUnlock && m_desc.Pool == D3DPOOL_MANAGED &&
       m_type == D3DRTYPE_TEXTURE && m_desc.Usage == 0 && !m_shadow &&
       m_mapping.FormatColor != VK_FORMAT_UNDEFINED &&
       m_mapping.ConversionFormatInfo.FormatType == D3D9ConversionFormat_None;
+    const bool deferImage = m_device->GetOptions()->deferManagedTextures && staticManaged2D;
+    m_memoryManaged = staticManaged2D && m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED &&
+      m_device->GetManagedMemoryPolicy().active();
     if (m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED && !deferImage) {
       // NV-DXVK end
       bool plainSurface = m_type == D3DRTYPE_SURFACE &&
@@ -111,11 +115,44 @@ namespace dxvk {
       m_image = nullptr;
       throw;
     }
+    // NV-DXVK start: R13 a released image comes back with the identity it had; its data
+    // follows through the pending uploads of every subresource
+    const bool reupload = m_imageReleased;
+    if (m_imageReleased) {
+      m_imageReleased = false;
+      if (m_releasedHash != kEmptyHash) {
+        m_image->setHash(m_releasedHash);
+        ImGUI::AddTexture(m_releasedHash, m_sampleView.Color, ImGUI::kTextureFlagsDefault);
+      }
+      m_releasedHash = kEmptyHash;
+    }
+    if (m_memoryManaged) {
+      m_device->TrackManagedTexture(this, reupload);
+    }
+    // NV-DXVK end
+  }
+  // NV-DXVK end
+
+
+  // NV-DXVK start: R13 CPU copy accounting
+  void D3D9CommonTexture::DropBuffer(UINT Subresource) {
+    if (m_buffers[Subresource] != nullptr) {
+      m_device->CountTextureCopy(-int64_t(m_buffers[Subresource]->info().size), IsManaged());
+      m_buffers[Subresource] = nullptr;
+    }
   }
   // NV-DXVK end
 
 
   D3D9CommonTexture::~D3D9CommonTexture() {
+    // NV-DXVK start: R13 leave the device's resident set before any member goes; count the copies out
+    if (m_memoryManaged) {
+      m_device->ForgetManagedTexture(this);
+    }
+    for (uint32_t i = 0; i < CountSubresources(); i++) {
+      DropBuffer(i);
+    }
+    // NV-DXVK end
     if (m_size != 0)
       m_device->ChangeReportedMemory(m_size);
 
@@ -233,7 +270,10 @@ namespace dxvk {
                                   | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
                                   | VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
 
-    m_buffers[Subresource] = m_device->GetDXVKDevice()->createBuffer(info, memType, DxvkMemoryStats::Category::AppBuffer, "d3d9 buffer");
+    // NV-DXVK start: R13 the census names texture copies apart from vertex/index buffers
+    m_buffers[Subresource] = m_device->GetDXVKDevice()->createBuffer(info, memType, DxvkMemoryStats::Category::AppBuffer, "d3d9 texture copy");
+    m_device->CountTextureCopy(int64_t(info.size), IsManaged());
+    // NV-DXVK end
     m_mappedSlices[Subresource] = m_buffers[Subresource]->getSliceHandle();
 
     return true;
@@ -740,6 +780,9 @@ namespace dxvk {
   }
 
   void D3D9CommonTexture::ClearHash() {
+    // NV-DXVK start: R13 a rewrite while the image is released recomputes the hash on re-upload
+    m_releasedHash = kEmptyHash;
+    // NV-DXVK end
     if (m_image == nullptr) {
       return;
     }

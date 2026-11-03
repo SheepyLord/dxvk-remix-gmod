@@ -77,6 +77,9 @@ namespace dxvk {
   using D3D9SubresourceBitset = bit::bitset<caps::MaxSubresources>;
 
   class D3D9CommonTexture {
+    // NV-DXVK start: R13 managed texture memory; the device owns the release passes
+    friend class D3D9DeviceEx;
+    // NV-DXVK end
 
   public:
 
@@ -145,6 +148,37 @@ namespace dxvk {
 
     // NV-DXVK start: metadata/CPU access must not make an unused managed image resident
     void EnsureImage();
+    // NV-DXVK end
+
+    // NV-DXVK start: R13 managed texture memory
+    /**
+     * \brief The texture's Remix hash, also while its image is released for the budget
+     * \returns The image's hash, the hash it had when it was released, or kEmptyHash
+     */
+    XXH64_hash_t GetStableHash() const {
+      return m_image != nullptr ? m_image->getHash() : m_releasedHash;
+    }
+
+    /**
+     * \brief Whether the device manages this texture's memory (static managed 2D textures)
+     */
+    bool IsMemoryManaged() const {
+      return m_memoryManaged;
+    }
+
+    /**
+     * \brief Records a draw, upload or creation in presented seconds
+     */
+    void MarkUsed(uint32_t tick) {
+      m_lastUseTick = tick;
+    }
+
+    /**
+     * \brief Keeps the CPU copy for good: the application may write through an old lock pointer
+     */
+    void KeepHostCopy() {
+      m_keepHostCopy = true;
+    }
     // NV-DXVK end
 
     /**
@@ -258,9 +292,15 @@ namespace dxvk {
      * Destroys mapping and staging buffers for a given subresource
      */
     void DestroyBufferSubresource(UINT Subresource) {
-      m_buffers[Subresource] = nullptr;
+      // NV-DXVK start: R13 CPU copy accounting
+      DropBuffer(Subresource);
+      // NV-DXVK end
       SetWrittenByGPU(Subresource, true);
     }
+
+    // NV-DXVK start: R13 frees one subresource's CPU copy and keeps the device's count of them
+    void DropBuffer(UINT Subresource);
+    // NV-DXVK end
 
     bool IsDynamic() const {
       return m_desc.Usage & D3DUSAGE_DYNAMIC;
@@ -519,6 +559,21 @@ namespace dxvk {
     D3D9ColorView                 m_sampleView;
     // NV-DXVK start: SetLOD before first use remains a metadata operation
     UINT                          m_sampleLod = 0;
+    // NV-DXVK end
+
+    // NV-DXVK start: R13 managed texture memory (see D3D9DeviceEx::ManageManagedTextureMemory)
+    bool                          m_memoryManaged = false;   // static managed 2D, patch 0022's class
+    bool                          m_registered = false;      // counted in the device's resident set
+    bool                          m_keepHostCopy = false;    // never release the CPU copy
+    bool                          m_imageReleased = false;   // image dropped; data in m_buffers or zero
+    bool                          m_readbackPending = false; // CPU copies being read back before a release
+    uint32_t                      m_lastUseTick = 0;
+    uint32_t                      m_lastLockTick = 0;
+    uint32_t                      m_readbackTick = 0;
+    uint64_t                      m_readbackSequence = 0;
+    VkDeviceSize                  m_residentBytes = 0;       // image bytes counted while registered
+    XXH64_hash_t                  m_releasedHash = 0;       // kEmptyHash
+    D3D9SubresourceBitset         m_hostCopyReleased = { };  // data only on the GPU
     // NV-DXVK end
 
     D3D9SubresourceBitset         m_locked = { };

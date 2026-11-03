@@ -719,6 +719,19 @@ namespace dxvk {
     g_imguiTextureMap.erase(hash);
   }
 
+  // NV-DXVK start: R13 managed texture memory
+  void ImGUI::ReleaseTextureImage(const XXH64_hash_t hash, const DxvkImage* image) {
+    if (RtxOptions::keepTexturesForTagging()) {
+      return;
+    }
+
+    auto it = g_imguiTextureMap.find(hash);
+    if (it != g_imguiTextureMap.end() && it->second.imageView != nullptr && it->second.imageView->image().ptr() == image) {
+      g_imguiTextureMap.erase(it);
+    }
+  }
+  // NV-DXVK end
+
   void ImGUI::SetFogStates(const fast_unordered_cache<FogState>& fogStates, XXH64_hash_t usedFogHash) {
     const std::lock_guard<std::mutex> lock(g_imguiFogMapMutex);
     g_imguiFogMap = fogStates;

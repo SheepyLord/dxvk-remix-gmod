@@ -155,6 +155,10 @@ namespace dxvk {
 
     m_availableMemory = DetermineInitialTextureMemory();
 
+    // NV-DXVK start: R13 managed texture memory; resolved before any texture exists
+    InitManagedTextureMemory();
+    // NV-DXVK end
+
     // NV-DXVK start: Consolidate RTX state
     m_rtx.Initialize();
     // NV-DXVK
@@ -4310,6 +4314,13 @@ namespace dxvk {
     const uint32_t usedSamplerMask = m_psShaderMasks.samplerMask | m_vsShaderMasks.samplerMask;
     const uint32_t usedTextureMask = m_activeTextures & usedSamplerMask;
 
+    // NV-DXVK start: R13 a draw is a use of every texture it samples
+    if (m_managedMemoryPolicy.active()) {
+      for (uint32_t texIdx : bit::BitMask(usedTextureMask))
+        GetCommonTexture(m_state.textures[texIdx])->MarkUsed(m_managedTick);
+    }
+    // NV-DXVK end
+
     const uint32_t texturesToUpload = m_activeTexturesToUpload & usedTextureMask;
     if (unlikely(texturesToUpload != 0))
       UploadManagedTextures(texturesToUpload);
@@ -4601,6 +4612,14 @@ namespace dxvk {
 
     auto& desc = *(pResource->Desc());
 
+    // NV-DXVK start: R13 a lock keeps the CPU copy for a while; a released one is read back below
+    const bool hostCopyReleased = pResource->m_hostCopyReleased.get(Subresource);
+    const bool readbackPending = pResource->m_readbackPending;
+    if (pResource->IsMemoryManaged()) {
+      pResource->m_lastLockTick = m_managedTick;
+    }
+    // NV-DXVK end
+
     bool alloced = pResource->CreateBufferSubresource(Subresource);
 
     const Rc<DxvkBuffer> mappedBuffer = pResource->GetBuffer(Subresource);
@@ -4654,9 +4673,11 @@ namespace dxvk {
     // Some games update them after setup, but Remix still needs the original
     // hash to classify terrain and omit auxiliary textures like lightmaps.
     if (MipLevel == 0 && !readOnly && RtxOptions::recomputeTextureHashOnWrite()) {
-      Rc<DxvkImage> image = pResource->GetImage();
-      if (image != nullptr) {
-        const XXH64_hash_t imageHash = image->getHash();
+      // NV-DXVK start: R13 a released image keeps its hash on the texture; treat it the same
+      const XXH64_hash_t stableHash = pResource->GetStableHash();
+      if (pResource->GetImage() != nullptr || stableHash != kEmptyHash) {
+        const XXH64_hash_t imageHash = stableHash;
+      // NV-DXVK end
         // Not a per-draw path: look up under the option mutex rather than through D3D9Rtx's copies.
         const bool keepConfiguredHash =
           RtxOptions::terrainTexturesObject().containsHash(imageHash) ||
@@ -4694,7 +4715,9 @@ namespace dxvk {
         ctx->invalidateBuffer(cImageBuffer, cBufferSlice);
       });
     }
-    else if ((managed && !m_d3d9Options.evictManagedOnUnlock) || scratch || systemmem) {
+    // NV-DXVK start: R13 a released CPU copy is read back from the image like DXVK's evictManagedOnUnlock
+    else if (((managed && !m_d3d9Options.evictManagedOnUnlock) || scratch || systemmem) && !hostCopyReleased) {
+    // NV-DXVK end
       // Managed and scratch resources
       // are meant to be able to provide readback without waiting.
       // We always keep a copy of them in system memory for this reason.
@@ -4706,8 +4729,10 @@ namespace dxvk {
       // or is reading. Remember! This will only trigger for MANAGED resources
       // that cannot get affected by GPU, therefore readonly is A-OK for NOT waiting.
       const bool usesStagingBuffer = pResource->DoesStagingBufferUploads(Subresource);
-      const bool skipWait = (scratch || managed || (systemmem && !wasWrittenByGPU))
+      // NV-DXVK start: R13 a pending read-back is a GPU write into this copy; always wait for it
+      const bool skipWait = !readbackPending && (scratch || managed || (systemmem && !wasWrittenByGPU))
         && (usesStagingBuffer || readOnly);
+      // NV-DXVK end
 
       if (alloced) {
         std::memset(physSlice.mapPtr, 0, physSlice.length);
@@ -4722,6 +4747,14 @@ namespace dxvk {
     }
     else {
       physSlice = pResource->GetMappedSlice(Subresource);
+
+      // NV-DXVK start: R13 never expected: a released CPU copy always has its image
+      if (unlikely(hostCopyReleased && pResource->GetImage() == nullptr)) {
+        Logger::err("D3D9: a managed texture lost both its CPU copy and its image; its data reads as zero");
+        wasWrittenByGPU = false;
+        alloced = true;
+      }
+      // NV-DXVK end
 
       if (!alloced || wasWrittenByGPU) {
         if (unlikely(wasWrittenByGPU)) {
@@ -4804,6 +4837,16 @@ namespace dxvk {
         // avoid a wait here.
         std::memset(physSlice.mapPtr, 0, physSlice.length);
       }
+
+      // NV-DXVK start: R13 the CPU copy is back; it is released again once the texture is idle
+      if (hostCopyReleased) {
+        std::lock_guard<dxvk::mutex> guard(m_managedMutex);
+        pResource->m_hostCopyReleased.set(Subresource, false);
+        m_managedCounters.hostCopyBytes -= std::min(m_managedCounters.hostCopyBytes, uint64_t(physSlice.length));
+        m_managedCounters.readbacks += 1;
+        m_managedCounters.readbackBytes += physSlice.length;
+      }
+      // NV-DXVK end
     }
 
     const bool atiHack = desc.Format == D3D9Format::ATI1 || desc.Format == D3D9Format::ATI2;
@@ -5871,6 +5914,11 @@ namespace dxvk {
       pResource->EnsureImage();
     }
     // NV-DXVK end
+    // NV-DXVK start: R13 an upload is a use; an image created eagerly joins the resident set here
+    if (pResource->IsMemoryManaged()) {
+      TrackManagedTexture(pResource);
+    }
+    // NV-DXVK end
     for (uint32_t subresource = 0; subresource < pResource->CountSubresources(); subresource++) {
       if (!pResource->NeedsUpload(subresource) || pResource->GetBuffer(subresource) == nullptr)
         continue;
@@ -5887,6 +5935,312 @@ namespace dxvk {
     EmitCs([cImage = pResource->GetImage()] (DxvkContext* ctx) {
       D3D9Initializer::InitImage(ctx, cImage);
     });
+  }
+  // NV-DXVK end
+
+
+  // NV-DXVK start: R13 managed texture memory
+  //
+  // Static managed 2D textures (patch 0022's class) keep their data in exactly one place when
+  // the policy asks for it: the CPU copy (m_buffers) goes once the image holds the data and the
+  // texture has not been locked for a while; a later lock reads the subresource back from the
+  // GPU first. While those textures hold more GPU memory than the budget, images not drawn for
+  // a while are released, least recently used first. Their data stays (read back first if
+  // only the GPU had it) and every subresource is marked for upload, so the next use creates
+  // the image again through patch 0022's path with the hash it had. The renderer may still
+  // hold a released image (cached or anti-culled instances); markApplicationReleased lets the
+  // texture cache free it once no instance samples it, which is when its memory goes.
+  void D3D9DeviceEx::InitManagedTextureMemory() {
+    uint64_t vram = 0;
+    const VkPhysicalDeviceMemoryProperties memory = m_dxvkDevice->adapter()->memoryProperties();
+    for (uint32_t i = 0; i < memory.memoryHeapCount; i++) {
+      if (memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)
+        vram = std::max<uint64_t>(vram, memory.memoryHeaps[i].size);
+    }
+    uint64_t ram = 0;
+    MEMORYSTATUSEX status = { };
+    status.dwLength = sizeof(status);
+    if (GlobalMemoryStatusEx(&status))
+      ram = status.ullTotalPhys;
+
+    m_managedMemoryPolicy = managed_memory::resolvePolicy(m_d3d9Options.managedTextureBudgetMiB,
+      managed_memory::Mode(m_d3d9Options.releaseManagedHostCopies), vram, ram);
+    m_managedMemoryPolicy.imageIdleSeconds = m_d3d9Options.managedTextureIdleSeconds;
+    m_managedMemoryPolicy.hostCopyIdleSeconds = m_d3d9Options.managedHostCopyIdleSeconds;
+    if (m_d3d9Options.evictManagedOnUnlock) {
+      // DXVK's own eviction already keeps no CPU copy; its textures are not in the managed class.
+      m_managedMemoryPolicy.budgetBytes = 0;
+      m_managedMemoryPolicy.releaseHostCopies = false;
+    }
+
+    const auto& policy = m_managedMemoryPolicy;
+    Logger::info(str::format("[RTX Managed Textures] budget: ", policy.budgetBytes >> 20, " MiB (",
+      policy.budgetAuto ? "auto: VRAM/4" : (policy.budgetBytes != 0 ? "set" : "off"), "); VRAM ", vram >> 20, " MiB"));
+    Logger::info(str::format("[RTX Managed Textures] release host copies: ", policy.releaseHostCopies ? "on" : "off", " (",
+      policy.releaseAuto ? str::format("auto: RAM ", ram >> 20, " MiB, VRAM ", vram >> 20, " MiB; on below 28 GiB RAM or 15 GiB VRAM")
+                         : std::string("set"), ")"));
+    Logger::info(str::format("[RTX Managed Textures] idle seconds: image ", policy.imageIdleSeconds,
+      ", host copy ", policy.hostCopyIdleSeconds));
+  }
+
+
+  void D3D9DeviceEx::TrackManagedTexture(D3D9CommonTexture* pResource, bool reupload) {
+    pResource->MarkUsed(m_managedTick);
+    if (pResource->m_registered || pResource->m_image == nullptr) {
+      return;
+    }
+    std::lock_guard<dxvk::mutex> lock(m_managedMutex);
+    m_managedCounters.reuploads += reupload ? 1 : 0;
+    pResource->m_registered = true;
+    pResource->m_residentBytes = pResource->m_image->memSize();
+    m_managedResident.insert(pResource);
+    m_managedResidentBytes += pResource->m_residentBytes;
+  }
+
+
+  void D3D9DeviceEx::ForgetManagedTexture(D3D9CommonTexture* pResource) {
+    std::lock_guard<dxvk::mutex> lock(m_managedMutex);
+    if (pResource->m_registered) {
+      m_managedResident.erase(pResource);
+      m_managedResidentBytes -= std::min(m_managedResidentBytes, uint64_t(pResource->m_residentBytes));
+      pResource->m_registered = false;
+    }
+    if (pResource->m_readbackPending) {
+      m_managedReadbacks.erase(std::remove(m_managedReadbacks.begin(), m_managedReadbacks.end(), pResource),
+        m_managedReadbacks.end());
+      pResource->m_readbackPending = false;
+    }
+    for (uint32_t i = 0; i < pResource->CountSubresources(); i++) {
+      if (pResource->m_hostCopyReleased.get(i)) {
+        m_managedCounters.hostCopyBytes -= std::min(m_managedCounters.hostCopyBytes, uint64_t(pResource->GetMipSize(i)));
+      }
+    }
+    pResource->m_hostCopyReleased.clearAll();
+  }
+
+
+  bool D3D9DeviceEx::IsManagedTextureBound(const D3D9CommonTexture* pResource) const {
+    for (IDirect3DBaseTexture9* texture : m_state.textures) {
+      if (texture != nullptr && GetCommonTexture(texture) == pResource) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+
+  void D3D9DeviceEx::ManageManagedTextureMemory() {
+    // One pass per presented second. The tick advances once per pass, so time spent
+    // minimized or loading without presenting does not make everything look idle.
+    const auto now = std::chrono::steady_clock::now();
+    if (now - m_managedPassTime < std::chrono::seconds(1)) {
+      return;
+    }
+    m_managedPassTime = now;
+
+    D3D9DeviceLock lock = LockDevice();
+    std::lock_guard<dxvk::mutex> guard(m_managedMutex);
+    ++m_managedTick;
+    if (m_managedMemoryPolicy.active()) {
+      FinishManagedReadbacks();
+      if (m_managedMemoryPolicy.releaseHostCopies) {
+        ReleaseIdleHostCopies();
+      }
+      if (m_managedMemoryPolicy.budgetBytes != 0) {
+        ReleaseIdleManagedImages();
+      }
+    }
+    LogManagedTextureMemory("pass");
+  }
+
+
+  void D3D9DeviceEx::ReleaseIdleHostCopies() {
+    const uint32_t idle = m_managedMemoryPolicy.hostCopyIdleSeconds;
+    m_managedCounters.keptHostCopyTextures = 0;
+    for (D3D9CommonTexture* texture : m_managedResident) {
+      m_managedCounters.keptHostCopyTextures += texture->m_keepHostCopy ? 1 : 0;
+      if (texture->m_keepHostCopy || texture->m_readbackPending || texture->m_image == nullptr ||
+          texture->IsAnySubresourceLocked() || texture->NeedsAnyUpload() ||
+          m_managedTick - texture->m_lastLockTick < idle) {
+        continue;
+      }
+      // The image holds every subresource: uploads already in the command stream keep their
+      // own reference to the buffer, so dropping ours frees it once they ran.
+      for (uint32_t i = 0; i < texture->CountSubresources(); i++) {
+        if (texture->m_buffers[i] == nullptr) {
+          continue;
+        }
+        const uint64_t bytes = texture->GetMipSize(i);
+        texture->DropBuffer(i);
+        texture->m_mappedSlices[i] = DxvkBufferSliceHandle();
+        texture->m_hostCopyReleased.set(i, true);
+        texture->SetWrittenByGPU(i, true);
+        m_managedCounters.hostCopiesReleased += 1;
+        m_managedCounters.hostCopyBytesReleased += bytes;
+        m_managedCounters.hostCopyBytes += bytes;
+      }
+    }
+  }
+
+
+  void D3D9DeviceEx::ReleaseIdleManagedImages() {
+    if (RtxOptions::keepTexturesForTagging()) {
+      return; // the texture browser keeps every image anyway
+    }
+    uint64_t pending = 0;
+    for (const D3D9CommonTexture* texture : m_managedReadbacks) {
+      pending += texture->m_residentBytes;
+    }
+    const uint64_t resident = m_managedResidentBytes > pending ? m_managedResidentBytes - pending : 0;
+    if (resident <= m_managedMemoryPolicy.budgetBytes) {
+      return;
+    }
+
+    std::vector<const D3D9CommonTexture*> bound;
+    for (IDirect3DBaseTexture9* texture : m_state.textures) {
+      if (texture != nullptr) {
+        bound.push_back(GetCommonTexture(texture));
+      }
+    }
+    std::vector<managed_memory::Candidate> candidates;
+    std::vector<D3D9CommonTexture*> textures;
+    candidates.reserve(m_managedResident.size());
+    textures.reserve(m_managedResident.size());
+    for (D3D9CommonTexture* texture : m_managedResident) {
+      if (texture->m_readbackPending || texture->m_image == nullptr || texture->IsAnySubresourceLocked() ||
+          std::find(bound.begin(), bound.end(), texture) != bound.end()) {
+        continue;
+      }
+      candidates.push_back({ uint64_t(texture->m_residentBytes), texture->m_lastUseTick, texture->m_hostCopyReleased.any() });
+      textures.push_back(texture);
+    }
+    const auto selected = managed_memory::selectForRelease(candidates, resident,
+      m_managedMemoryPolicy.budgetBytes, m_managedTick, m_managedMemoryPolicy.imageIdleSeconds);
+    for (size_t index : selected) {
+      if (candidates[index].needsReadback) {
+        StartManagedReadback(textures[index]);
+      } else {
+        ReleaseManagedImage(textures[index]);
+      }
+    }
+  }
+
+
+  void D3D9DeviceEx::StartManagedReadback(D3D9CommonTexture* pResource) {
+    // The same copy LockImage makes for a subresource the GPU wrote: 4-byte rows,
+    // exactly the layout of the CPU copy the application filled.
+    const Rc<DxvkImage> image = pResource->GetImage();
+    const DxvkFormatInfo* formatInfo = imageFormatInfo(pResource->GetFormatMapping().FormatColor);
+    for (uint32_t i = 0; i < pResource->CountSubresources(); i++) {
+      if (!pResource->m_hostCopyReleased.get(i)) {
+        continue;
+      }
+      pResource->CreateBufferSubresource(i);
+      const VkImageSubresource subresource = pResource->GetSubresourceFromIndex(formatInfo->aspectMask, i);
+      EmitCs([
+        cBuffer       = pResource->GetBuffer(i),
+        cImage        = image,
+        cSubresources = vk::makeSubresourceLayers(subresource),
+        cLevelExtent  = pResource->GetExtentMip(i)
+      ] (DxvkContext* ctx) {
+        ctx->copyImageToBuffer(cBuffer, 0, 4, 0,
+          cImage, cSubresources, VkOffset3D { 0, 0, 0 }, cLevelExtent);
+      });
+      const uint64_t bytes = pResource->GetMipSize(i);
+      pResource->m_hostCopyReleased.set(i, false);
+      pResource->SetWrittenByGPU(i, false);
+      m_managedCounters.hostCopyBytes -= std::min(m_managedCounters.hostCopyBytes, bytes);
+      m_managedCounters.readbackBytes += bytes;
+    }
+    pResource->m_readbackPending = true;
+    pResource->m_readbackTick = m_managedTick;
+    pResource->m_readbackSequence = GetCurrentSequenceNumber();
+    m_managedReadbacks.push_back(pResource);
+    m_managedCounters.readbacks += 1;
+  }
+
+
+  void D3D9DeviceEx::FinishManagedReadbacks() {
+    if (m_managedReadbacks.empty()) {
+      return;
+    }
+    const uint64_t executed = m_csThread.lastSequenceNumber();
+    std::vector<D3D9CommonTexture*> waiting;
+    for (D3D9CommonTexture* texture : m_managedReadbacks) {
+      bool busy = executed < texture->m_readbackSequence;
+      for (uint32_t i = 0; i < texture->CountSubresources() && !busy; i++) {
+        busy = texture->m_buffers[i] != nullptr && texture->m_buffers[i]->isInUse(DxvkAccess::Write);
+      }
+      if (busy) {
+        waiting.push_back(texture);
+        continue;
+      }
+      texture->m_readbackPending = false;
+      // A draw or lock since the read-back started means the texture is in use again:
+      // keep the image (the CPU copies just made are current and go again when idle).
+      if (texture->m_lastUseTick >= texture->m_readbackTick || texture->m_lastLockTick >= texture->m_readbackTick ||
+          texture->IsAnySubresourceLocked() || IsManagedTextureBound(texture)) {
+        m_managedCounters.cancelledReleases += 1;
+        continue;
+      }
+      ReleaseManagedImage(texture);
+    }
+    m_managedReadbacks = std::move(waiting);
+  }
+
+
+  void D3D9DeviceEx::ReleaseManagedImage(D3D9CommonTexture* pResource) {
+    Rc<DxvkImage> image = std::move(pResource->m_image);
+    pResource->m_sampleView = D3D9ColorView();
+    const XXH64_hash_t hash = image->getHash();
+    pResource->m_releasedHash = hash;
+    pResource->m_imageReleased = true;
+    if (hash != kEmptyHash) {
+      ImGUI::ReleaseTextureImage(hash, image.ptr());
+    }
+    // Remix's texture cache frees the image once no instance samples it any more.
+    image->markApplicationReleased();
+    if (pResource->m_registered) {
+      m_managedResident.erase(pResource);
+      m_managedResidentBytes -= std::min(m_managedResidentBytes, uint64_t(pResource->m_residentBytes));
+      pResource->m_registered = false;
+    }
+    // Every subresource that has data uploads again on the next use; the others are zero
+    // and the new image is cleared to zero.
+    for (uint32_t i = 0; i < pResource->CountSubresources(); i++) {
+      pResource->SetNeedsUpload(i, true);
+    }
+    for (uint32_t layer = 0; layer < pResource->Desc()->ArraySize; layer++) {
+      pResource->AddDirtyBox(nullptr, layer);
+    }
+    m_managedCounters.imagesReleased += 1;
+    m_managedCounters.imageBytesReleased += pResource->m_residentBytes;
+  }
+
+
+  void D3D9DeviceEx::LogManagedTextureMemory(const char* reason) {
+    const auto& c = m_managedCounters;
+    // Any change: releases, read-backs, re-uploads, resident images or CPU copies (in MiB).
+    const uint64_t changes = c.hostCopiesReleased + c.readbacks + c.imagesReleased + c.reuploads + c.cancelledReleases
+      + (m_managedResidentBytes >> 20) + (uint64_t(std::max<int64_t>(m_managedCopyBytes.load(), 0)) >> 20);
+    // After a change at most every fifteen presented seconds; otherwise once a minute.
+    const uint32_t since = m_managedTick - m_managedLogTick;
+    if (since < 15 || (changes == m_managedLoggedChanges && since < 60)) {
+      return;
+    }
+    m_managedLoggedChanges = changes;
+    m_managedLogTick = m_managedTick;
+    Logger::info(str::format("[RTX Managed Textures] {\"event\":\"", reason, "\",\"tick\":", m_managedTick,
+      ",\"resident_textures\":", m_managedResident.size(), ",\"resident_bytes\":", m_managedResidentBytes,
+      ",\"budget_bytes\":", m_managedMemoryPolicy.budgetBytes,
+      ",\"host_copy_bytes_released_now\":", c.hostCopyBytes,
+      ",\"host_copies_released\":", c.hostCopiesReleased, ",\"host_copy_bytes_released\":", c.hostCopyBytesReleased,
+      ",\"readbacks\":", c.readbacks, ",\"readback_bytes\":", c.readbackBytes,
+      ",\"pending_readbacks\":", m_managedReadbacks.size(),
+      ",\"images_released\":", c.imagesReleased, ",\"image_bytes_released\":", c.imageBytesReleased,
+      ",\"reuploads\":", c.reuploads, ",\"cancelled_releases\":", c.cancelledReleases,
+      ",\"kept_host_copy_textures\":", c.keptHostCopyTextures,
+      ",\"managed_copy_bytes\":", m_managedCopyBytes.load(), ",\"other_copy_bytes\":", m_otherCopyBytes.load(), "}"));
   }
   // NV-DXVK end
 
@@ -7334,8 +7688,9 @@ namespace dxvk {
                                       (uint32_t stageIdx, bool isLastStage) {
         auto shouldOmitTextureAtStage = [this, &numActiveStages](uint32_t stageIdx, bool isLastStage) {
           if (const auto tex = GetCommonTexture(m_state.textures[stageIdx])) {
-            const auto& image = tex->GetImage();
-            XXH64_hash_t texHash = image != nullptr ? image->getHash() : kEmptyHash;
+            // NV-DXVK start: R13 a released image keeps its hash on the texture
+            XXH64_hash_t texHash = tex->GetStableHash();
+            // NV-DXVK end
             if (texHash != kEmptyHash) {
               if (isLastStage && numActiveStages > 1 && RtxOptions::ignoreLastTextureStage()) {
                 return true;

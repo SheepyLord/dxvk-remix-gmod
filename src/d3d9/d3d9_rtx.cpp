@@ -1466,6 +1466,10 @@ namespace dxvk {
     m_seenCameraPositionsPrev = std::move(m_seenCameraPositions);
 
     m_stagedBones.clear();
+
+    // NV-DXVK start: R13 managed texture memory, once per presented second
+    m_parent->ManageManagedTextureMemory();
+    // NV-DXVK end
   }
 
   void D3D9Rtx::OnPresent(const Rc<DxvkImage>& targetImage) {

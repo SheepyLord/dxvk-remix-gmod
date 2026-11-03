@@ -29,6 +29,9 @@
 // NV-DXVK start: scope demand allocation to GMod by default
 #include "../util/util_env.h"
 // NV-DXVK end
+// NV-DXVK start: R13 managed texture memory
+#include "d3d9_managed_memory.h"
+// NV-DXVK end
 
 namespace dxvk {
 
@@ -85,6 +88,18 @@ namespace dxvk {
     }
     this->deferManagedTextures = config.getOption<bool>("d3d9.deferManagedTextures",
       appName == "gmod.exe", "DXVK_DEFER_MANAGED_TEXTURES");
+    // NV-DXVK end
+    // NV-DXVK start: R13 managed texture memory; automatic for GMod, off for other games
+    const bool isGmod = appName == "gmod.exe";
+    this->managedTextureBudgetMiB = config.getOption<int32_t>("d3d9.managedTextureBudgetMiB",
+      isGmod ? -1 : 0, "DXVK_MANAGED_TEXTURE_BUDGET_MIB");
+    this->releaseManagedHostCopies = int32_t(managed_memory::parseMode(
+      config.getOption<std::string>("d3d9.releaseManagedHostCopies", "", "DXVK_RELEASE_MANAGED_HOST_COPIES"),
+      isGmod ? managed_memory::Mode::Auto : managed_memory::Mode::Off));
+    this->managedTextureIdleSeconds = config.getOption<uint32_t>("d3d9.managedTextureIdleSeconds",
+      managed_memory::kDefaultImageIdleSeconds, "DXVK_MANAGED_TEXTURE_IDLE_SECONDS");
+    this->managedHostCopyIdleSeconds = config.getOption<uint32_t>("d3d9.managedHostCopyIdleSeconds",
+      managed_memory::kDefaultHostCopyIdleSeconds, "DXVK_MANAGED_HOST_COPY_IDLE_SECONDS");
     // NV-DXVK end
     this->dpiAware                      = config.getOption<bool>        ("d3d9.dpiAware",                      true);
     this->strictConstantCopies          = config.getOption<bool>        ("d3d9.strictConstantCopies",          false);

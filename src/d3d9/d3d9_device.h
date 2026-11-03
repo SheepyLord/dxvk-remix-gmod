@@ -29,6 +29,11 @@
 #include <vector>
 #include <type_traits>
 #include <unordered_map>
+// NV-DXVK start: R13 managed texture memory
+#include <chrono>
+#include <unordered_set>
+#include "d3d9_managed_memory.h"
+// NV-DXVK end
 #include "d3d9_rtx.h"
 
 #include "../util/util_flush.h"
@@ -772,6 +777,35 @@ namespace dxvk {
     void InitDeferredTexture(D3D9CommonTexture* pResource);
     // NV-DXVK end
 
+    // NV-DXVK start: R13 managed texture memory (one copy, idle image release; d3d9_managed_memory.h)
+    const managed_memory::Policy& GetManagedMemoryPolicy() const {
+      return m_managedMemoryPolicy;
+    }
+
+    /**
+     * \brief Counts a memory-managed texture's new image as resident and marks it used
+     */
+    void TrackManagedTexture(D3D9CommonTexture* pResource, bool reupload = false);
+
+    /**
+     * \brief Removes a texture from the resident set; called first by its destructor
+     */
+    void ForgetManagedTexture(D3D9CommonTexture* pResource);
+
+    /**
+     * \brief Once per presented second: finishes read-backs, releases idle CPU copies,
+     *   then idle images while static managed textures hold more than the budget
+     */
+    void ManageManagedTextureMemory();
+
+    /**
+     * \brief Counts CPU copies of textures (bytes, managed pool or not) for the memory log
+     */
+    void CountTextureCopy(int64_t bytes, bool managed) {
+      (managed ? m_managedCopyBytes : m_otherCopyBytes).fetch_add(bytes, std::memory_order_relaxed);
+    }
+    // NV-DXVK end
+
     void UploadManagedTextures(uint32_t mask);
 
     void GenerateTextureMips(uint32_t mask);
@@ -1008,6 +1042,17 @@ namespace dxvk {
     }
 
     void DetermineConstantLayouts(bool canSWVP);
+
+    // NV-DXVK start: R13 managed texture memory
+    void InitManagedTextureMemory();
+    bool IsManagedTextureBound(const D3D9CommonTexture* pResource) const;
+    void ReleaseIdleHostCopies();
+    void ReleaseIdleManagedImages();
+    void FinishManagedReadbacks();
+    void StartManagedReadback(D3D9CommonTexture* pResource);
+    void ReleaseManagedImage(D3D9CommonTexture* pResource);
+    void LogManagedTextureMemory(const char* reason);
+    // NV-DXVK end
 
     template<bool UpBuffer, bool ShaderBuffer = false>
     D3D9BufferSlice AllocTempBuffer(VkDeviceSize size);
@@ -1260,6 +1305,33 @@ namespace dxvk {
     uint32_t                        m_activeTextures         = 0;
     uint32_t                        m_activeTexturesToUpload = 0;
     uint32_t                        m_activeTexturesToGen    = 0;
+
+    // NV-DXVK start: R13 managed texture memory. The resident set and the read-back list are
+    // guarded by m_managedMutex; the passes also hold the device lock, like every lock and upload.
+    managed_memory::Policy          m_managedMemoryPolicy;
+    dxvk::mutex                     m_managedMutex;
+    std::unordered_set<D3D9CommonTexture*> m_managedResident;
+    std::vector<D3D9CommonTexture*> m_managedReadbacks;
+    uint64_t                        m_managedResidentBytes = 0;
+    uint32_t                        m_managedTick = 1;     // presented seconds, at most one per pass
+    std::chrono::steady_clock::time_point m_managedPassTime = { };
+    struct ManagedMemoryCounters {
+      uint64_t hostCopiesReleased = 0;
+      uint64_t hostCopyBytesReleased = 0;
+      uint64_t hostCopyBytes = 0;         // CPU copies currently released (data on the GPU only)
+      uint64_t readbacks = 0;
+      uint64_t readbackBytes = 0;
+      uint64_t imagesReleased = 0;
+      uint64_t imageBytesReleased = 0;
+      uint64_t reuploads = 0;
+      uint64_t cancelledReleases = 0;
+      uint64_t keptHostCopyTextures = 0;  // resident textures that keep their CPU copy (AddDirtyRect)
+    }                               m_managedCounters;
+    std::atomic<int64_t>            m_managedCopyBytes = { 0 };  // CPU copies of managed-pool textures
+    std::atomic<int64_t>            m_otherCopyBytes = { 0 };    // CPU copies of other textures (system memory, staging)
+    uint64_t                        m_managedLoggedChanges = 0;
+    uint32_t                        m_managedLogTick = 0;
+    // NV-DXVK end
 
     uint32_t                        m_fetch4Enabled = 0;
     uint32_t                        m_fetch4        = 0;

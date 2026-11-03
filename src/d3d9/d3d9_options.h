@@ -61,6 +61,19 @@ namespace dxvk {
     bool deferManagedTextures;
     // NV-DXVK end
 
+    // NV-DXVK start: R13 managed texture memory (d3d9_managed_memory.h)
+    /// GPU bytes static managed textures may hold before idle images are released:
+    /// -1 automatic (a quarter of the VRAM; gmod.exe's default), 0 off, otherwise MiB.
+    int32_t managedTextureBudgetMiB;
+    /// Free a static managed texture's CPU copy once its data is on the GPU (managed_memory::Mode;
+    /// Auto, gmod.exe's default, decides from the computer's RAM and VRAM).
+    int32_t releaseManagedHostCopies;
+    /// Presented seconds without use before an image may be released, and after the last
+    /// lock before a CPU copy may be released.
+    uint32_t managedTextureIdleSeconds;
+    uint32_t managedHostCopyIdleSeconds;
+    // NV-DXVK end
+
     /// Set the max shader model the device can support in the caps.
     int32_t shaderModel;
 
