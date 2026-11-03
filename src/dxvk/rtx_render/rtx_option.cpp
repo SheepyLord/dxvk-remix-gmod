@@ -457,6 +457,9 @@ namespace dxvk {
       return;
     }
     
+    // The Remix API calls this on the game's thread while the render thread resolves the dirty options.
+    std::lock_guard<std::mutex> lock(getUpdateMutex());
+
     // Read into the specified layer (create entry since we know option exists)
     auto [layerValue, _] = getOrCreateGenericValue(layer);
     if (layerValue) {
@@ -731,6 +734,7 @@ namespace dxvk {
 
   void RtxOptionImpl::clearFromStrongerLayers(const RtxOptionLayer* targetLayer,
                                                std::optional<XXH64_hash_t> hash) {
+    std::lock_guard<std::mutex> lock(getUpdateMutex());
     const RtxOptionLayerKey targetKey = targetLayer ? targetLayer->getLayerKey() : kRtxOptionLayerDefaultKey;
     
     bool anyModified = false;

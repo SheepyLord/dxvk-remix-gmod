@@ -69,6 +69,8 @@ namespace dxvk {
       
       if (qualityLayer && userLayer) {
         // Migrate ALL options from Quality layer to User layer (not just those with the flag)
+        // onChange callbacks run without the update mutex, while the game's thread can write the User layer.
+        std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
         const auto globalRtxOptions = RtxOptionImpl::getGlobalOptionMap();
         for (auto& [hash, optionPtr] : *globalRtxOptions) {
           optionPtr->moveLayerValue(qualityLayer, userLayer);

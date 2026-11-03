@@ -91,7 +91,12 @@ namespace RemixGui {
 
       if (dxvk::RtxOptions::autoUnblockOptionEdits()) {
         impl->clearFromStrongerLayers(targetLayer, hash);
-        if (targetLayer != qualityLayer && impl->hasValueInLayer(qualityLayer, hash)) {
+        bool setByPreset = false;
+        if (targetLayer != qualityLayer) {
+          std::lock_guard<std::mutex> lock(dxvk::RtxOptionImpl::getUpdateMutex());
+          setByPreset = impl->hasValueInLayer(qualityLayer, hash);
+        }
+        if (setByPreset) {
           // editing a value that's set by the quality preset, need to change the preset to custom
           dxvk::RtxOptionLayerTarget userTarget(dxvk::RtxOptionEditTarget::User);
           dxvk::RtxOptions::graphicsPreset.setDeferred(dxvk::GraphicsPreset::Custom);

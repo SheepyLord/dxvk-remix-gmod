@@ -203,6 +203,7 @@ namespace dxvk {
     }
     
     // Dynamically verify by checking if any option has a value in this layer
+    std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
     const auto globalRtxOptions = RtxOptionImpl::getGlobalOptionMap();
     for (const auto& [hash, optionPtr] : *globalRtxOptions) {
       if (optionPtr->hasValueInLayer(this)) {
@@ -221,7 +222,8 @@ namespace dxvk {
       return false;
     }
     
-    // Lazy evaluation - only recalculate if cache is dirty
+    // Lazy evaluation - only recalculate if cache is dirty. The menu asks on the game's thread.
+    std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
     if (m_unsavedChangesCacheDirty) {
       recalculateUnsavedChangesInternal();
     }
@@ -321,6 +323,7 @@ namespace dxvk {
   }
 
   uint32_t RtxOptionLayer::countMiscategorizedOptions() const {
+    std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
     // Return cached value if still valid
     if (!m_miscategorizedOptionCountDirty) {
       return m_miscategorizedOptionCount;
@@ -362,6 +365,8 @@ namespace dxvk {
   uint32_t RtxOptionLayer::migrateMiscategorizedOptions() {
     uint32_t migratedCount = 0;
     
+    // A menu button on the game's thread; moveLayerValue expects the update mutex.
+    std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
     const auto globalRtxOptions = RtxOptionImpl::getGlobalOptionMap();
     for (const auto& [hash, optionPtr] : *globalRtxOptions) {
       if (optionPtr->hasValueInLayer(this)) {
@@ -419,17 +424,21 @@ namespace dxvk {
     // Keep rtx keys that no option manages (e.g. a dynamic namespace registered later) and values
     // that failed dynamic option parsing. Managed values written below take precedence.
     Config layerConfig;
-    for (const auto& [key, value] : m_config.getOptions()) {
-      if (key.find("rtx.") == std::string::npos) {
-        continue;
+    {
+      // The values are copied under the update mutex and written after it is released: a save retries held files.
+      std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+      for (const auto& [key, value] : m_config.getOptions()) {
+        if (key.find("rtx.") == std::string::npos) {
+          continue;
+        }
+        if (isKeyRejected(key) || RtxOptionImpl::getOptionByFullName(key) == nullptr) {
+          layerConfig.setOption(key, value);
+        }
       }
-      if (isKeyRejected(key) || RtxOptionImpl::getOptionByFullName(key) == nullptr) {
-        layerConfig.setOption(key, value);
-      }
-    }
 
-    // Write all options from this layer into a Config (save all values, not just changed)
-    RtxOptionManager::writeOptions(layerConfig, this, false);
+      // Write all options from this layer into a Config (save all values, not just changed)
+      RtxOptionManager::writeOptions(layerConfig, this, false);
+    }
     
     // Save the config to disk using the layer's stored file path
     if (!Config::serializeCustomConfig(layerConfig, getFilePath(), "rtx.")) {
@@ -437,12 +446,12 @@ namespace dxvk {
       Logger::err(str::format("[RTX Option]: Layer '", getName(), "' was not saved; its changes remain unsaved."));
       return false;
     }
+    std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
     setConfig(layerConfig);
     m_saveFailed = false;
     
-    // Clear the unsaved changes cache since we just saved
-    m_hasUnsavedChanges = false;
-    m_unsavedChangesCacheDirty = false;
+    // Recalculated when next asked: the layer may have changed while the file was written.
+    m_unsavedChangesCacheDirty = true;
     
     Logger::info(str::format("[RTX Option]: Saved layer config to '", getFilePath(), "'"));
     return true;
@@ -461,6 +470,8 @@ namespace dxvk {
       Logger::err(str::format("[RTX Option]: Cannot reload '", getFilePath(), "'. Current values kept."));
       return false;
     }
+    // Replaces the layer's values as a layer change in applyPendingValues does; the menu calls this on the game's thread.
+    std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
     // A missing file reads as complete and empty, so its unsaved values are discarded too.
     m_readFailed = false;
     m_saveFailed = false;
@@ -574,6 +585,7 @@ namespace dxvk {
     const RemovedOptionCallback& removedCallback,
     const OptionChangeCallback& unchangedCallback
   ) const {
+    std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
     const bool hasSaveableConfig = hasSaveableConfigFile();
     
     // First pass: iterate through runtime options

@@ -306,6 +306,7 @@ namespace dxvk {
       // Clear User Settings button
       if (ImGui::Button("Delete All User Settings", buttonSize)) {
         if (userLayer) {
+          std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
           userLayer->removeFromAllOptions();
         }
       }

@@ -99,6 +99,12 @@ namespace dxvk {
     // Static synchronization and initialization state
     // These use function-local statics to avoid static initialization order issues
     // (RtxOption<T> instances may be constructed before file-scope statics)
+
+    // Guards every option's layer values, the resolved values that own memory and the dirty option map. The render
+    // thread resolves options under it while other threads change them (the Remix API, the menu, which draws on the
+    // game's thread), so whatever reads or writes those holds it; functions marked "Caller holds the update mutex"
+    // do not take it themselves. Layers join and leave the registry under RtxOptionManager's layer mutex and then
+    // this one, so holding either keeps the registry stable. Order: layer mutex, update mutex, registry mutexes.
     static std::mutex& getUpdateMutex() {
       static std::mutex mutex;
       return mutex;
@@ -231,13 +237,15 @@ namespace dxvk {
     std::optional<GenericValue> minValue;
     std::optional<GenericValue> maxValue;
     
-    // Layer value operations
+    // Layer value operations. Caller holds the update mutex, except where noted.
     void readOptionLayer(const RtxOptionLayer& optionLayer);
+    // Reads the option from options into layer, as the Remix API's SetConfigVariable does. Takes the update mutex.
     void readOption(const Config& options, const RtxOptionLayer* layer);
     bool loadFromEnvironmentVariable(const RtxOptionLayer* envLayer, std::string* outValue = nullptr);
     void disableLayerValue(const RtxOptionLayer* layer);
     void updateLayerBlendStrength(const RtxOptionLayer& optionLayer);
     void moveLayerValue(const RtxOptionLayer* sourceLayer, const RtxOptionLayer* destLayer);
+    // Takes the update mutex: the menu and onChange callbacks call it.
     void clearFromStrongerLayers(const RtxOptionLayer* targetLayer = nullptr,
                                   std::optional<XXH64_hash_t> hash = std::nullopt);
     const RtxOptionLayer* getBlockingLayer(const RtxOptionLayer* targetLayer = nullptr,
@@ -256,7 +264,7 @@ namespace dxvk {
                            std::optional<XXH64_hash_t> hash = std::nullopt,
                            bool includeInactiveLayers = false) const;
     
-    // Change tracking
+    // Change tracking. Caller holds the update mutex: applyPendingValues walks the dirty map on the render thread.
     void markDirty();
     bool isDirty() const;
     void invokeOnChangeCallback(DxvkDevice* device) const;

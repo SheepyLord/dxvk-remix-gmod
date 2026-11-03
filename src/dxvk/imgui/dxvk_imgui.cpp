@@ -1883,6 +1883,8 @@ namespace dxvk {
       std::transform(filterLower.begin(), filterLower.end(), filterLower.begin(), ::tolower);
 
       uint32_t optionLayerCounter = 1;
+      // The render thread's graph acquires and releases layers; nothing below takes the layer mutex.
+      std::lock_guard<std::mutex> layerLock(RtxOptionManager::getLayerMutex());
       for (auto& [layerKey, optionLayerPtr] : RtxOptionManager::getLayerRegistry()) {
         RtxOptionLayer& optionLayer = *optionLayerPtr;
 
@@ -3213,6 +3215,7 @@ namespace dxvk {
         const RtxOptionLayer* userLayer = RtxOptionLayer::getUserLayer();
         bool hasTexturesInUserConf = false;
         if (userLayer) {
+          std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
           for (const auto& rtxOption : rtxTextureOptions) {
             if (rtxOption.textureSetOption && rtxOption.textureSetOption->hasValueInLayer(userLayer)) {
               hasTexturesInUserConf = true;
@@ -3231,6 +3234,7 @@ namespace dxvk {
               "After clicking, use 'Save rtx.conf Layer' to write changes to disk.")) {
             RtxOptionLayer* rtxConfLayer = RtxOptionLayer::getRtxConfLayer();
             if (rtxConfLayer) {
+              std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
               for (auto& rtxOption : rtxTextureOptions) {
                 if (rtxOption.textureSetOption) {
                   rtxOption.textureSetOption->moveLayerValue(userLayer, rtxConfLayer);

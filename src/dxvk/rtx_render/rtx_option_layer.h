@@ -128,10 +128,10 @@ namespace dxvk {
     // Mark this layer as dirty (e.g., changed values need reprocessing).
     void markDirty() { m_dirty = true; }
 
-    // Apply this layer's values to all options
+    // Apply this layer's values to all options. Caller holds the update mutex.
     void applyToAllOptions();
     
-    // Remove this layer's values from all options (NoReset options are preserved)
+    // Remove this layer's values from all options (NoReset options are preserved). Caller holds the update mutex.
     void removeFromAllOptions() const;
 
     void setConfig(const Config& config) {
@@ -273,6 +273,7 @@ namespace dxvk {
     // - modifiedCallback: called for options present in both runtime and saved config, but with different values
     // - removedCallback: called for options present in saved config but not in runtime (only if the layer has an associated .conf file)
     // - unchangedCallback: called for options present in both runtime and saved config with same values
+    // The callbacks run under the update mutex and must not take it.
     void forEachChange(
       const OptionChangeCallback& addedCallback,
       const OptionChangeCallback& modifiedCallback,

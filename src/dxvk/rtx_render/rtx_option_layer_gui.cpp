@@ -333,6 +333,7 @@ namespace dxvk {
     // Reset button
     const std::string resetId = std::string("Delete All##") + idSuffix;
     if (ImGui::Button(resetId.c_str(), ImVec2(buttonWidth, 0))) {
+      std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
       layer->removeFromAllOptions();
       anyClicked = true;
     }

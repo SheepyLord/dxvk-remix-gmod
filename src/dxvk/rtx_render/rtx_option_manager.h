@@ -67,8 +67,10 @@ namespace dxvk {
     // Map of options that have pending value changes
     static fast_unordered_cache<RtxOptionImpl*>& getDirtyOptionMap();
     
-    // Global registry of all option layers
+    // Global registry of all option layers. Layers join and leave it under the layer mutex and then the update
+    // mutex; hold either to walk it (the render thread's graph acquires and releases layers).
     static RtxOptionLayerMap& getLayerRegistry();
+    static std::mutex& getLayerMutex() { return s_layerMutex; }
     
     // Lookup a layer by its key
     static RtxOptionLayer* getLayer(const RtxOptionLayerKey& layerKey);
@@ -173,7 +175,7 @@ namespace dxvk {
     static std::mutex s_layerMutex;
     static bool s_drawcallTranslationInvalid;
     
-    // Remove a layer from the registry and all options (internal use only)
+    // Remove a layer from the registry and all options (internal use only). Caller holds the layer and update mutexes.
     static bool unregisterLayer(const RtxOptionLayer* layer);
 
     // Applies queued dynamic value requests. Caller holds the update mutex.
