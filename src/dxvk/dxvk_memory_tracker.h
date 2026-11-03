@@ -23,12 +23,14 @@ namespace dxvk {
 
     static void onFrameEnd();
     static void renderGui();
+    static void logSnapshotIfRequested(uint32_t frame);
 
     // Sometimes we dont know these things until the memory is allocated, so allow users to finalize this tracker.
     void finalize(size_t size, bool isDeviceResident, bool wasDemoted);
 
     // Sometimes a buffer can increase its size we need to allow that in tracking too.
     void updateSize(size_t size);
+    void setD3D9Info(uint32_t pool, uint32_t format, uint32_t mips);
 
   private:
 
@@ -47,6 +49,9 @@ namespace dxvk {
       VkFormat format = VK_FORMAT_UNDEFINED;
       bool isDeviceResident = false;
       bool wasDemoted = false;
+      int32_t d3d9Pool = -1;
+      uint32_t d3d9Format = 0;
+      uint32_t mipLevels = 0;
 
       const char* getName() const;
 

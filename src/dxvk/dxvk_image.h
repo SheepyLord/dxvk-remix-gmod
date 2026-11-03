@@ -347,6 +347,12 @@ namespace dxvk {
       return m_image.memory.length();
     }
 
+    // NV-DXVK start: opt-in D3D9 allocation census metadata
+    void setD3D9MemoryInfo(uint32_t pool, uint32_t format, uint32_t mips) {
+      m_tracker.setD3D9Info(pool, format, mips);
+    }
+    // NV-DXVK end
+
     // NV-DXVK start: Hashes to identify textures.
     void setHash(XXH64_hash_t hash) {
       m_hash = hash;

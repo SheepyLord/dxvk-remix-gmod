@@ -3,9 +3,12 @@
 #include "rtx_render/rtx_imgui.h"
 #include "rtx_render/rtx_option.h"
 #include "imgui/imgui.h"
+#include <map>
+#include <tuple>
 
 namespace dxvk {
   struct MemoryTrackerSettings {
+    RTX_OPTION_FLAG("rtx.profiler.memory", bool, requestSnapshot, false, RtxOptionFlags::NoSave, "Write a local allocation census to the runtime log on the next present. Requires the memory profiler enabled at launch. Resets after each request; no GPU synchronization.");
     RTX_OPTION_FLAG_ENV("rtx.profiler.memory", bool, enable, false, RtxOptionFlags::NoSave, "RTX_PROFILER_MEMORY_ENABLE", "Enables the memory profiler which allows users to inspect Remix resources using the profiler tool in the Dev Settings Remix window.  This option is disabled by default, and must be enabled from application launch to work correctly.");
     RTX_OPTION_FLAG_ENV("rtx.profiler.memory", bool, includeWholeFrame, false, RtxOptionFlags::NoSave, "RTX_PROFILER_MEMORY_INCLUDE_WHOLE_FRAME", "Profiles memory across the entire frame when enabled.  When disabled we only see a snapshot of memory at the time of sampling.  This has some additional CPU performance overhead so is disabled by default.");
   };
@@ -82,13 +85,69 @@ namespace dxvk {
 
 
   void GpuMemoryTracker::finalize(size_t size, bool isDeviceResident, bool wasDemoted) {
+    if (!MemoryTrackerSettings::enable()) {
+      return;
+    }
+    std::lock_guard<mutex> lock(s_mutex);
     m_stats.size = size;
     m_stats.isDeviceResident = isDeviceResident;
     m_stats.wasDemoted = isDeviceResident && wasDemoted;
   }
 
   void GpuMemoryTracker::updateSize(size_t size) {
+    if (!MemoryTrackerSettings::enable()) {
+      return;
+    }
+    std::lock_guard<mutex> lock(s_mutex);
     m_stats.size = size;
+  }
+
+  void GpuMemoryTracker::setD3D9Info(uint32_t pool, uint32_t format, uint32_t mips) {
+    if (!MemoryTrackerSettings::enable()) {
+      return;
+    }
+    std::lock_guard<mutex> lock(s_mutex);
+    m_stats.d3d9Pool = int32_t(pool);
+    m_stats.d3d9Format = format;
+    m_stats.mipLevels = mips;
+  }
+
+  void GpuMemoryTracker::logSnapshotIfRequested(uint32_t frame) {
+    if (!MemoryTrackerSettings::requestSnapshot()) {
+      return;
+    }
+    MemoryTrackerSettings::requestSnapshotObject().setImmediately(false);
+    if (!MemoryTrackerSettings::enable()) {
+      Logger::info("[RTX Allocation] unavailable: enable RTX_PROFILER_MEMORY_ENABLE=1 before launch");
+      return;
+    }
+    const auto snapshot = copyToVector();
+    using Key = std::tuple<int, int, bool, bool, uint32_t, uint32_t, uint32_t, int, int32_t, uint32_t, uint32_t>;
+    struct Total { uint64_t count = 0; uint64_t bytes = 0; };
+    std::map<Key, Total> groups;
+    for (const auto& row : snapshot) {
+      if (!row.size) {
+        continue;
+      }
+      auto& total = groups[{int(row.category), int(row.type), row.isDeviceResident, row.wasDemoted,
+        row.extents.width, row.extents.height, row.extents.depth, int(row.format), row.d3d9Pool,
+        row.d3d9Format, row.mipLevels}];
+      ++total.count;
+      total.bytes += row.size;
+    }
+    Logger::info(str::format("[RTX Allocation] {\"event\":\"begin\",\"frame\":", frame,
+      ",\"groups\":", groups.size(), ",\"records\":", snapshot.size(),
+      ",\"whole_frame\":", MemoryTrackerSettings::includeWholeFrame() ? "true" : "false", "}"));
+    for (const auto& [key, total] : groups) {
+      const auto& [category, type, local, demoted, width, height, depth, format, pool, d3dFormat, mips] = key;
+      Logger::info(str::format("[RTX Allocation] {\"event\":\"group\",\"frame\":", frame,
+        ",\"category\":", category, ",\"type\":", type, ",\"device_local\":", local ? "true" : "false",
+        ",\"demoted\":", demoted ? "true" : "false", ",\"width\":", width, ",\"height\":", height,
+        ",\"depth\":", depth, ",\"vk_format\":", format, ",\"d3d9_pool\":", pool,
+        ",\"d3d9_format\":", d3dFormat, ",\"mips\":", mips,
+        ",\"count\":", total.count, ",\"bytes\":", total.bytes, "}"));
+    }
+    Logger::info(str::format("[RTX Allocation] {\"event\":\"end\",\"frame\":", frame, "}"));
   }
 
   const char* GpuMemoryTracker::Stats::getName() const {

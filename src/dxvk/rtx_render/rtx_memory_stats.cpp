@@ -61,6 +61,7 @@ namespace dxvk {
 
   void RtxMemoryDiagnostics::onFrame(bool cameraCut) noexcept {
     try {
+      GpuMemoryTracker::logSnapshotIfRequested(m_device->getCurrentFrameId());
       if (m_schedule.update(m_device->getCurrentFrameId(), cameraCut, MemoryLogSchedule::Clock::now())) {
         Logger::info(str::format("[RTX Memory] ", capture().toJson(cameraCut ? "camera_cut" : "periodic")));
       }

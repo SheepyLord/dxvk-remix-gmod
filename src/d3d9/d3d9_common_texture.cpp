@@ -348,6 +348,7 @@ namespace dxvk {
     
     // NV-DXVK start: add debug names to VkImage objects
     auto image = m_device->GetDXVKDevice()->createImage(imageInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::AppTexture, "D3D9 texture primary");
+    image->setD3D9MemoryInfo(m_desc.Pool, uint32_t(m_desc.Format), m_desc.MipLevels);
     // Calculate hash for the render target textures
     if (image->getHash() == kEmptyHash && IsRenderTarget()) {
       static uint32_t renderTargetHashCounter = 0;
@@ -372,7 +373,9 @@ namespace dxvk {
     imageInfo.sampleCount = VK_SAMPLE_COUNT_1_BIT;
 
     // NV-DXVK start: add debug names to VkImage objects
-    return m_device->GetDXVKDevice()->createImage(imageInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::AppTexture, "D3D9 texture resolve");
+    auto image = m_device->GetDXVKDevice()->createImage(imageInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::AppTexture, "D3D9 texture resolve");
+    image->setD3D9MemoryInfo(m_desc.Pool, uint32_t(m_desc.Format), m_desc.MipLevels);
+    return image;
     // NV-DXVK end
   }
 
