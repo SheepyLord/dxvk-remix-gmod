@@ -188,6 +188,9 @@ namespace dxvk {
   private:
     void scheduleTextureLoad(const Rc<ManagedTexture>& texture, bool async, bool forceUnload = false);
     void updateSamplerFeedback(const Rc<ManagedTexture>& tex, uint16_t associatedFeedbackStamp);
+    // NV-DXVK start: R13-F pins a material's preload at its first draw and loads every mip now
+    void loadPreloadOnFirstDraw(const Rc<ManagedTexture>& tex);
+    // NV-DXVK end
 
   private:
     struct TextureHashFn {
@@ -218,6 +221,13 @@ namespace dxvk {
     bool m_wasTextureBudgetPressure = false;
 
     RTX_OPTION("rtx.texturemanager", bool, showProgress, false, "Show texture loading progress in the HUD.");
+    // NV-DXVK start: R13-F
+    RTX_OPTION("rtx.texturemanager", bool, preloadOnFirstDraw, true,
+               "Load a USD material's preloaded textures (preload_textures) when an instance first draws the material, instead of when its mod loads. "
+               "Until then they hold only their smallest mips; the frame that first draws the material loads every mip before it renders, so the material is whole from its first frame. "
+               "Off: every mip loads with the mod. Applies to materials loaded after a change. "
+               "Textures too large to stream load with the mod, and so does every preload while rtx.texturemanager.neverDowngradeTextures is on.");
+    // NV-DXVK end
 
     struct RcManagedTextureHash {
       std::size_t operator()(const Rc<ManagedTexture>& w) const noexcept { return std::hash<void*>{}(w.ptr()); }

@@ -65,6 +65,24 @@ namespace dxvk {
   // one before its destructor clears this list).
   static std::vector<ManagedTexture*> g_restoringPreloads;
   // NV-DXVK end
+  // NV-DXVK start: R13-F materials' preloads that wait for their first draw: those still waiting
+  // (count and the bytes of all their mips; the mod loader adds, the render thread subtracts), those
+  // loaded at their first draw this session, and those of the current frame with the time their
+  // synchronous staging took, for one log line at the end of the frame
+  static std::atomic<int64_t> g_firstDrawWaiting { 0 };
+  static std::atomic<int64_t> g_firstDrawWaitingBytes { 0 };
+  static size_t g_firstDrawLoaded = 0;
+  static size_t g_firstDrawLoadedBytes = 0;
+  struct FirstDrawFrame {
+    size_t textures = 0;
+    size_t bytes = 0;
+    double stagingMs = 0;
+  };
+  static FirstDrawFrame g_firstDrawFrame;
+  // First-draw preloads whose synchronous load was not queued at their first draw, because a load of
+  // the texture was in flight: the next frames load them synchronously until every mip is back.
+  static std::vector<Rc<ManagedTexture>> g_firstDrawPending;
+  // NV-DXVK end
   
   // Returns current VRAM usage by material textures in bytes
   static size_t calcCurrentTextureUsageBytes(DxvkDevice* device) {
@@ -513,6 +531,10 @@ namespace dxvk {
     void queueAdd(const Rc<ManagedTexture>& tex, bool allowAsync, uint64_t generation);
     std::vector<ReadyToCopy> retrieveReadyToUploadTextures();
     void invalidateBeforeGeneration(uint64_t generation);
+    // NV-DXVK start: R13-F an upload of the texture still waiting for the render thread is replaced
+    // by a synchronous one of the mips requested now; false if none waits (none, or on the worker)
+    bool replaceReadyWithSync(const Rc<ManagedTexture>& tex, uint64_t generation);
+    // NV-DXVK end
 
     dxvk::mutex m_assetInfoMutex{};
 
@@ -566,6 +588,27 @@ namespace dxvk {
       assert(m_readyTextures.back().dstTexture.ptr());
     }
   }
+
+  // NV-DXVK start: R13-F as the CI path of queueAdd: the waiting upload's staging is given back and
+  // the texture staged again with what it requests now (the render thread uploads it this frame)
+  bool AsyncRunner::replaceReadyWithSync(const Rc<ManagedTexture>& tex, uint64_t generation) {
+    auto assetLock = std::unique_lock{ m_assetInfoMutex };
+    auto l = std::unique_lock{ m_readyTextures_mutex };
+    bool replaced = false;
+    erase_ifv(m_readyTextures, [&](const ReadyToCopy& r) {
+      const bool same = r.dstTexture == tex;
+      if (same) {
+        releaseStagingReservation(r);
+        replaced = true;
+      }
+      return same;
+    });
+    if (replaced) {
+      m_readyTextures.push_back(makeStagingForTextureAsset(m_synchronousAlloc, tex, generation));
+    }
+    return replaced;
+  }
+  // NV-DXVK end
 
   void AsyncRunner::invalidateBeforeGeneration(uint64_t generation) {
     m_minValidGeneration.store(generation);
@@ -994,6 +1037,9 @@ namespace dxvk {
     // NV-DXVK start: R13 the listed textures go with this manager
     g_restoringPreloads.clear();
     // NV-DXVK end
+    // NV-DXVK start: R13-F their images must not outlive the device
+    g_firstDrawPending.clear();
+    // NV-DXVK end
 
     delete m_sf.m_cachedGpubuf;
     delete m_sf.m_cachedAssetMipcount;
@@ -1108,6 +1154,12 @@ namespace dxvk {
     tex->m_lastTrackedFrame = m_device->getCurrentFrameId();
     // NV-DXVK end
 
+    // NV-DXVK start: R13-F a material's preload that waited for its first draw is whole from this frame
+    if (tex->m_preloadOnFirstDraw) {
+      loadPreloadOnFirstDraw(tex);
+    }
+    // NV-DXVK end
+
     if (!async || RtxOptions::TextureManager::neverDowngradeTextures()) {
       tex->m_needsReloadAfterPurge.store(false);
       tex->m_canDemote = false;
@@ -1126,6 +1178,43 @@ namespace dxvk {
 
     updateSamplerFeedback(tex, associatedFeedbackStamp);
   }
+
+  // NV-DXVK start: R13-F
+  void RtxTextureManager::loadPreloadOnFirstDraw(const Rc<ManagedTexture>& tex) {
+    // As a preload at mod load: pinned, every mip requested, staged synchronously. The upload goes
+    // with this frame's others (submitTexturesToDeviceLocal, before the scene is built and traced),
+    // so the frame that first draws the material already samples the whole chain.
+    tex->m_preloadOnFirstDraw = false;
+    tex->m_needsReloadAfterPurge.store(false);
+    tex->m_canDemote = false;
+    tex->requestMips(MAX_MIPS);
+    // A load in flight makes scheduleTextureLoad leave the texture alone. The mod's own load of the
+    // smallest mips still waits for the render thread when the material is drawn in the frame its
+    // mod loaded: it is replaced by a load of every mip, uploaded with this frame's. Any other (a
+    // load on the worker thread) is listed, and the next frames finish it (garbageCollection).
+    const bool loadInFlight = tex->m_state.load() == ManagedTexture::State::kQueuedForUpload;
+    const auto start = std::chrono::steady_clock::now();
+    bool queued = true;
+    if (!loadInFlight) {
+      scheduleTextureLoad(tex, false);
+    } else {
+      queued = m_asyncThread && m_asyncThread->replaceReadyWithSync(tex, m_uploadGeneration.current());
+    }
+    const double stagingMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    if (!queued) {
+      g_firstDrawPending.push_back(tex);
+    }
+
+    const size_t bytes = calcSizeForAsset(*tex->m_assetData, 0, tex->m_assetData->info().mipLevels);
+    g_firstDrawWaiting.fetch_sub(1);
+    g_firstDrawWaitingBytes.fetch_sub(int64_t(bytes));
+    ++g_firstDrawLoaded;
+    g_firstDrawLoadedBytes += bytes;
+    ++g_firstDrawFrame.textures;
+    g_firstDrawFrame.bytes += bytes;
+    g_firstDrawFrame.stagingMs += stagingMs;
+  }
+  // NV-DXVK end
 
   void RtxTextureManager::updateSamplerFeedback(const Rc<ManagedTexture>& tex, uint16_t associatedFeedbackStamp) {
     m_sf.associate(
@@ -1672,6 +1761,32 @@ namespace dxvk {
     }
     // NV-DXVK end
 
+    // NV-DXVK start: R13-F first-draw preloads whose load was not queued at their first draw load
+    // whole synchronously, for the next frame (pinned textures leave the lists below)
+    for (size_t i = 0; i < g_firstDrawPending.size();) {
+      const Rc<ManagedTexture>& tex = g_firstDrawPending[i];
+      const ManagedTexture::State state = tex->m_state.load();
+      const bool done = tex->m_canDemote                       // released under pressure since
+                     || state == ManagedTexture::State::kFailed
+                     || (state == ManagedTexture::State::kVidMem && tex->hasUploadedMips(MAX_MIPS, false));
+      if (done) {
+        g_firstDrawPending[i] = g_firstDrawPending.back();
+        g_firstDrawPending.pop_back();
+        continue;
+      }
+      scheduleTextureLoad(tex, false);
+      ++i;
+    }
+    if (g_firstDrawFrame.textures > 0) {
+      Logger::info(str::format("[RTX Preload] {\"frame\":", curframe,
+        ",\"first_draw_textures\":", g_firstDrawFrame.textures, ",\"first_draw_bytes\":", g_firstDrawFrame.bytes,
+        ",\"staging_ms\":", int64_t(g_firstDrawFrame.stagingMs * 10 + 0.5) / 10.0, ",\"pending\":", g_firstDrawPending.size(),
+        ",\"loaded_textures\":", g_firstDrawLoaded, ",\"loaded_bytes\":", g_firstDrawLoadedBytes,
+        ",\"waiting_textures\":", g_firstDrawWaiting.load(), ",\"waiting_bytes\":", g_firstDrawWaitingBytes.load(), "}"));
+      g_firstDrawFrame = {};
+    }
+    // NV-DXVK end
+
 
     // Non-SF textures (sky, terrain, etc.): keep at full mips while active in the scene,
     // evict once the scene clears (m_refCount > 0 reset in clear()).
@@ -1885,7 +2000,11 @@ namespace dxvk {
     // NV-DXVK end
 
     Rc<ManagedTexture> texture = TextureUtils::createTexture(assetData, colorSpace);
-    if (forceLoad) {
+    // NV-DXVK start: R13-F a material's preload waits for the material's first draw (addTexture)
+    const bool waitsForFirstDraw = preloadWaitsForFirstDraw(preloadOnFirstDraw(), forceLoad && preloadYields, mustLoadWhole,
+                                                            RtxOptions::TextureManager::neverDowngradeTextures());
+    if (forceLoad && !waitsForFirstDraw) {
+    // NV-DXVK end
       texture->m_canDemote = false;
       // NV-DXVK start: R13 a material's preload may give way under real memory pressure
       texture->m_preloadYields = preloadYields && !mustLoadWhole;
@@ -1894,6 +2013,14 @@ namespace dxvk {
       scheduleTextureLoad(texture, false);
     } else {
       texture->m_canDemote = true;
+      // NV-DXVK start: R13-F until then it holds its smallest mips, as a streamed texture does
+      if (waitsForFirstDraw) {
+        texture->m_preloadYields = true;
+        texture->m_preloadOnFirstDraw = true;
+        g_firstDrawWaiting.fetch_add(1);
+        g_firstDrawWaitingBytes.fetch_add(int64_t(calcSizeForAsset(*assetData, 0, assetData->info().mipLevels)));
+      }
+      // NV-DXVK end
       texture->requestMips(1);
       scheduleTextureLoad(texture, false);
     }

@@ -67,6 +67,11 @@ namespace dxvk {
     int64_t             m_preloadLastDrawnMs = -1;  // steady clock; -1: never drawn (render thread)
     uint32_t            m_lastTrackedFrame = UINT32_MAX;  // frame of the last addTexture; never (render thread)
     // NV-DXVK end
+    // NV-DXVK start: R13-F a material's preload that waits for its first draw: set at creation with
+    // m_preloadYields, while m_canDemote is true and only the smallest mips are requested; the first
+    // addTexture clears it, pins the texture and loads every mip (render thread)
+    bool                m_preloadOnFirstDraw = false;
+    // NV-DXVK end
 
     // Stage 2 - Video memory
     // The range [m_currentMip_begin, m_currentMip_end) defines the mip-levels that were used to create m_currentMipView.
