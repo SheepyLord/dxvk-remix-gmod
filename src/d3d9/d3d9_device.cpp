@@ -4915,6 +4915,11 @@ namespace dxvk {
         D3D9CommonTexture*      pResource,
         UINT                    Subresource) {
     ScopedCpuProfileZone();
+    // NV-DXVK start: a real GPU upload creates the managed backing
+    if (pResource->GetImage() == nullptr) {
+      pResource->EnsureImage();
+    }
+    // NV-DXVK end
     const Rc<DxvkImage> image = pResource->GetImage();
 
     // Now that data has been written into the buffer,
@@ -5861,6 +5866,11 @@ namespace dxvk {
 
   void D3D9DeviceEx::UploadManagedTexture(D3D9CommonTexture* pResource) {
     ScopedCpuProfileZone();
+    // NV-DXVK start: PreLoad and draws initialize even an unwritten texture exactly once
+    if (pResource->GetImage() == nullptr) {
+      pResource->EnsureImage();
+    }
+    // NV-DXVK end
     for (uint32_t subresource = 0; subresource < pResource->CountSubresources(); subresource++) {
       if (!pResource->NeedsUpload(subresource) || pResource->GetBuffer(subresource) == nullptr)
         continue;
@@ -5871,6 +5881,14 @@ namespace dxvk {
     pResource->ClearDirtyBoxes();
     pResource->ClearNeedsUpload();
   }
+
+  // NV-DXVK start: preserve clear-before-upload ordering without an extra queue submission
+  void D3D9DeviceEx::InitDeferredTexture(D3D9CommonTexture* pResource) {
+    EmitCs([cImage = pResource->GetImage()] (DxvkContext* ctx) {
+      D3D9Initializer::InitImage(ctx, cImage);
+    });
+  }
+  // NV-DXVK end
 
 
   void D3D9DeviceEx::UploadManagedTextures(uint32_t mask) {
@@ -7316,7 +7334,8 @@ namespace dxvk {
                                       (uint32_t stageIdx, bool isLastStage) {
         auto shouldOmitTextureAtStage = [this, &numActiveStages](uint32_t stageIdx, bool isLastStage) {
           if (const auto tex = GetCommonTexture(m_state.textures[stageIdx])) {
-            XXH64_hash_t texHash = tex->GetImage()->getHash();
+            const auto& image = tex->GetImage();
+            XXH64_hash_t texHash = image != nullptr ? image->getHash() : kEmptyHash;
             if (texHash != kEmptyHash) {
               if (isLastStage && numActiveStages > 1 && RtxOptions::ignoreLastTextureStage()) {
                 return true;

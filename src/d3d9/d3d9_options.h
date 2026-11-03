@@ -57,6 +57,10 @@ namespace dxvk {
     /// Limit frame rate
     int32_t maxFrameRate;
 
+    // NV-DXVK start: managed catalog textures need GPU storage only when used
+    bool deferManagedTextures;
+    // NV-DXVK end
+
     /// Set the max shader model the device can support in the caps.
     int32_t shaderModel;
 

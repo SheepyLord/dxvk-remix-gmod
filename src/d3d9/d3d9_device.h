@@ -768,6 +768,10 @@ namespace dxvk {
 
     void UploadManagedTexture(D3D9CommonTexture* pResource);
 
+    // NV-DXVK start: ordered zero initialization for demand-created managed images
+    void InitDeferredTexture(D3D9CommonTexture* pResource);
+    // NV-DXVK end
+
     void UploadManagedTextures(uint32_t mask);
 
     void GenerateTextureMips(uint32_t mask);

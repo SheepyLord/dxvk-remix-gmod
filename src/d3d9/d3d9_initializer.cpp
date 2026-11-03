@@ -91,48 +91,52 @@ namespace dxvk {
           D3D9CommonTexture* pTexture) {
     std::lock_guard<dxvk::mutex> lock(m_mutex);
 
-    auto InitImage = [&](Rc<DxvkImage> image) {
-      if (image == nullptr)
-        return;
-
-      auto formatInfo = imageFormatInfo(image->info().format);
-
-      m_transferCommands += 1;
-      
-      // While the Microsoft docs state that resource contents are
-      // undefined if no initial data is provided, some applications
-      // expect a resource to be pre-cleared. We can only do that
-      // for non-compressed images, but that should be fine.
-      VkImageSubresourceRange subresources;
-      subresources.aspectMask     = formatInfo->aspectMask;
-      subresources.baseMipLevel   = 0;
-      subresources.levelCount     = image->info().mipLevels;
-      subresources.baseArrayLayer = 0;
-      subresources.layerCount     = image->info().numLayers;
-
-      if (formatInfo->flags.test(DxvkFormatFlag::BlockCompressed)) {
-        m_context->clearCompressedColorImage(image, subresources);
-      } else {
-        if (subresources.aspectMask == VK_IMAGE_ASPECT_COLOR_BIT) {
-          VkClearColorValue value = { };
-
-          m_context->clearColorImage(
-            image, value, subresources);
-        } else {
-          VkClearDepthStencilValue value;
-          value.depth   = 0.0f;
-          value.stencil = 0;
-          
-          m_context->clearDepthStencilImage(
-            image, value, subresources);
-        }
-      }
-    };
-
-    InitImage(pTexture->GetImage());
-
+    // NV-DXVK start: reuse the same clear on the initializer and main command streams
+    const auto image = pTexture->GetImage();
+    if (image != nullptr) {
+      ++m_transferCommands;
+      InitImage(m_context.ptr(), image);
+    }
     FlushImplicit();
   }
+
+  void D3D9Initializer::InitImage(DxvkContext* context, const Rc<DxvkImage>& image) {
+    if (image == nullptr) {
+      return;
+    }
+
+    auto formatInfo = imageFormatInfo(image->info().format);
+
+    // While the Microsoft docs state that resource contents are
+    // undefined if no initial data is provided, some applications
+    // expect a resource to be pre-cleared. We can only do that
+    // for non-compressed images, but that should be fine.
+    VkImageSubresourceRange subresources;
+    subresources.aspectMask     = formatInfo->aspectMask;
+    subresources.baseMipLevel   = 0;
+    subresources.levelCount     = image->info().mipLevels;
+    subresources.baseArrayLayer = 0;
+    subresources.layerCount     = image->info().numLayers;
+
+    if (formatInfo->flags.test(DxvkFormatFlag::BlockCompressed)) {
+      context->clearCompressedColorImage(image, subresources);
+    } else {
+      if (subresources.aspectMask == VK_IMAGE_ASPECT_COLOR_BIT) {
+        VkClearColorValue value = { };
+
+        context->clearColorImage(
+          image, value, subresources);
+      } else {
+        VkClearDepthStencilValue value;
+        value.depth   = 0.0f;
+        value.stencil = 0;
+        
+        context->clearDepthStencilImage(
+          image, value, subresources);
+      }
+    }
+  }
+  // NV-DXVK end
 
 
   void D3D9Initializer::InitHostVisibleTexture(

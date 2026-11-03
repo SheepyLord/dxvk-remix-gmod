@@ -47,7 +47,14 @@ namespace dxvk {
     m_shadow         = DetermineShadowState();
     m_supportsFetch4 = DetermineFetch4Compatibility();
 
-    if (m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED) {
+    // NV-DXVK start: keep the existing CPU backing; allocate static managed 2D images on demand
+    const bool deferImage = m_device->GetOptions()->deferManagedTextures &&
+      !m_device->GetOptions()->evictManagedOnUnlock && m_desc.Pool == D3DPOOL_MANAGED &&
+      m_type == D3DRTYPE_TEXTURE && m_desc.Usage == 0 && !m_shadow &&
+      m_mapping.FormatColor != VK_FORMAT_UNDEFINED &&
+      m_mapping.ConversionFormatInfo.FormatType == D3D9ConversionFormat_None;
+    if (m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED && !deferImage) {
+      // NV-DXVK end
       bool plainSurface = m_type == D3DRTYPE_SURFACE &&
                           !(m_desc.Usage & (D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL));
 
@@ -88,6 +95,24 @@ namespace dxvk {
     if (m_desc.Usage & D3DUSAGE_AUTOGENMIPMAP)
       m_exposedMipLevels = 1;
   }
+
+  // NV-DXVK start: initialize on the same ordered command stream as the first use/upload
+  void D3D9CommonTexture::EnsureImage() {
+    if (m_image != nullptr || m_mapMode != D3D9_COMMON_TEXTURE_MAP_MODE_BACKED) {
+      return;
+    }
+    ScopedCpuProfileZone();
+    m_image = CreatePrimaryImage(m_type, false, nullptr);
+    try {
+      m_device->InitDeferredTexture(this);
+      CreateSampleView(m_sampleLod);
+    } catch (...) {
+      m_sampleView = {};
+      m_image = nullptr;
+      throw;
+    }
+  }
+  // NV-DXVK end
 
 
   D3D9CommonTexture::~D3D9CommonTexture() {
@@ -578,7 +603,10 @@ namespace dxvk {
           UINT                   Layer,
           UINT                   Lod,
           VkImageUsageFlags      UsageFlags,
-          bool                   Srgb) {    
+          bool                   Srgb) {
+    // NV-DXVK start: subresource views also require GPU backing
+    EnsureImage();
+    // NV-DXVK end
     DxvkImageViewCreateInfo viewInfo;
     viewInfo.format    = m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED
                        ? PickSRGB(m_mapping.ConversionFormatInfo.FormatColor, m_mapping.ConversionFormatInfo.FormatSrgb, Srgb)
@@ -637,6 +665,12 @@ namespace dxvk {
 
 
   void D3D9CommonTexture::CreateSampleView(UINT Lod) {
+    // NV-DXVK start: SetLOD does not preload a managed resource
+    m_sampleLod = Lod;
+    if (m_image == nullptr) {
+      return;
+    }
+    // NV-DXVK end
     // This will be a no-op for SYSTEMMEM types given we
     // don't expose the cap to allow texturing with them.
     if (unlikely(m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_SYSTEMMEM))

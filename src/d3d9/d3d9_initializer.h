@@ -30,6 +30,10 @@ namespace dxvk {
     void InitTexture(
             D3D9CommonTexture* pTexture,
             void*              pInitialData = nullptr);
+
+    // NV-DXVK start: share identical initial contents with demand-created managed images
+    static void InitImage(DxvkContext* context, const Rc<DxvkImage>& image);
+    // NV-DXVK end
     
   private:
 

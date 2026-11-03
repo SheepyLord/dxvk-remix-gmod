@@ -19,10 +19,16 @@
 * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 * DEALINGS IN THE SOFTWARE.
 */
+// NV-DXVK start: normalize the executable name for the managed-texture policy
+#include <cctype>
+// NV-DXVK end
 #include "d3d9_options.h"
 #include "../dxvk/dxvk_device.h"
 
 #include "d3d9_caps.h"
+// NV-DXVK start: scope demand allocation to GMod by default
+#include "../util/util_env.h"
+// NV-DXVK end
 
 namespace dxvk {
 
@@ -72,6 +78,14 @@ namespace dxvk {
     this->vsShaderModel                 = config.getOption<int32_t>     ("d3d9.vsShaderModel",                 this->shaderModel);
     // NV-DXVK end
     this->evictManagedOnUnlock          = config.getOption<bool>        ("d3d9.evictManagedOnUnlock",          false);
+    // NV-DXVK start: a server model precache is not a GPU texture use
+    auto appName = env::getExeName();
+    for (char& c : appName) {
+      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    this->deferManagedTextures = config.getOption<bool>("d3d9.deferManagedTextures",
+      appName == "gmod.exe", "DXVK_DEFER_MANAGED_TEXTURES");
+    // NV-DXVK end
     this->dpiAware                      = config.getOption<bool>        ("d3d9.dpiAware",                      true);
     this->strictConstantCopies          = config.getOption<bool>        ("d3d9.strictConstantCopies",          false);
     this->strictPow                     = config.getOption<bool>        ("d3d9.strictPow",                     true);

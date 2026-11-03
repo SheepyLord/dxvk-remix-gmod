@@ -1,10 +1,10 @@
 #pragma once
+#include <map>
+#include <tuple>
 #include "dxvk_memory_tracker.h"
 #include "rtx_render/rtx_imgui.h"
 #include "rtx_render/rtx_option.h"
 #include "imgui/imgui.h"
-#include <map>
-#include <tuple>
 
 namespace dxvk {
   struct MemoryTrackerSettings {

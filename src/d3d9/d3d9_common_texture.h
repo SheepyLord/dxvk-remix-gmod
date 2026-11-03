@@ -131,14 +131,21 @@ namespace dxvk {
       return m_mapMode;
     }
 
+    // NV-DXVK start: a metadata query may observe deferred backing
     /**
      * \brief The DXVK image
-     * Note, this will be nullptr if the map mode is D3D9_COMMON_TEXTURE_MAP_MODE_SYSTEMMEM
+     * Note, this may be nullptr for system memory or a deferred managed image.
+     * GPU consumers must ensure backing; metadata queries must not allocate it.
      * \returns The DXVK image
      */
     const Rc<DxvkImage>& GetImage() const {
       return m_image;
     }
+    // NV-DXVK end
+
+    // NV-DXVK start: metadata/CPU access must not make an unused managed image resident
+    void EnsureImage();
+    // NV-DXVK end
 
     /**
      * \brief Get a copy of the main image, but with a single sample
@@ -350,6 +357,11 @@ namespace dxvk {
     bool GetReadOnlyLocked(UINT Subresource) const { return m_readOnly.get(Subresource); }
 
     const Rc<DxvkImageView>& GetSampleView(bool srgb) const {
+      // NV-DXVK start: a sampling view is a real GPU use
+      if (unlikely(m_image == nullptr)) {
+        const_cast<D3D9CommonTexture*>(this)->EnsureImage();
+      }
+      // NV-DXVK end
       return m_sampleView.Pick(srgb && IsSrgbCompatible());
     }
 
@@ -505,6 +517,9 @@ namespace dxvk {
     bool                          m_hazardous = false;
 
     D3D9ColorView                 m_sampleView;
+    // NV-DXVK start: SetLOD before first use remains a metadata operation
+    UINT                          m_sampleLod = 0;
+    // NV-DXVK end
 
     D3D9SubresourceBitset         m_locked = { };
 

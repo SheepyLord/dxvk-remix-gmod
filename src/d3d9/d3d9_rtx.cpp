@@ -1182,7 +1182,8 @@ namespace dxvk {
       if (textureID == 0) {
         // ColorTexture2 is optional and currently only used as RayPortal material, the material type will be checked in the submitDrawState.
         // So we don't use it to check valid drawcall or not here.
-        if (pTexInfo->GetImage()->getHash() == kEmptyHash) {
+        const auto& image = pTexInfo->GetImage();
+        if (image == nullptr || image->getHash() == kEmptyHash) {
           ONCE(Logger::info("[RTX-Compatibility-Info] Texture 0 without valid hash detected, skipping drawcall."));
           return false;
         }
