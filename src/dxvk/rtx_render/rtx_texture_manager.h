@@ -90,9 +90,12 @@ namespace dxvk {
       * \param [in] assetData Asset data to preload.
       * \param [in] colorSpace Color space of the texture.
       * \param [in] forceLoad Force the asset to be loaded, even if it's already been loaded.
+      * \param [in] preloadYields R13: a USD material's preload, which an undrawn texture gives up
+      *   under real memory pressure (see rtx_texture_budget.h).
       * \return Pointer to the loaded texture resource.
     */
-    Rc<ManagedTexture> preloadTextureAsset(const Rc<AssetData>& assetData, ColorSpace colorSpace, bool forceLoad);
+    Rc<ManagedTexture> preloadTextureAsset(const Rc<AssetData>& assetData, ColorSpace colorSpace, bool forceLoad,
+                                           bool preloadYields = false);
 
     /**
       * \brief Adds a texture to the resource manager.

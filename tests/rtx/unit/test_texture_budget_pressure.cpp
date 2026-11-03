@@ -59,6 +59,26 @@ int main() {
   p = { true, 7000, 12000, 500 };
   check(textureBudgetPressureLimitMib(p, 32) == 32, "The limit never goes below the minimum budget");
 
+  // Streamed textures get the limit less what pinned ones hold.
+  check(streamedTextureLimitMib(-1, 9000, 32) == -1, "No limit while memory is free");
+  check(streamedTextureLimitMib(8625, 6000, 32) == 2625, "Pinned textures take their share of the limit");
+  check(streamedTextureLimitMib(4000, 6000, 32) == 32, "Never below the minimum when pinned ones exceed it");
+
+  // A material's preload: kept while memory is free, given up under pressure only while no
+  // instance draws it, and preloaded again as soon as one does.
+  using C = PreloadPinChange;
+  constexpr int64_t never = INT64_MAX;
+  check(preloadPinChange(false, true, false, never) == C::Keep, "Free memory keeps an undrawn preload");
+  check(preloadPinChange(false, true, true, 0) == C::Keep, "Free memory keeps a drawn preload");
+  check(preloadPinChange(true, true, false, never) == C::Release, "Pressure releases a preload never drawn");
+  check(preloadPinChange(true, true, false, kPreloadIdleMs) == C::Release, "Pressure releases a preload undrawn for the idle time");
+  check(preloadPinChange(true, true, false, kPreloadIdleMs - 1) == C::Keep, "A preload drawn a moment ago stays whole");
+  check(preloadPinChange(true, true, true, 0) == C::Keep, "Pressure keeps a drawn preload whole");
+  check(preloadPinChange(true, false, false, never) == C::Keep, "A released preload stays released while undrawn");
+  check(preloadPinChange(false, false, false, never) == C::Keep, "Free memory does not reload an undrawn released preload");
+  check(preloadPinChange(true, false, true, 0) == C::Restore, "A drawn released preload is preloaded again under pressure");
+  check(preloadPinChange(false, false, true, 0) == C::Restore, "A drawn released preload is preloaded again");
+
   std::cout << "texture budget pressure: all checks passed\n";
   return 0;
 }

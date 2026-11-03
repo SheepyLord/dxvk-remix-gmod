@@ -674,7 +674,9 @@ Rc<ManagedTexture> UsdMod::Impl::getTexture(const Args& args, const pxr::UsdPrim
     if (assetData != nullptr) {
       auto device = args.context->getDevice();
       auto& textureManager = device->getCommon()->getTextureManager();
-      return textureManager.preloadTextureAsset(assetData, colorSpace, forcePreload);
+      // NV-DXVK start: R13 a material's preload gives way under real memory pressure while undrawn
+      return textureManager.preloadTextureAsset(assetData, colorSpace, forcePreload, /*preloadYields=*/true);
+      // NV-DXVK end
     } else if (RtxOptions::Automation::suppressAssetLoadingErrors()) {
       Logger::warn(str::format("Texture ", resolvedTexturePath, " asset data cannot be found or corrupted."));
     } else {

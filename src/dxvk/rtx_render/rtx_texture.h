@@ -60,6 +60,12 @@ namespace dxvk {
     ColorSpace          m_colorSpace    = { ColorSpace::AUTO };
     size_t              m_uniqueKey     = kInvalidTextureKey;
     bool                m_canDemote       = true;
+    // NV-DXVK start: R13 a USD material's preload may give way under real memory pressure
+    // Set at creation for a material's preload that can stream; while it is so, m_canDemote is
+    // true only when the texture manager released the preload (render thread).
+    bool                m_preloadYields   = false;
+    int64_t             m_preloadLastDrawnMs = -1;  // steady clock; -1: never drawn (render thread)
+    // NV-DXVK end
 
     // Stage 2 - Video memory
     // The range [m_currentMip_begin, m_currentMip_end) defines the mip-levels that were used to create m_currentMipView.

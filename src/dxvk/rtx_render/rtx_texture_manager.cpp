@@ -53,9 +53,17 @@ namespace dxvk {
     TextureBudgetPressure pressure;
     size_t configuredMib = 0;
     int64_t limitMib = -1;
+    int64_t pinnedMib = -1;  // what pinned textures held, summed only under pressure
   };
   static LastTextureBudget g_lastTextureBudget;
   static void logTextureBudget(size_t budgetBytes, size_t requestedBytes, size_t prioritized, size_t demoted);
+  static TextureBudgetPressure calcTexturePressure(DxvkDevice* device);
+  // Materials' preloads released under pressure and preloaded again when drawn, this session.
+  static size_t g_preloadsReleased = 0;
+  static size_t g_preloadsRestored = 0;
+  // Restored preloads until all their mips are back (textures of the live manager, which never drops
+  // one before its destructor clears this list).
+  static std::vector<ManagedTexture*> g_restoringPreloads;
   // NV-DXVK end
   
   // Returns current VRAM usage by material textures in bytes
@@ -983,6 +991,9 @@ namespace dxvk {
 
   RtxTextureManager::~RtxTextureManager() {
     FileWatch::get().clearTextureManager(this);
+    // NV-DXVK start: R13 the listed textures go with this manager
+    g_restoringPreloads.clear();
+    // NV-DXVK end
 
     delete m_sf.m_cachedGpubuf;
     delete m_sf.m_cachedAssetMipcount;
@@ -1584,12 +1595,51 @@ namespace dxvk {
     
     static auto prioritylist = std::vector<ManagedTexture*>{};
     static auto checkonlyframes = std::vector<ManagedTexture*>{};
+    // NV-DXVK start: R13 a material's preload gives way under real memory pressure while undrawn.
+    // Restored preloads stay listed until all their mips are back: pinned textures leave the lists
+    // below, so nothing else would reschedule one whose 1-mip load was already under way.
+    std::vector<ManagedTexture*>& restoringPreloads = g_restoringPreloads;
+    const bool underPressure = !RtxOptions::TextureManager::neverDowngradeTextures() &&
+                               textureBudgetPressureLimitMib(calcTexturePressure(m_device), 32) >= 0;
+    size_t pinnedBytes = 0;
+    const int64_t nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::steady_clock::now().time_since_epoch()).count();
+    // NV-DXVK end
     {
       prioritylist.clear();
       checkonlyframes.clear();
       auto ls = std::unique_lock{ m_sf.m_idToTexture_mutex };
       for (const auto& tex : m_sf.m_idToTexture) {
         assert(tex != nullptr);
+        // NV-DXVK start: R13 a released preload joins the lists below (an undrawn one drops to its
+        // smallest mip there); a restored one is pinned and loaded whole again after the lock.
+        // Drawn means an instance holds the texture's material (retainSurfaceMaterial).
+        if (tex != nullptr && tex->m_preloadYields) {
+          const bool drawn = tex->m_refCount > 0;
+          if (drawn) {
+            tex->m_preloadLastDrawnMs = nowMs;
+          }
+          const int64_t undrawnMs = tex->m_preloadLastDrawnMs < 0 ? INT64_MAX : nowMs - tex->m_preloadLastDrawnMs;
+          switch (preloadPinChange(underPressure, !tex->m_canDemote, drawn, undrawnMs)) {
+          case PreloadPinChange::Release:
+            tex->m_canDemote = true;
+            ++g_preloadsReleased;
+            break;
+          case PreloadPinChange::Restore:
+            tex->m_canDemote = false;
+            tex->requestMips(MAX_MIPS);
+            restoringPreloads.push_back(tex.ptr());
+            ++g_preloadsRestored;
+            break;
+          case PreloadPinChange::Keep:
+            break;
+          }
+        }
+        // Under pressure, what pinned textures hold: the budget below cannot shrink it.
+        if (underPressure && tex != nullptr && !tex->m_canDemote && tex->m_currentMipView.ptr() != nullptr) {
+          pinnedBytes += calcSizeForAsset(*tex->m_assetData, tex->m_currentMip_begin, tex->m_currentMip_end);
+        }
+        // NV-DXVK end
         if (tex != nullptr && tex->m_canDemote) {
           if (tex->m_refCount > 0 && tex->m_samplerFeedbackStamp != SAMPLER_FEEDBACK_INVALID) {
             prioritylist.push_back(tex.ptr());
@@ -1599,6 +1649,23 @@ namespace dxvk {
         }
       }
     }
+
+    // NV-DXVK start: R13 restored preloads load whole again, in the background
+    for (size_t i = 0; i < restoringPreloads.size();) {
+      ManagedTexture* tex = restoringPreloads[i];
+      const ManagedTexture::State state = tex->m_state.load();
+      const bool done = tex->m_canDemote                       // released again
+                     || state == ManagedTexture::State::kFailed
+                     || (state == ManagedTexture::State::kVidMem && tex->hasUploadedMips(MAX_MIPS, false));
+      if (done) {
+        restoringPreloads[i] = restoringPreloads.back();
+        restoringPreloads.pop_back();
+        continue;
+      }
+      scheduleTextureLoad(tex, true);
+      ++i;
+    }
+    // NV-DXVK end
 
 
     // Non-SF textures (sky, terrain, etc.): keep at full mips while active in the scene,
@@ -1626,9 +1693,14 @@ namespace dxvk {
       std::sort(prioritylist.begin(), prioritylist.end(), l_sort);
     }
     {
-      const size_t budgetBytes = calcTextureMemoryBudgetBytes(m_device);
+      // NV-DXVK start: R13 under pressure, streamed textures get the limit less what pinned ones hold
+      size_t budgetBytes = calcTextureMemoryBudgetBytes(m_device);
+      g_lastTextureBudget.pinnedMib = underPressure ? int64_t(pinnedBytes >> 20) : -1;
+      const int64_t streamedMib = streamedTextureLimitMib(g_lastTextureBudget.limitMib, int64_t(pinnedBytes >> 20), 32);
+      if (underPressure && streamedMib >= 0) {
+        budgetBytes = std::min(budgetBytes, size_t(streamedMib) * Megabytes);
+      }
       size_t       usedBytes   = 0;
-      // NV-DXVK start: R13 budget log
       size_t       demoted     = 0;
       // NV-DXVK end
       for (ManagedTexture* tex : prioritylist) {
@@ -1764,7 +1836,8 @@ namespace dxvk {
 
   Rc<ManagedTexture> RtxTextureManager::preloadTextureAsset(const Rc<AssetData>& assetData,
                                                             ColorSpace colorSpace,
-                                                            bool forceLoad) {
+                                                            bool forceLoad,
+                                                            bool preloadYields) {
 
     const XXH64_hash_t hash = assetData->hash();
 
@@ -1799,13 +1872,19 @@ namespace dxvk {
     }
 
     warnIfTextureSuboptimal(*assetData);
-    if (m_asyncThread && !WAR_doesAssetFitIntoFixedAllocator(*assetData)) {
+    // NV-DXVK start: R13 a texture too large for the streaming staging buffer must stay whole
+    const bool mustLoadWhole = m_asyncThread && !WAR_doesAssetFitIntoFixedAllocator(*assetData);
+    if (mustLoadWhole) {
       forceLoad = true;
     }
+    // NV-DXVK end
 
     Rc<ManagedTexture> texture = TextureUtils::createTexture(assetData, colorSpace);
     if (forceLoad) {
       texture->m_canDemote = false;
+      // NV-DXVK start: R13 a material's preload may give way under real memory pressure
+      texture->m_preloadYields = preloadYields && !mustLoadWhole;
+      // NV-DXVK end
       texture->requestMips(MAX_MIPS);
       scheduleTextureLoad(texture, false);
     } else {
@@ -1841,6 +1920,21 @@ namespace dxvk {
   // Headroom of the largest device-local heap, where textures live, in MiB: the driver's live
   // budget minus what the process uses there (less DXVK's free chunk space, which new
   // allocations reuse). Negative when the driver holds the process over its budget.
+  // For tests, DXVK_TEXTURE_PRESSURE_TEST_BUDGET_MIB caps the budget this rule sees (the driver's
+  // own budget is unchanged). Real pressure is hard to make on a large card: WDDM pages another
+  // process's memory before it lowers a foreground game's budget. Unset or 0: the driver's budget.
+  static int64_t pressureTestBudgetMib() {
+    static const int64_t value = [] {
+      const std::string text = env::getEnvVar("DXVK_TEXTURE_PRESSURE_TEST_BUDGET_MIB");
+      const int64_t mib = text.empty() ? 0 : int64_t(std::strtoll(text.c_str(), nullptr, 10));
+      if (mib > 0) {
+        Logger::warn(str::format("[RTX Texture Budget] test budget: ", mib, " MiB (DXVK_TEXTURE_PRESSURE_TEST_BUDGET_MIB)"));
+      }
+      return std::max<int64_t>(mib, 0);
+    }();
+    return value;
+  }
+
   static TextureBudgetPressure calcTexturePressure(DxvkDevice* device) {
     TextureBudgetPressure pressure;
     const VkPhysicalDeviceMemoryProperties memory = device->adapter()->memoryProperties();
@@ -1856,6 +1950,9 @@ namespace dxvk {
       pressure.budgetMib = int64_t(memHeapInfo.heaps[i].memoryBudget >> 20);
       pressure.usedMib = int64_t(memHeapInfo.heaps[i].memoryAllocated >> 20) - std::max<int64_t>(retainedMib, 0);
       pressure.known = pressure.budgetMib > 0;
+    }
+    if (pressure.known && pressureTestBudgetMib() > 0) {
+      pressure.budgetMib = std::min(pressure.budgetMib, pressureTestBudgetMib());
     }
     for (uint32_t i = 0; i < memory.memoryHeapCount; i++) {
       if (memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
@@ -1888,20 +1985,26 @@ namespace dxvk {
                      : pressure.headroomMib() >= 0 ? 1 : 2;
     const auto now = std::chrono::steady_clock::now();
     const auto interval = regime >= 1 ? std::chrono::seconds(10) : std::chrono::seconds(300);
-    if (regime == s_lastRegime && now - s_last < interval) {
+    // A preload released or restored since the last line also logs, at most once a second.
+    static size_t s_lastPreloadChanges = 0;
+    const size_t preloadChanges = g_preloadsReleased + g_preloadsRestored;
+    const bool preloadsChanged = preloadChanges != s_lastPreloadChanges && now - s_last >= std::chrono::seconds(1);
+    if (regime == s_lastRegime && now - s_last < interval && !preloadsChanged) {
       return;
     }
     s_lastRegime = regime;
     s_last = now;
+    s_lastPreloadChanges = preloadChanges;
     static const char* const kRegimes[] = { "unknown", "free", "margin", "over" };
     Logger::info(str::format("[RTX Texture Budget] {\"regime\":\"", kRegimes[regime + 1],
       "\",\"budget_bytes\":", budgetBytes, ",\"configured_mib\":", g_lastTextureBudget.configuredMib,
-      ",\"pressure_limit_mib\":", g_lastTextureBudget.limitMib,
+      ",\"pressure_limit_mib\":", g_lastTextureBudget.limitMib, ",\"pinned_mib\":", g_lastTextureBudget.pinnedMib,
       ",\"fixed\":", RtxOptions::TextureManager::fixedBudgetEnable() ? "true" : "false",
       ",\"percentage\":", RtxOptions::TextureManager::budgetPercentageOfAvailableVram(),
       ",\"driver_budget_mib\":", pressure.budgetMib, ",\"driver_used_mib\":", pressure.usedMib,
       ",\"texture_mib\":", pressure.textureMib, ",\"requested_bytes\":", requestedBytes,
-      ",\"prioritized\":", prioritized, ",\"demoted\":", demoted, "}"));
+      ",\"prioritized\":", prioritized, ",\"demoted\":", demoted,
+      ",\"preloads_released\":", g_preloadsReleased, ",\"preloads_restored\":", g_preloadsRestored, "}"));
   }
 
   static size_t calcConfiguredTextureBudget_Megabytes(DxvkDevice* device) {
