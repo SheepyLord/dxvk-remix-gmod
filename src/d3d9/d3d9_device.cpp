@@ -4866,6 +4866,12 @@ namespace dxvk {
     pResource->SetLocked(Subresource, true);
 
     const bool noDirtyUpdate = Flags & D3DLOCK_NO_DIRTY_UPDATE;
+    // NV-DXVK start: R13 a write without a dirty region lives only in the CPU copy until a later
+    // AddDirtyRect, however late: such a texture keeps its copy for good
+    if (pResource->IsMemoryManaged() && managed_memory::lockKeepsHostCopy(readOnly, noDirtyUpdate)) {
+      pResource->KeepHostCopy();
+    }
+    // NV-DXVK end
     if (likely((pResource->IsManaged() && m_d3d9Options.evictManagedOnUnlock)
       || ((desc.Pool == D3DPOOL_DEFAULT || !noDirtyUpdate) && !readOnly))) {
       if (pBox && MipLevel != 0) {
@@ -6030,6 +6036,10 @@ namespace dxvk {
 
 
   void D3D9DeviceEx::ManageManagedTextureMemory() {
+    // Neither option is on (other games, or GMod with both turned off): no pass, no log.
+    if (!m_managedMemoryPolicy.active()) {
+      return;
+    }
     // One pass per presented second. The tick advances once per pass, so time spent
     // minimized or loading without presenting does not make everything look idle.
     const auto now = std::chrono::steady_clock::now();
@@ -6041,14 +6051,12 @@ namespace dxvk {
     D3D9DeviceLock lock = LockDevice();
     std::lock_guard<dxvk::mutex> guard(m_managedMutex);
     ++m_managedTick;
-    if (m_managedMemoryPolicy.active()) {
-      FinishManagedReadbacks();
-      if (m_managedMemoryPolicy.releaseHostCopies) {
-        ReleaseIdleHostCopies();
-      }
-      if (m_managedMemoryPolicy.budgetBytes != 0) {
-        ReleaseIdleManagedImages();
-      }
+    FinishManagedReadbacks();
+    if (m_managedMemoryPolicy.releaseHostCopies) {
+      ReleaseIdleHostCopies();
+    }
+    if (m_managedMemoryPolicy.budgetBytes != 0) {
+      ReleaseIdleManagedImages();
     }
     LogManagedTextureMemory("pass");
   }
@@ -6190,10 +6198,12 @@ namespace dxvk {
 
 
   void D3D9DeviceEx::ReleaseManagedImage(D3D9CommonTexture* pResource) {
+    // The stable hash is the API's view of the texture: it holds the image's hash before the image
+    // goes, and keeps it while released (other threads never read m_image of this class).
+    const XXH64_hash_t hash = pResource->m_image->getHash();
+    pResource->m_stableHash.store(hash, std::memory_order_release);
     Rc<DxvkImage> image = std::move(pResource->m_image);
     pResource->m_sampleView = D3D9ColorView();
-    const XXH64_hash_t hash = image->getHash();
-    pResource->m_releasedHash = hash;
     pResource->m_imageReleased = true;
     if (hash != kEmptyHash) {
       ImGUI::ReleaseTextureImage(hash, image.ptr());

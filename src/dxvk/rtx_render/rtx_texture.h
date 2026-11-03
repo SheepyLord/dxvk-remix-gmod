@@ -65,6 +65,7 @@ namespace dxvk {
     // true only when the texture manager released the preload (render thread).
     bool                m_preloadYields   = false;
     int64_t             m_preloadLastDrawnMs = -1;  // steady clock; -1: never drawn (render thread)
+    uint32_t            m_lastTrackedFrame = UINT32_MAX;  // frame of the last addTexture; never (render thread)
     // NV-DXVK end
 
     // Stage 2 - Video memory

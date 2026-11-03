@@ -123,11 +123,12 @@ namespace dxvk {
     const bool reupload = m_imageReleased;
     if (m_imageReleased) {
       m_imageReleased = false;
-      if (m_releasedHash != kEmptyHash) {
-        m_image->setHash(m_releasedHash);
-        ImGUI::AddTexture(m_releasedHash, m_sampleView.Color, ImGUI::kTextureFlagsDefault);
+      // The stable hash stays as it was throughout, so the API never sees the empty new image's hash.
+      const XXH64_hash_t releasedHash = m_stableHash.load(std::memory_order_relaxed);
+      if (releasedHash != kEmptyHash) {
+        m_image->setHash(releasedHash);
+        ImGUI::AddTexture(releasedHash, m_sampleView.Color, ImGUI::kTextureFlagsDefault);
       }
-      m_releasedHash = kEmptyHash;
     }
     if (m_memoryManaged) {
       m_device->TrackManagedTexture(this, reupload);
@@ -768,6 +769,9 @@ namespace dxvk {
 
     // save hash to dxvkImage
     m_image->setHash(imageHash);
+    // NV-DXVK start: R13 the copy the API reads from other threads
+    m_stableHash.store(imageHash, std::memory_order_release);
+    // NV-DXVK end
 
     // Let ImGUI know about this texture
     ImGUI::AddTexture(imageHash, m_sampleView.Color, ImGUI::kTextureFlagsDefault);
@@ -786,7 +790,7 @@ namespace dxvk {
 
   void D3D9CommonTexture::ClearHash() {
     // NV-DXVK start: R13 a rewrite while the image is released recomputes the hash on re-upload
-    m_releasedHash = kEmptyHash;
+    m_stableHash.store(kEmptyHash, std::memory_order_release);
     // NV-DXVK end
     if (m_image == nullptr) {
       return;

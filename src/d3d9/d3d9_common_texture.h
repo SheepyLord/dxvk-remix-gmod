@@ -158,7 +158,14 @@ namespace dxvk {
      * \returns The image's hash, the hash it had when it was released, or kEmptyHash
      */
     XXH64_hash_t GetStableHash() const {
-      return m_image != nullptr ? m_image->getHash() : m_releasedHash;
+      // NV-DXVK start: R13 the device's pass may release a memory-managed texture's image on the
+      // render thread at any time, while the API reads the hash from other threads (ToPBR from Lua):
+      // for those textures read only the atomic copy, never m_image.
+      if (m_memoryManaged) {
+        return m_stableHash.load(std::memory_order_acquire);
+      }
+      return m_image != nullptr ? m_image->getHash() : XXH64_hash_t(0);
+      // NV-DXVK end
     }
 
     /**
@@ -574,7 +581,9 @@ namespace dxvk {
     uint32_t                      m_readbackTick = 0;
     uint64_t                      m_readbackSequence = 0;
     VkDeviceSize                  m_residentBytes = 0;       // image bytes counted while registered
-    XXH64_hash_t                  m_releasedHash = 0;       // kEmptyHash
+    // The hash the image has, or had when it was released (kEmptyHash = 0). Written with every hash
+    // change on the device's threads; read from any thread (GetStableHash).
+    std::atomic<XXH64_hash_t>     m_stableHash = { 0 };
     D3D9SubresourceBitset         m_hostCopyReleased = { };  // data only on the GPU
     // NV-DXVK end
 

@@ -100,6 +100,11 @@ int main() {
   check(selectForRelease({ { kMiB, 200, false } }, 20 * kGiB, budget, 100, 0).empty(),
         "A use stamped after the pass's tick is never idle");
 
+  // A writable lock without a dirty region keeps the CPU copy for good.
+  check(lockKeepsHostCopy(false, true), "D3DLOCK_NO_DIRTY_UPDATE on a writable lock keeps the copy");
+  check(!lockKeepsHostCopy(false, false), "A writable lock with a dirty region does not");
+  check(!lockKeepsHostCopy(true, true), "A read-only lock writes nothing");
+
   std::cout << "managed texture memory policy: all checks passed\n";
   return 0;
 }

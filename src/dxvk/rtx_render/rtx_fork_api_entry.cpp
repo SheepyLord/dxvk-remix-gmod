@@ -424,6 +424,14 @@ namespace fork_hooks {
       return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
     }
 
+    // R13: callers such as ToPBR run on other threads than the device's, whose pass may release a
+    // memory-managed texture's image at any time. Read only its atomic stable hash: the image's
+    // hash, or the one it had while released (empty before the first upload, as before).
+    if (commonTexture->IsMemoryManaged()) {
+      *out_hash = commonTexture->GetStableHash();
+      return REMIXAPI_ERROR_CODE_SUCCESS;
+    }
+
     // Get the underlying DXVK image.
     const Rc<DxvkImage>& image = commonTexture->GetImage();
     if (image == nullptr) {
@@ -431,8 +439,7 @@ namespace fork_hooks {
       // Keep that API result without forcing a GPU allocation during a metadata query.
       if (commonTexture->IsManaged() &&
           commonTexture->GetMapMode() == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED) {
-        // R13: an image released for the budget keeps reporting the hash it had.
-        *out_hash = commonTexture->GetStableHash();
+        *out_hash = kEmptyHash;
         return REMIXAPI_ERROR_CODE_SUCCESS;
       }
       // Texture might be in system memory (not GPU).

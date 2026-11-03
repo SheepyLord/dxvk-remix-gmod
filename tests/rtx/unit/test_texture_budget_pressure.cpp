@@ -79,6 +79,15 @@ int main() {
   check(preloadPinChange(true, false, true, 0) == C::Restore, "A drawn released preload is preloaded again under pressure");
   check(preloadPinChange(false, false, true, 0) == C::Restore, "A drawn released preload is preloaded again");
 
+  // In use: retained by an instance, or tracked without a retain (the terrain baker) in this frame
+  // or the two before.
+  check(textureInUse(1, kNeverTracked, 100), "A retained texture is in use");
+  check(!textureInUse(0, kNeverTracked, 100), "A texture never tracked nor retained is not in use");
+  check(textureInUse(0, 100, 100), "A texture the baker tracked this frame is in use");
+  check(textureInUse(0, 98, 100), "Tracked two frames ago is still in use");
+  check(!textureInUse(0, 97, 100), "Tracked three frames ago is not in use any more");
+  check(textureInUse(0, UINT32_MAX - 1, 0), "The frame counter may wrap");
+
   std::cout << "texture budget pressure: all checks passed\n";
   return 0;
 }

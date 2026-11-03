@@ -1103,6 +1103,10 @@ namespace dxvk {
     if (tex == nullptr) {
       return;
     }
+    // NV-DXVK start: R13 every consumer tracks through here, also those that do not retain the
+    // texture (the terrain baker): a preload in use this frame does not give way
+    tex->m_lastTrackedFrame = m_device->getCurrentFrameId();
+    // NV-DXVK end
 
     if (!async || RtxOptions::TextureManager::neverDowngradeTextures()) {
       tex->m_needsReloadAfterPurge.store(false);
@@ -1613,9 +1617,10 @@ namespace dxvk {
         assert(tex != nullptr);
         // NV-DXVK start: R13 a released preload joins the lists below (an undrawn one drops to its
         // smallest mip there); a restored one is pinned and loaded whole again after the lock.
-        // Drawn means an instance holds the texture's material (retainSurfaceMaterial).
+        // Drawn means an instance holds the texture's material (retainSurfaceMaterial), or something
+        // tracked it in the last frames without retaining it (the terrain baker's sources).
         if (tex != nullptr && tex->m_preloadYields) {
-          const bool drawn = tex->m_refCount > 0;
+          const bool drawn = textureInUse(tex->m_refCount, tex->m_lastTrackedFrame, curframe);
           if (drawn) {
             tex->m_preloadLastDrawnMs = nowMs;
           }

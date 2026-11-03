@@ -76,6 +76,15 @@ namespace dxvk {
   enum class PreloadPinChange { Keep, Release, Restore };
   constexpr int64_t kPreloadIdleMs = 10000;
 
+  // A texture is in use ("drawn") while an instance's material retains it, or while something
+  // tracks it in the texture cache without retaining it: the terrain baker samples its source
+  // textures through the cache every frame it bakes, but the baked instance binds the baker's
+  // own material. Tracking in this frame or the two before counts.
+  constexpr uint32_t kNeverTracked = UINT32_MAX;
+  inline bool textureInUse(int32_t refCount, uint32_t lastTrackedFrame, uint32_t currentFrame) {
+    return refCount > 0 || (lastTrackedFrame != kNeverTracked && currentFrame - lastTrackedFrame <= 2);
+  }
+
   // undrawnMs: how long no instance has drawn the texture (INT64_MAX if it never was drawn).
   inline PreloadPinChange preloadPinChange(bool underPressure, bool pinned, bool drawn, int64_t undrawnMs) {
     if (pinned) {
