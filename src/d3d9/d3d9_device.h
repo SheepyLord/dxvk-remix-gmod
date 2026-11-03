@@ -771,7 +771,10 @@ namespace dxvk {
 
     void MarkRenderHazards();
 
-    void UploadManagedTexture(D3D9CommonTexture* pResource);
+    // NV-DXVK start: R13 the cause counted if this creates the deferred image
+    void UploadManagedTexture(D3D9CommonTexture* pResource,
+                              D3D9CommonTexture::ImageCause cause = D3D9CommonTexture::ImageCause::Draw);
+    // NV-DXVK end
 
     // NV-DXVK start: ordered zero initialization for demand-created managed images
     void InitDeferredTexture(D3D9CommonTexture* pResource);
@@ -803,6 +806,16 @@ namespace dxvk {
      */
     void CountTextureCopy(int64_t bytes, bool managed) {
       (managed ? m_managedCopyBytes : m_otherCopyBytes).fetch_add(bytes, std::memory_order_relaxed);
+    }
+
+    /**
+     * \brief Counts a deferred managed image by what created it (D3D9CommonTexture::ImageCause)
+     */
+    void CountManagedImage(uint32_t cause, uint64_t bytes) {
+      if (cause < kManagedImageCauses) {
+        m_managedImagesCreated[cause].fetch_add(1, std::memory_order_relaxed);
+        m_managedImageBytesCreated[cause].fetch_add(bytes, std::memory_order_relaxed);
+      }
     }
     // NV-DXVK end
 
@@ -1329,6 +1342,11 @@ namespace dxvk {
     }                               m_managedCounters;
     std::atomic<int64_t>            m_managedCopyBytes = { 0 };  // CPU copies of managed-pool textures
     std::atomic<int64_t>            m_otherCopyBytes = { 0 };    // CPU copies of other textures (system memory, staging)
+    // Deferred images created, by cause: sampling, a view, a flushed upload, PreLoad, a draw's upload,
+    // a mip generation.
+    static constexpr uint32_t       kManagedImageCauses = 6;
+    std::atomic<uint64_t>           m_managedImagesCreated[kManagedImageCauses] = { };
+    std::atomic<uint64_t>           m_managedImageBytesCreated[kManagedImageCauses] = { };
     uint64_t                        m_managedLoggedChanges = 0;
     uint32_t                        m_managedLogTick = 0;
     // NV-DXVK end

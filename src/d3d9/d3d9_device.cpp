@@ -4960,7 +4960,7 @@ namespace dxvk {
     ScopedCpuProfileZone();
     // NV-DXVK start: a real GPU upload creates the managed backing
     if (pResource->GetImage() == nullptr) {
-      pResource->EnsureImage();
+      pResource->EnsureImage(D3D9CommonTexture::ImageCause::Flush);
     }
     // NV-DXVK end
     const Rc<DxvkImage> image = pResource->GetImage();
@@ -5086,7 +5086,7 @@ namespace dxvk {
     D3D9CommonTexture* pResource) {
     ScopedCpuProfileZone();
     if (pResource->IsManaged())
-      UploadManagedTexture(pResource);
+      UploadManagedTexture(pResource, D3D9CommonTexture::ImageCause::MipGen);
 
     EmitCs([
       cImageView = pResource->GetSampleView(false),
@@ -5907,11 +5907,11 @@ namespace dxvk {
   }
 
 
-  void D3D9DeviceEx::UploadManagedTexture(D3D9CommonTexture* pResource) {
+  void D3D9DeviceEx::UploadManagedTexture(D3D9CommonTexture* pResource, D3D9CommonTexture::ImageCause cause) {
     ScopedCpuProfileZone();
     // NV-DXVK start: PreLoad and draws initialize even an unwritten texture exactly once
     if (pResource->GetImage() == nullptr) {
-      pResource->EnsureImage();
+      pResource->EnsureImage(cause);
     }
     // NV-DXVK end
     // NV-DXVK start: R13 an upload is a use; an image created eagerly joins the resident set here
@@ -6221,8 +6221,16 @@ namespace dxvk {
   void D3D9DeviceEx::LogManagedTextureMemory(const char* reason) {
     const auto& c = m_managedCounters;
     // Any change: releases, read-backs, re-uploads, resident images or CPU copies (in MiB).
+    uint64_t created[kManagedImageCauses] = { };
+    uint64_t createdBytes[kManagedImageCauses] = { };
+    uint64_t createdTotal = 0;
+    for (uint32_t i = 0; i < kManagedImageCauses; i++) {
+      created[i] = m_managedImagesCreated[i].load(std::memory_order_relaxed);
+      createdBytes[i] = m_managedImageBytesCreated[i].load(std::memory_order_relaxed);
+      createdTotal += created[i];
+    }
     const uint64_t changes = c.hostCopiesReleased + c.readbacks + c.imagesReleased + c.reuploads + c.cancelledReleases
-      + (m_managedResidentBytes >> 20) + (uint64_t(std::max<int64_t>(m_managedCopyBytes.load(), 0)) >> 20);
+      + (m_managedResidentBytes >> 20) + (uint64_t(std::max<int64_t>(m_managedCopyBytes.load(), 0)) >> 20) + createdTotal;
     // After a change at most every fifteen presented seconds; otherwise once a minute.
     const uint32_t since = m_managedTick - m_managedLogTick;
     if (since < 15 || (changes == m_managedLoggedChanges && since < 60)) {
@@ -6240,7 +6248,11 @@ namespace dxvk {
       ",\"images_released\":", c.imagesReleased, ",\"image_bytes_released\":", c.imageBytesReleased,
       ",\"reuploads\":", c.reuploads, ",\"cancelled_releases\":", c.cancelledReleases,
       ",\"kept_host_copy_textures\":", c.keptHostCopyTextures,
-      ",\"managed_copy_bytes\":", m_managedCopyBytes.load(), ",\"other_copy_bytes\":", m_otherCopyBytes.load(), "}"));
+      ",\"managed_copy_bytes\":", m_managedCopyBytes.load(), ",\"other_copy_bytes\":", m_otherCopyBytes.load(),
+      ",\"images_created\":{\"sample\":", created[0], ",\"view\":", created[1], ",\"flush\":", created[2],
+      ",\"preload\":", created[3], ",\"draw\":", created[4], ",\"mipgen\":", created[5], "}",
+      ",\"image_bytes_created\":{\"sample\":", createdBytes[0], ",\"view\":", createdBytes[1], ",\"flush\":", createdBytes[2],
+      ",\"preload\":", createdBytes[3], ",\"draw\":", createdBytes[4], ",\"mipgen\":", createdBytes[5], "}}"));
   }
   // NV-DXVK end
 

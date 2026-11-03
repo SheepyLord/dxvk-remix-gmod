@@ -101,7 +101,7 @@ namespace dxvk {
   }
 
   // NV-DXVK start: initialize on the same ordered command stream as the first use/upload
-  void D3D9CommonTexture::EnsureImage() {
+  void D3D9CommonTexture::EnsureImage(ImageCause cause) {
     if (m_image != nullptr || m_mapMode != D3D9_COMMON_TEXTURE_MAP_MODE_BACKED) {
       return;
     }
@@ -115,6 +115,9 @@ namespace dxvk {
       m_image = nullptr;
       throw;
     }
+    // NV-DXVK start: R13 count what created it
+    m_device->CountManagedImage(uint32_t(cause), m_image->memSize());
+    // NV-DXVK end
     // NV-DXVK start: R13 a released image comes back with the identity it had; its data
     // follows through the pending uploads of every subresource
     const bool reupload = m_imageReleased;
@@ -645,7 +648,7 @@ namespace dxvk {
           VkImageUsageFlags      UsageFlags,
           bool                   Srgb) {
     // NV-DXVK start: subresource views also require GPU backing
-    EnsureImage();
+    EnsureImage(ImageCause::View);
     // NV-DXVK end
     DxvkImageViewCreateInfo viewInfo;
     viewInfo.format    = m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED
@@ -684,7 +687,9 @@ namespace dxvk {
       return;
 
     auto lock = m_device->LockDevice();
-    m_device->UploadManagedTexture(this);
+    // NV-DXVK start: R13 a PreLoad, counted apart from draws
+    m_device->UploadManagedTexture(this, ImageCause::PreLoad);
+    // NV-DXVK end
     m_device->MarkTextureUploaded(this);
   }
 

@@ -147,7 +147,9 @@ namespace dxvk {
     // NV-DXVK end
 
     // NV-DXVK start: metadata/CPU access must not make an unused managed image resident
-    void EnsureImage();
+    // R13: what created a deferred image, counted for the managed texture log.
+    enum class ImageCause : uint32_t { Sample, View, Flush, PreLoad, Draw, MipGen, Count };
+    void EnsureImage(ImageCause cause);
     // NV-DXVK end
 
     // NV-DXVK start: R13 managed texture memory
@@ -399,7 +401,7 @@ namespace dxvk {
     const Rc<DxvkImageView>& GetSampleView(bool srgb) const {
       // NV-DXVK start: a sampling view is a real GPU use
       if (unlikely(m_image == nullptr)) {
-        const_cast<D3D9CommonTexture*>(this)->EnsureImage();
+        const_cast<D3D9CommonTexture*>(this)->EnsureImage(ImageCause::Sample);
       }
       // NV-DXVK end
       return m_sampleView.Pick(srgb && IsSrgbCompatible());
