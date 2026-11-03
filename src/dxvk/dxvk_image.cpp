@@ -166,7 +166,7 @@ namespace dxvk {
       dedicatedRequirements, dedMemoryAllocInfo, memFlags, hints, category);
     
     // NV-DXVK start: Implement memory profiler
-    m_tracker.finalize(m_image.memory.length(), (m_image.memory.propertyFlags() & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0, (m_image.memory.propertyFlags() != memFlags));
+    m_tracker.finalize(m_image.memory.length(), (m_image.memory.propertyFlags() & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0, (m_image.memory.propertyFlags() != memFlags), m_image.memory.propertyFlags());
     // NV-DXVK end
     
     // Try to bind the allocated memory slice to the image

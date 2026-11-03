@@ -376,6 +376,9 @@ namespace dxvk {
     void markApplicationReleased() {
       m_applicationReleased.store(true);
       s_applicationReleaseEpoch.fetch_add(1);
+      // NV-DXVK start: host memory census; renderer-held images stay visible as released
+      m_tracker.markApplicationReleased();
+      // NV-DXVK end
     }
 
     bool isApplicationReleased() const {

@@ -8,7 +8,7 @@
 
 namespace dxvk {
   struct MemoryTrackerSettings {
-    RTX_OPTION_FLAG("rtx.profiler.memory", bool, requestSnapshot, false, RtxOptionFlags::NoSave, "Write a local allocation census to the runtime log on the next present. Requires the memory profiler enabled at launch. Resets after each request; no GPU synchronization.");
+    RTX_OPTION_FLAG("rtx.profiler.memory", bool, requestSnapshot, false, RtxOptionFlags::NoSave, "Write a local allocation census to the runtime log on the next present: host memory by memory type, mapping and address space always, and allocation groups when the memory profiler was enabled at launch. Resets after each request; no GPU synchronization.");
     RTX_OPTION_FLAG_ENV("rtx.profiler.memory", bool, enable, false, RtxOptionFlags::NoSave, "RTX_PROFILER_MEMORY_ENABLE", "Enables the memory profiler which allows users to inspect Remix resources using the profiler tool in the Dev Settings Remix window.  This option is disabled by default, and must be enabled from application launch to work correctly.");
     RTX_OPTION_FLAG_ENV("rtx.profiler.memory", bool, includeWholeFrame, false, RtxOptionFlags::NoSave, "RTX_PROFILER_MEMORY_INCLUDE_WHOLE_FRAME", "Profiles memory across the entire frame when enabled.  When disabled we only see a snapshot of memory at the time of sampling.  This has some additional CPU performance overhead so is disabled by default.");
   };
@@ -84,7 +84,7 @@ namespace dxvk {
   }
 
 
-  void GpuMemoryTracker::finalize(size_t size, bool isDeviceResident, bool wasDemoted) {
+  void GpuMemoryTracker::finalize(size_t size, bool isDeviceResident, bool wasDemoted, uint32_t memoryFlags) {
     if (!MemoryTrackerSettings::enable()) {
       return;
     }
@@ -92,7 +92,37 @@ namespace dxvk {
     m_stats.size = size;
     m_stats.isDeviceResident = isDeviceResident;
     m_stats.wasDemoted = isDeviceResident && wasDemoted;
+    // NV-DXVK start: host memory census
+    m_stats.memoryFlags = memoryFlags;
+    // NV-DXVK end
   }
+
+  // NV-DXVK start: host memory census
+  void GpuMemoryTracker::markApplicationReleased() {
+    if (!MemoryTrackerSettings::enable()) {
+      return;
+    }
+    std::lock_guard<mutex> lock(s_mutex);
+    m_stats.applicationReleased = true;
+  }
+
+  namespace {
+    std::string jsonEscape(const char* text) {
+      std::string result;
+      for (const char* c = text; *c; ++c) {
+        if (*c == '"' || *c == '\\') {
+          result += '\\';
+          result += *c;
+        } else if (static_cast<unsigned char>(*c) < 0x20) {
+          result += ' ';
+        } else {
+          result += *c;
+        }
+      }
+      return result;
+    }
+  }
+  // NV-DXVK end
 
   void GpuMemoryTracker::updateSize(size_t size) {
     if (!MemoryTrackerSettings::enable()) {
@@ -112,17 +142,25 @@ namespace dxvk {
     m_stats.mipLevels = mips;
   }
 
-  void GpuMemoryTracker::logSnapshotIfRequested(uint32_t frame) {
+  void GpuMemoryTracker::logSnapshotIfRequested(uint32_t frame, DxvkMemoryAllocator* allocator) {
     if (!MemoryTrackerSettings::requestSnapshot()) {
       return;
     }
     MemoryTrackerSettings::requestSnapshotObject().setImmediately(false);
+    // NV-DXVK start: host memory census; the allocator's own rows need no profiler
+    if (allocator != nullptr) {
+      allocator->logHostCensus(frame);
+    }
+    // NV-DXVK end
     if (!MemoryTrackerSettings::enable()) {
       Logger::info("[RTX Allocation] unavailable: enable RTX_PROFILER_MEMORY_ENABLE=1 before launch");
       return;
     }
     const auto snapshot = copyToVector();
-    using Key = std::tuple<int, int, bool, bool, uint32_t, uint32_t, uint32_t, int, int32_t, uint32_t, uint32_t>;
+    // NV-DXVK start: host memory census; group also by memory type flags, application release and purpose (name)
+    using Key = std::tuple<int, int, bool, bool, uint32_t, uint32_t, uint32_t, int, int32_t, uint32_t, uint32_t,
+      uint32_t, bool, std::string>;
+    // NV-DXVK end
     struct Total { uint64_t count = 0; uint64_t bytes = 0; };
     std::map<Key, Total> groups;
     for (const auto& row : snapshot) {
@@ -131,7 +169,7 @@ namespace dxvk {
       }
       auto& total = groups[{int(row.category), int(row.type), row.isDeviceResident, row.wasDemoted,
         row.extents.width, row.extents.height, row.extents.depth, int(row.format), row.d3d9Pool,
-        row.d3d9Format, row.mipLevels}];
+        row.d3d9Format, row.mipLevels, row.memoryFlags, row.applicationReleased, std::string(row.getName())}];
       ++total.count;
       total.bytes += row.size;
     }
@@ -139,12 +177,15 @@ namespace dxvk {
       ",\"groups\":", groups.size(), ",\"records\":", snapshot.size(),
       ",\"whole_frame\":", MemoryTrackerSettings::includeWholeFrame() ? "true" : "false", "}"));
     for (const auto& [key, total] : groups) {
-      const auto& [category, type, local, demoted, width, height, depth, format, pool, d3dFormat, mips] = key;
+      const auto& [category, type, local, demoted, width, height, depth, format, pool, d3dFormat, mips,
+        memoryFlags, released, name] = key;
       Logger::info(str::format("[RTX Allocation] {\"event\":\"group\",\"frame\":", frame,
         ",\"category\":", category, ",\"type\":", type, ",\"device_local\":", local ? "true" : "false",
         ",\"demoted\":", demoted ? "true" : "false", ",\"width\":", width, ",\"height\":", height,
         ",\"depth\":", depth, ",\"vk_format\":", format, ",\"d3d9_pool\":", pool,
         ",\"d3d9_format\":", d3dFormat, ",\"mips\":", mips,
+        ",\"memory_flags\":", memoryFlags, ",\"released\":", released ? "true" : "false",
+        ",\"name\":\"", jsonEscape(name.c_str()), "\"",
         ",\"count\":", total.count, ",\"bytes\":", total.bytes, "}"));
     }
     Logger::info(str::format("[RTX Allocation] {\"event\":\"end\",\"frame\":", frame, "}"));

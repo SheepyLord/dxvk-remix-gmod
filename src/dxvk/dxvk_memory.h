@@ -164,6 +164,10 @@ namespace dxvk {
     // NV-DXVK start: use a per-memory-type mutex rather than an allocator-wide mutex
     dxvk::mutex        mutex;
     // NV-DXVK end
+
+    // NV-DXVK start: host memory census; allocations made outside chunks (guarded by mutex)
+    std::vector<DxvkDeviceMemory> dedicated;
+    // NV-DXVK end
   };
   
   
@@ -347,8 +351,16 @@ namespace dxvk {
      */
     bool isCompatible(const Rc<DxvkMemoryChunk>& other) const;
 
+    // NV-DXVK start: host memory census
+    const DxvkDeviceMemory& deviceMemory() const {
+      return m_memory;
+    }
+
+    VkDeviceSize usedBytes() const;
+    // NV-DXVK end
+
   private:
-    
+
     struct FreeSlice {
       VkDeviceSize offset;
       VkDeviceSize length;
@@ -452,6 +464,16 @@ namespace dxvk {
      *   be used very sparingly.
      */
     void freeUnusedChunks();
+    // NV-DXVK end
+
+    // NV-DXVK start: host memory census
+    /**
+     * \brief Logs every memory type's chunks and dedicated allocations, the
+     *   address ranges of host-visible ones, the process counters and the
+     *   committed address space they occupy as [RTX Host Memory] JSON rows.
+     *   Takes each memory type's lock in turn; never waits for the GPU.
+     */
+    void logHostCensus(uint32_t frame);
     // NV-DXVK end
 
   private:

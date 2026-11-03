@@ -23,14 +23,21 @@ namespace dxvk {
 
     static void onFrameEnd();
     static void renderGui();
-    static void logSnapshotIfRequested(uint32_t frame);
+    // NV-DXVK start: host memory census (the allocator rows are logged whether or not the profiler runs)
+    static void logSnapshotIfRequested(uint32_t frame, DxvkMemoryAllocator* allocator);
+    // NV-DXVK end
 
     // Sometimes we dont know these things until the memory is allocated, so allow users to finalize this tracker.
-    void finalize(size_t size, bool isDeviceResident, bool wasDemoted);
+    // NV-DXVK start: host memory census; the memory type flags the allocation actually received
+    void finalize(size_t size, bool isDeviceResident, bool wasDemoted, uint32_t memoryFlags = 0);
+    // NV-DXVK end
 
     // Sometimes a buffer can increase its size we need to allow that in tracking too.
     void updateSize(size_t size);
     void setD3D9Info(uint32_t pool, uint32_t format, uint32_t mips);
+    // NV-DXVK start: host memory census; an image the application released while the renderer still holds it
+    void markApplicationReleased();
+    // NV-DXVK end
 
   private:
 
@@ -52,6 +59,10 @@ namespace dxvk {
       int32_t d3d9Pool = -1;
       uint32_t d3d9Format = 0;
       uint32_t mipLevels = 0;
+      // NV-DXVK start: host memory census
+      uint32_t memoryFlags = 0;
+      bool applicationReleased = false;
+      // NV-DXVK end
 
       const char* getName() const;
 
