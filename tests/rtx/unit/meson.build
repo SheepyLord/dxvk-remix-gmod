@@ -189,4 +189,9 @@ exe = executable('test_managed_texture_memory', files('test_managed_texture_memo
 test('test_managed_texture_memory', exe)
 tests += exe
 
+exe = executable('test_texture_budget_pressure', files('test_texture_budget_pressure.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_texture_budget_pressure', exe)
+tests += exe
+
 alias_target('unit_tests', tests)
