@@ -95,6 +95,27 @@ int main() {
   check(!preloadWaitsForFirstDraw(true, true, true, false), "A texture too large to stream loads with the mod");
   check(!preloadWaitsForFirstDraw(true, true, false, true), "neverDowngradeTextures loads every preload with the mod");
 
+  // R19: the strength of a request, as preloadTextureAsset makes the texture.
+  using S = PreloadStrength;
+  check(preloadStrength(false, true, false, false) == S::Streamed, "A material without preload_textures streams");
+  check(preloadStrength(false, false, false, false) == S::Streamed, "The API's materials stream");
+  check(preloadStrength(true, true, true, false) == S::AtFirstDraw, "A material's preload waits for its first draw");
+  check(preloadStrength(true, true, false, false) == S::Yielding, "A material's preload with the option off loads with the mod");
+  check(preloadStrength(true, false, false, false) == S::Pinned, "Dome lights' and the API's preloads are pinned");
+  check(preloadStrength(false, true, false, true) == S::Pinned, "A texture too large to stream is pinned");
+  check(S::Streamed < S::AtFirstDraw && S::AtFirstDraw < S::Yielding && S::Yielding < S::Pinned, "Strengths are ordered");
+
+  // A texture the cache shares takes the strongest request of its users and never a weaker one (F-03:
+  // a material that streams first, then one that preloads).
+  std::atomic<uint8_t> request { uint8_t(S::Streamed) };
+  raisePreloadRequest(request, S::AtFirstDraw);
+  check(request.load() == uint8_t(S::AtFirstDraw), "A preload raises a streamed texture's request");
+  raisePreloadRequest(request, S::Streamed);
+  check(request.load() == uint8_t(S::AtFirstDraw), "A weaker request leaves it");
+  raisePreloadRequest(request, S::Pinned);
+  raisePreloadRequest(request, S::Yielding);
+  check(request.load() == uint8_t(S::Pinned), "The strongest request stays");
+
   std::cout << "texture budget pressure: all checks passed\n";
   return 0;
 }

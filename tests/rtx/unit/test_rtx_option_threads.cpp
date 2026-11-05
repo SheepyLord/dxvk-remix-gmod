@@ -68,6 +68,8 @@ namespace rtx_option_threads_test {
     THREAD_TEST_OPTION(20) THREAD_TEST_OPTION(21) THREAD_TEST_OPTION(22) THREAD_TEST_OPTION(23)
     THREAD_TEST_OPTION(24) THREAD_TEST_OPTION(25) THREAD_TEST_OPTION(26) THREAD_TEST_OPTION(27)
     THREAD_TEST_OPTION(28) THREAD_TEST_OPTION(29) THREAD_TEST_OPTION(30) THREAD_TEST_OPTION(31)
+    // R19: a string option, which owns heap memory that a re-resolve frees.
+    RTX_OPTION("rtx.threadTest", std::string, text, "", "String option for the threading tests.");
   };
 #undef THREAD_TEST_OPTION
 
@@ -276,6 +278,37 @@ namespace rtx_option_threads_test {
     std::cout << "    " << actions << " menu rounds, " << edits.load() << " render-thread edits; PASSED" << std::endl;
   }
 
+  // ============================================================================
+  // R19: the menu reads a string option on the game's thread (its text boxes, the texture menu's strings) while
+  // dxvk-cs re-resolves the value the menu set: the copy assignment frees the old string's memory. A read through
+  // the reference getValue() returns, after its mutex is released, can copy freed bytes; getCopy() copies under it.
+  // ============================================================================
+
+  void test_stringReadsDuringResolve() {
+    std::cout << "  Running test_stringReadsDuringResolve..." << std::endl;
+    // Longer than the small-string buffer, so every value lives on the heap.
+    const std::string first(300, 'a');
+    const std::string second(500, 'b');
+    RtxOption<std::string>& text = TestOptions::textObject();
+    const RtxOptionLayer* userLayer = RtxOptionLayer::getUserLayer();
+    RenderThread render;
+
+    uint64_t reads = 0;
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (std::chrono::steady_clock::now() < end) {
+      text.setDeferred((reads & 1) ? first : second, userLayer);
+      const std::string value = text.getCopy();
+      TEST_ASSERT(value.empty() || value == first || value == second,
+                  "a copy of the string option is torn: " << value.size() << " bytes");
+      ++reads;
+    }
+    render.stop();
+    text.setDeferred(first, userLayer);
+    RtxOptionManager::applyPendingValues(nullptr, false);
+    TEST_ASSERT(text.getCopy() == first, "the last write was resolved");
+    std::cout << "    " << reads << " reads; PASSED" << std::endl;
+  }
+
   void runAllTests() {
     std::cout << "Running RtxOption threading tests" << std::endl;
 
@@ -287,6 +320,7 @@ namespace rtx_option_threads_test {
     test_apiWritesDuringResolve();
     test_layerChurnDuringApiWrites();
     test_menuActionsDuringResolve();
+    test_stringReadsDuringResolve();
 
     std::cout << "All RtxOption threading tests PASSED" << std::endl;
   }

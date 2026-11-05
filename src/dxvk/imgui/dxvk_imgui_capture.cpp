@@ -133,10 +133,10 @@ namespace dxvk {
   }
 
   ImGuiCapture::StageNameInputBox::StageNameInputBox() {
-    auto& instanceStageName = RtxOptions::captureInstanceStageName();
+    const std::string instanceStageName = RtxOptions::captureInstanceStageNameObject().getCopy(); // NV-DXVK: R19 a copy under the update mutex
     memset(&m_buf[0], '\0', kBufSize);
     const char* const defaultVal = instanceStageName.c_str();
-    strncpy(&m_buf[0], defaultVal, strlen(defaultVal));
+    strncpy(&m_buf[0], defaultVal, std::min(strlen(defaultVal), kBufSize - 1)); // NV-DXVK: R19 a longer configured name overflowed m_buf
   }
 
   void ImGuiCapture::StageNameInputBox::validateStageName() {

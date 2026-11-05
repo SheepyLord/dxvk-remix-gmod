@@ -28,6 +28,9 @@
 #include "rtx_io.h"
 #include "dxvk_scoped_annotation.h"
 #include <gli/gli.hpp>
+// NV-DXVK start: the partial loader's header reader, checked against the file (R19)
+#include "rtx_dds_file_parser.h"
+// NV-DXVK end
 
 namespace dxvk {
 
@@ -67,7 +70,10 @@ namespace dxvk {
 
   public:
     bool load(const std::string& filename) {
-      m_texture = gli::load(filename.c_str());
+      // NV-DXVK start: DDS only (R19). findAsset admits only .dds names, but gli::load also tries a
+      // file as KMG and KTX, whose readers copy what their headers claim without checking the size.
+      m_texture = gli::load_dds(filename.c_str());
+      // NV-DXVK end
 
       if (!m_texture.empty()) {
         m_filename = filename;
@@ -114,139 +120,7 @@ namespace dxvk {
     std::string m_filename;
   };
 
-  class DdsFileParser {
-  public:
-    virtual ~DdsFileParser() {
-      closeHandle();
-    }
-
-    bool parse(const std::string& filename) {
-      using namespace gli::detail;
-
-      m_filename = filename;
-
-      if (openHandle() == nullptr)
-        return false;
-
-      std::fseek(m_file, 0, SEEK_END);
-      m_fileSize = std::ftell(m_file);
-      std::fseek(m_file, 0, SEEK_SET);
-
-      dds_header header;
-      dds_header10 header10;
-
-      if (m_fileSize < sizeof(FOURCC_DDS) + sizeof(header))
-        return false;
-
-      char fourcc[sizeof(FOURCC_DDS)];
-      std::fread(fourcc, sizeof(fourcc), 1, m_file);
-      if (std::memcmp(fourcc, FOURCC_DDS, 4) != 0)
-        return false;
-
-      std::fread(&header, sizeof(header), 1, m_file);
-
-      if ((header.Format.flags & gli::dx::DDPF_FOURCC) &&
-          (header.Format.fourCC == gli::dx::D3DFMT_DX10 || header.Format.fourCC == gli::dx::D3DFMT_GLI1)) {
-        if (m_fileSize < sizeof(FOURCC_DDS) + sizeof(header) + sizeof(header10))
-          return false;
-
-        std::fread(&header10, sizeof(header10), 1, m_file);
-      }
-
-      m_dataOffset = std::ftell(m_file);
-
-      auto format = get_dds_format(header, header10);
-      m_format = static_cast<VkFormat>(format);
-
-      m_levels = (header.Flags & DDSD_MIPMAPCOUNT) ? int(header.MipMapLevels) : 1;
-
-      m_layers = int(std::max(header10.ArraySize, 1u));
-
-      m_faces = 1;
-      if (header.CubemapFlags & DDSCAPS2_CUBEMAP)
-        m_faces = int(glm::bitCount(header.CubemapFlags & DDSCAPS2_CUBEMAP_ALLFACES));
-
-      m_width = header.Width;
-      m_height = header.Height;
-      m_depth = 1;
-      if (header.CubemapFlags & DDSCAPS2_VOLUME)
-        m_depth = header.Depth;
-
-      size_t blockSize = gli::block_size(format);
-      glm::ivec3 blockExtent = gli::block_extent(format);
-      assert(m_levelSizes.size() >= m_levels && "DDS level sizes array overrun! Increase array size.");
-      for (int level = 0; level < m_levels; ++level) {
-        VkExtent3D levelExtent {
-          std::max(header.Width >> level, 1u), std::max(header.Height >> level, 1u), 1u
-        };
-        uint32_t widthBlocks = std::max(1u, (levelExtent.width + blockExtent.x - 1) / blockExtent.x);
-        uint32_t heightBlocks = std::max(1u, (levelExtent.height + blockExtent.y - 1) / blockExtent.y);
-        size_t levelSize = widthBlocks * heightBlocks * blockSize;
-        m_levelSizes[level] = levelSize;
-        m_sizeOfAllLevels += levelSize;
-      }
-
-      if (m_sizeOfAllLevels * (m_layers * m_faces) + m_dataOffset > m_fileSize)
-        return false;
-
-      closeHandle();
-
-      return true;
-    }
-
-    FILE* openHandle() {
-      assert(!m_filename.empty() && "DDS filename cannot be empty");
-      if (m_file == nullptr) {
-        errno = 0;
-        m_file = std::fopen(m_filename.c_str(), "rb");
-
-        if (m_file == nullptr) {
-          if (errno == EMFILE) {
-            throw DxvkError("Unable to open a DDS file: too many open files. "
-                            "Please consider using AssetData::releaseSource() "
-                            "method to keep the number of open files low.");
-          }
-        }
-      }
-      return m_file;
-    }
-
-    void closeHandle() {
-      if (m_file) {
-        std::fclose(m_file);
-        m_file = nullptr;
-      }
-    }
-
-  protected:
-    std::string m_filename;
-
-    long m_fileSize = 0;
-
-    uint32_t m_width = 0;
-    uint32_t m_height = 0;
-    uint32_t m_depth = 0;
-    VkFormat m_format = VK_FORMAT_UNDEFINED;
-    long m_dataOffset = 0;
-    int m_levels = 0;
-    int m_layers = 0;
-    int m_faces = 0;
-    std::array<size_t, 16> m_levelSizes = {};
-    size_t m_sizeOfAllLevels = 0;
-
-    void getDataPlacement(int layer, int face, int level, long& offset, size_t& size) const {
-      int linearFace = layer * m_faces + face;
-      offset = m_dataOffset + linearFace * m_sizeOfAllLevels;
-
-      for (int i = 0; i < level; ++i)
-        offset += m_levelSizes[i];
-
-      size = m_levelSizes[level];
-    }
-
-  private:
-    FILE* m_file = nullptr;
-  };
+  // NV-DXVK: DdsFileParser moved to rtx_dds_file_parser.h (R19).
 
   class DdsTextureData : public DdsFileParser, public AssetData {
     HANDLE m_hFile{};
@@ -271,14 +145,14 @@ namespace dxvk {
     }
 
     const void* data(int layer, int level) override {
-      long dataOffset;
+      // NV-DXVK start: nothing for a subresource the file does not have (R19)
+      uint64_t dataOffset;
       size_t dataSize;
-      getDataPlacement(layer, 0, level, dataOffset, dataSize);
-
-      if (m_fileSize < dataOffset + dataSize) {
+      if (!getDataPlacement(layer, 0, level, dataOffset, dataSize) || m_fileSize < dataOffset + dataSize) {
         Logger::warn(str::format("Corrupted DDS file discovered: ", m_filename));
         return nullptr;
       }
+      // NV-DXVK end
       if (!m_hFile) {
         // NOTE: relaxing the share mode from 0 (no sharing) to FILE_SHARE_READ,
         //       so that other CreateFile calls in this process and other processes can still open it for reading;
@@ -290,7 +164,17 @@ namespace dxvk {
           ONCE(Logger::warn(str::format("CreateFile fail (error=", GetLastError(), "): ", m_filename)));
           return nullptr;
         }
-        assert(GetFileSize(hFile, NULL) == m_fileSize);
+        // NV-DXVK start: the view must hold all of the data parse() checked (R19). A file that shrank
+        // since (a mod replaced on disk) would otherwise be read past the end of its mapping; the assert
+        // that stood here is compiled out of release builds.
+        LARGE_INTEGER mappedSize {};
+        if (!GetFileSizeEx(hFile, &mappedSize) || mappedSize.QuadPart < 0 ||
+            uint64_t(mappedSize.QuadPart) < m_dataOffset + m_dataSize) {
+          ONCE(Logger::warn(str::format("DDS file is shorter than when it was read: ", m_filename)));
+          CloseHandle(hFile);
+          return nullptr;
+        }
+        // NV-DXVK end
 
         HANDLE hMapping = CreateFileMapping(hFile, NULL,
                                             PAGE_READONLY, 0, 0, NULL);
@@ -339,16 +223,16 @@ namespace dxvk {
       int       level,
       uint64_t& offset64,
       size_t&   size) const override {
-      long offset;
-      getDataPlacement(layer, face, level, offset, size);
-      offset64 = offset;
+      // NV-DXVK start: 64-bit offsets; nothing placed for a subresource the file does not have (R19)
+      getDataPlacement(layer, face, level, offset64, size);
+      // NV-DXVK end
     }
 
     bool load(const std::string& filename) {
       if (parse(filename)) {
         m_info.type = type();
         m_info.compression = AssetCompression::None;
-        m_info.format = m_format;
+        m_info.format = static_cast<VkFormat>(m_format);
         m_info.extent = { m_width, m_height, m_depth };
         m_info.mipLevels = m_levels;
         m_info.mininumLevelsToUpload = std::min(int(kMipLevelsToCache), m_levels);

@@ -320,7 +320,7 @@ namespace RemixGui {
     // Note: Includes the null terminator, so the maximum length of text is only 1023 bytes.
     constexpr std::uint32_t maxTextBytes = 1024;
     std::array<char, maxTextBytes> textBuffer{};
-    const auto& value = rtxOption->get();
+    const std::string value = rtxOption->getCopy(); // NV-DXVK: R19 a copy under the update mutex (the menu draws on the game's thread)
     // Note: textBuffer.size()-1 used as the null terminator is not copied and rather added in manually to handle
     // the case of the string being larger than the size of the buffer.
     const auto clampedTextSize = std::min(value.size(), textBuffer.size() - 1);
@@ -337,7 +337,7 @@ namespace RemixGui {
     } else if (ImGui::IsItemDeactivated()) {
       // If the text box loses focus when `ImGuiInputTextFlags_EnterReturnsTrue` is set, the input value would be lost.
       // This catches that case.
-      if (strcmp(textBuffer.data(), rtxOption->get().c_str()) != 0) {
+      if (strcmp(textBuffer.data(), rtxOption->getCopy().c_str()) != 0) { // NV-DXVK: R19 a copy under the update mutex
         CheckRtxOptionPopups(rtxOption);
         rtxOption->setDeferred(std::string(textBuffer.data()));
       }

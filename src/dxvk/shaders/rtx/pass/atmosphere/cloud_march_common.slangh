@@ -118,8 +118,24 @@ vec3 echoDeckFieldPos(vec3 p, float fieldScale, vec3 fieldOffsetKm, AtmosphereAr
   return (p + wind) * fieldScale - wind + fieldOffsetKm;
 }
 
+// Where the echo deck is (fork — R18; moved up here in R19 for the moon-shadow
+// taps below): 1 inside a patch, 0 between patches, soft in between. xz in km
+// (Y-up x, z); drifts with the deck. See marchEchoDeck's header.
+float echoDeckPatchMask(vec2 xz, float cover, AtmosphereArgs args) {
+  if (cover >= 0.995f) {
+    return 1.0f;
+  }
+  vec2 p = xz + args.cloudWindOffset;
+  vec2 w = vec2(args.cirrusWindCos, args.cirrusWindSin);
+  vec2 q = vec2(dot(p, w), dot(p, vec2(-w.y, w.x)));
+  float patchKm = max(args.cloudLayer2PatchKm, 1.0f);
+  float field = 0.5f + 1.1f * cirrusFbm(q * vec2(1.0f / (1.8f * patchKm), 1.0f / patchKm), 3, 0.0f, 71u);
+  float threshold = 1.0f - saturate(cover);
+  return smoothstep(threshold - 0.16f, threshold + 0.10f, field);
+}
+
 float sampleCloudSunOpticalDepth_localSlab(vec3 cloudHitPos, vec3 sunDir,
-                                           float typeLocal, float coverageLocal,
+                                           float typeLocal, float patchCover,
                                            float slabAltitudeKm, float slabThicknessKm,
                                            float slabDensityScale, vec3 fieldOffsetKm,
                                            float fieldScale,
@@ -133,12 +149,19 @@ float sampleCloudSunOpticalDepth_localSlab(vec3 cloudHitPos, vec3 sunDir,
 
   for (int i = 0; i < kTaps; ++i) {
     vec3 p = cloudHitPos + sunDir * (kStepKm * float(i + 1));
+    // The deck's cover at the tap (fork — R19): its own patch mask, not the
+    // shaded sample's. A tap that leaves the sample's patch crosses the clear air
+    // beside it, and one that enters another patch is shadowed by it, as the
+    // deck the view march draws. Between patches the deck holds nothing, so the
+    // density tap is skipped there, as marchEchoDeck skips its steps.
+    float coverageTap = echoDeckPatchMask(vec2(p.x, p.z), patchCover, args);
+    if (coverageTap < 0.002f) continue;
     float hf = computeCloudHeightFractionR(p, cloudRadiusKm, slabAltitudeKm, slabThicknessKm);
     // fieldOffsetKm decorrelates the deck's density FIELD from layer 1 (the
     // echo-deck seed offset) while hf stays on the true position — see the
     // matching tap in marchEchoDeck.
     float d = sampleCloudDensityNubis3Coarse(echoDeckFieldPos(p, fieldScale, fieldOffsetKm, args), hf,
-                                             typeLocal, coverageLocal,
+                                             typeLocal, coverageTap,
                                              slabDensityScale, args,
                                              AtmosphereCloudNvdfSdf, AtmosphereCloudDetailNoise3D,
                                              AtmosphereCloudNoise3DSampler);
@@ -1217,20 +1240,10 @@ void marchCloudSlab(vec3   viewDirYUp,
 // own size (altocumulus elements are 1-5 degrees across, WMO), not layer 1's.
 // =============================================================================
 
-// Where the deck is: 1 inside a patch, 0 between patches, soft in between. xz in
-// km (Y-up x, z); drifts with the deck.
-float echoDeckPatchMask(vec2 xz, float cover, AtmosphereArgs args) {
-  if (cover >= 0.995f) {
-    return 1.0f;
-  }
-  vec2 p = xz + args.cloudWindOffset;
-  vec2 w = vec2(args.cirrusWindCos, args.cirrusWindSin);
-  vec2 q = vec2(dot(p, w), dot(p, vec2(-w.y, w.x)));
-  float patchKm = max(args.cloudLayer2PatchKm, 1.0f);
-  float field = 0.5f + 1.1f * cirrusFbm(q * vec2(1.0f / (1.8f * patchKm), 1.0f / patchKm), 3, 0.0f, 71u);
-  float threshold = 1.0f - saturate(cover);
-  return smoothstep(threshold - 0.16f, threshold + 0.10f, field);
-}
+// Where the deck is: echoDeckPatchMask, above sampleCloudSunOpticalDepth_localSlab.
+
+// The most patch-mask probes along one ray's crossing of the deck (fork — R19).
+static const uint kEchoPatchProbeMax = 16u;
 
 void marchEchoDeck(vec3   viewDirYUp,
                    float  pixelJitter,
@@ -1290,19 +1303,32 @@ void marchEchoDeck(vec3   viewDirYUp,
   // length()-based spherical altitude math in computeCloudHeightFraction).
   //
   // The deck's cover is its own patch mask (fork — R18; it replaced the
-  // coverage control field, whose spread was forced to 0 here). The patches are
-  // km wide and the deck under a km deep, so the mask is read where the ray
-  // enters, crosses the middle of and leaves the deck, and interpolated between;
-  // a ray that meets no patch marches nothing. Type still varies via the plain
+  // coverage control field, whose spread was forced to 0 here). The mask is
+  // probed along the ray's crossing of the deck at most a quarter of a patch
+  // apart, the shortest wavelength of its field (fork — R19: R18 read only the
+  // entry, the middle and the exit, which do not bound the mask between them,
+  // so a grazing ray could cross a patch and march nothing). A ray whose
+  // probes all miss every patch marches nothing; the cover at each step is
+  // interpolated between the probes either side of it. A ray that crosses the
+  // deck within half a patch keeps R18's three probes (at the default 14 km,
+  // partly cloudy's rays above about 5 degrees); kEchoPatchProbeMax bounds the
+  // longest crossings (grazing rays through a deep deck), which are then
+  // probed a little more coarsely. Type still varies via the plain
   // single-octave field.
   vec3 entryPosCF = args.cameraWorldPosYUpKm + viewDirYUp * tEntry;
   vec3 exitPosCF  = args.cameraWorldPosYUpKm + viewDirYUp * tExit;
   vec2 entryXZ = vec2(entryPosCF.x, entryPosCF.z);
   vec2 exitXZ  = vec2(exitPosCF.x,  exitPosCF.z);
-  float patchEntry = echoDeckPatchMask(entryXZ, slabCoverageMean, args);
-  float patchMid   = echoDeckPatchMask(0.5f * (entryXZ + exitXZ), slabCoverageMean, args);
-  float patchExit  = echoDeckPatchMask(exitXZ, slabCoverageMean, args);
-  if (max(patchEntry, max(patchMid, patchExit)) < 0.002f) return;
+  float probeSpacingKm = 0.25f * max(args.cloudLayer2PatchKm, 1.0f);
+  uint probeCount = clamp(uint(ceil(length(exitXZ - entryXZ) / probeSpacingKm)) + 1u, 3u, kEchoPatchProbeMax);
+  float patchProbes[kEchoPatchProbeMax];
+  float patchMax = 0.0f;
+  for (uint k = 0u; k < probeCount; ++k) {
+    float probe = echoDeckPatchMask(mix(entryXZ, exitXZ, float(k) / float(probeCount - 1u)), slabCoverageMean, args);
+    patchProbes[k] = probe;
+    patchMax = max(patchMax, probe);
+  }
+  if (patchMax < 0.002f) return;
   float typeNoiseEntry     = cloudControlField2D(entryXZ * args.cloudTypeNoiseScale,     200.0f + slabNoiseSeedOffset);
   float typeNoiseExit      = cloudControlField2D(exitXZ  * args.cloudTypeNoiseScale,     200.0f + slabNoiseSeedOffset);
   // The field's units are fieldScale times the world's (see echoDeckFieldPos):
@@ -1331,9 +1357,11 @@ void marchEchoDeck(vec3   viewDirYUp,
     float typeLocal     = saturate(slabTypeMean     + (typeNoise     - 0.5f) * args.cloudTypeSpread);
     // The patch mask is the sampler's cover (its nominal and offset set in
     // marchCloudLayers): a mask of 0 shrinks the cloudlets by
-    // args.nvdfCoverageOffsetKm, past the deepest body.
-    float coverageLocal = (rayFrac < 0.5f) ? mix(patchEntry, patchMid, 2.0f * rayFrac)
-                                           : mix(patchMid, patchExit, 2.0f * rayFrac - 1.0f);
+    // args.nvdfCoverageOffsetKm, past the deepest body. rayFrac runs along the
+    // crossing as the probes do.
+    float probePos = saturate(rayFrac) * float(probeCount - 1u);
+    uint probeBelow = min(uint(probePos), probeCount - 2u);
+    float coverageLocal = mix(patchProbes[probeBelow], patchProbes[probeBelow + 1u], probePos - float(probeBelow));
     if (coverageLocal < 0.002f) continue;
 
     float hf = computeCloudHeightFractionR(samplePos, cloudR,
@@ -1394,8 +1422,9 @@ void marchEchoDeck(vec3   viewDirYUp,
     if (ctx.moonActive) {
       float moonOpticalDepth = 0.0f;
       if (density >= kMoonShadowSkipDensity) {
+        // The taps read the deck's patch mask where they are (fork — R19).
         moonOpticalDepth = sampleCloudSunOpticalDepth_localSlab(
-            samplePos, ctx.combinedMoonDir, typeLocal, coverageLocal,
+            samplePos, ctx.combinedMoonDir, typeLocal, slabCoverageMean,
             slabAltitudeKm, slabThicknessKm, slabDensityScale, fieldOffsetKm,
             fieldScale, cloudR, args);
       }

@@ -246,7 +246,7 @@ namespace dxvk {
       for (size_t i = 0; i < i18n_data::kLanguageCount; i++) {
         addCodepoints(i18n_data::kLanguages[i].name, extra);
       }
-      addCodepoints(StartupMessage::load("garrysmod/data/nativeloader_ui", RtxForkI18n::language()), extra);
+      addCodepoints(StartupMessage::load("garrysmod/data/nativeloader_ui", RtxForkI18n::languageObject().getCopy()), extra);
       s_ui.extraRanges = toRanges(std::move(extra));
 
       // The selected language's font gets all of its characters; every other font only the names of its languages.
@@ -347,7 +347,7 @@ namespace fork_hooks {
                                atlas->TexWidth, "x", atlas->TexHeight, ", ", glyphs, " glyphs"));
       s_ui.reportAtlas = false;
     }
-    const std::string& code = RtxForkI18n::language();
+    const std::string code = RtxForkI18n::languageObject().getCopy();  // R19: a copy under the update mutex (game's thread)
     if (s_ui.applied && code == s_ui.code) {
       return false;
     }
@@ -412,7 +412,7 @@ namespace fork_hooks {
 
   void showUiLanguageSelector() {
     RtxOptionLayerTarget layerTarget(RtxOptionEditTarget::User);
-    const i18n_data::Language* selected = findLanguage(RtxForkI18n::language());
+    const i18n_data::Language* selected = findLanguage(RtxForkI18n::languageObject().getCopy());
     int current = selected != nullptr ? static_cast<int>(selected - i18n_data::kLanguages) + 1 : 0;
 
     // "Language" stays readable in English beside the translation, for whoever picked a language they cannot read.

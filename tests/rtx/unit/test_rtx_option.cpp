@@ -39,6 +39,8 @@
 #include <string>
 #include <filesystem>
 #include <thread>
+// R19: CreateHardLinkW for test_configSaveThroughLink
+#include <windows.h>
 
 namespace dxvk {
   // Logger needed by some shared code used in this Unit Test.
@@ -2682,6 +2684,87 @@ namespace rtx_option_test {
   }
 
   // ============================================================================
+  // Test: Config refuses non-finite floats (R19)
+  // NaN passes every option's clamp (std::max/std::min keep it), so the float
+  // parser refuses "nan" and the infinities, and a float vector keeps its old
+  // value whole when any component is refused.
+  // ============================================================================
+
+  void test_configNonFiniteValues() {
+    std::cout << "  Running test_configNonFiniteValues..." << std::endl;
+
+    for (const char* text : { "nan", "NaN", "-nan", "inf", "-inf", "infinity", "1e39" }) {
+      float value = 0.25f;
+      TEST_ASSERT(!Config::parseOptionValue(text, value), std::string("Parsing '") + text + "' as a float should fail");
+      TEST_ASSERT(value == 0.25f, std::string("A refused '") + text + "' should leave the float unchanged");
+    }
+    float value = 0.25f;
+    TEST_ASSERT(Config::parseOptionValue("1e38", value) && value == 1e38f, "A large finite float should parse");
+
+    Vector2 v2(1.0f, 2.0f);
+    TEST_ASSERT(!Config::parseOptionValue("5, nan", v2), "A Vector2 with a NaN should fail");
+    TEST_ASSERT(v2.x == 1.0f && v2.y == 2.0f, "A refused Vector2 should keep its old value whole");
+    TEST_ASSERT(!Config::parseOptionValue("inf", v2), "A Vector2 promoted from inf should fail");
+    TEST_ASSERT(v2.x == 1.0f && v2.y == 2.0f, "A refused promoted Vector2 should keep its old value");
+
+    Vector3 v3(1.0f, 2.0f, 3.0f);
+    TEST_ASSERT(!Config::parseOptionValue("4, 5, nan", v3), "A Vector3 with a NaN should fail");
+    TEST_ASSERT(v3.x == 1.0f && v3.y == 2.0f && v3.z == 3.0f, "A refused Vector3 should keep its old value whole");
+    TEST_ASSERT(Config::parseOptionValue("4, 5, 6", v3) && v3.x == 4.0f && v3.y == 5.0f && v3.z == 6.0f,
+                "A finite Vector3 should still parse");
+
+    Vector4 v4(1.0f, 2.0f, 3.0f, 4.0f);
+    TEST_ASSERT(!Config::parseOptionValue("5, 6, 7, -inf", v4), "A Vector4 with an infinity should fail");
+    TEST_ASSERT(v4.x == 1.0f && v4.y == 2.0f && v4.z == 3.0f && v4.w == 4.0f, "A refused Vector4 should keep its old value whole");
+
+    // Through a config: the fallback stays.
+    Config config;
+    config.setOption("rtx.test.nanFloat", std::string("nan"));
+    TEST_ASSERT(config.getOption<float>("rtx.test.nanFloat", 1.5f) == 1.5f, "A NaN in a config should leave the fallback");
+
+    std::cout << "    PASSED" << std::endl;
+  }
+
+  // ============================================================================
+  // Test: Config saved through a hard link (R19)
+  // A file with several names is rewritten in place, so its other names see the
+  // new contents; a completed save leaves neither its staged copy nor the backup
+  // of the previous contents beside it.
+  // ============================================================================
+
+  void test_configSaveThroughLink() {
+    std::cout << "  Running test_configSaveThroughLink..." << std::endl;
+
+    const std::filesystem::path folder = std::filesystem::absolute("test_rtx_option_link");
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    const std::filesystem::path target = folder / "shared.conf";
+    const std::filesystem::path link = folder / "user.conf";
+    {
+      std::ofstream stream(target, std::ios::binary | std::ios::trunc);
+      stream << "rtx.test.testInt = 1\n";
+    }
+    TEST_ASSERT(CreateHardLinkW(link.wstring().c_str(), target.wstring().c_str(), nullptr) != FALSE,
+                "Could not create a hard link for the test");
+
+    Config config;
+    config.setOption("rtx.test.testInt", 2);
+    TEST_ASSERT(Config::serializeCustomConfig(config, link.string()), "Saving through a hard link should succeed");
+    TEST_ASSERT(Config::getOptionLayerConfig(target.string()).getOption<int>("rtx.test.testInt", 0) == 2,
+                "The file's other name should see the new contents (rewritten in place)");
+
+    size_t entries = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+      (void) entry;
+      ++entries;
+    }
+    TEST_ASSERT(entries == 2, "A completed save through a link should leave no staged copy or backup beside it");
+
+    std::filesystem::remove_all(folder);
+    std::cout << "    PASSED" << std::endl;
+  }
+
+  // ============================================================================
   // Test: Config scalar-to-vector promotion
   // Tests that a single scalar in config promotes to all vector components
   // ============================================================================
@@ -3162,6 +3245,8 @@ namespace rtx_option_test {
     test_configFileIO();
     test_configParsing();
     test_configScalarToVectorPromotion();
+    test_configNonFiniteValues();
+    test_configSaveThroughLink();
     
     std::cout << "============================================" << std::endl;
     std::cout << "All RTX Option Unit Tests PASSED!" << std::endl;

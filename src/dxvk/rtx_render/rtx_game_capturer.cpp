@@ -1155,8 +1155,12 @@ namespace dxvk {
 
   std::string GameCapturer::getCaptureInstanceStageNameWithTimestamp() {
 
-    const std::string& stageName = RtxOptions::captureInstanceStageName();
-    const auto timestampPos = stageName.find(RtxOptions::captureTimestampReplacement());
+    // NV-DXVK start: R19 copies made under the update mutex (getCopy). The capture menu calls this on
+    // the game's thread every frame while its name box sets the stage name, which dxvk-cs re-resolves.
+    const std::string stageName = RtxOptions::captureInstanceStageNameObject().getCopy();
+    const std::string timestampReplacement = RtxOptions::captureTimestampReplacementObject().getCopy();
+    // NV-DXVK end
+    const auto timestampPos = stageName.find(timestampReplacement);
     const auto usdExtPos =
       stageName.find(lss::ext::usd, stageName.length() - lss::ext::usda.length() - 1);
     std::string stageNameWithExt = stageName + ((usdExtPos == std::string::npos) ? lss::ext::usd : "");
@@ -1176,7 +1180,7 @@ namespace dxvk {
     std::stringstream stageNameSS;
     stageNameSS << stageNameWithExt.substr(0, timestampPos);
     stageNameSS << putTime;
-    stageNameSS << stageNameWithExt.substr(timestampPos + RtxOptions::captureTimestampReplacement().length());
+    stageNameSS << stageNameWithExt.substr(timestampPos + timestampReplacement.length());
 
     return stageNameSS.str();
   }

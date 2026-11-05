@@ -382,7 +382,23 @@ namespace dxvk {
     const T& get() const {
       return getValue();
     }
-    
+
+    // NV-DXVK start: R19 a copy of the resolved value made under the update mutex. getValue() releases
+    // the mutex when it returns, and the reference it returns to a value that owns heap memory (a
+    // string) can be read while dxvk-cs re-resolves the option and frees that memory. Threads other
+    // than dxvk-cs (the menus, which draw on the game's thread) read such options through this.
+    T getCopy() const {
+      if constexpr (kLockFreeRead) {
+        return getValue();
+      } else {
+        std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+        assert(RtxOptionImpl::isInitialized() && "Trying to access an RtxOption before the config files have been loaded.");
+        tagInvalidationScope();
+        return *getResolvedValuePtr<T>();
+      }
+    }
+    // NV-DXVK end
+
     // Get the resolved value without acquiring the mutex.
     // IMPORTANT: Only call this when the mutex is already held by the calling context.
     const T& getValueNoLock() const {

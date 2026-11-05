@@ -2391,8 +2391,8 @@ namespace dxvk {
               if (strcmp(rtxOption.uniqueId, "legacyemissivetextures") == 0 && rtxOption.bufferToggle) {
                 ImGui::Indent();
 
-                // Get current intensity for this specific texture
-                auto legacyEmissiveIntensities = RtxOptions::parseLegacyEmissiveIntensities(RtxOptions::legacyEmissiveIntensitiesString());
+                // Get current intensity for this specific texture (NV-DXVK R19: strings read as copies under the update mutex)
+                auto legacyEmissiveIntensities = RtxOptions::parseLegacyEmissiveIntensities(RtxOptions::legacyEmissiveIntensitiesStringObject().getCopy());
                 float currentIntensity = 2.0f; // Default intensity
                 auto intensityIt = legacyEmissiveIntensities.find(texHash);
                 if (intensityIt != legacyEmissiveIntensities.end()) {
@@ -2425,7 +2425,7 @@ namespace dxvk {
                 }
 
                 // Get current color tint for this specific texture
-                auto legacyEmissiveColors = RtxOptions::parseLegacyEmissiveColors(RtxOptions::legacyEmissiveColorsString());
+                auto legacyEmissiveColors = RtxOptions::parseLegacyEmissiveColors(RtxOptions::legacyEmissiveColorsStringObject().getCopy());
                 Vector3 currentColor = Vector3(1.0f, 1.0f, 1.0f); // Default white
                 auto colorIt = legacyEmissiveColors.find(texHash);
                 if (colorIt != legacyEmissiveColors.end()) {
@@ -2468,7 +2468,7 @@ namespace dxvk {
                 }
 
                 // Alpha invert toggle for Legacy Emissive Texture
-                auto legacyEmissiveAlphaInvert = RtxOptions::parseLegacyEmissiveAlphaInvert(RtxOptions::legacyEmissiveAlphaInvertString());
+                auto legacyEmissiveAlphaInvert = RtxOptions::parseLegacyEmissiveAlphaInvert(RtxOptions::legacyEmissiveAlphaInvertStringObject().getCopy());
                 bool currentAlphaInvert = legacyEmissiveAlphaInvert.find(texHash) != legacyEmissiveAlphaInvert.end();
 
                 if (ImGui::Checkbox("Invert Alpha Mask", &currentAlphaInvert)) {
@@ -2486,7 +2486,7 @@ namespace dxvk {
                 }
 
                 // Force albedo emission toggle - overrides the default alpha-required behavior
-                auto legacyEmissiveForceAlbedo = RtxOptions::parseLegacyEmissiveForceAlbedo(RtxOptions::legacyEmissiveForceAlbedoString());
+                auto legacyEmissiveForceAlbedo = RtxOptions::parseLegacyEmissiveForceAlbedo(RtxOptions::legacyEmissiveForceAlbedoStringObject().getCopy());
                 bool currentForceAlbedo = legacyEmissiveForceAlbedo.find(texHash) != legacyEmissiveForceAlbedo.end();
 
                 if (ImGui::Checkbox("Force Albedo Emission (No Alpha)", &currentForceAlbedo)) {
@@ -2509,7 +2509,7 @@ namespace dxvk {
               if (strcmp(rtxOption.uniqueId, "thinwalledtranslucenttextures") == 0 && rtxOption.bufferToggle) {
                 ImGui::Indent();
 
-                auto thinWallThicknessOverrides = RtxOptions::parseThinWallThicknessOverrides(RtxOptions::thinWallThicknessOverridesString());
+                auto thinWallThicknessOverrides = RtxOptions::parseThinWallThicknessOverrides(RtxOptions::thinWallThicknessOverridesStringObject().getCopy());
                 float currentThickness = 1.0f; // Reasonable default for experimentation
                 auto thicknessIt = thinWallThicknessOverrides.find(texHash);
                 if (thicknessIt != thinWallThicknessOverrides.end()) {

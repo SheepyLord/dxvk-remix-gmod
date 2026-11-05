@@ -25,6 +25,7 @@
 // gives way. Pure, for the unit tests.
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 
 namespace dxvk {
@@ -101,6 +102,36 @@ namespace dxvk {
   // rtx.texturemanager.neverDowngradeTextures is on load whole with the mod, as before.
   inline bool preloadWaitsForFirstDraw(bool enabled, bool materialPreload, bool mustLoadWhole, bool neverDowngrade) {
     return enabled && materialPreload && !mustLoadWhole && !neverDowngrade;
+  }
+
+  // R19 (F-03): how strongly a preloadTextureAsset request holds its texture's mips, weakest first.
+  // The asset cache gives every request for a file the texture made for the first one, so a material
+  // that preloads can get a texture another material made to stream. The texture takes the strongest
+  // request its users made: a stronger one raises ManagedTexture::m_preloadRequest (from any thread),
+  // and the texture's next addTexture (render thread) loads it as that preload.
+  enum class PreloadStrength : uint8_t {
+    Streamed = 0,     // no preload: sampler feedback streams it
+    AtFirstDraw = 1,  // a material's preload, whole from the material's first draw (R13-F)
+    Yielding = 2,     // a material's preload, whole from its mod's load, giving way under pressure (R13)
+    Pinned = 3,       // dome lights, the Remix API, textures too large to stream: whole for good
+  };
+
+  inline PreloadStrength preloadStrength(bool forceLoad, bool preloadYields, bool waitsForFirstDraw, bool mustLoadWhole) {
+    if (mustLoadWhole || (forceLoad && !preloadYields)) {
+      return PreloadStrength::Pinned;
+    }
+    if (!forceLoad) {
+      return PreloadStrength::Streamed;
+    }
+    return waitsForFirstDraw ? PreloadStrength::AtFirstDraw : PreloadStrength::Yielding;
+  }
+
+  // Raises request to strength unless it is already as strong; never lowers it.
+  inline void raisePreloadRequest(std::atomic<uint8_t>& request, PreloadStrength strength) {
+    uint8_t current = request.load(std::memory_order_relaxed);
+    while (current < uint8_t(strength) &&
+           !request.compare_exchange_weak(current, uint8_t(strength), std::memory_order_release, std::memory_order_relaxed)) {
+    }
   }
 
 }

@@ -27,6 +27,8 @@
 #include <utility>
 #include <filesystem>
 #include <algorithm>
+// NV-DXVK: std::isfinite (R19)
+#include <cmath>
 // NV-DXVK start: Atomic config replacement on Windows
 #include <windows.h>
 // NV-DXVK end
@@ -1295,7 +1297,13 @@ namespace dxvk {
 
     // NV-DXVK start: handle invalid inputs
     try {
-      result = std::stof(value);
+      // R19: "nan" and "inf" parse, and NaN passes every option's clamp (std::max/std::min keep it), so
+      // a non-finite value is refused like any other invalid input.
+      const float parsed = std::stof(value);
+      if (!std::isfinite(parsed)) {
+        return false;
+      }
+      result = parsed;
       return true;
     }
     catch (...) {
@@ -1330,25 +1338,29 @@ namespace dxvk {
   }
 
   // NV-DXVK start: added a variant
+  // R19: the float vectors parse into a copy and keep it only whole, so a component the float parser
+  // refuses (a NaN, an infinity) leaves the value as it was rather than half changed.
   bool Config::parseOptionValue(
     const std::string& value,
     Vector2& result) {
     std::stringstream ss(value);
     std::string s;
+    Vector2 parsed = result;
 
-    if (!std::getline(ss, s, ',') || !parseOptionValue(s, result[0])) {
+    if (!std::getline(ss, s, ',') || !parseOptionValue(s, parsed[0])) {
       return false;
     }
 
     // If there is only a single value in the config for this vector, copy it to the other channels
     if (!std::getline(ss, s, ',')) {
-      result = Vector2(result[0]);
+      result = Vector2(parsed[0]);
       return true;
     }
-    if (!parseOptionValue(s, result[1])) {
+    if (!parseOptionValue(s, parsed[1])) {
       return false;
     }
 
+    result = parsed;
     return true;
   }
 
@@ -1357,23 +1369,25 @@ namespace dxvk {
     Vector4& result) {
     std::stringstream ss(value);
     std::string s;
+    Vector4 parsed = result;
 
-    if (!std::getline(ss, s, ',') || !parseOptionValue(s, result[0])) {
+    if (!std::getline(ss, s, ',') || !parseOptionValue(s, parsed[0])) {
       return false;
     }
 
     // If there is only a single value in the config for this vector, copy it to the other channels
     if (!std::getline(ss, s, ',')) {
-      result = Vector4(result[0]);
+      result = Vector4(parsed[0]);
       return true;
     }
 
-    if (!parseOptionValue(s, result[1]) ||
-        !std::getline(ss, s, ',') || !parseOptionValue(s, result[2]) ||
-        !std::getline(ss, s, ',') || !parseOptionValue(s, result[3])) {
+    if (!parseOptionValue(s, parsed[1]) ||
+        !std::getline(ss, s, ',') || !parseOptionValue(s, parsed[2]) ||
+        !std::getline(ss, s, ',') || !parseOptionValue(s, parsed[3])) {
       return false;
     }
 
+    result = parsed;
     return true;
   }
   // NV-DXVK end
@@ -1383,23 +1397,26 @@ namespace dxvk {
     Vector3& result) {
     std::stringstream ss(value);
     std::string s;
+    // R19: parsed into a copy, kept only whole (see Vector2 above)
+    Vector3 parsed = result;
 
     // NV-DXVK start: promote scalar to vectors
-    if (!std::getline(ss, s, ',') || !parseOptionValue(s, result[0])) {
+    if (!std::getline(ss, s, ',') || !parseOptionValue(s, parsed[0])) {
       return false;
     }
 
     // If there is only a single value in the config for this vector, copy it to the other channels
     if (!std::getline(ss, s, ',')) {
-      result = Vector3(result[0]);
+      result = Vector3(parsed[0]);
       return true;
     }
 
-    if (!parseOptionValue(s, result[1]) ||
-        !std::getline(ss, s, ',') || !parseOptionValue(s, result[2])) {
+    if (!parseOptionValue(s, parsed[1]) ||
+        !std::getline(ss, s, ',') || !parseOptionValue(s, parsed[2])) {
       return false;
     }
 
+    result = parsed;
     return true;
     // NV-DXVK end
   }
@@ -1583,6 +1600,84 @@ namespace dxvk {
       }
       return error;
     }
+
+    // R19: the file the path resolves to (through a link), read whole. A config file is small; one larger
+    // than kMaxConfigBytes is refused rather than held in memory.
+    constexpr LONGLONG kMaxConfigBytes = LONGLONG(64) << 20;
+
+    DWORD readAll(const std::wstring& path, std::string& contents) {
+      HANDLE file = INVALID_HANDLE_VALUE;
+      for (uint32_t attempt = 0;; ++attempt) {
+        file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file != INVALID_HANDLE_VALUE) {
+          break;
+        }
+        const DWORD error = GetLastError();
+        if (attempt + 1 >= kTransientAttempts || !isTransientFileError(error)) {
+          return error;
+        }
+        Sleep(kTransientRetryMs);
+      }
+      bool done = true;
+      DWORD error = ERROR_SUCCESS;
+      LARGE_INTEGER size {};
+      if (!GetFileSizeEx(file, &size)) {
+        done = false;
+        error = GetLastError();
+      } else if (size.QuadPart < 0 || size.QuadPart > kMaxConfigBytes) {
+        done = false;
+        error = ERROR_FILE_TOO_LARGE;
+      } else {
+        contents.assign(static_cast<size_t>(size.QuadPart), '\0');
+        size_t offset = 0;
+        while (done && offset < contents.size()) {
+          DWORD read = 0;
+          const DWORD count = static_cast<DWORD>(std::min<size_t>(contents.size() - offset, MAXDWORD));
+          if (!ReadFile(file, &contents[offset], count, &read, nullptr)) {
+            done = false;
+            error = GetLastError();
+          } else if (read == 0) {
+            done = false;
+            error = ERROR_HANDLE_EOF;  // the file shrank while it was read
+          }
+          offset += read;
+        }
+      }
+      CloseHandle(file);
+      if (done) {
+        return ERROR_SUCCESS;
+      }
+      return error != ERROR_SUCCESS ? error : ERROR_READ_FAULT;
+    }
+
+    // R19: a new, flushed file beside path (path + prefix + "<process>-<tick>-<attempt>") holding contents.
+    DWORD writeSidecar(const std::wstring& path, const wchar_t* prefix, const std::string& contents, std::wstring& sidecarPath) {
+      HANDLE file = INVALID_HANDLE_VALUE;
+      for (uint32_t attempt = 0; attempt < 16; ++attempt) {
+        sidecarPath = path + prefix + std::to_wstring(GetCurrentProcessId()) + L"-"
+          + std::to_wstring(GetTickCount64()) + L"-" + std::to_wstring(attempt);
+        file = CreateFileW(sidecarPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                           CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file != INVALID_HANDLE_VALUE || GetLastError() != ERROR_FILE_EXISTS) {
+          break;
+        }
+      }
+      if (file == INVALID_HANDLE_VALUE) {
+        return GetLastError();
+      }
+      const bool written = writeAll(file, contents) && FlushFileBuffers(file);
+      DWORD error = written ? ERROR_SUCCESS : GetLastError();
+      if (!written && error == ERROR_SUCCESS) {
+        error = ERROR_WRITE_FAULT;
+      }
+      if (!CloseHandle(file) && error == ERROR_SUCCESS) {
+        error = GetLastError();
+      }
+      if (error != ERROR_SUCCESS) {
+        DeleteFileW(sidecarPath.c_str());
+      }
+      return error;
+    }
   }
 
   bool Config::serializeCustomConfig(const Config& config, std::string filePath, std::string filterStr) {
@@ -1630,18 +1725,36 @@ namespace dxvk {
     }
 
     if (mustRewriteInPlace(path)) {
-      bool modified = false;
-      const DWORD error = rewriteInPlace(path, contents, &modified);
+      // R19: the previous contents stay beside the file until the rewrite is complete. A failed write
+      // puts them back; an exit halfway through leaves them in the backup the log names before the write.
+      std::string previous;
+      std::wstring backupPath;
+      DWORD error = readAll(path, previous);
+      if (error == ERROR_SUCCESS) {
+        error = writeSidecar(path, L".bak-", previous, backupPath);
+      }
       if (error != ERROR_SUCCESS) {
-        if (!modified) {
+        return fail(error);
+      }
+      Logger::info(str::format("Saving config '", filePath, "' through its link; until it is saved, its previous contents are in '",
+                               str::fromws(backupPath.c_str()), "'."));
+      bool modified = false;
+      error = rewriteInPlace(path, contents, &modified);
+      if (error != ERROR_SUCCESS) {
+        bool restoring = false;
+        if (!modified || rewriteInPlace(path, previous, &restoring) == ERROR_SUCCESS) {
+          DeleteFileW(backupPath.c_str());
           return fail(error);
         }
-        // The linked file may now be incomplete; the staged copy holds the complete new contents.
+        // The linked file may now be incomplete; the backup holds the previous contents and the staged
+        // copy the complete new ones.
         Logger::err(str::format("Failed to save config '", filePath, "' through its link (Windows error ", error,
-                                "). The new contents are in '", str::fromws(temporaryPath.c_str()), "'."));
+                                "). The previous contents are in '", str::fromws(backupPath.c_str()),
+                                "', the new contents in '", str::fromws(temporaryPath.c_str()), "'."));
         return false;
       }
       DeleteFileW(temporaryPath.c_str());
+      DeleteFileW(backupPath.c_str());
       Logger::info(str::format("Saved config file: ", filePath, " (rewritten in place: it is a link)"));
       return true;
     }

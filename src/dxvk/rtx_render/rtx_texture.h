@@ -72,6 +72,13 @@ namespace dxvk {
     // addTexture clears it, pins the texture and loads every mip (render thread)
     bool                m_preloadOnFirstDraw = false;
     // NV-DXVK end
+    // NV-DXVK start: R19 the strongest preload a user of this texture asked for (PreloadStrength in
+    // rtx_texture_budget.h). preloadTextureAsset raises the request from any thread when the asset cache
+    // hands the texture to a stronger one; addTexture (render thread) gives it the request and sets
+    // m_preloadStrength, the strength it was created or upgraded with (render thread after creation).
+    std::atomic_uint8_t m_preloadRequest = 0;
+    uint8_t             m_preloadStrength = 0;
+    // NV-DXVK end
 
     // Stage 2 - Video memory
     // The range [m_currentMip_begin, m_currentMip_end) defines the mip-levels that were used to create m_currentMipView.

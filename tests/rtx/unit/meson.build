@@ -194,6 +194,12 @@ exe = executable('test_texture_budget_pressure', files('test_texture_budget_pres
 test('test_texture_budget_pressure', exe)
 tests += exe
 
+exe = executable('test_dds_reader', files('test_dds_reader.cpp'),
+  include_directories: test_include_path,
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_dds_reader', exe, args: [meson.current_build_dir() / 'dds-fixture'])
+tests += exe
+
 exe = executable('test_rtx_option_threads', files('test_rtx_option_threads.cpp'),
   include_directories: test_include_path, dependencies: [d3d9_dep, test_unit_deps],
   link_with: [dxvk_lib], win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])

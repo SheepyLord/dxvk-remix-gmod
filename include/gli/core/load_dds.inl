@@ -23,6 +23,11 @@
 #include "file.hpp"
 #include <cstdio>
 #include <cassert>
+// NV-DXVK start: dds_check_layout (R19)
+#include <algorithm>
+#include <climits>
+#include <cstdint>
+// NV-DXVK end
 
 namespace gli{
 namespace detail
@@ -278,49 +283,163 @@ namespace detail
 		GLI_ASSERT(Format != static_cast<format>(gli::FORMAT_INVALID));
 		return Format;
 	}
+
+	// NV-DXVK start: never read or copy past a DDS file's end (R19)
+	// GLI_ASSERT is empty in release builds, so nothing below may rely on it. A DDS file comes from any
+	// mod the runtime loads; its header decides how much is read and written. Both DDS readers (this
+	// one and the runtime's partial loader, rtx_dds_file_parser.h) check the header with
+	// dds_check_layout before they read a byte of the data.
+
+	// The most mip levels a reader takes: 16 make a 32768 texel side, the largest image a GPU creates.
+	// The partial loader's table of level sizes and GLI's texture cache (texture.hpp) both hold 16.
+	static std::uint32_t const dds_max_levels = 16;
+	// The most array layers: D3D11's and the usual Vulkan limit.
+	static std::uint32_t const dds_max_layers = 2048;
+	// The longest side: twice the largest a GPU creates. It keeps every size GLI computes in int.
+	static std::uint32_t const dds_max_side = 65536;
+
+	// What a DDS file's data holds, from its headers.
+	struct dds_layout
+	{
+		std::uint32_t Width;
+		std::uint32_t Height;
+		std::uint32_t Depth;	// a volume's depth, else 1
+		std::uint32_t Levels;	// 1 to dds_max_levels
+		std::uint32_t Layers;	// the DX10 header's array size, at least 1
+		std::uint32_t Faces;	// a cube map's faces (1 to 6), else 1
+		std::uint64_t LevelSize[dds_max_levels];	// bytes of each level of one face
+		std::uint64_t FaceSize;	// bytes of every level of one face
+		std::uint64_t Size;		// bytes of the data: FaceSize * Faces * Layers
+	};
+
+	inline bool dds_mul(std::uint64_t A, std::uint64_t B, std::uint64_t & Result)
+	{
+		if(A != 0 && B > UINT64_MAX / A)
+			return false;
+		Result = A * B;
+		return true;
+	}
+
+	inline bool dds_add(std::uint64_t A, std::uint64_t B, std::uint64_t & Result)
+	{
+		if(B > UINT64_MAX - A)
+			return false;
+		Result = A + B;
+		return true;
+	}
+
+	// Fills Layout from the headers. False for a format GLI does not know, a side of 0 or longer than
+	// dds_max_side, more mip levels than dds_max_levels or than the sides allow (floor(log2(longest
+	// side)) + 1), no cube face, more than dds_max_layers layers, or data larger than DataSize, the
+	// bytes after the headers. A mip count of 0 reads as 1, as Microsoft's DDS loaders read it. Sizes
+	// are summed in 64 bits with overflow checks; nothing is written past Layout.
+	inline bool dds_check_layout(dds_header const & Header, dds_header10 const & Header10, gli::format Format, std::uint64_t DataSize, dds_layout & Layout)
+	{
+		Layout = dds_layout();
+		if(!is_valid(Format))
+			return false;
+		std::uint64_t const BlockSize = block_size(Format);
+		ivec3 const BlockExtent = block_extent(Format);
+		if(BlockSize == 0 || BlockExtent.x < 1 || BlockExtent.y < 1 || BlockExtent.z < 1)
+			return false;
+
+		std::uint32_t const Width = Header.Width;
+		std::uint32_t const Height = Header.Height;
+		std::uint32_t const Depth = (Header.CubemapFlags & DDSCAPS2_VOLUME) ? Header.Depth : 1;
+		if(Width < 1 || Height < 1 || Depth < 1 || Width > dds_max_side || Height > dds_max_side || Depth > dds_max_side)
+			return false;
+
+		std::uint32_t const Levels = (Header.Flags & DDSD_MIPMAPCOUNT) ? std::max<std::uint32_t>(Header.MipMapLevels, 1) : 1;
+		std::uint32_t const Longest = std::max<std::uint32_t>(Width, std::max<std::uint32_t>(Height, Depth));
+		std::uint32_t LevelsAllowed = 1;
+		while((Longest >> LevelsAllowed) != 0)
+			++LevelsAllowed;
+		if(Levels > LevelsAllowed || Levels > dds_max_levels)
+			return false;
+
+		std::uint32_t Faces = 1;
+		if(Header.CubemapFlags & DDSCAPS2_CUBEMAP)
+			Faces = static_cast<std::uint32_t>(glm::bitCount(Header.CubemapFlags & DDSCAPS2_CUBEMAP_ALLFACES));
+		std::uint32_t const Layers = std::max<std::uint32_t>(Header10.ArraySize, 1);
+		if(Faces < 1 || Layers > dds_max_layers)
+			return false;
+
+		std::uint64_t FaceSize = 0;
+		for(std::uint32_t Level = 0; Level < Levels; ++Level)
+		{
+			std::uint64_t const BlocksX = (std::max<std::uint64_t>(Width >> Level, 1) + BlockExtent.x - 1) / BlockExtent.x;
+			std::uint64_t const BlocksY = (std::max<std::uint64_t>(Height >> Level, 1) + BlockExtent.y - 1) / BlockExtent.y;
+			std::uint64_t const BlocksZ = (std::max<std::uint64_t>(Depth >> Level, 1) + BlockExtent.z - 1) / BlockExtent.z;
+			std::uint64_t Blocks = 0;
+			std::uint64_t LevelSize = 0;
+			if(!dds_mul(BlocksX, BlocksY, Blocks) || !dds_mul(Blocks, BlocksZ, Blocks))
+				return false;
+			// GLI's storage multiplies a level's block counts in int.
+			if(Blocks > static_cast<std::uint64_t>(INT_MAX))
+				return false;
+			if(!dds_mul(Blocks, BlockSize, LevelSize) || !dds_add(FaceSize, LevelSize, FaceSize))
+				return false;
+			Layout.LevelSize[Level] = LevelSize;
+		}
+
+		std::uint64_t Size = 0;
+		if(!dds_mul(FaceSize, Faces, Size) || !dds_mul(Size, Layers, Size) || Size > DataSize)
+			return false;
+
+		Layout.Width = Width;
+		Layout.Height = Height;
+		Layout.Depth = Depth;
+		Layout.Levels = Levels;
+		Layout.Layers = Layers;
+		Layout.Faces = Faces;
+		Layout.FaceSize = FaceSize;
+		Layout.Size = Size;
+		return true;
+	}
+	// NV-DXVK end
 }//namespace detail
 
 	inline texture load_dds(char const * Data, std::size_t Size)
 	{
-		GLI_ASSERT(Data && (Size >= sizeof(detail::FOURCC_DDS)));
+		// NV-DXVK start: never read or copy past Size (R19). Each header is read only when Size holds
+		// it, and the data only when the headers' layout fits in what follows them.
+		if(Data == nullptr || Size < sizeof(detail::FOURCC_DDS) + sizeof(detail::dds_header))
+			return texture();
 
 		if(strncmp(Data, detail::FOURCC_DDS, 4) != 0)
 			return texture();
 		std::size_t Offset = sizeof(detail::FOURCC_DDS);
 
-		GLI_ASSERT(Size >= sizeof(detail::dds_header));
-
-		detail::dds_header const & Header(*reinterpret_cast<detail::dds_header const *>(Data + Offset));
+		detail::dds_header Header;
+		std::memcpy(&Header, Data + Offset, sizeof(Header));
 		Offset += sizeof(detail::dds_header);
 
 		detail::dds_header10 Header10;
 		if((Header.Format.flags & dx::DDPF_FOURCC) && (Header.Format.fourCC == dx::D3DFMT_DX10 || Header.Format.fourCC == dx::D3DFMT_GLI1))
 		{
+			if(Size - Offset < sizeof(Header10))
+				return texture();
 			std::memcpy(&Header10, Data + Offset, sizeof(Header10));
 			Offset += sizeof(detail::dds_header10);
 		}
 
-    gli::format Format = detail::get_dds_format(Header, Header10);
-		size_t const MipMapCount = (Header.Flags & detail::DDSD_MIPMAPCOUNT) ? Header.MipMapLevels : 1;
-		size_t FaceCount = 1;
-		if(Header.CubemapFlags & detail::DDSCAPS2_CUBEMAP)
-			FaceCount = int(glm::bitCount(Header.CubemapFlags & detail::DDSCAPS2_CUBEMAP_ALLFACES));
-
-		size_t DepthCount = 1;
-		if(Header.CubemapFlags & detail::DDSCAPS2_VOLUME)
-			DepthCount = Header.Depth;
+		gli::format Format = detail::get_dds_format(Header, Header10);
+		detail::dds_layout Layout;
+		if(!detail::dds_check_layout(Header, Header10, Format, Size - Offset, Layout))
+			return texture();
 
 		texture Texture(
 			get_target(Header, Header10), Format,
-			texture::extent_type(Header.Width, Header.Height, DepthCount),
-			std::max<texture::size_type>(Header10.ArraySize, 1), FaceCount, MipMapCount);
+			texture::extent_type(Layout.Width, Layout.Height, Layout.Depth),
+			Layout.Layers, Layout.Faces, Layout.Levels);
 
-		std::size_t const SourceSize = Offset + Texture.size();
-		GLI_ASSERT(SourceSize == Size);
+		if(Texture.empty() || Texture.size() > Size - Offset)
+			return texture();
 
 		std::memcpy(Texture.data(), Data + Offset, Texture.size());
 
 		return Texture;
+		// NV-DXVK end
 	}
 
 	inline texture load_dds(char const * Filename)
@@ -329,17 +448,25 @@ namespace detail
 		if(!File)
 			return texture();
 
-		long Beg = std::ftell(File);
-		std::fseek(File, 0, SEEK_END);
-		long End = std::ftell(File);
-		std::fseek(File, 0, SEEK_SET);
+		// NV-DXVK start: a file ftell cannot measure (2 GB and more), an empty one or a short read loads
+		// nothing (R19)
+		long const Beg = std::ftell(File);
+		long const End = std::fseek(File, 0, SEEK_END) == 0 ? std::ftell(File) : -1L;
+		if(Beg < 0 || End <= Beg || std::fseek(File, Beg, SEEK_SET) != 0)
+		{
+			std::fclose(File);
+			return texture();
+		}
 
 		std::vector<char> Data(static_cast<std::size_t>(End - Beg));
 
-		std::fread(&Data[0], 1, Data.size(), File);
+		std::size_t const Read = std::fread(Data.data(), 1, Data.size(), File);
 		std::fclose(File);
+		if(Read != Data.size())
+			return texture();
 
-		return load_dds(&Data[0], Data.size());
+		return load_dds(Data.data(), Data.size());
+		// NV-DXVK end
 	}
 
 	inline texture load_dds(std::string const & Filename)

@@ -41,7 +41,8 @@ namespace dxvk {
     }
 
     static bool isFallback(std::string_view folderName) {
-      const std::string list = fallbackMods();
+      // R19: copied under the update mutex (getCopy); the menu's mod rescan calls this on the game's thread.
+      const std::string list = fallbackModsObject().getCopy();
       return listed(folderName, list);
     }
   };

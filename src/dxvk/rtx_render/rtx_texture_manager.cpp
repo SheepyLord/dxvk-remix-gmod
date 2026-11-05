@@ -1154,6 +1154,20 @@ namespace dxvk {
     tex->m_lastTrackedFrame = m_device->getCurrentFrameId();
     // NV-DXVK end
 
+    // NV-DXVK start: R19 a user asked for a stronger preload since the texture was made (the asset cache
+    // shares it): it becomes that preload now, as one drawn for the first time, pinned and whole from
+    // this frame (below). Only a pinned request also stops it from giving way under pressure.
+    const uint8_t preloadRequest = tex->m_preloadRequest.load(std::memory_order_acquire);
+    if (preloadRequest > tex->m_preloadStrength) {
+      tex->m_preloadStrength = preloadRequest;
+      tex->m_preloadYields = PreloadStrength(preloadRequest) != PreloadStrength::Pinned;
+      if (!tex->m_preloadOnFirstDraw) {
+        tex->m_preloadOnFirstDraw = true;
+        g_firstDrawWaiting.fetch_add(1);
+        g_firstDrawWaitingBytes.fetch_add(int64_t(calcSizeForAsset(*tex->m_assetData, 0, tex->m_assetData->info().mipLevels)));
+      }
+    }
+    // NV-DXVK end
     // NV-DXVK start: R13-F a material's preload that waited for its first draw is whole from this frame
     if (tex->m_preloadOnFirstDraw) {
       loadPreloadOnFirstDraw(tex);
@@ -1968,6 +1982,14 @@ namespace dxvk {
       if (it != m_assetHashToTextures.end()) {
         // Is this truly the same asset?
         if (it->second->m_assetData->info().matches(assetData->info())) {
+          // NV-DXVK start: R19 the texture takes the strongest preload its users ask for: a material that
+          // preloads may get a texture another material made to stream. Its next addTexture applies it.
+          // A texture too large to stream was made pinned, so this request needs no mustLoadWhole.
+          const bool materialPreload = forceLoad && preloadYields;
+          const bool waitsForFirstDraw = preloadWaitsForFirstDraw(preloadOnFirstDraw(), materialPreload, false,
+                                                                  RtxOptions::TextureManager::neverDowngradeTextures());
+          raisePreloadRequest(it->second->m_preloadRequest, preloadStrength(forceLoad, preloadYields, waitsForFirstDraw, false));
+          // NV-DXVK end
           return it->second;
         }
 
@@ -2024,6 +2046,11 @@ namespace dxvk {
       texture->requestMips(1);
       scheduleTextureLoad(texture, false);
     }
+    // NV-DXVK start: R19 what this texture is made as; a later user can only raise it
+    const PreloadStrength strength = preloadStrength(forceLoad, preloadYields, waitsForFirstDraw, mustLoadWhole);
+    texture->m_preloadStrength = uint8_t(strength);
+    texture->m_preloadRequest.store(uint8_t(strength), std::memory_order_relaxed);
+    // NV-DXVK end
 
     {
       auto ls = std::unique_lock{ m_sf.m_idToTexture_mutex };
@@ -2042,7 +2069,13 @@ namespace dxvk {
       FileWatch::get().watchTexture(this, texture);
 
       auto l = std::unique_lock{ m_assetHashToTextures_mutex };
-      return m_assetHashToTextures.emplace(hash, texture).first->second;
+      const Rc<ManagedTexture>& stored = m_assetHashToTextures.emplace(hash, texture).first->second;
+      // NV-DXVK start: R19 another thread stored a texture for this asset first: it takes this request too
+      if (stored.ptr() != texture.ptr()) {
+        raisePreloadRequest(stored->m_preloadRequest, strength);
+      }
+      // NV-DXVK end
+      return stored;
     }
   }
 

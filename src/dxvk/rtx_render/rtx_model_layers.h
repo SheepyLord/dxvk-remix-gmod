@@ -18,7 +18,7 @@ namespace dxvk {
       "Apply scene-adaptive albedo emission to registered eye-white proxies without a replacement material.",
       args.flags = RtxOptionFlags::NoSave | RtxOptionFlags::InvalidatesDrawcallTranslation);
     RTX_OPTION_ARGS("rtx.gmod", float, eyeWhiteBrightness, 1.f,
-      "Session-only brightness multiplier (0..2) for automatic eye whites and authored scene-adaptive eye emission.",
+      "Session-only brightness multiplier (0..2) for all scene-adaptive emission: automatic eye whites and every material with emissive_adaptive_intensity (in the GMod package, the eye materials).",
       args.flags = RtxOptionFlags::NoSave);
     // Whether ignoreOutlineMeshes hides this draw as an inverted outline shell: an opaque model draw
     // that culls its front faces (D3DCULL_CW) without a reason of its own. View models (flipped
