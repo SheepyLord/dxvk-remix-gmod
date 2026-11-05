@@ -302,6 +302,10 @@ public:
     // rtx.atmosphere.altitude retired 2026-07-17: fed AtmosphereArgs::viewAltitude which nothing read.
     RTX_OPTION("rtx.atmosphere", float, airDensity, 1.0f, "Density of air molecules multiplier (1.0 = clear sky).");
     RTX_OPTION("rtx.atmosphere", float, aerosolDensity, 1.1f, "Density of aerosols/dust multiplier (1.0 = typical).");
+    RTX_OPTION("rtx.atmosphere", float, aerosolAbsorption, 1.0f,
+               "Scale on mieAbsorption [0..4], with aerosolDensity: how much of the light the aerosol meets it "
+               "absorbs rather than scatters. 1 = as mieAbsorption sets it; low values make a bright, milky haze "
+               "(water and sulfate haze scatter nine tenths of it), high ones a dark, smoky one. The weathers set it.");
     RTX_OPTION("rtx.atmosphere", float, ozoneDensity, 1.0f, "Density of ozone layer multiplier (1.0 = typical).");
     RTX_OPTION("rtx.atmosphere", float, planetRadius, 6371.0f, "Planet radius in kilometers.");
     RTX_OPTION("rtx.atmosphere", float, atmosphereThickness, 100.0f, "Atmosphere thickness in kilometers.");
@@ -596,6 +600,10 @@ public:
                "shines through it.");
     RTX_OPTION("rtx.atmosphere", float, cirrusHaloStrength, 1.0f,
                "Strength of the 22 degree halo of a cirrostratus veil [0..2]. 0 = no halo.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusArcStrength, 1.0f,
+               "Strength of the halos of level-falling plate crystals in the high clouds [0..2]: the sun dogs at "
+               "the sun's height 22 degrees and more to either side, and the circumzenithal arc 46 degrees above "
+               "a sun lower than 32 degrees. The moon gets them too. 0 = none.");
     RTX_OPTION("rtx.atmosphere", float, cirrusScale, 1.0f,
                "Size of the high clouds' features [0.25..4]. At 1 the streaks are some km long and a few "
                "hundred m wide.");
@@ -1162,6 +1170,20 @@ public:
                "matches layer 1 until changed; tint it to differentiate the upper "
                "deck (e.g. cooler high cirrus). The deck shares all other look "
                "knobs with layer 1 (phase, multi-scatter, detail, etc.).");
+    // The middle deck's own cover and cloudlets (fork — R18).
+    RTX_OPTION("rtx.atmosphere", float, cloudLayer2CellSizeKm, 0.5f,
+               "Size of the layer-2 deck's cloudlets in km [0.1..6]. Altocumulus elements are a few hundred "
+               "metres across, a degree or a few seen from below. The deck reads layer 1's cloud bodies at "
+               "this size, and its coverage sets how much of the sky its patches fill.");
+    RTX_OPTION("rtx.atmosphere", float, cloudLayer2PatchSizeKm, 14.0f,
+               "Size of the patches and bands the layer-2 deck comes in, in km [2..60], longer along the "
+               "wind. Between them the sky is clear of it.");
+    // The twilight sky (fork — R18).
+    RTX_OPTION("rtx.atmosphere", float, twilightFadeDepth, 16.0f,
+               "How far the sun sets below the horizon, in degrees [3..18], before the sky's own light has "
+               "faded out. The fade begins halfway there; above it the atmosphere's own twilight shows, which "
+               "already dims by orders of magnitude. The default keeps the blue hour and the glow over the "
+               "sunset through nautical twilight.");
 
 private:
   struct ChromaticityUiState {

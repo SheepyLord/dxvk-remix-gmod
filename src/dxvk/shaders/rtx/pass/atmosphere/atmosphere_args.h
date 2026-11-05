@@ -791,7 +791,13 @@ struct AtmosphereArgs {
   float cirrusFlowKm;            // How far the high layer has drifted along its streaks (km)
   float cirrusWindCos;           // The streaks' direction in the ground plane (x, z of Y-up)
   float cirrusWindSin;
-  float cirrusPad0;
+  float cirrusArcStrength;       // R18: plate-crystal halos (sun dogs, circumzenithal arc); 0 = none
+
+  // ----- The middle deck's own cover and the twilight sky (fork — R18) -----
+  float cloudLayer2FieldScale;   // The deck reads layer 1's body field this many times finer: its cloudlets' size
+  float cloudLayer2PatchKm;      // Size of the deck's patches (km); its cover sets how much of the sky they fill
+  float twilightFadeSin;         // The sky's light is gone when the sun is this far below the horizon (sine, < 0)
+  float r18Pad0;
 };
 
 // AtmosphereArgs::skyTextureFlags bits.

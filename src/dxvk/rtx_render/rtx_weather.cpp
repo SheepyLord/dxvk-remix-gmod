@@ -469,6 +469,15 @@ namespace dxvk { namespace {
     if (std::strcmp(name, "cirrusOpticalDepth") == 0) {
       return RtxAtmosphere::cirrusOpticalDepthObject().getDescription();
     }
+    if (std::strcmp(name, "nvdfProfileDepthKm") == 0) {
+      return RtxAtmosphere::nvdfProfileDepthKmObject().getDescription();
+    }
+    if (std::strcmp(name, "aerosolAbsorption") == 0) {
+      return RtxAtmosphere::aerosolAbsorptionObject().getDescription();
+    }
+    if (std::strcmp(name, "mieAnisotropy") == 0) {
+      return RtxAtmosphere::mieAnisotropyObject().getDescription();
+    }
     if (std::strcmp(name, "airDensity") == 0) {
       return RtxAtmosphere::airDensityObject().getDescription();
     }
@@ -790,6 +799,9 @@ namespace dxvk { namespace {
     s.cirrusSheet             = RtxAtmosphere::cirrusSheet();
     s.cirrusDappled           = RtxAtmosphere::cirrusDappled();
     s.cirrusOpticalDepth      = RtxAtmosphere::cirrusOpticalDepth();
+    s.nvdfProfileDepthKm      = RtxAtmosphere::nvdfProfileDepthKm();
+    s.aerosolAbsorption       = RtxAtmosphere::aerosolAbsorption();
+    s.mieAnisotropy           = RtxAtmosphere::mieAnisotropy();
     s.airDensity                 = RtxAtmosphere::airDensity();
     s.aerosolDensity             = RtxAtmosphere::aerosolDensity();
     s.sunIlluminance             = RtxAtmosphere::sunIlluminance();
@@ -896,6 +908,8 @@ namespace dxvk { namespace {
   WVARIES(nightSkyColor)
   WVARIES(skyIndirectRadianceScale)
   WVARIES(precipitationIntensity)
+  WVARIES(aerosolAbsorption)
+  WVARIES(mieAnisotropy)
 #undef WVARIES
 
   void resolveLegacyWeatherOwnership(WeatherSnapshot& s) {
@@ -938,6 +952,10 @@ namespace dxvk { namespace {
     FALLBACK_IF_INVARIANT(rayleighScattering);
     FALLBACK_IF_INVARIANT(nightSkyColor);
     FALLBACK_IF_INVARIANT(skyIndirectRadianceScale);
+    // The aerosol's absorption and phase (fork — R18) are atmosphere tuning like the air's colour: the
+    // weather takes them over only where its presets disagree (hazy's milky haze).
+    FALLBACK_IF_INVARIANT(aerosolAbsorption);
+    FALLBACK_IF_INVARIANT(mieAnisotropy);
 #undef FALLBACK_IF_INVARIANT
 
     // Precipitation was historically gated as one block. All-equal zero means

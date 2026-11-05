@@ -733,6 +733,14 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
           0.01f, 0.0f, 100.0f, "%.2f", sliderFlags);
       RemixGui::SetTooltipToLastWidgetOnHover("Density of aerosols/dust");
 
+      // R18 (fork): how much of the light the aerosol absorbs rather than scatters, per weather.
+      dragFloatWithWeatherOverride(
+          "Dust Absorption", &RtxAtmosphere::aerosolAbsorptionObject(), WEATHER_OVERRIDE_PTR(aerosolAbsorption),
+          0.01f, 0.0f, 4.0f, "%.2f", sliderFlags);
+      RemixGui::SetTooltipToLastWidgetOnHover(
+          "How much of the light the aerosol absorbs rather than scatters. Low = a bright, milky haze; "
+          "high = a dark, smoky one.");
+
       RemixGui::DragFloat("Ozone", &RtxAtmosphere::ozoneDensityObject(), 0.01f, 0.0f, 100.0f, "%.2f", sliderFlags);
       RemixGui::SetTooltipToLastWidgetOnHover("Density of ozone layer");
 
@@ -850,7 +858,10 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
       if (ImGui::TreeNode("Advanced")) {
         RemixGui::DragFloat("Planet Radius", &RtxAtmosphere::planetRadiusObject(), 10.0f, 1000.0f, 10000.0f, "%.0f km", sliderFlags);
         RemixGui::DragFloat("Atmosphere Thickness", &RtxAtmosphere::atmosphereThicknessObject(), 1.0f, 10.0f, 500.0f, "%.0f km", sliderFlags);
-        RemixGui::DragFloat("Mie Anisotropy", &RtxAtmosphere::mieAnisotropyObject(), 0.01f, -1.0f, 1.0f, "%.2f", sliderFlags);
+        // A weather field since R18 (fork): hazy's broader haze.
+        dragFloatWithWeatherOverride(
+            "Mie Anisotropy", &RtxAtmosphere::mieAnisotropyObject(), WEATHER_OVERRIDE_PTR(mieAnisotropy),
+            0.01f, -1.0f, 1.0f, "%.2f", sliderFlags);
 
         renderChromaticityWidget(
             "Sun Color (Base)", "Sun Illuminance",
@@ -960,6 +971,12 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
 
     // ----- Night Sky tree (restructured) -----
     if (ImGui::TreeNode("Night Sky")) {
+      // R18 (fork): how long the twilight sky lasts after sunset.
+      RemixGui::DragFloat("Twilight Depth", &RtxAtmosphere::twilightFadeDepthObject(),
+                          0.1f, 3.0f, 18.0f, "%.1f deg", sliderFlags);
+      RemixGui::SetTooltipToLastWidgetOnHover(
+          "How far the sun sets below the horizon before the sky's own light has faded out. The "
+          "default keeps the blue hour and the glow over the sunset through nautical twilight.");
       dragFloatWithWeatherOverride(
           "Night Sky Brightness", &RtxAtmosphere::nightSkyBrightnessObject(),
           WEATHER_OVERRIDE_PTR(nightSkyBrightness),
@@ -1104,8 +1121,11 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
             "Average footprint of a cloud cluster in km. Smaller = many "
             "small clouds; larger = fewer, broader cloud banks. Re-bakes "
             "the placement map live on change.");
-        RemixGui::DragFloat("Profile Depth", &RtxAtmosphere::nvdfProfileDepthKmObject(),
-                            0.02f, 0.1f, 3.0f, "%.2f km", sliderFlags);
+        // A weather field since R18 (fork): thin stratiform decks need a shallow profile to close.
+        dragFloatWithWeatherOverride(
+            "Profile Depth", &RtxAtmosphere::nvdfProfileDepthKmObject(),
+            WEATHER_OVERRIDE_PTR(nvdfProfileDepthKm),
+            0.02f, 0.1f, 3.0f, "%.2f km", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
             "Depth into the body over which the dimensional profile ramps "
             "0 -> 1. Small = hard-shelled dense clouds; large = soft "
@@ -1352,6 +1372,16 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
         RemixGui::SetTooltipToLastWidgetOnHover(
             "Per-step density multiplier for layer 2 only. Lower values keep "
             "the echo deck from competing with the main cumulus deck.");
+        // R18 (fork): the deck's own cloudlets and patches.
+        RemixGui::DragFloat("Layer 2 Cell Size", &RtxAtmosphere::cloudLayer2CellSizeKmObject(),
+                            0.01f, 0.1f, 6.0f, "%.2f km", sliderFlags);
+        RemixGui::SetTooltipToLastWidgetOnHover(
+            "Size of the deck's cloudlets. Altocumulus elements are a few hundred metres across.");
+        RemixGui::DragFloat("Layer 2 Patch Size", &RtxAtmosphere::cloudLayer2PatchSizeKmObject(),
+                            0.1f, 2.0f, 60.0f, "%.1f km", sliderFlags);
+        RemixGui::SetTooltipToLastWidgetOnHover(
+            "Size of the patches and bands the deck comes in, longer along the wind. Its coverage sets "
+            "how much of the sky they fill.");
         // Layer 2 Step Floor / Max Steps (cloudLayer2StepFloor /
         // cloudLayer2StepMax) demoted to conf-only 2026-07-17
         // (preset-tunability pass): march-quality internals.
@@ -1401,6 +1431,12 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
                             0.1f, 2.0f, 20.0f, "%.1f km", sliderFlags);
         RemixGui::DragFloat("Halo", &RtxAtmosphere::cirrusHaloStrengthObject(),
                             0.01f, 0.0f, 2.0f, "%.2f", sliderFlags);
+        // R18 (fork): the halos of level-falling plates.
+        RemixGui::DragFloat("Sun Dogs and Arcs", &RtxAtmosphere::cirrusArcStrengthObject(),
+                            0.01f, 0.0f, 2.0f, "%.2f", sliderFlags);
+        RemixGui::SetTooltipToLastWidgetOnHover(
+            "Sun dogs beside a low sun and the circumzenithal arc above it, where the high clouds hold "
+            "level plate crystals. The moon gets them too. 0 = none.");
         RemixGui::DragFloat("Feature Size", &RtxAtmosphere::cirrusScaleObject(),
                             0.01f, 0.25f, 4.0f, "%.2f", sliderFlags);
         RemixGui::DragFloat("High Cloud Brightness", &RtxAtmosphere::cirrusBrightnessObject(),

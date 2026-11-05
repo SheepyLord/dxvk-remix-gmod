@@ -110,10 +110,19 @@ float sampleCloudSunOpticalDepth_local(vec3 cloudHitPos, vec3 sunDir,
 // at the echo deck's altitude that reads as "above the slab" (zero density), so
 // the deck would self-shadow against nothing. marchEchoDeck calls this so the
 // moon silver-lining shadow tracks the DECK's water, not layer 1's.
+// Where the echo deck reads the shared body field for a true position (fork — R18): fieldScale times
+// finer than layer 1's bodies, so the deck's cloudlets come in their own size, still carried by the
+// wind at the wind's speed, and decorrelated from layer 1 by the seed offset.
+vec3 echoDeckFieldPos(vec3 p, float fieldScale, vec3 fieldOffsetKm, AtmosphereArgs args) {
+  vec3 wind = vec3(args.cloudWindOffset.x, 0.0f, args.cloudWindOffset.y);
+  return (p + wind) * fieldScale - wind + fieldOffsetKm;
+}
+
 float sampleCloudSunOpticalDepth_localSlab(vec3 cloudHitPos, vec3 sunDir,
                                            float typeLocal, float coverageLocal,
                                            float slabAltitudeKm, float slabThicknessKm,
                                            float slabDensityScale, vec3 fieldOffsetKm,
+                                           float fieldScale,
                                            float cloudRadiusKm,
                                            AtmosphereArgs args) {
   if (sunDir.y <= 0.01f) return 0.0f;
@@ -128,7 +137,8 @@ float sampleCloudSunOpticalDepth_localSlab(vec3 cloudHitPos, vec3 sunDir,
     // fieldOffsetKm decorrelates the deck's density FIELD from layer 1 (the
     // echo-deck seed offset) while hf stays on the true position — see the
     // matching tap in marchEchoDeck.
-    float d = sampleCloudDensityNubis3Coarse(p + fieldOffsetKm, hf, typeLocal, coverageLocal,
+    float d = sampleCloudDensityNubis3Coarse(echoDeckFieldPos(p, fieldScale, fieldOffsetKm, args), hf,
+                                             typeLocal, coverageLocal,
                                              slabDensityScale, args,
                                              AtmosphereCloudNvdfSdf, AtmosphereCloudDetailNoise3D,
                                              AtmosphereCloudNoise3DSampler);
@@ -1194,7 +1204,34 @@ void marchCloudSlab(vec3   viewDirYUp,
 // related cloudscape via cloudLayer2NoiseSeed), and the same Beer-Lambert +
 // aerial-perspective accumulation. The split-march tMin/tMax clamps are
 // dropped — the echo deck never needs the partition experiment.
+//
+// Its own cover (fork — R18). Before R18 the deck was layer 1's bodies at the
+// deck's height, so it had no pattern of its own and closed whenever layer 1's
+// bake did. Now a 2D field in the deck's frame says where the deck is: broad
+// patches and bands, longer along the wind, cloudLayer2PatchKm across, of which
+// the deck's cover sets how much of the sky they fill (altocumulus in patches at
+// a low cover, an altostratus sheet with a few breaks at a high one). Outside a
+// patch the cloudlets shrink away (a level-set offset larger than any body is
+// deep), so the gaps are clear whatever layer 1 baked. Inside one, the body field
+// is read cloudLayer2FieldScale times finer: the deck's cloudlets come in their
+// own size (altocumulus elements are 1-5 degrees across, WMO), not layer 1's.
 // =============================================================================
+
+// Where the deck is: 1 inside a patch, 0 between patches, soft in between. xz in
+// km (Y-up x, z); drifts with the deck.
+float echoDeckPatchMask(vec2 xz, float cover, AtmosphereArgs args) {
+  if (cover >= 0.995f) {
+    return 1.0f;
+  }
+  vec2 p = xz + args.cloudWindOffset;
+  vec2 w = vec2(args.cirrusWindCos, args.cirrusWindSin);
+  vec2 q = vec2(dot(p, w), dot(p, vec2(-w.y, w.x)));
+  float patchKm = max(args.cloudLayer2PatchKm, 1.0f);
+  float field = 0.5f + 1.1f * cirrusFbm(q * vec2(1.0f / (1.8f * patchKm), 1.0f / patchKm), 3, 0.0f, 71u);
+  float threshold = 1.0f - saturate(cover);
+  return smoothstep(threshold - 0.16f, threshold + 0.10f, field);
+}
+
 void marchEchoDeck(vec3   viewDirYUp,
                    float  pixelJitter,
                    float  slabAltitudeKm,
@@ -1252,18 +1289,26 @@ void marchEchoDeck(vec3   viewDirYUp,
   // same XZ; a seed shift is geometry-free (a position shift would fight the
   // length()-based spherical altitude math in computeCloudHeightFraction).
   //
-  // Coverage spread is forced to 0 for the deck (see marchCloudLayers), so the
-  // coverage field collapses to a uniform slabCoverageMean and the coverage taps
-  // below fall out of the per-step blend — that's what removed the coverage
-  // "tiling". Type still varies via the plain single-octave field.
+  // The deck's cover is its own patch mask (fork — R18; it replaced the
+  // coverage control field, whose spread was forced to 0 here). The patches are
+  // km wide and the deck under a km deep, so the mask is read where the ray
+  // enters, crosses the middle of and leaves the deck, and interpolated between;
+  // a ray that meets no patch marches nothing. Type still varies via the plain
+  // single-octave field.
   vec3 entryPosCF = args.cameraWorldPosYUpKm + viewDirYUp * tEntry;
   vec3 exitPosCF  = args.cameraWorldPosYUpKm + viewDirYUp * tExit;
   vec2 entryXZ = vec2(entryPosCF.x, entryPosCF.z);
   vec2 exitXZ  = vec2(exitPosCF.x,  exitPosCF.z);
+  float patchEntry = echoDeckPatchMask(entryXZ, slabCoverageMean, args);
+  float patchMid   = echoDeckPatchMask(0.5f * (entryXZ + exitXZ), slabCoverageMean, args);
+  float patchExit  = echoDeckPatchMask(exitXZ, slabCoverageMean, args);
+  if (max(patchEntry, max(patchMid, patchExit)) < 0.002f) return;
   float typeNoiseEntry     = cloudControlField2D(entryXZ * args.cloudTypeNoiseScale,     200.0f + slabNoiseSeedOffset);
   float typeNoiseExit      = cloudControlField2D(exitXZ  * args.cloudTypeNoiseScale,     200.0f + slabNoiseSeedOffset);
-  float coverageNoiseEntry = cloudControlField2D(entryXZ * args.cloudCoverageNoiseScale, 250.0f + slabNoiseSeedOffset);
-  float coverageNoiseExit  = cloudControlField2D(exitXZ  * args.cloudCoverageNoiseScale, 250.0f + slabNoiseSeedOffset);
+  // The field's units are fieldScale times the world's (see echoDeckFieldPos):
+  // its distances are divided by it before they step or shade.
+  float fieldScale = max(args.cloudLayer2FieldScale, 0.25f);
+  float invFieldScale = 1.0f / fieldScale;
 
   // Echo-deck Nubis3 conversion (fork — legacy retirement, 2026-07-16). The
   // deck now samples the SAME NVDF/detail model as layer 1 ("the same cloud
@@ -1283,9 +1328,13 @@ void marchEchoDeck(vec3   viewDirYUp,
 
     float rayFrac = (float(i) + pixelJitter) / float(effSampleCount);
     float typeNoise     = mix(typeNoiseEntry,     typeNoiseExit,     rayFrac);
-    float coverageNoise = mix(coverageNoiseEntry, coverageNoiseExit, rayFrac);
     float typeLocal     = saturate(slabTypeMean     + (typeNoise     - 0.5f) * args.cloudTypeSpread);
-    float coverageLocal = saturate(slabCoverageMean + (coverageNoise - 0.5f) * args.cloudCoverageSpread);
+    // The patch mask is the sampler's cover (its nominal and offset set in
+    // marchCloudLayers): a mask of 0 shrinks the cloudlets by
+    // args.nvdfCoverageOffsetKm, past the deepest body.
+    float coverageLocal = (rayFrac < 0.5f) ? mix(patchEntry, patchMid, 2.0f * rayFrac)
+                                           : mix(patchMid, patchExit, 2.0f * rayFrac - 1.0f);
+    if (coverageLocal < 0.002f) continue;
 
     float hf = computeCloudHeightFractionR(samplePos, cloudR,
                                            slabAltitudeKm, slabThicknessKm);
@@ -1293,7 +1342,8 @@ void marchEchoDeck(vec3   viewDirYUp,
     float detailSigned;
     float nubisSdfKm;
     float nubisSdfStepKm;
-    float density = sampleCloudDensityNubis3(samplePos + fieldOffsetKm, hf, typeLocal,
+    float density = sampleCloudDensityNubis3(echoDeckFieldPos(samplePos, fieldScale, fieldOffsetKm, args),
+                                             hf, typeLocal,
                                              coverageLocal, slabDensityScale,
                                              /*cameraDistKm=*/t, args,
                                              AtmosphereCloudNvdfSdf, AtmosphereCloudDetailNoise3D,
@@ -1301,10 +1351,14 @@ void marchEchoDeck(vec3   viewDirYUp,
                                              /*coarseOd=*/false,
                                              nubisProfile, detailSigned, nubisSdfKm,
                                              nubisSdfStepKm);
+    nubisSdfKm *= invFieldScale;
     if (density < 0.001f) {
-      // Same SDF empty-space index skip as layer 1's fixed-step march.
+      // Same SDF empty-space index skip as layer 1's fixed-step march. The
+      // bound leaves out the patch mask's shrink, which changes along the ray
+      // (without it the bound holds for any mask), and comes back to world km.
       if (args.nvdfStepScale > 0.0f) {
-        float skipKm = nubisSdfStepKm * args.nvdfStepScale;
+        float boundKm = (nubisSdfStepKm - (1.0f - coverageLocal) * args.nvdfCoverageOffsetKm) * invFieldScale;
+        float skipKm = boundKm * args.nvdfStepScale;
         if (skipKm > stepLen) {
           uint advance = uint(min(floor(skipKm / stepLen), 4096.0f));
           i += advance - 1u;  // the loop's ++i completes the advance
@@ -1343,7 +1397,7 @@ void marchEchoDeck(vec3   viewDirYUp,
         moonOpticalDepth = sampleCloudSunOpticalDepth_localSlab(
             samplePos, ctx.combinedMoonDir, typeLocal, coverageLocal,
             slabAltitudeKm, slabThicknessKm, slabDensityScale, fieldOffsetKm,
-            cloudR, args);
+            fieldScale, cloudR, args);
       }
       float moonShadow = exp(-moonOpticalDepth * ctx.moonBaseSigma);
       // Ray-constant phase-octave sum — see cloudShadeContextBeginRay.
@@ -1430,6 +1484,18 @@ void marchCloudLayers(vec3  viewDirYUp,
     // option was removed; type spread is still available.)
     args2.cloudCoverageSpread = 0.0f;
     args2.cloudTypeSpread     = args.cloudLayer2TypeSpread;
+    // The deck's own cover (fork — R18): marchEchoDeck passes its patch mask
+    // as the sampler's cover. A mask of 0 offsets the body field by
+    // kEchoPatchShrinkKm (in the field's units): more than the deepest body
+    // plus the shape displacements, so nothing is left between patches,
+    // whatever cover layer 1 baked at. Inside a patch the bodies grow by
+    // kEchoPatchFillKm, so the cloudlets of a broken layer 1 (partly cloudy
+    // bakes at 0.5) nearly touch, as altocumulus elements do; a closed bake
+    // stays closed.
+    const float kEchoPatchShrinkKm = 1.6f;
+    const float kEchoPatchFillKm   = 0.25f;
+    args2.nvdfNominalCoverage  = 1.0f - kEchoPatchFillKm / kEchoPatchShrinkKm;
+    args2.nvdfCoverageOffsetKm = kEchoPatchShrinkKm;
     // Decouple the deck's density from the MAIN cloudDensity slider. cloudDensity
     // is the shared extinction coefficient (used by the march, the lighting
     // sigma/downTau, and the SDF proxy), so moving the main Density slider

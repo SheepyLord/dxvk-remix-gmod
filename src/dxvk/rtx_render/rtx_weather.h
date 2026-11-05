@@ -1,6 +1,6 @@
 #pragma once
 
-// rtx_weather.h — 756 RTX_OPTIONs (12 presets x 63 fields) under rtx.weather.preset.*
+// rtx_weather.h — 972 RTX_OPTIONs (12 presets x 81 fields) under rtx.weather.preset.*
 // Adding a field to WEATHER_PRESET_FIELD_LIST automatically propagates it everywhere.
 
 #include <mutex>
@@ -53,6 +53,8 @@ namespace dxvk {
   X(float, cloudDetailStrength,     0.0f,  WK_Scalar, "Clouds", "Look",             "Edge Billows",           0.0f, 1.0f,  0.01f, "%.2f") \
   X(float, cloudCellSizeKm,         2.0f,  WK_Step,   "Clouds", "Coverage & Shape", "Cell Size",              0.5f, 6.0f,  0.05f, "%.2f km") \
   X(float, nvdfNominalCoverage,     0.65f, WK_Step,   "Clouds", "Coverage & Shape", "Body Cover",             0.0f, 2.0f,  0.05f, "%.2f") \
+  /* R18: how deep the soft edge goes into a body; a thin stratiform deck needs a shallow one to close. */ \
+  X(float, nvdfProfileDepthKm,      0.6f,  WK_Scalar, "Clouds", "Coverage & Shape", "Profile Depth",          0.1f, 3.0f,  0.01f, "%.2f km") \
   X(bool,  cloudLayer2Enable,       false, WK_Step,   "Clouds", "Middle Layer",     "Middle Layer",           0.0f, 1.0f,  1.0f,  "%.0f") \
   X(float, cloudLayer2Altitude,     5.5f,  WK_Scalar, "Clouds", "Middle Layer",     "Height",                 1.0f, 9.0f,  0.05f, "%.2f km") \
   X(float, cloudLayer2Thickness,    2.0f,  WK_Scalar, "Clouds", "Middle Layer",     "Depth",                  0.1f, 4.0f,  0.05f, "%.2f km") \
@@ -64,9 +66,11 @@ namespace dxvk {
   X(float, cirrusSheet,             0.0f,  WK_Scalar, "Clouds", "High Clouds",      "Veil (Cirrostratus)",    0.0f, 1.0f,  0.01f, "%.2f") \
   X(float, cirrusDappled,           0.0f,  WK_Scalar, "Clouds", "High Clouds",      "Dappled (Cirrocumulus)", 0.0f, 1.0f,  0.01f, "%.2f") \
   X(float, cirrusOpticalDepth,      0.35f, WK_Scalar, "Clouds", "High Clouds",      "Optical Depth",          0.0f, 5.0f,  0.01f, "%.2f") \
-  /* Atmosphere (5) */ \
+  /* Atmosphere (7; aerosolAbsorption and mieAnisotropy since R18, for a milky haze) */ \
   X(float,   airDensity,                         1.0f,                            WK_Scalar,     "Atmosphere",     "Atmosphere",       "Air",                        0.0f,    5.0f,    0.05f,   "%.2f") \
   X(float,   aerosolDensity,                     1.0f,                            WK_Scalar,     "Atmosphere",     "Atmosphere",       "Dust",                       0.0f,    5.0f,    0.05f,   "%.2f") \
+  X(float,   aerosolAbsorption,                  1.0f,                            WK_Scalar,     "Atmosphere",     "Atmosphere",       "Dust Absorption",            0.0f,    4.0f,    0.01f,   "%.2f") \
+  X(float,   mieAnisotropy,                      0.97f,                           WK_Scalar,     "Atmosphere",     "Atmosphere",       "Mie Anisotropy",            -1.0f,    1.0f,    0.01f,   "%.2f") \
   X(Vector3, sunIlluminance,                     Vector3(20.0f, 20.0f, 20.0f),    WK_Color,      "Atmosphere",     "Atmosphere",       "Sun Illuminance",            0.0f,    100.0f,  0.5f,    "%.1f") \
   X(Vector3, rayleighScattering,                 Vector3(5.8e-3f, 13.5e-3f, 33.1e-3f), WK_Color, "Atmosphere",     "Atmosphere",       "Air Color (Base)",           0.0f,    0.05f,   0.0005f, "%.4f") \
   X(float,   skyIndirectRadianceScale,           1.0f,                            WK_Scalar,     "Atmosphere",     "Atmosphere",       "Sky Indirect Scale",         0.0f,    20.0f,   0.01f,   "%.2f") \
@@ -217,6 +221,9 @@ namespace dxvk {
   X(float, cirrusSheet,             0.00f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.25f) \
+  X(float, nvdfProfileDepthKm,      0.60f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(0.75f, 0.80f, 0.90f))
 
 // partlyCloudy — light scattered clouds
@@ -292,18 +299,21 @@ namespace dxvk {
   X(float, cloudLayer2Altitude,     4.20f) \
   X(float, cloudLayer2Thickness,    0.60f) \
   X(float, cloudLayer2TypeMean,     0.45f) \
-  X(float, cloudLayer2CoverageMean, 0.18f) \
-  X(float, cloudLayer2DensityScale, 0.60f) \
+  X(float, cloudLayer2CoverageMean, 0.40f) \
+  X(float, cloudLayer2DensityScale, 1.20f) \
   X(float, cirrusCoverage,          0.25f) \
   X(float, cirrusFibrous,           0.80f) \
   X(float, cirrusSheet,             0.00f) \
   X(float, cirrusDappled,           0.20f) \
   X(float, cirrusOpticalDepth,      0.30f) \
+  X(float, nvdfProfileDepthKm,      0.60f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(0.75f, 0.80f, 0.90f))
 
 // overcast — current default look
 #define WEATHER_PRESET_VALUES_overcast(X)                                                              \
-  X(float,   cloudDensity,                              5.00f)                                          \
+  X(float,   cloudDensity,                              7.00f)                                          \
   X(float,   cloudCoverageMean,                         1.00f)                                         \
   X(float,   cloudCoverageSpread,                       0.16f)                                         \
   X(float,   cloudCoverageNoiseScale,                   0.0033f)                                       \
@@ -314,7 +324,7 @@ namespace dxvk {
   X(float,   cloudWindSpeed,                            0.02f)                                         \
   X(float,   cloudWindDirection,                        45.0f)                                         \
   X(float,   cloudShadowStrength,                       1.0f)                                         \
-  X(float,   cloudThickness,                            1.80f)                                         \
+  X(float,   cloudThickness,                            0.90f)                                         \
   X(float, cloudUndersideLightSigma, 0.12f) \
   X(float, cloudBottomDarkening,     1.0f) \
   X(float, cloudAerialFadePerKm,     0.15f) \
@@ -381,9 +391,12 @@ namespace dxvk {
   X(float, cirrusSheet,             0.00f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.30f) \
+  X(float, nvdfProfileDepthKm,      0.25f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(0.75f, 0.80f, 0.90f))
 
-// hazy — warm summer haze
+// hazy — milky summer haze: a bright aerosol that scatters far more than it absorbs, under a veil
 #define WEATHER_PRESET_VALUES_hazy(X)                                                                  \
   X(float,   cloudDensity,                              5.00f)                                          \
   X(float,   cloudCoverageMean,                         0.10f)                                         \
@@ -402,18 +415,18 @@ namespace dxvk {
   X(float, cloudAerialFadePerKm,     0.15f) \
   X(float, cloudAerialHazePerKm,     0.05f) \
   X(float, lightningStrikesPerMinute, 0.0f) \
-  X(Vector3, rayleighScattering, Vector3(7.0e-3f, 11.0e-3f, 20.0e-3f)) \
+  X(Vector3, rayleighScattering, Vector3(5.8e-3f, 13.5e-3f, 33.1e-3f)) \
   X(Vector3, nightSkyColor,      Vector3(0.15f, 0.2f, 0.4f)) \
   X(float, skyIndirectRadianceScale, 1.0f) \
-  X(float,   airDensity,                                1.15f)                                         \
-  X(float,   aerosolDensity,                            1.9f)                                          \
-  X(Vector3, sunIlluminance,                            Vector3(17.0f, 16.0f, 14.0f))                  \
+  X(float,   airDensity,                                1.0f)                                         \
+  X(float,   aerosolDensity,                            3.0f)                                          \
+  X(Vector3, sunIlluminance,                            Vector3(20.0f, 19.4f, 18.2f))                  \
   X(float,   nightSkyBrightness,                        0.010f)                                        \
   X(float,   moonNeeStrength,                           1.0f)                                          \
   X(float,   moonAtmosphericCouplingStrength,           1.0f)                                          \
-  X(Vector3, transmittanceColor,                        Vector3(0.985f, 0.97f, 0.94f))                 \
+  X(Vector3, transmittanceColor,                        Vector3(0.985f, 0.98f, 0.97f))                 \
   X(float,   transmittanceMeasurementDistanceMeters,    250.0f)                                        \
-  X(Vector3, singleScatteringAlbedo,                    Vector3(0.99f, 0.98f, 0.96f))                  \
+  X(Vector3, singleScatteringAlbedo,                    Vector3(0.99f, 0.99f, 0.985f))                  \
   X(float, fogSunVisibilityGain, 1.0f) \
   X(float, volumetricConsumerGain, 0.008f) \
   X(bool, enableHeterogeneousFog, false) \
@@ -463,11 +476,14 @@ namespace dxvk {
   X(float, cirrusSheet,             0.90f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.35f) \
+  X(float, nvdfProfileDepthKm,      0.60f) \
+  X(float, aerosolAbsorption,       0.12f) \
+  X(float, mieAnisotropy,           0.80f) \
   X(Vector3, precipitationColor,        Vector3(0.75f, 0.80f, 0.90f))
 
 // foggy — the headline fog preset
 #define WEATHER_PRESET_VALUES_foggy(X)                                                                 \
-  X(float,   cloudDensity,                              5.00f)                                          \
+  X(float,   cloudDensity,                              8.00f)                                          \
   X(float,   cloudCoverageMean,                         0.95f)                                         \
   X(float,   cloudCoverageSpread,                       0.20f)                                         \
   X(float,   cloudCoverageNoiseScale,                   0.0033f)                                       \
@@ -478,7 +494,7 @@ namespace dxvk {
   X(float,   cloudWindSpeed,                            0.02f)                                         \
   X(float,   cloudWindDirection,                        45.0f)                                         \
   X(float,   cloudShadowStrength,                       1.0f)                                         \
-  X(float,   cloudThickness,                            1.20f)                                          \
+  X(float,   cloudThickness,                            0.45f)                                          \
   X(float, cloudUndersideLightSigma, 0.12f) \
   X(float, cloudBottomDarkening,     1.0f) \
   X(float, cloudAerialFadePerKm,     0.15f) \
@@ -533,7 +549,7 @@ namespace dxvk {
   X(float, cloudAltitude,           0.25f) \
   X(float, cloudDetailStrength,     0.20f) \
   X(float, cloudCellSizeKm,         3.00f) \
-  X(float, nvdfNominalCoverage,     1.60f) \
+  X(float, nvdfNominalCoverage,     2.00f) \
   X(bool,  cloudLayer2Enable,       true) \
   X(float, cloudLayer2Altitude,     4.50f) \
   X(float, cloudLayer2Thickness,    0.60f) \
@@ -545,11 +561,14 @@ namespace dxvk {
   X(float, cirrusSheet,             0.00f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.30f) \
+  X(float, nvdfProfileDepthKm,      0.15f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(0.80f, 0.84f, 0.90f))
 
 // drizzle — light rain, medium fog
 #define WEATHER_PRESET_VALUES_drizzle(X)                                                               \
-  X(float,   cloudDensity,                              5.00f)                                          \
+  X(float,   cloudDensity,                              8.00f)                                          \
   X(float,   cloudCoverageMean,                         0.97f)                                         \
   X(float,   cloudCoverageSpread,                       0.20f)                                         \
   X(float,   cloudCoverageNoiseScale,                   0.0033f)                                       \
@@ -560,7 +579,7 @@ namespace dxvk {
   X(float,   cloudWindSpeed,                            0.02f)                                         \
   X(float,   cloudWindDirection,                        45.0f)                                         \
   X(float,   cloudShadowStrength,                       1.0f)                                         \
-  X(float,   cloudThickness,                            1.50f)                                          \
+  X(float,   cloudThickness,                            0.60f)                                          \
   X(float, cloudUndersideLightSigma, 0.12f) \
   X(float, cloudBottomDarkening,     1.0f) \
   X(float, cloudAerialFadePerKm,     0.15f) \
@@ -615,7 +634,7 @@ namespace dxvk {
   X(float, cloudAltitude,           0.45f) \
   X(float, cloudDetailStrength,     0.30f) \
   X(float, cloudCellSizeKm,         3.00f) \
-  X(float, nvdfNominalCoverage,     1.50f) \
+  X(float, nvdfNominalCoverage,     2.00f) \
   X(bool,  cloudLayer2Enable,       true) \
   X(float, cloudLayer2Altitude,     4.50f) \
   X(float, cloudLayer2Thickness,    0.60f) \
@@ -627,6 +646,9 @@ namespace dxvk {
   X(float, cirrusSheet,             0.00f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.30f) \
+  X(float, nvdfProfileDepthKm,      0.18f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(0.78f, 0.83f, 0.92f))
 
 // rainstorm — heavy clouds, dim sun, dense fog
@@ -709,6 +731,9 @@ namespace dxvk {
   X(float, cirrusSheet,             0.00f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.30f) \
+  X(float, nvdfProfileDepthKm,      0.60f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(0.72f, 0.78f, 0.90f))
 
 // thunderstorm — heaviest, bruised tone
@@ -791,6 +816,9 @@ namespace dxvk {
   X(float, cirrusSheet,             0.60f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      1.20f) \
+  X(float, nvdfProfileDepthKm,      0.60f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(0.70f, 0.76f, 0.90f))
 
 // snow — medium clouds, cool fog, snow particles
@@ -873,6 +901,9 @@ namespace dxvk {
   X(float, cirrusSheet,             0.00f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.30f) \
+  X(float, nvdfProfileDepthKm,      0.60f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(1.00f, 1.00f, 1.00f))
 
 // blizzard — whiteout, severe visibility loss
@@ -955,6 +986,9 @@ namespace dxvk {
   X(float, cirrusSheet,             0.00f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.30f) \
+  X(float, nvdfProfileDepthKm,      0.60f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(1.00f, 1.00f, 1.00f))
 
 // sandstorm — yellow-orange forward-scattering fog
@@ -1037,6 +1071,9 @@ namespace dxvk {
   X(float, cirrusSheet,             0.00f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.20f) \
+  X(float, nvdfProfileDepthKm,      0.60f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(0.78f, 0.63f, 0.40f))
 
 // smoggy — industrial dark grey-brown haze
@@ -1119,6 +1156,9 @@ namespace dxvk {
   X(float, cirrusSheet,             0.50f) \
   X(float, cirrusDappled,           0.00f) \
   X(float, cirrusOpticalDepth,      0.20f) \
+  X(float, nvdfProfileDepthKm,      0.60f) \
+  X(float, aerosolAbsorption,       1.00f) \
+  X(float, mieAnisotropy,           0.97f) \
   X(Vector3, precipitationColor,        Vector3(0.75f, 0.80f, 0.90f))
 
 #define DECLARE_WEATHER_PRESET(N) WEATHER_PRESET_VALUES_##N(WEATHER_PRESET_BIND_##N)
@@ -1149,7 +1189,7 @@ namespace dxvk {
 #undef WEATHER_PRESET_FIELD_AS_OWNERSHIP_
   };
 
-  // Plain-value copy of all 78 effective weather params, plus ownership metadata
+  // Plain-value copy of all 81 effective weather params, plus ownership metadata
   // for UI/debug consumers. Renderers consume only the values; ImGui can use the
   // mask to decide whether to show a read-only weather value or the editable base
   // RtxOption without reintroducing transient Derived-layer writes.
@@ -1170,7 +1210,7 @@ namespace dxvk {
     void showImguiSettings();
     void renderEditorWindow();  // no-op while closed; call once per frame
 
-    // 936 RTX_OPTIONs: 12 presets x 78 fields. Getter form: WeatherBlender::clear_cloudDensity(), etc.
+    // 972 RTX_OPTIONs: 12 presets x 81 fields. Getter form: WeatherBlender::clear_cloudDensity(), etc.
     DECLARE_ALL_WEATHER_PRESETS();
 #undef DECLARE_ALL_WEATHER_PRESETS
 #undef DECLARE_WEATHER_PRESET

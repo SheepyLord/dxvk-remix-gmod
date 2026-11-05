@@ -1124,52 +1124,6 @@ vec3 evalSunDisc(vec3 viewDir, AtmosphereArgs args) {
 // march, and as a shell it costs one evaluation per sky pixel. It sits above
 // both volumetric layers and is composited before them.
 
-// PCG-style 2D hash (Jarzynski and Olano 2020, "Hash Functions for GPU Rendering").
-uint2 cirrusPcg2d(uint2 v) {
-  v = v * 1664525u + 1013904223u;
-  v.x += v.y * 1664525u;
-  v.y += v.x * 1664525u;
-  v = v ^ (v >> 16u);
-  v.x += v.y * 1664525u;
-  v.y += v.x * 1664525u;
-  v = v ^ (v >> 16u);
-  return v;
-}
-
-vec2 cirrusGradient(int2 cell, uint seed) {
-  uint2 h = cirrusPcg2d(uint2(cell) + uint2(seed * 0x9E3779B9u, seed * 0x632BE5ABu));
-  return vec2(h) * (2.0f / 4294967295.0f) - 1.0f;
-}
-
-// 2D gradient noise, about [-1, 1], quintic fade.
-float cirrusNoise(vec2 p, uint seed) {
-  vec2 i = floor(p);
-  vec2 f = p - i;
-  int2 c = int2(i);
-  vec2 u = f * f * f * (f * (f * 6.0f - 15.0f) + 10.0f);
-  float a = dot(cirrusGradient(c, seed), f);
-  float b = dot(cirrusGradient(c + int2(1, 0), seed), f - vec2(1.0f, 0.0f));
-  float d = dot(cirrusGradient(c + int2(0, 1), seed), f - vec2(0.0f, 1.0f));
-  float e = dot(cirrusGradient(c + int2(1, 1), seed), f - vec2(1.0f, 1.0f));
-  return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
-}
-
-// Octaves of gradient noise, each faded out as its wavelength nears the pixel's
-// footprint (same units as p), so the far layer neither shimmers nor turns to
-// moire toward the horizon. Zero mean.
-float cirrusFbm(vec2 p, int octaves, float footprint, uint seed) {
-  float sum = 0.0f;
-  float amplitude = 0.5f;
-  float frequency = 1.0f;
-  for (int i = 0; i < octaves; ++i) {
-    float fade = saturate(1.0f / max(frequency * footprint, 1e-6f) - 1.0f);
-    sum += amplitude * fade * cirrusNoise(p * frequency, seed + uint(i) * 101u);
-    frequency *= 2.0f;
-    amplitude *= 0.5f;
-  }
-  return sum;
-}
-
 // Thin bright filaments where the noise crosses zero, octave on octave; an
 // octave too fine for the pixel blends to its mean (about 0.25) instead of
 // dropping out, so far streaks blur into a veil rather than vanish. [0, 1].
@@ -1330,8 +1284,64 @@ vec3 cirrusPhase(float cosTheta, float halo) {
     vec3 inside = exp(-(x * x) / (2.0f * 0.3f * 0.3f));
     vec3 outside = exp(-max(x, vec3(0.0f)) / 2.5f);
     phase += (0.16f * halo) * mix(inside, outside, step(vec3(0.0f), x));
+    // The 46 degree halo (R18): light through the 90 degree prism of the same
+    // random columns, minimum deviation 45.1 (red) to 47.0 degrees (blue), a
+    // tenth as bright and more spread.
+    vec3 x46 = vec3(theta) - vec3(45.2f, 45.8f, 46.9f);
+    vec3 inside46 = exp(-(x46 * x46) / (2.0f * 0.55f * 0.55f));
+    vec3 outside46 = exp(-max(x46, vec3(0.0f)) / 4.0f);
+    phase += (0.016f * halo) * mix(inside46, outside46, step(vec3(0.0f), x46));
   }
   return phase;
+}
+
+// Halos of plate crystals, which fall with their large faces level (fork —
+// R18), as a phase term (1/sr) for a light at elevation e. Ice's index for red,
+// green and blue light: 1.3072, 1.3104, 1.3160; red bends least, so each arc is
+// red on the side toward the light.
+//  - The parhelia (sun dogs), at the light's height to either side: the minimum
+//    deviation of a 60 degree prism for Bravais' index n' = sqrt(n^2 -
+//    sin^2 e) / cos e, 21.6 degrees at the horizon, farther as the light climbs,
+//    gone above 61 degrees. A sharp red inner edge, a white tail outward.
+//  - The circumzenithal arc: light in through the top face, out through a side
+//    face, at elevation asin(sqrt(n^2 - cos^2 e)) around the zenith, 46 degrees
+//    above a light lower than 32 degrees, a short bright arc over the light.
+// Angles in degrees; dAz is the view's azimuth from the light's.
+vec3 cirrusIceArcs(vec3 viewDir, vec3 lightDir, float plates) {
+  vec3 arcs = vec3(0.0f);
+  float sinE = lightDir.y;
+  float lightXZ = length(lightDir.xz);
+  float viewXZ = length(viewDir.xz);
+  if (plates <= 0.0f || sinE < -0.02f || sinE > 0.88f || lightXZ < 1e-4f || viewXZ < 1e-4f) {
+    return arcs;
+  }
+  float cosE = lightXZ;
+  float eDeg = degrees(asin(clamp(sinE, -1.0f, 1.0f)));
+  float viewElevDeg = degrees(asin(clamp(viewDir.y, -1.0f, 1.0f)));
+  float dAz = degrees(acos(clamp(dot(lightDir.xz, viewDir.xz) / (lightXZ * viewXZ), -1.0f, 1.0f)));
+  const vec3 n = vec3(1.3072f, 1.3104f, 1.3160f);
+
+  // Parhelia. x is in degrees of arc along the parhelic circle, > 0 away from the light.
+  vec3 halfBravais = 0.5f * sqrt(max(n * n - sinE * sinE, vec3(0.0f))) / max(cosE, 1e-3f);
+  vec3 parhelion = 2.0f * degrees(asin(min(halfBravais, vec3(1.0f)))) - 60.0f;
+  vec3 x = (vec3(dAz) - parhelion) * cosE;
+  float y = viewElevDeg - eDeg;
+  float sigmaV = 0.7f + 0.02f * max(eDeg, 0.0f);
+  vec3 inner = exp(-(x * x) / (2.0f * 0.35f * 0.35f));
+  vec3 outer = 0.8f * exp(-max(x, vec3(0.0f)) / 1.3f) + 0.2f * exp(-max(x, vec3(0.0f)) / 9.0f);
+  vec3 alongCircle = mix(inner, outer, step(vec3(0.0f), x)) * step(halfBravais, vec3(1.0f));
+  arcs += (1.3f * plates * smoothstep(61.0f, 40.0f, eDeg) * exp(-(y * y) / (2.0f * sigmaV * sigmaV)))
+        * alongCircle;
+
+  // Circumzenithal arc.
+  if (eDeg < 32.5f) {
+    vec3 sinH = sqrt(max(n * n - cosE * cosE, vec3(0.0f)));
+    vec3 h = vec3(viewElevDeg) - degrees(asin(min(sinH, vec3(1.0f))));
+    vec3 band = exp(-(h * h) / (2.0f * 0.45f * 0.45f)) * step(sinH, vec3(1.0f));
+    float strength = smoothstep(0.0f, 10.0f, eDeg) * smoothstep(32.5f, 25.0f, eDeg);
+    arcs += (0.35f * plates * strength * smoothstep(70.0f, 15.0f, dAz)) * band;
+  }
+  return arcs;
 }
 
 // The layer along a view direction (Y-up, unit): (premultiplied radiance,
@@ -1373,7 +1383,15 @@ vec4 evalCirrusLayer(vec3 viewDir, AtmosphereArgs args, bool detailed) {
   // The halo is single scattering; light scattered again loses it, so it fades
   // as the veil thickens (Cs shows it, a dense anvil hardly).
   float wSum = max(args.cirrusFibrous + args.cirrusSheet + args.cirrusDappled, 1e-3f);
-  float halo = args.cirrusHaloStrength * args.cirrusSheet / wSum * exp(-args.cirrusOpticalDepth * density);
+  float singleScatter = exp(-args.cirrusOpticalDepth * density);
+  float halo = args.cirrusHaloStrength * args.cirrusSheet / wSum * singleScatter;
+  // Plates falling level (R18) make the sun dogs and the circumzenithal arc;
+  // the veil and the fibres both hold them, the grains rarely. Angular detail,
+  // so the primary view only.
+  float plates = detailed
+               ? args.cirrusArcStrength * (0.6f * args.cirrusSheet + 0.45f * args.cirrusFibrous
+                                           + 0.1f * args.cirrusDappled) / wSum * singleScatter
+               : 0.0f;
 
   // The sun, from the layer's height; its own path through the layer dims it a
   // little. The gate follows the volumetric clouds' sunset dimming (dayFactor in
@@ -1383,13 +1401,14 @@ vec4 evalCirrusLayer(vec3 viewDir, AtmosphereArgs args, bool detailed) {
   float selfShade = exp(-0.5f * args.cirrusOpticalDepth * density / sunMu);
   float dayGate = smoothstep(-0.10f, 0.15f, sunDir.y);
   vec3 sunLight = args.sunIlluminance * cirrusSunTransmittance(sunDir, h, args) * (dayGate * selfShade);
-  vec3 light = sunLight * cirrusPhase(dot(viewDir, sunDir), halo);
+  vec3 light = sunLight * (cirrusPhase(dot(viewDir, sunDir), halo) + cirrusIceArcs(viewDir, sunDir, plates));
 
   // Sky and ground light, each over half the sphere. Above the layer: the part
   // of the zenith sky made by the air above it. Below: the sunlit ground
   // (albedo 0.2) and the air under the layer, as bright as the low sky toward
   // the view's azimuth.
-  float atmosphereFade = smoothstep(-0.09f, 0.0f, sunDir.y);
+  float fadeEnd = min(args.twilightFadeSin, -0.01f);
+  float atmosphereFade = smoothstep(fadeEnd, 0.5f * fadeEnd, sunDir.y);
   float inFront = cirrusAirInFront(args);
   vec3 zenith = sampleSkyViewLutForRay(vec3(0.0f, 1.0f, 0.0f), AtmosphereSkyViewLut, AtmosphereSkyViewSampler)
               * atmosphereFade;
@@ -1409,7 +1428,7 @@ vec4 evalCirrusLayer(vec3 viewDir, AtmosphereArgs args, bool detailed) {
       float solidAngle = 2.0f * kPi * (1.0f - cos(m.angularRadius));
       vec3 moonLight = computeMoonSharedFactor(m, args, m.color)
                      * (phaseGlow * solidAngle * args.moonNeeStrength * args.cloudMoonBrightness * nightFactor);
-      light += moonLight * cirrusPhase(dot(viewDir, moonDir), halo);
+      light += moonLight * (cirrusPhase(dot(viewDir, moonDir), halo) + cirrusIceArcs(viewDir, moonDir, plates));
     }
     light += args.nightSkyColor * (args.nightSkyBrightness * nightFactor * 0.5f);
   }
@@ -1504,9 +1523,16 @@ vec3 evalSkyRadiance(
   // values even when the sun is well below the horizon. These wash out dim stars
   // and create view-dependent dark blobs in the star field. Fade the atmosphere
   // contribution to zero once the sun is more than ~5° below the horizon.
+  // R18 (fork): the LUT's own twilight is kept whole to half of
+  // rtx.atmosphere.twilightFadeDepth (default 16 degrees, twilightFadeSin
+  // here) and faded out over the other half. At 5 degrees the sky went black
+  // in the middle of civil twilight, where the real one is still a deep blue
+  // with a glow over the sunset. The LUT's twilight already falls by orders of
+  // magnitude by 8 degrees down, and at 12 and 15 it leaves nothing to see.
   {
     float sunElev = args.sunDirection.y;
-    float atmosphereFade = smoothstep(-0.09f, 0.0f, sunElev);
+    float fadeEnd = min(args.twilightFadeSin, -0.01f);
+    float atmosphereFade = smoothstep(fadeEnd, 0.5f * fadeEnd, sunElev);
     radiance *= atmosphereFade;
   }
 

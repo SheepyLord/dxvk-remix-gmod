@@ -1313,6 +1313,54 @@ float fbmNoise2D(vec2 p, int octaves, float seed) {
   return value;
 }
 
+// 2D gradient noise (fork — R17, moved here in R18): the high cloud layer in atmosphere_sky.slangh
+// and the middle deck's patches in cloud_march_common.slangh.
+// PCG-style 2D hash (Jarzynski and Olano 2020, "Hash Functions for GPU Rendering").
+uint2 cirrusPcg2d(uint2 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * 1664525u;
+  v.y += v.x * 1664525u;
+  v = v ^ (v >> 16u);
+  v.x += v.y * 1664525u;
+  v.y += v.x * 1664525u;
+  v = v ^ (v >> 16u);
+  return v;
+}
+
+vec2 cirrusGradient(int2 cell, uint seed) {
+  uint2 h = cirrusPcg2d(uint2(cell) + uint2(seed * 0x9E3779B9u, seed * 0x632BE5ABu));
+  return vec2(h) * (2.0f / 4294967295.0f) - 1.0f;
+}
+
+// 2D gradient noise, about [-1, 1], quintic fade.
+float cirrusNoise(vec2 p, uint seed) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  int2 c = int2(i);
+  vec2 u = f * f * f * (f * (f * 6.0f - 15.0f) + 10.0f);
+  float a = dot(cirrusGradient(c, seed), f);
+  float b = dot(cirrusGradient(c + int2(1, 0), seed), f - vec2(1.0f, 0.0f));
+  float d = dot(cirrusGradient(c + int2(0, 1), seed), f - vec2(0.0f, 1.0f));
+  float e = dot(cirrusGradient(c + int2(1, 1), seed), f - vec2(1.0f, 1.0f));
+  return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+}
+
+// Octaves of gradient noise, each faded out as its wavelength nears the pixel's
+// footprint (same units as p), so the far layer neither shimmers nor turns to
+// moire toward the horizon. Zero mean.
+float cirrusFbm(vec2 p, int octaves, float footprint, uint seed) {
+  float sum = 0.0f;
+  float amplitude = 0.5f;
+  float frequency = 1.0f;
+  for (int i = 0; i < octaves; ++i) {
+    float fade = saturate(1.0f / max(frequency * footprint, 1e-6f) - 1.0f);
+    sum += amplitude * fade * cirrusNoise(p * frequency, seed + uint(i) * 101u);
+    frequency *= 2.0f;
+    amplitude *= 0.5f;
+  }
+  return sum;
+}
+
 // 3D Perlin gradient noise utilities — used only by the cloud-noise bake
 // compute pass (rtx_cloud_noise_baker.comp.slang). Per-frame paths sample
 // the prebaked Texture3D instead. True gradient noise (Ken Perlin's 12

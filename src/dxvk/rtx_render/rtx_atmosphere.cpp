@@ -438,7 +438,10 @@ namespace {
     args.cirrusFlowKm                = 0.0f;
     args.cirrusWindCos               = 0.0f;
     args.cirrusWindSin               = 0.0f;
-    args.cirrusPad0                  = 0.0f;
+    args.cirrusArcStrength           = 0.0f;
+    // The twilight fade (fork — R18) multiplies the sky-view LUT's result per pixel; no bake reads it.
+    args.twilightFadeSin             = 0.0f;
+    args.r18Pad0                     = 0.0f;
   }
 
   float quantizeDirComponent(float v, float stepRad) {
@@ -917,9 +920,14 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
 
   // Aerosols both scatter and absorb, so Mie extinction needs the absorption term too. Rides the
   // same density multiplier as the scattering half — thickening the aerosol raises both.
-  args.mieAbsorption = RtxAtmosphere::mieAbsorption() * aerosolDensity;
+  // aerosolAbsorption (fork — R18) scales the absorbing half alone, per weather: hazy's water and
+  // sulfate haze scatters most of what it meets, smog's soot absorbs it.
+  const float aerosolAbsorption = std::max(wx ? wx->aerosolAbsorption : RtxAtmosphere::aerosolAbsorption(), 0.0f);
+  args.mieAbsorption = RtxAtmosphere::mieAbsorption() * (aerosolDensity * aerosolAbsorption);
 
-  args.mieAnisotropy = RtxAtmosphere::mieAnisotropy();
+  // The aerosol's phase is a weather field since R18 (fork): a haze scatters more broadly (g 0.8) than
+  // the clear sky's forward glow.
+  args.mieAnisotropy = std::clamp(wx ? wx->mieAnisotropy : RtxAtmosphere::mieAnisotropy(), -0.999f, 0.999f);
 
   // Sun Angular Radius (from Sun Size in degrees)
   // sunSize is diameter in degrees. Radius = Size / 2
@@ -1058,7 +1066,11 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
   args.cirrusFlowKm         = m_cirrusFlowKm;
   args.cirrusWindCos        = std::cos(m_cirrusWindAngle);
   args.cirrusWindSin        = std::sin(m_cirrusWindAngle);
-  args.cirrusPad0           = 0.0f;
+  args.cirrusArcStrength    = std::clamp(RtxAtmosphere::cirrusArcStrength(), 0.0f, 2.0f);
+  // The twilight sky (fork — R18): the sky's light fades out as the sun sinks to twilightFadeDepth below.
+  args.twilightFadeSin      = -std::sin(std::clamp(RtxAtmosphere::twilightFadeDepth(), 3.0f, 18.0f)
+                                        * dxvk::kDegreesToRadians);
+  args.r18Pad0              = 0.0f;
 
   // ----- Moon NEE / atmospheric-coupling strengths (fork) -----
   args.moonNeeStrength                 = wx ? wx->moonNeeStrength                 : RtxAtmosphere::moonNeeStrength();
@@ -1156,7 +1168,8 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
       args.nvdfNominalCoverage = pinned > 0.0f ? std::min(pinned, 2.0f) : autoNominal;
     }
     // Nubis3 density model (fork — Nubis3 conversion Phase B).
-    args.nvdfProfileDepthKm    = std::max(RtxAtmosphere::nvdfProfileDepthKm(), 0.05f);
+    // A weather field since R18 (fork): a thin stratiform deck closes only with a shallow profile.
+    args.nvdfProfileDepthKm    = std::max(wx ? wx->nvdfProfileDepthKm : RtxAtmosphere::nvdfProfileDepthKm(), 0.05f);
     args.nvdfCoverageOffsetKm  = std::max(RtxAtmosphere::nvdfCoverageOffsetKm(), 0.0f);
     args.nubis3ErosionStrength = std::max(RtxAtmosphere::nubis3ErosionStrength(), 0.0f);
     args.nubis3SharpenStrength = std::min(std::max(RtxAtmosphere::nubis3SharpenStrength(), 0.0f), 1.0f);
@@ -1179,6 +1192,10 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
     // Mid-band shape-variety displacement (fork — 2026-07-17). Live; shared
     // sampler, so the OD bakes and grids track the reshaped bodies.
     args.nubis3ShapeVarietyKm     = std::min(std::max(RtxAtmosphere::nubis3ShapeVarietyKm(), 0.0f), 1.5f);
+    // R18 (fork): a shallow profile is a thin stratiform deck, and the shape displacement's half-km pull
+    // cut km-wide holes through one (drizzle's 0.6 km deck, session 3). It shrinks with the profile
+    // depth, from all of it at 0.6 km (the cumulus weathers) to none at 0.1 km.
+    args.nubis3ShapeVarietyKm    *= std::clamp((args.nvdfProfileDepthKm - 0.1f) / 0.5f, 0.0f, 1.0f);
     // Near-field live sun taps (fork — 2026-07-17). Live; view march + secondary
     // cloud LUT only (the voxel grids keep their full-path bake).
     args.padRetired12             = 0.0f;
@@ -1389,6 +1406,11 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
     args.cloudLayer2StepFloor     = RtxAtmosphere::cloudLayer2StepFloor();
     args.cloudLayer2StepMax       = RtxAtmosphere::cloudLayer2StepMax();
     args.cloudLayer2Color         = RtxAtmosphere::cloudLayer2Color();
+    // The deck's own cloudlets and patches (fork — R18): it reads layer 1's body field this many times
+    // finer, so its cloudlets come at cloudLayer2CellSizeKm whatever layer 1's cell size.
+    args.cloudLayer2FieldScale    = std::clamp(args.cloudCellSizeKm / std::max(RtxAtmosphere::cloudLayer2CellSizeKm(), 0.1f),
+                                               0.25f, 4.0f);
+    args.cloudLayer2PatchKm       = std::clamp(RtxAtmosphere::cloudLayer2PatchSizeKm(), 2.0f, 60.0f);
     args.cloudAerialHazePerKm = wx ? wx->cloudAerialHazePerKm : RtxAtmosphere::cloudAerialHazePerKm();
     args.cloudAerialFadePerKm = wx ? wx->cloudAerialFadePerKm : RtxAtmosphere::cloudAerialFadePerKm();
   }
