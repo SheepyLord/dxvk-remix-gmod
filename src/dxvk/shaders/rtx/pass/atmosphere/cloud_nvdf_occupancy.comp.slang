@@ -110,7 +110,9 @@ void main(uint3 threadId : SV_DispatchThreadID) {
 
   // Column model at the NOMINAL coverage (see header). computeCloudColumn is
   // the same helper the density samplers call — one body definition.
-  CloudColumn col = computeCloudColumn(placement, saturate(args.nvdfNominalCoverage), args);
+  // A bake cover above 1 (fork — R17) lifts every column to full presence: a closed
+  // stratiform deck, whose surfaces the erosion still carves.
+  CloudColumn col = computeCloudColumn(placement, clamp(args.nvdfNominalCoverage, 0.0f, 2.0f), args);
 
   // Same gates as the legacy sampler's column early-outs: presence
   // epsilon, then the sample's height fraction against the column's own

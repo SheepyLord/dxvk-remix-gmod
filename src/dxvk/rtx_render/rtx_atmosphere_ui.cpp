@@ -58,6 +58,19 @@ namespace {
     ImGui::EndDisabled();
   }
 
+  void checkboxWithWeatherOverride(const char* label, RtxOption<bool>* opt,
+                                   const bool* weatherOverride) {
+    if (!weatherOverride) {
+      RemixGui::Checkbox(label, opt);
+      return;
+    }
+
+    bool value = *weatherOverride;
+    ImGui::BeginDisabled(true);
+    ImGui::Checkbox(label, &value);
+    ImGui::EndDisabled();
+  }
+
   void colorEdit3WithWeatherOverride(const char* label, RtxOption<Vector3>* opt,
                                      const Vector3* weatherOverride) {
     if (!weatherOverride) {
@@ -204,8 +217,15 @@ namespace {
           "Angular diameter of the sun light in degrees (Earth's sun is "
           "~0.545 deg). The light's half-angle = Sun Size / 2, which sets "
           "shadow softness and the sun's size in reflective highlights. "
-          "Numos draws no separate sun disc. Greyed out while Shadow "
-          "Softness > 0 (the override owns the half-angle).");
+          "Numos draws the sun's disc at this size (Sun Disc). Greyed out "
+          "while Shadow Softness > 0 (the override owns the half-angle).");
+      ImGui::EndDisabled();
+
+      // The sun disc (fork — 2026-11-05, R17).
+      RemixGui::Checkbox("Sun Disc", &RtxAtmosphere::sunDiskEnableObject());
+      ImGui::BeginDisabled(!RtxAtmosphere::sunDiskEnable());
+      RemixGui::DragFloat("Disc Brightness", &RtxAtmosphere::sunDiskBrightnessObject(), 0.01f, 0.0f, 4.0f, "%.2f", sliderFlags);
+      RemixGui::DragFloat("Limb Darkening", &RtxAtmosphere::sunDiskLimbDarkeningObject(), 0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
       ImGui::EndDisabled();
 
       RemixGui::DragFloat("Shadow Softness", &RtxAtmosphere::sunShadowSoftnessDegObject(), 0.01f, 0.0f, 10.0f, "%.3f deg", sliderFlags);
@@ -1010,8 +1030,10 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
             0.05f, 0.0f, 4.0f, "%.2f", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
             "Cloud opacity. Higher = thicker / darker clouds.");
-        RemixGui::DragFloat("Altitude", &RtxAtmosphere::cloudAltitudeObject(),
-                            0.1f, 0.5f, 12.0f, "%.1f km", sliderFlags);
+        dragFloatWithWeatherOverride(
+            "Altitude", &RtxAtmosphere::cloudAltitudeObject(),
+            WEATHER_OVERRIDE_PTR(cloudAltitude),
+            0.1f, 0.0f, 12.0f, "%.1f km", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
             "Cloud layer altitude (km above the ground).");
         dragFloatWithWeatherOverride(
@@ -1074,8 +1096,10 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
             "columns bake in overhangs, notches and lumps instead of "
             "convex blobs. 0 = smooth bodies. Re-bakes the SDF on change "
             "(amortized, ~6 frames).");
-        RemixGui::DragFloat("Cloud Cell Size", &RtxAtmosphere::cloudCellSizeKmObject(),
-                            0.05f, 0.5f, 6.0f, "%.2f km", sliderFlags);
+        dragFloatWithWeatherOverride(
+            "Cloud Cell Size", &RtxAtmosphere::cloudCellSizeKmObject(),
+            WEATHER_OVERRIDE_PTR(cloudCellSizeKm),
+            0.05f, 0.5f, 6.0f, "%.2f km", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
             "Average footprint of a cloud cluster in km. Smaller = many "
             "small clouds; larger = fewer, broader cloud banks. Re-bakes "
@@ -1107,6 +1131,12 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
       //    master stays in Lighting, and it remains a weather-preset
       //    field). Cloud Cell Size moved to Shape.
       if (ImGui::TreeNode("Detail")) {
+        dragFloatWithWeatherOverride(
+            "Edge Billows", &RtxAtmosphere::cloudDetailStrengthObject(),
+            WEATHER_OVERRIDE_PTR(cloudDetailStrength),
+            0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
+        RemixGui::SetTooltipToLastWidgetOnHover(
+            "Grows small billows on the clouds' edges, as cumulus has. 0 = smooth edges.");
         RemixGui::DragFloat("Detail Shading", &RtxAtmosphere::cloudMicroAoStrengthObject(),
                             0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
@@ -1279,35 +1309,46 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
       }
 
       if (ImGui::TreeNode("Layer 2")) {
-        RemixGui::Checkbox("Enable Layer 2",
-                           &RtxAtmosphere::cloudLayer2EnableObject());
+        // The middle deck (altocumulus, altostratus) is a weather field since R17 (fork).
+        checkboxWithWeatherOverride("Enable Layer 2",
+                                    &RtxAtmosphere::cloudLayer2EnableObject(),
+                                    WEATHER_OVERRIDE_PTR(cloudLayer2Enable));
         RemixGui::SetTooltipToLastWidgetOnHover(
-            "Adds a second high-altitude cloud deck on top of the main "
-            "layer. Off by default. Voxel-grid terrain shadows still come "
-            "from layer 1 only.");
-        ImGui::BeginDisabled(!layer2On);
-        RemixGui::DragFloat("Layer 2 Altitude", &RtxAtmosphere::cloudLayer2AltitudeObject(),
-                            0.1f, 0.5f, 20.0f, "%.1f km", sliderFlags);
+            "A middle cloud deck above the main layer: altocumulus in "
+            "patches or an altostratus sheet. The weathers set it. "
+            "Voxel-grid terrain shadows still come from layer 1 only.");
+        ImGui::BeginDisabled(!(WEATHER_OVERRIDE_PTR(cloudLayer2Enable) ? *WEATHER_OVERRIDE_PTR(cloudLayer2Enable) : layer2On));
+        dragFloatWithWeatherOverride(
+            "Layer 2 Altitude", &RtxAtmosphere::cloudLayer2AltitudeObject(),
+            WEATHER_OVERRIDE_PTR(cloudLayer2Altitude),
+            0.1f, 0.5f, 20.0f, "%.1f km", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
-            "Layer-2 altitude in km. Default 7.5 km targets the cirrus band.");
-        RemixGui::DragFloat("Layer 2 Depth", &RtxAtmosphere::cloudLayer2ThicknessObject(),
-                            0.05f, 0.05f, 3.0f, "%.2f km", sliderFlags);
+            "Layer-2 altitude in km. Altocumulus and altostratus form at about 2 to 7 km.");
+        dragFloatWithWeatherOverride(
+            "Layer 2 Depth", &RtxAtmosphere::cloudLayer2ThicknessObject(),
+            WEATHER_OVERRIDE_PTR(cloudLayer2Thickness),
+            0.05f, 0.05f, 4.0f, "%.2f km", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
-            "Vertical depth of the layer-2 slab. Cirrus is thin - default 0.5 km.");
-        RemixGui::DragFloat("Layer 2 Coverage", &RtxAtmosphere::cloudLayer2CoverageMeanObject(),
-                            0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
+            "Vertical depth of the layer-2 slab in km.");
+        dragFloatWithWeatherOverride(
+            "Layer 2 Coverage", &RtxAtmosphere::cloudLayer2CoverageMeanObject(),
+            WEATHER_OVERRIDE_PTR(cloudLayer2CoverageMean),
+            0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
-            "How much of the sky has layer-2 clouds. Defaults sparser than "
-            "layer 1 so cirrus reads as patches, not overcast.");
-        RemixGui::DragFloat("Layer 2 Cloud Type", &RtxAtmosphere::cloudLayer2TypeMeanObject(),
-                            0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
+            "How much of the sky has layer-2 clouds. 0 = none (nothing is marched).");
+        dragFloatWithWeatherOverride(
+            "Layer 2 Cloud Type", &RtxAtmosphere::cloudLayer2TypeMeanObject(),
+            WEATHER_OVERRIDE_PTR(cloudLayer2TypeMean),
+            0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
-            "Cloud type for layer 2. Low values (~0.05) read as stratiform "
-            "wisps - appropriate for cirrus.");
+            "Cloud type for layer 2: low values (~0.05) read as an "
+            "altostratus sheet, higher ones as altocumulus patches.");
         // Layer 2 Type Spread (cloudLayer2TypeSpread) demoted to conf-only
         // 2026-07-17 (preset-tunability pass).
-        RemixGui::DragFloat("Layer 2 Density", &RtxAtmosphere::cloudLayer2DensityScaleObject(),
-                            0.01f, 0.0f, 2.0f, "%.2f", sliderFlags);
+        dragFloatWithWeatherOverride(
+            "Layer 2 Density", &RtxAtmosphere::cloudLayer2DensityScaleObject(),
+            WEATHER_OVERRIDE_PTR(cloudLayer2DensityScale),
+            0.01f, 0.0f, 3.0f, "%.2f", sliderFlags);
         RemixGui::SetTooltipToLastWidgetOnHover(
             "Per-step density multiplier for layer 2 only. Lower values keep "
             "the echo deck from competing with the main cumulus deck.");
@@ -1321,6 +1362,49 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
             "differentiate the upper deck. All other look knobs stay shared "
             "with layer 1.");
         ImGui::EndDisabled();
+        ImGui::TreePop();
+      }
+
+      // The high cloud layer (fork — 2026-11-05, R17): cirrus, cirrostratus, cirrocumulus.
+      if (ImGui::TreeNode("High Clouds")) {
+        dragFloatWithWeatherOverride(
+            "Coverage", &RtxAtmosphere::cirrusCoverageObject(),
+            WEATHER_OVERRIDE_PTR(cirrusCoverage),
+            0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
+        RemixGui::SetTooltipToLastWidgetOnHover(
+            "How much of the sky the high clouds cover. 0 = none.");
+        dragFloatWithWeatherOverride(
+            "Fibrous (Cirrus)", &RtxAtmosphere::cirrusFibrousObject(),
+            WEATHER_OVERRIDE_PTR(cirrusFibrous),
+            0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
+        RemixGui::SetTooltipToLastWidgetOnHover(
+            "Share of thin streaks drawn out by the wind: cirrus.");
+        dragFloatWithWeatherOverride(
+            "Veil (Cirrostratus)", &RtxAtmosphere::cirrusSheetObject(),
+            WEATHER_OVERRIDE_PTR(cirrusSheet),
+            0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
+        RemixGui::SetTooltipToLastWidgetOnHover(
+            "Share of the even veil that rings the sun and moon with the 22 degree halo: cirrostratus.");
+        dragFloatWithWeatherOverride(
+            "Dappled (Cirrocumulus)", &RtxAtmosphere::cirrusDappledObject(),
+            WEATHER_OVERRIDE_PTR(cirrusDappled),
+            0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
+        RemixGui::SetTooltipToLastWidgetOnHover(
+            "Share of small grains in rows: cirrocumulus.");
+        dragFloatWithWeatherOverride(
+            "Optical Depth", &RtxAtmosphere::cirrusOpticalDepthObject(),
+            WEATHER_OVERRIDE_PTR(cirrusOpticalDepth),
+            0.01f, 0.0f, 5.0f, "%.2f", sliderFlags);
+        RemixGui::SetTooltipToLastWidgetOnHover(
+            "How opaque the densest parts are. Below 1 the sun shines through.");
+        RemixGui::DragFloat("High Cloud Height", &RtxAtmosphere::cirrusAltitudeObject(),
+                            0.1f, 2.0f, 20.0f, "%.1f km", sliderFlags);
+        RemixGui::DragFloat("Halo", &RtxAtmosphere::cirrusHaloStrengthObject(),
+                            0.01f, 0.0f, 2.0f, "%.2f", sliderFlags);
+        RemixGui::DragFloat("Feature Size", &RtxAtmosphere::cirrusScaleObject(),
+                            0.01f, 0.25f, 4.0f, "%.2f", sliderFlags);
+        RemixGui::DragFloat("High Cloud Brightness", &RtxAtmosphere::cirrusBrightnessObject(),
+                            0.01f, 0.0f, 2.0f, "%.2f", sliderFlags);
         ImGui::TreePop();
       }
 

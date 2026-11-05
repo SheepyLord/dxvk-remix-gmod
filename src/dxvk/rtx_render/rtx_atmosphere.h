@@ -568,6 +568,40 @@ public:
                "Radiance of the solar corona at the sun's limb as a fraction of the sun disc's. It stays hidden "
                "in the daylight glare until the Moon covers the disc.");
 
+    // ----- The sun disc and the high clouds (fork — 2026-11-05, R17) -----
+    RTX_OPTION("rtx.atmosphere", bool, sunDiskEnable, true,
+               "Draw the sun's disc in the sky the camera sees: Sun Size across, darker at its edge, and "
+               "reddened and dimmed by the air toward the horizon. Clouds cover it by their transmittance. "
+               "Reflections and indirect light keep getting the sun from its light, so it never counts twice.");
+    RTX_OPTION("rtx.atmosphere", float, sunDiskBrightness, 1.0f,
+               "Scale on the sun disc's brightness [0..4]. At 1 its centre is held to 48 times the sun's "
+               "illuminance: physically far brighter, already pure white on screen.");
+    RTX_OPTION("rtx.atmosphere", float, sunDiskLimbDarkening, 0.6f,
+               "How much darker the sun disc's edge is than its centre [0..1]: u of I(mu) = 1 - u (1 - mu). "
+               "0.6 is the Sun's in visible light.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusCoverage, 0.0f,
+               "How much of the sky the high clouds cover [0..1]: cirrus, cirrostratus and cirrocumulus, a thin "
+               "layer of ice at the high cloud height. 0 = none. The weathers set it.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusAltitude, 9.0f,
+               "Height of the high cloud layer in km [2..20]. Cirrus forms at about 6 to 12 km.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusFibrous, 1.0f,
+               "Share of fibrous cirrus in the high layer [0..1]: thin streaks drawn out by the wind.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusSheet, 0.0f,
+               "Share of cirrostratus in the high layer [0..1]: an even veil that rings the sun and moon "
+               "with the 22 degree halo.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusDappled, 0.0f,
+               "Share of cirrocumulus in the high layer [0..1]: small grains in rows.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusOpticalDepth, 0.35f,
+               "Optical depth of the high layer's densest parts [0..5]. Cirrus is thin: below 1 the sun "
+               "shines through it.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusHaloStrength, 1.0f,
+               "Strength of the 22 degree halo of a cirrostratus veil [0..2]. 0 = no halo.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusScale, 1.0f,
+               "Size of the high clouds' features [0.25..4]. At 1 the streaks are some km long and a few "
+               "hundred m wide.");
+    RTX_OPTION("rtx.atmosphere", float, cirrusBrightness, 1.0f,
+               "Scale on the light the high clouds scatter [0..2].");
+
     RTX_OPTION("rtx.atmosphere", bool, cloudEnabled, true, "Enable procedural cloud rendering.");
     RTX_OPTION("rtx.atmosphere", float, cloudDensity, 4.0f, "Cloud opacity/density multiplier.");
     RTX_OPTION("rtx.atmosphere", float, cloudAltitude, 1.3f, "Cloud layer altitude in kilometers.");
@@ -679,12 +713,11 @@ public:
                "[0.05..1]. Narrow = crisp solid-cored clouds; wide = soft "
                "wispy transitions. Applies live.");
     RTX_OPTION("rtx.atmosphere", float, nvdfNominalCoverage, 0.65f,
-               "Coverage the cloud-body SDF (NVDF) bakes at [0 or 0.25..1]. "
+               "Coverage the cloud-body SDF (NVDF) bakes at [0 or 0.25..2]. "
                "0 = auto: track the live weather coverage quantized to 0.25 "
-               "steps (recommended — keeps the sample-time coverage "
-               "level-set offset small; re-bakes amortized only when the "
-               "drift crosses a step). Nonzero pins the bake nominal for "
-               "debugging or look-tuning.");
+               "steps (re-bakes amortized each time the drift crosses a step). "
+               "Nonzero pins the bake nominal; the weathers set it, and above 1 "
+               "every column is present: a closed deck for overcast, rain and fog.");
     RTX_OPTION("rtx.atmosphere", float, nvdfProfileDepthKm, 0.6f,
                "Nubis3: depth into the cloud body (km) over which the "
                "dimensional profile ramps 0 -> 1 [0.1..3]. Small = dense "
@@ -1287,6 +1320,11 @@ private:
   Vector2  m_cloudAdvectOffset     { 0.0f, 0.0f };
   Vector3  m_cloudEvolutionOffset  { 0.0f, 0.0f, 0.0f };
   float    m_cloudBoilPhase        { 0.0f };
+  // The high cloud layer (fork — R17): its drift along its own streaks and their direction, which
+  // eases after the wind instead of following it at once.
+  float    m_cirrusFlowKm          { 0.0f };
+  float    m_cirrusWindAngle       { 0.0f };
+  bool     m_cirrusWindAngleSet    { false };
 
   // Advanced once per frame by advanceLightning(); published into the lightning CB fields.
   Vector3  m_lightningStrikePosKm       { 0.0f, 0.0f, 0.0f };

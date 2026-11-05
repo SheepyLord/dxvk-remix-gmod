@@ -769,6 +769,29 @@ struct AtmosphereArgs {
   float eclipsePenumbraScale;    // Penumbra radius in Moon radii
   float eclipseSunScale;         // Sun disc radius in moon-0 radii while it eclipses (< 1 total, > 1 annular)
   float eclipseCoronaBrightness; // Corona radiance at the solar limb as a fraction of the sun disc's
+
+  // ----- The sun disc and the high clouds (fork — 2026-11-05, R17) -----
+  // Per-pixel sky shading only: normalizeForSkyLutCache zeroes all of these, so no bake re-runs when
+  // they change. Three whole 16-byte rows.
+  uint sunDiskEnable;            // Non-zero: draw the sun disc for primary rays
+  float sunDiskBrightness;       // Scale on its radiance (1 = physical)
+  float sunDiskLimbDarkening;    // u of the linear limb-darkening law
+  float cirrusCoverage;          // High layer cover [0..1]; 0 = no layer
+
+  float cirrusAltitudeKm;        // Height of the high layer above the ground
+  float cirrusFibrous;           // Shares of the three kinds of high cloud
+  float cirrusSheet;
+  float cirrusDappled;
+
+  float cirrusOpticalDepth;      // Optical depth of the densest parts
+  float cirrusHaloStrength;      // 22 degree halo of the veil
+  float cirrusScale;             // Feature size scale
+  float cirrusBrightness;        // Scale on the scattered light
+
+  float cirrusFlowKm;            // How far the high layer has drifted along its streaks (km)
+  float cirrusWindCos;           // The streaks' direction in the ground plane (x, z of Y-up)
+  float cirrusWindSin;
+  float cirrusPad0;
 };
 
 // AtmosphereArgs::skyTextureFlags bits.

@@ -192,7 +192,8 @@ float sampleCloudDensityNubis3(vec3 worldPosKm,
   // 4. Coverage as a live level-set offset: coverage above the baked nominal
   //    pushes the iso-surface outward (bodies grow/merge), below shrinks them
   //    toward their cores.
-  float offsetKm = (coverageLocal - args.nvdfNominalCoverage) * args.nvdfCoverageOffsetKm;
+  // A bake cover above 1 (a closed deck, R17) counts as 1 here: full cover keeps the deck as baked.
+  float offsetKm = (coverageLocal - min(args.nvdfNominalCoverage, 1.0f)) * args.nvdfCoverageOffsetKm;
   float sdfLive  = sdfKm - offsetKm;
   sdfKmOut = sdfLive;
 

@@ -421,6 +421,24 @@ namespace {
     args.eclipsePenumbraScale        = 0.0f;
     args.eclipseSunScale             = 0.0f;
     args.eclipseCoronaBrightness     = 0.0f;
+    // The sun disc and the high cloud layer (fork — 2026-11-05, R17) are drawn per pixel after every
+    // bake; none of the LUTs or voxel grids reads them.
+    args.sunDiskEnable               = 0u;
+    args.sunDiskBrightness           = 0.0f;
+    args.sunDiskLimbDarkening        = 0.0f;
+    args.cirrusCoverage              = 0.0f;
+    args.cirrusAltitudeKm            = 0.0f;
+    args.cirrusFibrous               = 0.0f;
+    args.cirrusSheet                 = 0.0f;
+    args.cirrusDappled               = 0.0f;
+    args.cirrusOpticalDepth          = 0.0f;
+    args.cirrusHaloStrength          = 0.0f;
+    args.cirrusScale                 = 0.0f;
+    args.cirrusBrightness            = 0.0f;
+    args.cirrusFlowKm                = 0.0f;
+    args.cirrusWindCos               = 0.0f;
+    args.cirrusWindSin               = 0.0f;
+    args.cirrusPad0                  = 0.0f;
   }
 
   float quantizeDirComponent(float v, float stepRad) {
@@ -588,6 +606,12 @@ void RtxAtmosphere::computeTimeCycleSunAngles(float timeOfDayHours, float& outEl
 }
 
 namespace {
+  // The cloud cell size the active weather asks for (fork — R17): the weather owns it like the
+  // cover, so the placement map and the NVDF re-bake when the weather changes it.
+  inline float effectiveCloudCellSizeKm(const WeatherSnapshot* wx) {
+    return wx ? wx->cloudCellSizeKm : RtxAtmosphere::cloudCellSizeKm();
+  }
+
   inline float lengthOf(const Vector3& v) {
     return std::sqrt(dot(v, v));
   }
@@ -1016,6 +1040,26 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
   // Needs the sun and moon 0 already in place; scales sunIlluminance and moons[0].color.
   applyEclipses(args);
 
+  // ----- The sun disc and the high clouds (fork — 2026-11-05, R17) -----
+  // The high layer's cover and kind are weather fields (the blender's, else the options); its height,
+  // halo, scale and brightness are look settings.
+  args.sunDiskEnable        = RtxAtmosphere::sunDiskEnable() ? 1u : 0u;
+  args.sunDiskBrightness    = std::max(RtxAtmosphere::sunDiskBrightness(), 0.0f);
+  args.sunDiskLimbDarkening = std::clamp(RtxAtmosphere::sunDiskLimbDarkening(), 0.0f, 1.0f);
+  args.cirrusCoverage       = std::clamp(wx ? wx->cirrusCoverage : RtxAtmosphere::cirrusCoverage(), 0.0f, 1.0f);
+  args.cirrusAltitudeKm     = std::clamp(RtxAtmosphere::cirrusAltitude(), 2.0f, 20.0f);
+  args.cirrusFibrous        = std::clamp(wx ? wx->cirrusFibrous : RtxAtmosphere::cirrusFibrous(), 0.0f, 1.0f);
+  args.cirrusSheet          = std::clamp(wx ? wx->cirrusSheet : RtxAtmosphere::cirrusSheet(), 0.0f, 1.0f);
+  args.cirrusDappled        = std::clamp(wx ? wx->cirrusDappled : RtxAtmosphere::cirrusDappled(), 0.0f, 1.0f);
+  args.cirrusOpticalDepth   = std::clamp(wx ? wx->cirrusOpticalDepth : RtxAtmosphere::cirrusOpticalDepth(), 0.0f, 5.0f);
+  args.cirrusHaloStrength   = std::clamp(RtxAtmosphere::cirrusHaloStrength(), 0.0f, 2.0f);
+  args.cirrusScale          = std::clamp(RtxAtmosphere::cirrusScale(), 0.25f, 4.0f);
+  args.cirrusBrightness     = std::clamp(RtxAtmosphere::cirrusBrightness(), 0.0f, 2.0f);
+  args.cirrusFlowKm         = m_cirrusFlowKm;
+  args.cirrusWindCos        = std::cos(m_cirrusWindAngle);
+  args.cirrusWindSin        = std::sin(m_cirrusWindAngle);
+  args.cirrusPad0           = 0.0f;
+
   // ----- Moon NEE / atmospheric-coupling strengths (fork) -----
   args.moonNeeStrength                 = wx ? wx->moonNeeStrength                 : RtxAtmosphere::moonNeeStrength();
   args.moonAtmosphericCouplingStrength = wx ? wx->moonAtmosphericCouplingStrength : RtxAtmosphere::moonAtmosphericCouplingStrength();
@@ -1054,7 +1098,7 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
   {
     args.cloudColor = wx ? wx->cloudColor : RtxAtmosphere::cloudColor();
     args.cloudDensity = wx ? wx->cloudDensity : RtxAtmosphere::cloudDensity();
-    args.cloudAltitude = RtxAtmosphere::cloudAltitude();
+    args.cloudAltitude = wx ? wx->cloudAltitude : RtxAtmosphere::cloudAltitude();
     args.cloudEnabled = RtxAtmosphere::cloudEnabled() ? 1.0f : 0.0f;
 
     // Unified cloud motion (fork — 2026-06-21). Wind advection, field-evolution
@@ -1104,10 +1148,12 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
     // NVDF dirty key fires an amortized re-bake only when the drift crosses a
     // step. A nonzero option pins the bake nominal (debug / look-tuning).
     {
-      const float pinned = RtxAtmosphere::nvdfNominalCoverage();
+      // R17 (fork): each weather names the cover its bodies bake at (a step field, switching at the
+      // blend's midpoint with the cell size), so an overcast deck closes and a weather change re-bakes once.
+      const float pinned = wx ? wx->nvdfNominalCoverage : RtxAtmosphere::nvdfNominalCoverage();
       const float autoNominal =
           std::min(std::max(std::round(args.cloudCoverageMean / 0.25f) * 0.25f, 0.25f), 1.0f);
-      args.nvdfNominalCoverage = pinned > 0.0f ? pinned : autoNominal;
+      args.nvdfNominalCoverage = pinned > 0.0f ? std::min(pinned, 2.0f) : autoNominal;
     }
     // Nubis3 density model (fork — Nubis3 conversion Phase B).
     args.nvdfProfileDepthKm    = std::max(RtxAtmosphere::nvdfProfileDepthKm(), 0.05f);
@@ -1155,7 +1201,7 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
     args.cloudSkyAmbientCloudOcclusionStrength = RtxAtmosphere::cloudSkyAmbientCloudOcclusionStrength();
     // Cloud cluster footprint for the placement map bake (column-shaping
     // rework). Lives in the former padCloudC2 slot; CB layout unchanged.
-    args.cloudCellSizeKm = RtxAtmosphere::cloudCellSizeKm();
+    args.cloudCellSizeKm = effectiveCloudCellSizeKm(wx);
 
     // Cloud voxel grid extent (Nubis Cubed 2023, fork — 2026-05-12).
     // Horizontal: track cloudNoiseTileKm so the grid's frac-wrap stays aligned
@@ -1171,7 +1217,7 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
     // former pad_cloudVoxel0..2 slots so the CB layout is unchanged.
     args.cloudBottomDarkening       = wx ? wx->cloudBottomDarkening : RtxAtmosphere::cloudBottomDarkening();
     args.cloudSkyAmbientFill        = RtxAtmosphere::cloudSkyAmbientFill();
-    args.cloudDetailStrength        = RtxAtmosphere::cloudDetailStrength();
+    args.cloudDetailStrength        = wx ? wx->cloudDetailStrength : RtxAtmosphere::cloudDetailStrength();
   }
 
   // Nubis Cubed 2023 lighting params (fork — 2026-05-12, C4). Sourced from
@@ -1333,12 +1379,13 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
   // Default cloudLayer2Enable = false means today's single-layer Nubis Cubed
   // look is preserved bit-for-bit until the user opts in.
   {
-    args.cloudLayer2Enable        = RtxAtmosphere::cloudLayer2Enable() ? 1u : 0u;
-    args.cloudLayer2Altitude      = RtxAtmosphere::cloudLayer2Altitude();
-    args.cloudLayer2Thickness     = RtxAtmosphere::cloudLayer2Thickness();
-    args.cloudLayer2TypeMean      = RtxAtmosphere::cloudLayer2TypeMean();
-    args.cloudLayer2CoverageMean  = RtxAtmosphere::cloudLayer2CoverageMean();
-    args.cloudLayer2DensityScale  = RtxAtmosphere::cloudLayer2DensityScale();
+    // The middle layer (altocumulus / altostratus) belongs to the weather since R17 (fork).
+    args.cloudLayer2Enable        = (wx ? wx->cloudLayer2Enable : RtxAtmosphere::cloudLayer2Enable()) ? 1u : 0u;
+    args.cloudLayer2Altitude      = wx ? wx->cloudLayer2Altitude     : RtxAtmosphere::cloudLayer2Altitude();
+    args.cloudLayer2Thickness     = wx ? wx->cloudLayer2Thickness    : RtxAtmosphere::cloudLayer2Thickness();
+    args.cloudLayer2TypeMean      = wx ? wx->cloudLayer2TypeMean     : RtxAtmosphere::cloudLayer2TypeMean();
+    args.cloudLayer2CoverageMean  = wx ? wx->cloudLayer2CoverageMean : RtxAtmosphere::cloudLayer2CoverageMean();
+    args.cloudLayer2DensityScale  = wx ? wx->cloudLayer2DensityScale : RtxAtmosphere::cloudLayer2DensityScale();
     args.cloudLayer2StepFloor     = RtxAtmosphere::cloudLayer2StepFloor();
     args.cloudLayer2StepMax       = RtxAtmosphere::cloudLayer2StepMax();
     args.cloudLayer2Color         = RtxAtmosphere::cloudLayer2Color();
@@ -1381,12 +1428,12 @@ bool RtxAtmosphere::needsCloudPlacementRebake() const {
   // Compares only the inputs cloud_placement_map_baker.comp.slang reads:
   // cloudCellSizeKm (cluster footprint) and cloudNoiseTileKm (the map's tile
   // period — the cells-per-tile rounding depends on both).
-  return m_cachedPlacementCellSizeKm != RtxAtmosphere::cloudCellSizeKm()
+  return m_cachedPlacementCellSizeKm != effectiveCloudCellSizeKm(m_weatherOverride)
       || m_cachedPlacementTileKm     != RtxAtmosphere::cloudNoiseTileKm();
 }
 
 void RtxAtmosphere::cacheCloudPlacementBakeInputs() {
-  m_cachedPlacementCellSizeKm = RtxAtmosphere::cloudCellSizeKm();
+  m_cachedPlacementCellSizeKm = effectiveCloudCellSizeKm(m_weatherOverride);
   m_cachedPlacementTileKm     = RtxAtmosphere::cloudNoiseTileKm();
 }
 
@@ -2391,7 +2438,7 @@ void RtxAtmosphere::stepCloudNvdfBake(Rc<DxvkContext> ctx) {
 bool RtxAtmosphere::needsCloudNvdfRebake() const {
   AtmosphereArgs args = getAtmosphereArgs();
   const float thicknessQ = std::round(args.cloudThickness / 0.25f) * 0.25f;
-  return m_cachedNvdfKey.cellSizeKm      != RtxAtmosphere::cloudCellSizeKm()
+  return m_cachedNvdfKey.cellSizeKm      != args.cloudCellSizeKm
       || m_cachedNvdfKey.tileKm          != RtxAtmosphere::cloudNoiseTileKm()
       || m_cachedNvdfKey.columnFeather   != RtxAtmosphere::cloudColumnFeather()
       || m_cachedNvdfKey.columnTopShape  != RtxAtmosphere::cloudColumnTopShape()
@@ -2404,7 +2451,7 @@ bool RtxAtmosphere::needsCloudNvdfRebake() const {
 
 void RtxAtmosphere::cacheCloudNvdfBakeInputs() {
   AtmosphereArgs args = getAtmosphereArgs();
-  m_cachedNvdfKey.cellSizeKm      = RtxAtmosphere::cloudCellSizeKm();
+  m_cachedNvdfKey.cellSizeKm      = args.cloudCellSizeKm;
   m_cachedNvdfKey.tileKm          = RtxAtmosphere::cloudNoiseTileKm();
   m_cachedNvdfKey.columnFeather   = RtxAtmosphere::cloudColumnFeather();
   m_cachedNvdfKey.columnTopShape  = RtxAtmosphere::cloudColumnTopShape();
@@ -2499,6 +2546,22 @@ void RtxAtmosphere::advanceCloudMotion(float dt) {
   const float windSpeed = wx ? wx->cloudWindSpeed : RtxAtmosphere::cloudWindSpeed();  // km/s
   m_cloudAdvectOffset.x += std::cos(windAngle) * windSpeed * dt;
   m_cloudAdvectOffset.y += std::sin(windAngle) * windSpeed * dt;
+
+  // The high layer (fork — R17). It drifts along its own streaks, 1.6 times as fast as the low layer
+  // (the wind is stronger aloft), and the streaks turn after the wind at no more than 0.2 degrees a
+  // second. The shader lays the streaks out around the camera, so a turn only swings what is near
+  // it; a weather whose wind blows another way never spins the whole layer.
+  if (!m_cirrusWindAngleSet) {
+    m_cirrusWindAngle = windAngle;
+    m_cirrusWindAngleSet = true;
+  } else {
+    constexpr float kTwoPi = 6.28318530718f;
+    const float maxTurn = 0.2f * dxvk::kDegreesToRadians * dt;
+    const float turn = std::remainder(windAngle - m_cirrusWindAngle, kTwoPi);
+    m_cirrusWindAngle = std::remainder(m_cirrusWindAngle + std::clamp(turn, -maxTurn, maxTurn), kTwoPi);
+  }
+  constexpr float kCirrusWindRatio = 1.6f;
+  m_cirrusFlowKm += windSpeed * kCirrusWindRatio * dt;
 
   // Field-evolution morph — Y-dominant scroll through the volume (in-place
   // morphing) with the XZ remainder split diagonally for lateral decorrelation.
@@ -2596,7 +2659,8 @@ void RtxAtmosphere::advanceLightning(float dt) {
                               + (maxR * maxR - kMinStrikeKm * kMinStrikeKm) * rand01());
     const float ang = rand01() * 2.0f * 3.14159265358979323846f;
     const float cloudThicknessKm = m_weatherOverride ? m_weatherOverride->cloudThickness : RtxAtmosphere::cloudThickness();
-    const float strikeY = RtxAtmosphere::cloudAltitude() + 0.15f * cloudThicknessKm;
+    const float cloudBaseKm = m_weatherOverride ? m_weatherOverride->cloudAltitude : RtxAtmosphere::cloudAltitude();
+    const float strikeY = cloudBaseKm + 0.15f * cloudThicknessKm;
     m_lightningStrikePosKm = Vector3(m_cameraWorldPosYUpKm.x + std::cos(ang) * r,
                                      strikeY,
                                      m_cameraWorldPosYUpKm.z + std::sin(ang) * r);

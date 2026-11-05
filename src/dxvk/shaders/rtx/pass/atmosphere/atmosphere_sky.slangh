@@ -381,6 +381,13 @@ static const float kStarMapRings[10] = { 0.0f, 0.21128f, 0.41641f, 0.60876f, 0.7
 //  - Nebula, with the mod's constellations baked in (colour already times
 //    alpha): longitude and latitude.
 vec3 evalStarMap(vec3 dir, AtmosphereArgs args) {
+  // The galaxy band and the nebula are faint diffuse light: the Milky Way needs
+  // astronomical darkness (sun about 18 degrees down), where single stars show
+  // from early twilight on (fork — R17; they faded in with the stars and were
+  // full by 9 degrees down, a night sky in the middle of nautical twilight).
+  // Lifted again in a solar eclipse's totality, as the stars are.
+  float deepNight = smoothstep(0.14f, 0.30f, -args.sunDirection.y);
+  deepNight = max(deepNight, 1.0f - smoothstep(0.001f, 0.006f, args.sunEclipseLight));
   vec3 P, M, W;
   getCelestialFrame(args, P, M, W);
   float sinDec = clamp(dot(dir, P), -1.0f, 1.0f);
@@ -427,7 +434,7 @@ vec3 evalStarMap(vec3 dir, AtmosphereArgs args) {
       float texelsPerRadian = max(float(width) * (1.5f / kPi), float(height) * 0.5f * cosBeta / kSinHalfWidth);
       float lod = max(log2(max(pixel * texelsPerRadian, 1e-4f)), 0.0f);
       vec4 g = AtmosphereStarMapGalaxy.SampleLevel(AtmosphereSkyViewSampler, uv, lod);
-      layers += g.rgb * g.a;
+      layers += g.rgb * (g.a * deepNight);
     }
   }
 
@@ -436,7 +443,7 @@ vec3 evalStarMap(vec3 dir, AtmosphereArgs args) {
     uint width, height;
     AtmosphereStarMapNebula.GetDimensions(width, height);
     float lod = max(log2(max(pixel * float(height) / kPi, 1e-4f)), 0.0f);
-    layers += AtmosphereStarMapNebula.SampleLevel(AtmosphereSkyViewSampler, uv, lod).rgb;
+    layers += AtmosphereStarMapNebula.SampleLevel(AtmosphereSkyViewSampler, uv, lod).rgb * deepNight;
   }
 
   return pow(min(layers, vec3(1.0f)), vec3(2.2f)) * args.starMapBrightness;
@@ -946,14 +953,14 @@ vec3 evalMoonDisk(vec3 viewDir, uint moonIdx, AtmosphereArgs args, out float dis
 // ============================================================================
 // Solar eclipse (fork — 2026-10-29)
 // ============================================================================
-// The sky has no sun disc of its own (the sun reads as the Mie aureole baked in
-// the sky-view LUT). While moon 0 nears the sun this draws one, sized from the
-// Moon by eclipseSunScale, plus the chromosphere and corona, all behind the
-// Moon's silhouette. Daylight itself (sky bakes, clouds, the sun light) is
-// already dimmed by the covered fraction through sunIlluminance; the disc
-// undoes that factor, because what is left of it keeps its full surface
-// brightness. Returns radiance to add over the sky, and moonMask = the Moon's
-// silhouette for hiding the stars that come out at totality.
+// The everyday sun disc (evalSunDisc, R17) hands over to this one as moon 0
+// nears the sun: this draws a disc sized from the Moon by eclipseSunScale,
+// plus the chromosphere and corona, all behind the Moon's silhouette.
+// Daylight itself (sky bakes, clouds, the sun light) is already dimmed by the
+// covered fraction through sunIlluminance; the disc undoes that factor,
+// because what is left of it keeps its full surface brightness. Returns
+// radiance to add over the sky, and moonMask = the Moon's silhouette for
+// hiding the stars that come out at totality.
 vec3 evalSolarEclipse(vec3 viewDir, AtmosphereArgs args, out float moonMask) {
   moonMask = 0.0f;
   MoonParams m = args.moons[0];
@@ -1038,6 +1045,380 @@ vec3 evalSolarEclipse(vec3 viewDir, AtmosphereArgs args, out float moonMask) {
   float peak = max(max(light.x, light.y), light.z);
   light *= min(1.0f, 64.0f * max(daylight, 1e-4f) / max(peak, 1e-6f));
   return light * (approach * (1.0f - moonMask));
+}
+
+// ============================================================================
+// The sun disc (fork — 2026-11-05, R17)
+// ============================================================================
+// How far moon 0 has come into a solar eclipse's approach: 0 away from the sun,
+// 1 once evalSolarEclipse draws its own disc (sized from the Moon) in full. The
+// everyday disc below hands over to it across the same two sun radii.
+float solarEclipseApproach(AtmosphereArgs args) {
+  if ((args.skyTextureFlags & SKY_TEXTURE_ECLIPSES) == 0u) {
+    return 0.0f;
+  }
+  MoonParams m = args.moons[0];
+  if (m.enabled < 0.5f) {
+    return 0.0f;
+  }
+  float moonRadius = getMoonDiscRadius(m);
+  float sunRadius = moonRadius * args.eclipseSunScale;
+  return 1.0f - smoothstep(sunRadius + moonRadius, 3.0f * sunRadius + moonRadius,
+                           skyAngleBetween(normalize(args.sunDirection), normalize(m.direction)));
+}
+
+// The sun's disc for the primary view. The sky had none: the sun read only as
+// the Mie aureole baked in the sky-view LUT, a scattered lamp. This one is
+// sunAngularRadius across (rtx.atmosphere.sunSize / 2), limb-darkened by
+// I(mu) = 1 - u (1 - mu), as bright as the sun's illuminance spread over it,
+// and reddened and dimmed by the air it shines through (the same Kasten-Young
+// transmittance the clouds and moons are lit with).
+//
+// Physically its centre is about 3e5 under the presets' sun (illuminance 20):
+// past half floats, and far past anything the tonemapper shows as more than
+// white. Like the eclipse's disc, the centre is held to kSunDiscPeak times the
+// daylight (the brightest channel of sunIlluminance), keeping the hue, and the
+// limb darkening scales down with it. Two-pixel edges, as the eclipse's: a
+// one-pixel step at this contrast makes the upscaler ring.
+vec3 evalSunDisc(vec3 viewDir, AtmosphereArgs args) {
+  if (args.sunDiskEnable == 0u || args.sunDiskBrightness <= 0.0f) {
+    return vec3(0.0f);
+  }
+  vec3 sunDir = normalize(args.sunDirection);
+  if (sunDir.y < -0.03f) {
+    return vec3(0.0f);
+  }
+  float sunRadius = max(args.sunAngularRadius, 1e-4f);
+  float edge = 2.0f * max(args.skyPixelAngle, 1e-5f);
+  float fromSun = skyAngleBetween(viewDir, sunDir);
+  if (fromSun > sunRadius + edge) {
+    return vec3(0.0f);
+  }
+  float handover = 1.0f - solarEclipseApproach(args);
+  if (handover <= 0.0f) {
+    return vec3(0.0f);
+  }
+
+  float u = saturate(args.sunDiskLimbDarkening);
+  vec3 centre = args.sunIlluminance * getAtmosphericTransmittanceForDir(sunDir, args)
+              / (kPi * sunRadius * sunRadius * (1.0f - u / 3.0f));
+  const float kSunDiscPeak = 48.0f;
+  float daylight = max(max(args.sunIlluminance.x, args.sunIlluminance.y), args.sunIlluminance.z);
+  float peak = max(max(centre.x, centre.y), centre.z);
+  centre *= min(1.0f, kSunDiscPeak * max(daylight, 1e-4f) / max(peak, 1e-6f));
+
+  float rho = fromSun / sunRadius;
+  float inDisc = saturate((sunRadius - fromSun) / edge + 0.5f);
+  float mu = sqrt(max(1.0f - min(rho * rho, 1.0f), 0.0f));
+  return centre * (inDisc * (1.0f - u * (1.0f - mu)) * args.sunDiskBrightness * handover);
+}
+
+// ============================================================================
+// The high cloud layer (fork — 2026-11-05, R17)
+// ============================================================================
+// The cirrus family on one thin shell at cirrusAltitudeKm (WMO: 5-13 km in
+// temperate latitudes): fibrous cirrus, the cirrostratus veil with its 22
+// degree halo, and the grains of cirrocumulus, mixed by their shares and laid
+// out by the cover. It is 2D, as the high layer is in most real-time skies: a
+// few hundred metres of the thinnest cloud there is gains nothing from a volume
+// march, and as a shell it costs one evaluation per sky pixel. It sits above
+// both volumetric layers and is composited before them.
+
+// PCG-style 2D hash (Jarzynski and Olano 2020, "Hash Functions for GPU Rendering").
+uint2 cirrusPcg2d(uint2 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * 1664525u;
+  v.y += v.x * 1664525u;
+  v = v ^ (v >> 16u);
+  v.x += v.y * 1664525u;
+  v.y += v.x * 1664525u;
+  v = v ^ (v >> 16u);
+  return v;
+}
+
+vec2 cirrusGradient(int2 cell, uint seed) {
+  uint2 h = cirrusPcg2d(uint2(cell) + uint2(seed * 0x9E3779B9u, seed * 0x632BE5ABu));
+  return vec2(h) * (2.0f / 4294967295.0f) - 1.0f;
+}
+
+// 2D gradient noise, about [-1, 1], quintic fade.
+float cirrusNoise(vec2 p, uint seed) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  int2 c = int2(i);
+  vec2 u = f * f * f * (f * (f * 6.0f - 15.0f) + 10.0f);
+  float a = dot(cirrusGradient(c, seed), f);
+  float b = dot(cirrusGradient(c + int2(1, 0), seed), f - vec2(1.0f, 0.0f));
+  float d = dot(cirrusGradient(c + int2(0, 1), seed), f - vec2(0.0f, 1.0f));
+  float e = dot(cirrusGradient(c + int2(1, 1), seed), f - vec2(1.0f, 1.0f));
+  return mix(mix(a, b, u.x), mix(d, e, u.x), u.y);
+}
+
+// Octaves of gradient noise, each faded out as its wavelength nears the pixel's
+// footprint (same units as p), so the far layer neither shimmers nor turns to
+// moire toward the horizon. Zero mean.
+float cirrusFbm(vec2 p, int octaves, float footprint, uint seed) {
+  float sum = 0.0f;
+  float amplitude = 0.5f;
+  float frequency = 1.0f;
+  for (int i = 0; i < octaves; ++i) {
+    float fade = saturate(1.0f / max(frequency * footprint, 1e-6f) - 1.0f);
+    sum += amplitude * fade * cirrusNoise(p * frequency, seed + uint(i) * 101u);
+    frequency *= 2.0f;
+    amplitude *= 0.5f;
+  }
+  return sum;
+}
+
+// Thin bright filaments where the noise crosses zero, octave on octave; an
+// octave too fine for the pixel blends to its mean (about 0.25) instead of
+// dropping out, so far streaks blur into a veil rather than vanish. [0, 1].
+float cirrusRidged(vec2 p, int octaves, float footprint, uint seed) {
+  float sum = 0.0f;
+  float norm = 0.0f;
+  float amplitude = 0.55f;
+  float frequency = 1.0f;
+  for (int i = 0; i < octaves; ++i) {
+    float fade = saturate(1.0f / max(frequency * footprint, 1e-6f) - 1.0f);
+    float r = saturate(1.0f - 1.8f * abs(cirrusNoise(p * frequency, seed + uint(i) * 131u)));
+    sum += amplitude * mix(0.25f, r * r * r, fade);
+    norm += amplitude;
+    frequency *= 2.0f;
+    amplitude *= 0.5f;
+  }
+  return sum / max(norm, 1e-6f);
+}
+
+// Round grains on a jittered grid (cellular noise, nearest point): 1 at a
+// grain's centre, 0 between grains. p is in cells.
+float cirrusGrains(vec2 p, uint seed) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  int2 c = int2(i);
+  float nearest = 8.0f;
+  for (int y = -1; y <= 1; ++y) {
+    for (int x = -1; x <= 1; ++x) {
+      uint2 h = cirrusPcg2d(uint2(c + int2(x, y)) + uint2(seed, seed * 7u));
+      vec2 jitter = vec2(h) * (1.0f / 4294967295.0f);
+      vec2 o = vec2(float(x), float(y)) + 0.2f + 0.6f * jitter - f;
+      nearest = min(nearest, dot(o, o));
+    }
+  }
+  return 1.0f - smoothstep(0.06f, 0.34f, nearest);
+}
+
+// The layer's density at a point of the shell [0, 1]; its optical depth is
+// cirrusOpticalDepth times this. pos is in km (x, z of the Y-up frame);
+// footprintKm the pixel's size there.
+float cirrusDensity(vec2 pos, float footprintKm, AtmosphereArgs args, bool detailed) {
+  // The layer's own frame: x along the streaks and the drift, y across them.
+  vec2 w = vec2(args.cirrusWindCos, args.cirrusWindSin);
+  vec2 q = vec2(dot(pos, w), dot(pos, vec2(-w.y, w.x)));
+  q.x += args.cirrusFlowKm;
+  float scale = max(args.cirrusScale, 0.25f);
+  q /= scale;
+  float fp = footprintKm / scale;
+
+  // Where the layer is: broad patches and bands, longer along the wind. The
+  // cover sets how much of this field clears the threshold.
+  float field = 0.5f + 1.1f * cirrusFbm(q * vec2(1.0f / 46.0f, 1.0f / 22.0f), detailed ? 3 : 2,
+                                        fp / 22.0f, 11u);
+  float cover = saturate(args.cirrusCoverage);
+  float threshold = 1.0f - cover;
+  float mask = smoothstep(threshold - 0.22f, threshold + 0.12f, field) * smoothstep(0.0f, 0.04f, cover);
+  if (mask <= 1e-3f) {
+    return 0.0f;
+  }
+
+  float wFibrous = args.cirrusFibrous;
+  float wSheet = args.cirrusSheet;
+  float wDappled = args.cirrusDappled;
+  float wSum = wFibrous + wSheet + wDappled;
+  if (wSum < 1e-3f) {
+    wFibrous = 1.0f;
+    wSum = 1.0f;
+  }
+
+  // Cirrus: streaks some six times longer than wide, bent into tails and hooks
+  // by a broad warp across them. Cirrostratus keeps a faint trace of them.
+  float fibres = 0.25f;
+  if (wFibrous > 0.0f || wSheet > 0.0f) {
+    vec2 warp = vec2(cirrusFbm(q * (1.0f / 20.0f) + vec2(3.1f, 1.7f), 2, fp / 20.0f, 23u),
+                     cirrusFbm(q * (1.0f / 20.0f) + vec2(7.7f, 5.3f), 2, fp / 20.0f, 29u));
+    vec2 qf = vec2(q.x * (1.0f / 9.0f), q.y * (1.0f / 1.6f)) + warp * vec2(0.6f, 2.4f);
+    fibres = smoothstep(0.08f, 0.8f, cirrusRidged(qf, detailed ? 5 : 2, fp / 1.6f, 37u));
+  }
+  float density = wFibrous * fibres;
+
+  // Cirrostratus: a near-even veil, a little thicker here and there.
+  if (wSheet > 0.0f) {
+    float veil = 0.62f + 0.38f * saturate(0.5f + 1.4f * cirrusFbm(q * (1.0f / 7.0f), detailed ? 3 : 1,
+                                                                    fp / 7.0f, 41u));
+    density += wSheet * veil * (0.95f + 0.1f * fibres);
+  }
+
+  // Cirrocumulus: grains about 0.2 km across (under a degree, as the WMO has
+  // them), swelling and shrinking in rows across the wind.
+  if (wDappled > 0.0f) {
+    const float kGrainKm = 0.22f;
+    float grainDetail = detailed ? saturate(kGrainKm / max(fp, 1e-6f) - 1.0f) : 0.0f;
+    float grains = 0.22f;
+    if (grainDetail > 0.0f) {
+      float rows = 0.5f + 0.5f * sin(6.2831853f * q.x / 1.1f + 2.5f * cirrusNoise(q * (1.0f / 5.0f), 53u));
+      grains = mix(0.22f, cirrusGrains(q / kGrainKm, 59u) * (0.45f + 0.55f * rows), grainDetail);
+    }
+    density += wDappled * grains;
+  }
+  return mask * density / wSum;
+}
+
+// Sunlight reaching the high layer: getAtmosphericTransmittanceForDir's model
+// seen from hKm up. The air below no longer counts (each species' column thins
+// by exp(-h / H)), and the horizon sinks by the dip angle acos(R / (R + h)),
+// about 3 degrees at 9 km, so the layer stays sunlit, red, for a while after
+// sunset, as real cirrus does.
+vec3 cirrusSunTransmittance(vec3 sunDir, float hKm, AtmosphereArgs args) {
+  float planetR = max(args.planetRadius, 1.0f);
+  float dip = acos(clamp(planetR / (planetR + hKm), 0.0f, 1.0f));
+  float elevation = asin(clamp(sunDir.y, -1.0f, 1.0f)) + dip;
+  float mu = sin(elevation);
+  float airMass;
+  if (mu > 0.01f) {
+    float zenithDeg = 90.0f - degrees(elevation);
+    airMass = 1.0f / (mu + 0.15f * pow(max(93.885f - zenithDeg, 1e-3f), -1.253f));
+  } else {
+    airMass = 40.0f * exp(-mu * 10.0f);
+  }
+  airMass = min(airMass, 200.0f);
+  float rayleighH = max(args.rayleighScaleHeight, 1e-3f);
+  float mieH = max(args.mieScaleHeight, 1e-3f);
+  float rayleighDepth = rayleighH * exp(-hKm / rayleighH) * airMass;
+  float mieDepth = mieH * exp(-hKm / mieH) * airMass;
+  float ozoneAirMass = 1.0f / sqrt(max(mu * mu + 2.0f * max(args.ozoneLayerAltitude - hKm, 1.0f) / planetR,
+                                       1e-6f));
+  vec3 transmittance = exp(-args.rayleighScattering * rayleighDepth
+                           - (args.mieScattering + args.mieAbsorption) * mieDepth
+                           - args.ozoneAbsorption * (max(args.ozoneLayerWidth, 0.0f) * ozoneAirMass));
+  if (mu < 0.0f) {
+    transmittance *= exp(mu * 15.0f);
+  }
+  return transmittance;
+}
+
+// The share of the sky's light made by the air below the high layer, in front
+// of it from the ground: an exponential atmosphere holds 1 - exp(-h / H) of
+// its column below h along any slant path, two thirds of the Rayleigh air at
+// 9 km (H = 8 km) and nearly all of the aerosol. The layer can only dim the rest.
+float cirrusAirInFront(AtmosphereArgs args) {
+  return 1.0f - exp(-args.cirrusAltitudeKm / max(args.rayleighScaleHeight, 1e-3f));
+}
+
+float cirrusHg(float cosTheta, float g) {
+  float g2 = g * g;
+  return (1.0f - g2) / (4.0f * kPi * pow(max(1.0f + g2 - 2.0f * g * cosTheta, 1e-4f), 1.5f));
+}
+
+// Scattering by the layer's ice crystals (1/sr): a strong forward lobe and a
+// broad one (asymmetry about 0.7, the usual figure for cirrus), and where the
+// veil's hexagonal crystals refract, the 22 degree halo: a sharp inner edge,
+// red innermost (red bends least), fading white outside it.
+vec3 cirrusPhase(float cosTheta, float halo) {
+  vec3 phase = vec3(0.72f * cirrusHg(cosTheta, 0.85f) + 0.28f * cirrusHg(cosTheta, 0.2f));
+  if (halo > 0.0f) {
+    float theta = degrees(acos(clamp(cosTheta, -1.0f, 1.0f)));
+    vec3 x = vec3(theta) - vec3(21.7f, 22.0f, 22.4f);
+    vec3 inside = exp(-(x * x) / (2.0f * 0.3f * 0.3f));
+    vec3 outside = exp(-max(x, vec3(0.0f)) / 2.5f);
+    phase += (0.16f * halo) * mix(inside, outside, step(vec3(0.0f), x));
+  }
+  return phase;
+}
+
+// The layer along a view direction (Y-up, unit): (premultiplied radiance,
+// transmittance). Lit by the sun from the layer's own height, by the sky above
+// and the sunlit ground below, and at night by moon 0 and the airglow. Its
+// halo needs the veil; the moon gets one too. Rays other than the primary view
+// take a coarse version: they gather light, not detail.
+vec4 evalCirrusLayer(vec3 viewDir, AtmosphereArgs args, bool detailed) {
+  if (args.cirrusCoverage <= 0.001f || args.cirrusOpticalDepth <= 0.0f || viewDir.y <= 0.0f) {
+    return vec4(0.0f, 0.0f, 0.0f, 1.0f);
+  }
+
+  // The shell, on the clouds' (curvature-adjusted) planet, from the camera at its centre top.
+  float cloudR = cloudPlanetRadius(args);
+  float h = args.cirrusAltitudeKm;
+  float k = h * (2.0f * cloudR + h);
+  float b = cloudR * viewDir.y;
+  float t = k / (b + sqrt(b * b + k));
+  vec3 hit = viewDir * t;
+  vec3 normal = vec3(hit.x, hit.y + cloudR, hit.z) / (cloudR + h);
+  float muView = max(dot(viewDir, normal), 0.06f);
+
+  float footprint = t * max(args.skyPixelAngle, 1e-5f) / muView;
+  if (!detailed) {
+    footprint = max(footprint * 8.0f, 0.5f);
+  }
+  float density = cirrusDensity(args.cameraWorldPosYUpKm.xz + hit.xz, footprint, args, detailed);
+  if (density <= 1e-4f) {
+    return vec4(0.0f, 0.0f, 0.0f, 1.0f);
+  }
+
+  // Toward the horizon the layer recedes into the haze in front of it.
+  float fade = exp(-(t - h) / 180.0f) * smoothstep(0.0f, 0.035f, viewDir.y);
+  float opacity = (1.0f - exp(-args.cirrusOpticalDepth * density / muView)) * fade;
+  if (opacity <= 1e-4f) {
+    return vec4(0.0f, 0.0f, 0.0f, 1.0f);
+  }
+
+  // The halo is single scattering; light scattered again loses it, so it fades
+  // as the veil thickens (Cs shows it, a dense anvil hardly).
+  float wSum = max(args.cirrusFibrous + args.cirrusSheet + args.cirrusDappled, 1e-3f);
+  float halo = args.cirrusHaloStrength * args.cirrusSheet / wSum * exp(-args.cirrusOpticalDepth * density);
+
+  // The sun, from the layer's height; its own path through the layer dims it a
+  // little. The gate follows the volumetric clouds' sunset dimming (dayFactor in
+  // buildCloudShadeContext), lowered by the dip: the reddest light is not the brightest.
+  vec3 sunDir = normalize(args.sunDirection);
+  float sunMu = max(dot(sunDir, normal), 0.08f);
+  float selfShade = exp(-0.5f * args.cirrusOpticalDepth * density / sunMu);
+  float dayGate = smoothstep(-0.10f, 0.15f, sunDir.y);
+  vec3 sunLight = args.sunIlluminance * cirrusSunTransmittance(sunDir, h, args) * (dayGate * selfShade);
+  vec3 light = sunLight * cirrusPhase(dot(viewDir, sunDir), halo);
+
+  // Sky and ground light, each over half the sphere. Above the layer: the part
+  // of the zenith sky made by the air above it. Below: the sunlit ground
+  // (albedo 0.2) and the air under the layer, as bright as the low sky toward
+  // the view's azimuth.
+  float atmosphereFade = smoothstep(-0.09f, 0.0f, sunDir.y);
+  float inFront = cirrusAirInFront(args);
+  vec3 zenith = sampleSkyViewLutForRay(vec3(0.0f, 1.0f, 0.0f), AtmosphereSkyViewLut, AtmosphereSkyViewSampler)
+              * atmosphereFade;
+  vec3 low = sampleSkyViewLutForRay(normalize(vec3(viewDir.x, 0.17f, viewDir.z)), AtmosphereSkyViewLut,
+                                    AtmosphereSkyViewSampler) * atmosphereFade;
+  vec3 ground = 0.2f * (args.sunIlluminance * getAtmosphericTransmittanceForDir(sunDir, args)
+                        * (max(sunDir.y, 0.0f) / kPi) + zenith);
+  light += 0.5f * (1.0f - inFront) * zenith + 0.5f * (0.6f * ground + inFront * low);
+
+  // Night: moon 0 (the clouds' moon light, halo included) and the airglow.
+  float nightFactor = smoothstep(0.02f, -0.05f, sunDir.y);
+  if (nightFactor > 0.001f) {
+    MoonParams m = args.moons[0];
+    if (m.enabled >= 0.5f && m.direction.y > 0.0f) {
+      vec3 moonDir = normalize(m.direction);
+      float phaseGlow = 0.5f - 0.5f * cos(m.phase * 2.0f * kPi);
+      float solidAngle = 2.0f * kPi * (1.0f - cos(m.angularRadius));
+      vec3 moonLight = computeMoonSharedFactor(m, args, m.color)
+                     * (phaseGlow * solidAngle * args.moonNeeStrength * args.cloudMoonBrightness * nightFactor);
+      light += moonLight * cirrusPhase(dot(viewDir, moonDir), halo);
+    }
+    light += args.nightSkyColor * (args.nightSkyBrightness * nightFactor * 0.5f);
+  }
+
+  // Seen through the air between the camera and the layer: dimmer and redder
+  // low down, where the sky in front of it (kept by the caller) takes over.
+  const float kIceAlbedo = 0.95f;
+  vec3 throughAir = pow(getAtmosphericTransmittanceForDir(viewDir, args), vec3(inFront));
+  return vec4(light * throughAir * (kIceAlbedo * args.cirrusBrightness * opacity), 1.0f - opacity);
 }
 
 // ============================================================================
@@ -1129,6 +1510,21 @@ vec3 evalSkyRadiance(
     radiance *= atmosphereFade;
   }
 
+  // The high cloud layer (fork — 2026-11-05, R17): cirrus, cirrostratus,
+  // cirrocumulus, above the volumetric layers and so composited before them.
+  // It dims only the share of the sky's light made above it (cirrusAirInFront)
+  // and, in full, what lies beyond the air: the airglow, the moons, the sun
+  // disc and the stars, below. Its own light comes through the air in front.
+  float cirrusT = 1.0f;
+  vec3 cirrusLight = vec3(0.0f);
+  if (args.cirrusCoverage > 0.001f) {
+    vec4 cirrus = evalCirrusLayer(viewDirYUp, args, isPrimaryRay);
+    float inFront = cirrusAirInFront(args);
+    cirrusT = cirrus.a;
+    cirrusLight = cirrus.rgb;
+    radiance = radiance * (inFront + (1.0f - inFront) * cirrusT) + cirrusLight;
+  }
+
   // Add night-sky contribution split into two layers (fork):
   //   - airglow joins `radiance` (diffuse; standard alpha-composite with clouds).
   //   - stars are held aside and composited AFTER the cloud composite below
@@ -1137,7 +1533,8 @@ vec3 evalSkyRadiance(
   vec3 starLayer    = vec3(0.0f);
   vec3 airglowLayer = vec3(0.0f);
   evalNightSky(viewDirYUp, args, starLayer, airglowLayer);
-  radiance += airglowLayer;
+  radiance += airglowLayer * cirrusT;
+  starLayer *= cirrusT;
 
   // Moons composite over the night sky and atmosphere — only visible at night,
   // fade in during twilight. Each moon disk REPLACES the background where
@@ -1191,7 +1588,7 @@ vec3 evalSkyRadiance(
         vec3 sharedFactor = computeMoonSharedFactor(m, args, m.color);
         vec3 glowColor = sharedFactor * phaseGlow * glow * kHaloMagnitude
                        * args.haloMoonBrightness * moonFade;
-        radiance += glowColor;
+        radiance += glowColor * cirrusT;
       }
     }
 
@@ -1199,7 +1596,8 @@ vec3 evalSkyRadiance(
       float coverage = 0.0f;
       vec3 moonContrib = evalMoonDisk(viewDirYUp, i, args, coverage);
       coverage *= moonFade;
-      radiance = mix(radiance, moonContrib, coverage);
+      // The disc replaces what is behind it; the high layer stays in front (R17).
+      radiance = mix(radiance, moonContrib * cirrusT + cirrusLight, coverage);
       starThroughMoons *= (1.0f - coverage);
     }
   }
@@ -1210,9 +1608,15 @@ vec3 evalSkyRadiance(
   // it twice. Behind the clouds like the rest of the sky.
   if (isPrimaryRay && (args.skyTextureFlags & SKY_TEXTURE_ECLIPSES) != 0u) {
     float eclipseMoonMask = 0.0f;
-    radiance += evalSolarEclipse(viewDirYUp, args, eclipseMoonMask);
+    radiance += evalSolarEclipse(viewDirYUp, args, eclipseMoonMask) * cirrusT;
     starThroughMoons *= 1.0f - eclipseMoonMask;
   }
+
+  // The sun disc (fork — 2026-11-05, R17): primary view only, as the eclipse
+  // above. Held aside like the stars and added after the volumetric clouds, so
+  // it shows through thin cloud by the cloud's transmittance but not as a glow
+  // through a dense core, where the march stops at a transmittance near 0.001.
+  vec3 sunDiscLayer = isPrimaryRay ? evalSunDisc(viewDirYUp, args) * cirrusT : vec3(0.0f);
 
   // Clouds render on top of everything (atmosphere + stars + moons). They
   // occlude whatever is behind them based on their alpha.
@@ -1466,6 +1870,17 @@ vec3 evalSkyRadiance(
     float cloudViewT = saturate(1.0f - smoothedCloud.a);
     float starExt    = pow(cloudViewT, args.starCloudExtinctionPower);
     radiance += starLayer * starThroughMoons * starExt;
+  }
+
+  // The sun disc behind the volumetric clouds (fork — R17): their transmittance
+  // less the march's early-exit residue, to the fourth power. The clouds'
+  // optical depths are some ten times below real ones (a few units where
+  // stratocumulus has 7 to 23), so a deck that leaves T ~ 0.01 still blots
+  // the real sun out; thin edges still let it through, dimmed.
+  {
+    float cloudViewT = saturate((saturate(1.0f - smoothedCloud.a) - 0.004f) / 0.996f);
+    float discT = cloudViewT * cloudViewT;
+    radiance += sunDiscLayer * (discT * discT);
   }
 
   radiance = max(radiance, vec3(0.0f));

@@ -1418,7 +1418,9 @@ void marchCloudLayers(vec3  viewDirYUp,
   // Reads its own coverage/type spread via an args copy so the shared density
   // sampler applies the deck's variation; its mean/density/seed come through
   // marchEchoDeck's slab params directly.
-  if (args.cloudLayer2Enable != 0u && viewTransmittance > 0.01f) {
+  // A deck with no cover marches nothing but empty steps (fork — R17: the weathers keep the deck
+  // enabled and set its cover, which is zero for most of them).
+  if (args.cloudLayer2Enable != 0u && args.cloudLayer2CoverageMean > 0.005f && viewTransmittance > 0.01f) {
     AtmosphereArgs args2 = args;
     // Deck coverage spread is forced to 0: the spread amplified the single-
     // octave Worley coverage lattice into a fine tiled/stippled texture at the

@@ -42,6 +42,7 @@ namespace dxvk { namespace {
     switch (kind) {
       case WK_Angle:      return lerpAngleDeg(a, b, t);
       case WK_Extinction: return lerpExtinction(a, b, t);
+      case WK_Step:       return (t >= 0.5f) ? b : a;  // fork (R17): a cell size or count does not blend
       default:            return dxvk::lerp(a, b, t);
     }
   }
@@ -423,6 +424,51 @@ namespace dxvk { namespace {
     if (std::strcmp(name, "lightningStrikesPerMinute") == 0) {
       return RtxAtmosphere::lightningStrikesPerMinuteObject().getDescription();
     }
+    if (std::strcmp(name, "cloudAltitude") == 0) {
+      return RtxAtmosphere::cloudAltitudeObject().getDescription();
+    }
+    if (std::strcmp(name, "cloudDetailStrength") == 0) {
+      return RtxAtmosphere::cloudDetailStrengthObject().getDescription();
+    }
+    if (std::strcmp(name, "cloudCellSizeKm") == 0) {
+      return RtxAtmosphere::cloudCellSizeKmObject().getDescription();
+    }
+    if (std::strcmp(name, "nvdfNominalCoverage") == 0) {
+      return RtxAtmosphere::nvdfNominalCoverageObject().getDescription();
+    }
+    if (std::strcmp(name, "cloudLayer2Enable") == 0) {
+      return RtxAtmosphere::cloudLayer2EnableObject().getDescription();
+    }
+    if (std::strcmp(name, "cloudLayer2Altitude") == 0) {
+      return RtxAtmosphere::cloudLayer2AltitudeObject().getDescription();
+    }
+    if (std::strcmp(name, "cloudLayer2Thickness") == 0) {
+      return RtxAtmosphere::cloudLayer2ThicknessObject().getDescription();
+    }
+    if (std::strcmp(name, "cloudLayer2TypeMean") == 0) {
+      return RtxAtmosphere::cloudLayer2TypeMeanObject().getDescription();
+    }
+    if (std::strcmp(name, "cloudLayer2CoverageMean") == 0) {
+      return RtxAtmosphere::cloudLayer2CoverageMeanObject().getDescription();
+    }
+    if (std::strcmp(name, "cloudLayer2DensityScale") == 0) {
+      return RtxAtmosphere::cloudLayer2DensityScaleObject().getDescription();
+    }
+    if (std::strcmp(name, "cirrusCoverage") == 0) {
+      return RtxAtmosphere::cirrusCoverageObject().getDescription();
+    }
+    if (std::strcmp(name, "cirrusFibrous") == 0) {
+      return RtxAtmosphere::cirrusFibrousObject().getDescription();
+    }
+    if (std::strcmp(name, "cirrusSheet") == 0) {
+      return RtxAtmosphere::cirrusSheetObject().getDescription();
+    }
+    if (std::strcmp(name, "cirrusDappled") == 0) {
+      return RtxAtmosphere::cirrusDappledObject().getDescription();
+    }
+    if (std::strcmp(name, "cirrusOpticalDepth") == 0) {
+      return RtxAtmosphere::cirrusOpticalDepthObject().getDescription();
+    }
     if (std::strcmp(name, "airDensity") == 0) {
       return RtxAtmosphere::airDensityObject().getDescription();
     }
@@ -729,6 +775,21 @@ namespace dxvk { namespace {
     s.cloudAerialFadePerKm     = RtxAtmosphere::cloudAerialFadePerKm();
     s.cloudAerialHazePerKm     = RtxAtmosphere::cloudAerialHazePerKm();
     s.lightningStrikesPerMinute = RtxAtmosphere::lightningStrikesPerMinute();
+    s.cloudAltitude           = RtxAtmosphere::cloudAltitude();
+    s.cloudDetailStrength     = RtxAtmosphere::cloudDetailStrength();
+    s.cloudCellSizeKm         = RtxAtmosphere::cloudCellSizeKm();
+    s.nvdfNominalCoverage     = RtxAtmosphere::nvdfNominalCoverage();
+    s.cloudLayer2Enable       = RtxAtmosphere::cloudLayer2Enable();
+    s.cloudLayer2Altitude     = RtxAtmosphere::cloudLayer2Altitude();
+    s.cloudLayer2Thickness    = RtxAtmosphere::cloudLayer2Thickness();
+    s.cloudLayer2TypeMean     = RtxAtmosphere::cloudLayer2TypeMean();
+    s.cloudLayer2CoverageMean = RtxAtmosphere::cloudLayer2CoverageMean();
+    s.cloudLayer2DensityScale = RtxAtmosphere::cloudLayer2DensityScale();
+    s.cirrusCoverage          = RtxAtmosphere::cirrusCoverage();
+    s.cirrusFibrous           = RtxAtmosphere::cirrusFibrous();
+    s.cirrusSheet             = RtxAtmosphere::cirrusSheet();
+    s.cirrusDappled           = RtxAtmosphere::cirrusDappled();
+    s.cirrusOpticalDepth      = RtxAtmosphere::cirrusOpticalDepth();
     s.airDensity                 = RtxAtmosphere::airDensity();
     s.aerosolDensity             = RtxAtmosphere::aerosolDensity();
     s.sunIlluminance             = RtxAtmosphere::sunIlluminance();
