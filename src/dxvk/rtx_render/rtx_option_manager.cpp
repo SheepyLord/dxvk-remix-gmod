@@ -21,6 +21,7 @@
 */
 
 #include "rtx_option_manager.h"
+#include "rtx_fork_game_state.h"
 #include "../util/log/log.h"
 
 #include <fstream>
@@ -239,6 +240,8 @@ namespace dxvk {
       }
     }
 #endif
+
+    fork_game_state::GameStateStore::get().finishUpscalingOptions(getDirtyOptionMap().empty());
 
     // Don't let dirty options persist across frames
     getDirtyOptionMap().clear();

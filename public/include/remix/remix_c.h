@@ -757,11 +757,11 @@ extern "C" {
   // fork-owned, thread-safe string/string map that graph components
   // (GameValueReadBool / GameValueReadNumber) read by name.
   //
-  // Keys are chosen by the plugin; Remix does not validate or namespace them.
+  // Keys beginning with "rtx.runtime." are read-only runtime snapshots; writes are rejected.
   // The store survives Shutdown / re-init, so callers do not have to
   // re-populate their state across device resets.
   //
-  // Returns REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS on a null or empty key,
+  // Returns REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS on a null, empty or reserved key,
   // REMIXAPI_ERROR_CODE_SUCCESS otherwise.
   typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_SetGameValue)(
     const char*               key,

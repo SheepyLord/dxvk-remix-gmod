@@ -212,4 +212,15 @@ exe = executable('test_rtx_option_threads', files('test_rtx_option_threads.cpp')
 test('test_rtx_option_threads', exe, env: test_env, timeout: 120)
 tests += exe
 
+exe = executable('test_upscaling_state', files('test_upscaling_state.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_upscaling_state', exe)
+tests += exe
+
+exe = executable('test_upscaling_options', files('test_upscaling_options.cpp'),
+  include_directories: test_include_path, dependencies: [d3d9_dep, test_unit_deps],
+  link_with: [dxvk_lib], win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_upscaling_options', exe, env: test_env)
+tests += exe
+
 alias_target('unit_tests', tests)

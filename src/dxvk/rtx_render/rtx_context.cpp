@@ -916,6 +916,7 @@ namespace dxvk {
 
   // Called right before D3D9 present
   void RtxContext::onPresent(Rc<DxvkImage> targetImage) {
+    m_common->getRtxInitializer().publishUpscalingState();
     m_common->metaMemoryDiagnostics().onFrame(getSceneManager().getCameraManager().isCameraCutThisFrame());
     {
       static bool s_firstFrameDone = false;

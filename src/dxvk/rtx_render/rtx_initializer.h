@@ -23,6 +23,7 @@
 #include "../../util/rc/util_rc_ptr.h"
 #include "rtx_option.h"
 #include "rtx_common_object.h"
+#include <atomic>
 
 namespace dxvk {
   class DxvkDevice;
@@ -35,6 +36,7 @@ namespace dxvk {
 
     void initialize();
     void release();
+    void publishUpscalingState();
 
     void waitForShaderPrewarm();
 
@@ -43,6 +45,7 @@ namespace dxvk {
     }
 
   private:
+    std::atomic<bool> m_upscalingPresetsInitialized = false;
     bool m_warmupComplete = false;
     bool m_assetsLoaded = false;
 

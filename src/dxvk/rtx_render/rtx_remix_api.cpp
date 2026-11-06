@@ -2844,8 +2844,10 @@ extern "C"
     // Keep the generic Plus key/value contract intact, then adapt weather keys
     // into the native typed subsystem when a device is available. The native
     // WeatherBlender never depends on this untyped transport.
-    dxvk::fork_game_state::GameStateStore::get().set(
-      std::string{ key }, std::string{ value });
+    if (!dxvk::fork_game_state::GameStateStore::get().set(
+      std::string{ key }, std::string{ value })) {
+      return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+    }
     applyWeatherGameValue(getWeatherBlender(tryAsDxvk()), key, value);
     return REMIXAPI_ERROR_CODE_SUCCESS;
   }

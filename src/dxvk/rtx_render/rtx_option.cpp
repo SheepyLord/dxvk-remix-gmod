@@ -21,6 +21,7 @@
 */
 #include "rtx_options.h"
 #include "rtx_option_dynamic.h"
+#include "rtx_fork_game_state.h"
 
 namespace dxvk {
   void fillHashVector(const std::vector<std::string>& rawInput, std::vector<XXH64_hash_t>& hashVectorOutput) {
@@ -353,6 +354,7 @@ namespace dxvk {
   }
 
   void RtxOptionImpl::markDirty() {
+    fork_game_state::GameStateStore::get().invalidateUpscalingState(this);
     RtxOptionManager::getDirtyOptionMap()[m_hash] = this;
   }
 
