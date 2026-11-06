@@ -308,6 +308,7 @@ namespace dxvk {
     bool checkBoundTextureCategory(const RtxOptionHashSetCopy& textureCategory) const;
 
     bool isRenderingUI();
+    bool isRasterRenderTarget() const;
 
     Future<SkinningData> processSkinning(const RasterGeometry& geoData);
 

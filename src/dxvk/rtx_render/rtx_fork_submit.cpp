@@ -18,6 +18,7 @@
 #include "rtx_options.h"          // RtxOptions::*, fast_unordered_set, InstanceCategories
 #include "rtx_model_layers.h"
 #include "rtx_eye_whites.h"
+#include "rtx_gmod_effects.h"
 #include "rtx_scene_manager.h"    // SceneManager, DrawCallMetaInfo
 
 #include "dxvk_device.h"          // DxvkDevice::getCommon()->getResources()
@@ -95,8 +96,10 @@ namespace fork_hooks {
       applyCategory(RtxOptions::worldSpaceUiTextures(), InstanceCategories::WorldUI);
       applyCategory(RtxOptions::worldSpaceUiBackgroundTextures(), InstanceCategories::WorldMatte);
       applyCategory(RtxOptions::particleTextures(), InstanceCategories::Particle);
+      applyCategory(RtxGmodEffects::particleTexturesForSession(), InstanceCategories::Particle);
       applyCategory(RtxOptions::beamTextures(), InstanceCategories::Beam);
       applyCategory(RtxOptions::decalTextures(), InstanceCategories::DecalStatic);
+      applyCategory(RtxGmodEffects::decalTexturesForSession(), InstanceCategories::DecalStatic);
       applyCategory(RtxOptions::terrainTextures(), InstanceCategories::Terrain);
       applyCategory(RtxOptions::animatedWaterTextures(), InstanceCategories::AnimatedWater);
       applyCategory(RtxOptions::ignoreLights(), InstanceCategories::IgnoreLights);

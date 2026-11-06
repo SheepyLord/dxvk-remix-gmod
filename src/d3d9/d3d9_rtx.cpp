@@ -294,16 +294,7 @@ namespace dxvk {
         if (element.UsageIndex == 0 &&
             !RtxOptions::ignoreAllVertexColorBakedLighting()) {
           const XXH64_hash_t textureHash = m_activeDrawCallState.materialData.colorTextures[0].getImageHash();
-          // Allow vertex colors for textures explicitly in the allowBakedLightingTextures list
-          const bool isExplicitlyAllowed = m_textureCategories.allowBakedLightingTextures.contains(textureHash);
-          // Also allow vertex colors for decal textures since they need proper vertex color/weighting for blending
-          const bool isDecalTexture = m_textureCategories.decalTextures.contains(textureHash) ||
-                                      m_textureCategories.dynamicDecalTextures.contains(textureHash) ||
-                                      m_textureCategories.singleOffsetDecalTextures.contains(textureHash) ||
-                                      m_textureCategories.nonOffsetDecalTextures.contains(textureHash);
-          // Also allow vertex colors for particle textures since they need proper vertex color/weighting for effects
-          const bool isParticleTexture = m_textureCategories.particleTextures.contains(textureHash);
-          if (isExplicitlyAllowed || isDecalTexture || isParticleTexture) {
+          if (m_textureCategories.allowsEffectColor(textureHash)) {
             targetBuffer = &geoData.color0Buffer;
           }
         }
@@ -596,10 +587,32 @@ namespace dxvk {
     return checkBoundTextureCategory(m_textureCategories.uiTextures);
   }
 
+  bool D3D9Rtx::isRasterRenderTarget() const {
+    const auto& target = d3d9State().renderTargets[kRenderTargetIndex];
+    if (target == nullptr || !m_activePresentParams || s_isDxvkResolutionEnvVarSet) {
+      return false;
+    }
+    auto* texture = target->GetCommonTexture();
+    if (texture->GetImage() == nullptr) {
+      return false;
+    }
+    if (RtxOptions::RaytracedRenderTarget::enable() &&
+        m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
+      return false;
+    }
+    return !isRenderTargetPrimary(*m_activePresentParams, texture->Desc());
+  }
+
   PrepareDrawFlags D3D9Rtx::internalPrepareDraw(const IndexContext& indexContext, const VertexContext vertexContext[caps::MaxStreams], const DrawContext& drawContext) {
     ScopedCpuProfileZone();
 
     m_textureCategories.refresh();
+
+    // Offscreen color/alpha canvases must keep native blend and write-mask operations, before
+    // ray-tracing-only rejection and independently of the main framebuffer's injection point.
+    if (isRasterRenderTarget()) {
+      return PrepareDrawFlag::PreserveDrawCallAndItsState;
+    }
 
     // RTX was injected => treat everything else as rasterized,
     // unless this draw targets a raytraced render target (e.g. render-to-texture
@@ -1151,16 +1164,7 @@ namespace dxvk {
 
         // Check if texture factor blending is enabled
         if (isCurrentStageTextureFactorBlendingEnabled) {
-          // Allow texture factor blending for textures explicitly in the allowBakedLightingTextures list
-          const bool isExplicitlyAllowed = m_textureCategories.allowBakedLightingTextures.contains(texHash);
-          // Also allow texture factor blending for decal textures since they need proper blending
-          const bool isDecalTexture = m_textureCategories.decalTextures.contains(texHash) ||
-                                      m_textureCategories.dynamicDecalTextures.contains(texHash) ||
-                                      m_textureCategories.singleOffsetDecalTextures.contains(texHash) ||
-                                      m_textureCategories.nonOffsetDecalTextures.contains(texHash);
-          // Also allow texture factor blending for particle textures since they need proper blending
-          const bool isParticleTexture = m_textureCategories.particleTextures.contains(texHash);
-          if (!(isExplicitlyAllowed || isDecalTexture || isParticleTexture)) {
+          if (!m_textureCategories.allowsEffectColor(texHash)) {
             useStageTextureFactorBlending = false;
             useMultipleStageTextureFactorBlending = false;
           }

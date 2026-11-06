@@ -10,7 +10,7 @@ namespace dxvk {
   public:
     static constexpr std::string_view fallback =
       "RTX Remix for Garry's Mod\nPress {hotkey} to open the Remix menu.\n\n"
-      "Project and issue reports:\nhttps://github.com/SheepyLord/-Gmod-Workshop-RTX-Remix\n\n"
+      "Project and issue reports:\nhttps://github.com/SheepyLord/Gmod-Workshop-RTX-Remix\n\n"
       "Closing in {seconds} seconds.\n";
 
     static std::string language(std::string_view code) {

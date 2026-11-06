@@ -3,6 +3,7 @@
 #include "rtx_options.h"
 #include "rtx_model_layers.h"
 #include "rtx_eye_whites.h"
+#include "rtx_gmod_effects.h"
 
 #include <initializer_list>
 #include <limits>
@@ -33,7 +34,8 @@ namespace dxvk {
              &animatedWaterTextures, &playerModelTextures, &playerModelBodyTextures, &terrainTextures, &skyBoxTextures,
              &particleEmitterTextures, &hairCardTextures, &allowBakedLightingTextures, &lightmapTextures,
              &smoothNormalsTextures, &raytracedRenderTargetTextures, &ignoredOutlineTextures,
-             &importedModelSmoothNormalTextures, &mmdAlphaTextures, &mmdAlphaTexturesForSession }) {
+             &importedModelSmoothNormalTextures, &mmdAlphaTextures, &mmdAlphaTexturesForSession,
+             &particleTexturesForSession, &decalTexturesForSession, &legacyEffectTexturesForSession }) {
         set->refreshLocked();
       }
     }
@@ -70,6 +72,21 @@ namespace dxvk {
     RtxOptionHashSetCopy importedModelSmoothNormalTextures { RtxModelLayers::importedModelSmoothNormalTexturesObject() };
     RtxOptionHashSetCopy mmdAlphaTextures { RtxModelLayers::mmdAlphaTexturesObject() };
     RtxOptionHashSetCopy mmdAlphaTexturesForSession { RtxModelLayers::mmdAlphaTexturesForSessionObject() };
+    RtxOptionHashSetCopy particleTexturesForSession { RtxGmodEffects::particleTexturesForSessionObject() };
+    RtxOptionHashSetCopy decalTexturesForSession { RtxGmodEffects::decalTexturesForSessionObject() };
+    RtxOptionHashSetCopy legacyEffectTexturesForSession { RtxGmodEffects::legacyEffectTexturesForSessionObject() };
+
+    bool isParticleTexture(XXH64_hash_t hash) const {
+      return particleTextures.contains(hash) || particleTexturesForSession.contains(hash);
+    }
+    bool isDecalTexture(XXH64_hash_t hash) const {
+      return decalTextures.contains(hash) || decalTexturesForSession.contains(hash) ||
+        dynamicDecalTextures.contains(hash) || singleOffsetDecalTextures.contains(hash) || nonOffsetDecalTextures.contains(hash);
+    }
+    bool allowsEffectColor(XXH64_hash_t hash) const {
+      return allowBakedLightingTextures.contains(hash) || isParticleTexture(hash) || isDecalTexture(hash) ||
+        legacyEffectTexturesForSession.contains(hash);
+    }
     EyeWhiteAliasCopy eyeWhiteAliases;
 
   private:

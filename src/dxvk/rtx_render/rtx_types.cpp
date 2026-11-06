@@ -413,10 +413,11 @@ namespace dxvk {
     setCategory(InstanceCategories::MmdAlpha, sets.mmdAlphaTextures.contains(textureHash) ||
       sets.mmdAlphaTexturesForSession.contains(textureHash));
 
-    setCategory(InstanceCategories::Particle, sets.particleTextures.contains(textureHash));
+    setCategory(InstanceCategories::Particle, sets.isParticleTexture(textureHash));
     setCategory(InstanceCategories::Beam, sets.beamTextures.contains(textureHash));
 
-    setCategory(InstanceCategories::DecalStatic, sets.decalTextures.contains(textureHash));
+    setCategory(InstanceCategories::DecalStatic, sets.decalTextures.contains(textureHash) ||
+      sets.decalTexturesForSession.contains(textureHash));
     setCategory(InstanceCategories::DecalDynamic, sets.dynamicDecalTextures.contains(textureHash));
     setCategory(InstanceCategories::DecalSingleOffset, sets.singleOffsetDecalTextures.contains(textureHash));
     setCategory(InstanceCategories::DecalNoOffset, sets.nonOffsetDecalTextures.contains(textureHash));
@@ -432,14 +433,7 @@ namespace dxvk {
     setCategory(InstanceCategories::ParticleEmitter, sets.particleEmitterTextures.contains(textureHash));
     setCategory(InstanceCategories::HairCards, sets.hairCardTextures.contains(textureHash));
 
-    // Set baked lighting category - automatically allow baked lighting for decal textures
-    // since they need proper vertex color/weighting to blend correctly
-    const bool isDecalTexture = testCategoryFlags(DECAL_CATEGORY_FLAGS);
-    // Also automatically allow baked lighting for particle textures since they need proper vertex color/weighting for effects
-    const bool isParticleTexture = testCategoryFlags(InstanceCategories::Particle);
-    const bool isExplicitlyAllowed = sets.allowBakedLightingTextures.contains(textureHash);
-
-    setCategory(InstanceCategories::IgnoreBakedLighting, !(isExplicitlyAllowed || isDecalTexture || isParticleTexture));
+    setCategory(InstanceCategories::IgnoreBakedLighting, !sets.allowsEffectColor(textureHash));
   }
 
   void DrawCallState::setupCategoriesForGeometry() {
