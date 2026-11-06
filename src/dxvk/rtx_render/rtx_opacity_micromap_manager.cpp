@@ -1013,6 +1013,7 @@ namespace dxvk {
     }
 
     if (instance.testCategoryFlags(InstanceCategories::IgnoreOpacityMicromap) ||
+        instance.surface.alphaState.blendType == BlendType::kLegacyPremultipliedMultiplicative ||
         instance.testCategoryFlags(InstanceCategories::Terrain) ||
         instance.testCategoryFlags(InstanceCategories::IgnoreAlphaChannel)) {
       return false;

@@ -22,6 +22,7 @@
 #pragma once
 
 #include "rtx/concept/surface/surface_shared.h"
+#include "rtx/utility/legacy_blending.h"
 
 // Double multiplicative colors this close to mid-grey count as fully transparent. Mid-grey is the "no change" color of
 // modulate 2x textures (decals_mod2x holds Source's blood and bullet hole decals), but 8 bit textures store it as 127 or 128
@@ -179,6 +180,10 @@ void calcOpaqueSurfaceMaterialOpacity(
     opacity = float(1.0f) - luminanceOpacity;
 
     break;
+  case uint(BlendType::kLegacyPremultipliedMultiplicative):
+    opacity = legacyPremultipliedFilterOpacity(alphaOpacity, luminanceOpacity);
+    break;
+
   case uint(BlendType::kDoubleMultiplicative):
     // Note: Double multiplicative blending is a version of multiplicative where the end result is multiplied by 2.
     // Approximate that by using a V-shaped function so that luminance = 0.5 means a transparent surface,

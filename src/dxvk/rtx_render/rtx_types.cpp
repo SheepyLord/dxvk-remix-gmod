@@ -403,7 +403,8 @@ namespace dxvk {
     setCategory(InstanceCategories::IgnoreLights, sets.ignoreLights.contains(textureHash));
     setCategory(InstanceCategories::IgnoreAntiCulling, sets.antiCullingTextures.contains(textureHash));
     setCategory(InstanceCategories::IgnoreMotionBlur, sets.motionBlurMaskOutTextures.contains(textureHash));
-    setCategory(InstanceCategories::IgnoreOpacityMicromap, sets.opacityMicromapIgnoreTextures.contains(textureHash) || isUsingRaytracedRenderTarget);
+    setCategory(InstanceCategories::IgnoreOpacityMicromap, sets.opacityMicromapIgnoreTextures.contains(textureHash) ||
+      sets.legacyEffectTexturesForSession.contains(textureHash) || isUsingRaytracedRenderTarget);
     setCategory(InstanceCategories::IgnoreAlphaChannel, sets.ignoreAlphaOnTextures.contains(textureHash));
 
     setCategory(InstanceCategories::Hidden, sets.hideInstanceTextures.contains(textureHash) ||

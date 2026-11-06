@@ -34,6 +34,9 @@ enum class BlendType : uint8_t {
   kReverseAlpha = 9,
   kReverseColor = 10,
 
+  // Legacy translation only; the authored MDL/UI range remains 0..10.
+  kLegacyPremultipliedMultiplicative = 11,
+
   kMinValue = 0, // kAlpha
   kMaxValue = 10, // kReverseColor
 };
