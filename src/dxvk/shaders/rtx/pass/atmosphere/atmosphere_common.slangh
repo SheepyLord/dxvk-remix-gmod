@@ -237,6 +237,37 @@ vec3 getPlanetCenter(AtmosphereArgs args) {
   return vec3(0.0f, -args.planetRadius, 0.0f);
 }
 
+// The sky without a horizon (fork — R26, rtx.atmosphere.noHorizon), for maps that float in the sky
+// or in space. The atmosphere frame stands on the ground, so a ray aimed below the horizon runs
+// through the planet as ground-level air (evalSunShadowingClampedToSurface): an even haze over the
+// lower half of the sky, and no clouds or high clouds there. With the option on, a direction below
+// the horizon is shaded as its mirror image above it wherever the air's gradient is concerned: the
+// sky-view bake marches the mirror's air (the clouds take the antipode, noHorizonCloudDir below).
+// The callers keep the true direction for the angle to the sun and the moons (the phase terms), so
+// the sun's glow, its silver linings and its halos stay around the sun itself instead of a mirror
+// sun below, and for what lies beyond the air: the stars and the moons, drawn where they are.
+// The identity while the option is off.
+vec3 noHorizonMirror(vec3 dirYUp, AtmosphereArgs args) {
+  return (args.noHorizon != 0u) ? vec3(dirYUp.x, abs(dirYUp.y), dirYUp.z) : dirYUp;
+}
+
+// The clouds and the high layer below a missing horizon (fork — R26): the antipode's, -dir, the clouds above
+// the horizon behind the viewer, turned over. The mirror image of the clouds above read as a calm
+// lake's reflection with the horizon as its axis (PoC, R26 session s1). The air's gradient keeps
+// noHorizonMirror: it has no pattern to repeat, and the mirror keeps the twilight on the sun's side.
+// Within a hair of the horizon a ray is held just above it, where the march still meets the slab (the
+// screen pass skips y <= 0.001), so no line of bare sky is left between the clouds above and below;
+// the clouds there are distant and faded into the haze, which hides where the two sides meet.
+// The identity while the option is off.
+vec3 noHorizonCloudDir(vec3 dirYUp, AtmosphereArgs args) {
+  if (args.noHorizon == 0u) {
+    return dirYUp;
+  }
+  vec3 dir = (dirYUp.y < 0.0f) ? -dirYUp : dirYUp;
+  dir.y = max(dir.y, 0.0015f);
+  return normalize(dir);
+}
+
 // Shadowing of the atmosphere by the planet itself — the Vis term of the paper's Equation 4.
 // Without it the air stays lit from below the horizon, and the Earth's own shadow rising into the
 // atmosphere at sunset (the dark band under the Belt of Venus) cannot appear at all.
@@ -434,9 +465,13 @@ vec3 computeMoonSharedFactor(MoonParams m, AtmosphereArgs args, vec3 albedo) {
 
 // Evaluate atmosphere radiance along a ray with multiscattering
 // This is used in direct evaluation
+//
+// phaseDir (fork — R26) is the direction the light is seen along, for the phase terms: rayDir itself,
+// except where the sky-view bake marches a below-horizon direction's mirror (noHorizonMirror).
 vec3 evalAtmosphereRadiance(
   vec3 rayOrigin,
   vec3 rayDir,
+  vec3 phaseDir,
   vec3 sunDir,
   AtmosphereArgs args,
   Texture2D<float4> transmittanceLut,
@@ -489,7 +524,7 @@ vec3 evalAtmosphereRadiance(
   vec3 L = vec3(0.0f);
   vec3 transmittance = vec3(1.0f);
 
-  float cosTheta = dot(rayDir, sunDir);
+  float cosTheta = dot(phaseDir, sunDir);
   float phaseR = rayleighPhase(cosTheta);
   float phaseM = hgPhase(cosTheta, args.mieAnisotropy);
   
@@ -600,7 +635,7 @@ vec3 evalAtmosphereRadiance(
     // direction and apply the same Rayleigh + Mie phase functions used for
     // the sun.
     if (any(combinedMoonIrradiance > vec3(0.0f))) {
-      float moonCosTheta = dot(rayDir, combinedMoonDir);
+      float moonCosTheta = dot(phaseDir, combinedMoonDir);
       float moonPhaseR = rayleighPhase(moonCosTheta);
       float moonPhaseM = hgPhase(moonCosTheta, args.mieAnisotropy);
       vec3 moonSingleScatter = combinedMoonIrradiance *

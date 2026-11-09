@@ -169,9 +169,13 @@ void main(uint3 dispatchId : SV_DispatchThreadID) {
   vec3 viewDirYUp = normalize(args.cloudRenderForwardYUp
                               + ndc.x * args.cloudRenderRightYUp
                               + ndc.y * args.cloudRenderUpYUp);
+  // The sky without a horizon (fork — R26): a pixel below it marches the clouds of its antipode
+  // above it (noHorizonCloudDir), lit for its own angle to the sun (the march's phase direction),
+  // so they carry no silver lining of a sun that is not there. The identity while the option is off.
+  vec3 marchDirYUp = noHorizonCloudDir(viewDirYUp, args);
 
   // Below-horizon view direction: no clouds above this pixel.
-  if (viewDirYUp.y <= 0.001f) {
+  if (marchDirYUp.y <= 0.001f) {
     cloudRenderOutput[pixelCoord] = vec4(0.0f, 0.0f, 0.0f, 1.0f);
     return;
   }
@@ -196,7 +200,7 @@ void main(uint3 dispatchId : SV_DispatchThreadID) {
   vec3 accumColor = vec3(0.0f);
   float viewTransmittance = 1.0f;
 
-  marchCloudLayers(viewDirYUp, jitter, jitterStatic,
+  marchCloudLayers(marchDirYUp, /*phaseDirYUp=*/viewDirYUp, jitter, jitterStatic,
                    /*tMinClamp=*/0.0f,
                    /*tMaxClamp=*/0.0f,
                    args.cloudViewSamples, ctx, args,

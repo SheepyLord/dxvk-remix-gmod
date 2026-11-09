@@ -1469,8 +1469,13 @@ void marchEchoDeck(vec3   viewDirYUp,
 // marchEchoDeck (see its header). Front-to-back ordering: layer 1 (lower,
 // nearer) marches first so its residual transmittance composites the higher
 // deck behind it.
+//
+// phaseDirYUp (fork — R26) is the direction the clouds are seen along, for the
+// per-ray phase terms: viewDirYUp itself, except where the screen pass marches
+// a below-horizon pixel's antipode (rtx.atmosphere.noHorizon, noHorizonCloudDir).
 // =============================================================================
 void marchCloudLayers(vec3  viewDirYUp,
+                      vec3  phaseDirYUp,
                       float pixelJitter,
                       float pixelJitterStatic,
                       float tMinClamp,
@@ -1486,7 +1491,7 @@ void marchCloudLayers(vec3  viewDirYUp,
   // identical under the layer-2 args override (which only touches cloudDensity,
   // cloudThickness, cloudTypeMean, cloudColor and the spreads — none of which
   // feed these fields).
-  ctx = cloudShadeContextBeginRay(ctx, viewDirYUp, args);
+  ctx = cloudShadeContextBeginRay(ctx, phaseDirYUp, args);
 
   marchCloudSlab(viewDirYUp, pixelJitter, pixelJitterStatic,
                  args.cloudAltitude, args.cloudThickness,

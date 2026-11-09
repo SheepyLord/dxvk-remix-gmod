@@ -387,7 +387,7 @@ msgstr "DLSS モード"
 msgid "Ultra Performance"
 msgstr "ウルトラパフォーマンス"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4028 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1447 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
+#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4028 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1451 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
 msgid "Performance"
 msgstr "パフォーマンス"
 
@@ -1403,7 +1403,7 @@ msgstr "アニメーションの振幅"
 msgid "Shake Period"
 msgstr "揺れの周期"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1756 src/dxvk/imgui/dxvk_imgui.cpp:3393 src/dxvk/imgui/dxvk_imgui.cpp:4920 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:858 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
+#: src/dxvk/imgui/dxvk_imgui.cpp:1756 src/dxvk/imgui/dxvk_imgui.cpp:3393 src/dxvk/imgui/dxvk_imgui.cpp:4920 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:862 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
 msgid "Advanced"
 msgstr "詳細"
 
@@ -2795,7 +2795,7 @@ msgstr "シェーダー実行リオーダリング"
 msgid "Enable In Integrate Indirect Pass"
 msgstr "間接光積分パスで有効化"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4497 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1170
+#: src/dxvk/imgui/dxvk_imgui.cpp:4497 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1174
 msgid "Lighting"
 msgstr "ライティング"
 
@@ -3026,7 +3026,7 @@ msgstr "パーティクルのソフトネス"
 msgid "Weighted Blended OIT"
 msgstr "Weighted Blended OIT"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4714 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:748 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:648 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:4714 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:752 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:648 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
 msgid "Enable"
 msgstr "有効化"
 
@@ -3629,7 +3629,7 @@ msgstr "法線"
 msgid "Texcoord"
 msgstr "テクスチャ座標"
 
-#: src/dxvk/imgui/dxvk_imgui_capture.cpp:122 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:158 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1063
+#: src/dxvk/imgui/dxvk_imgui_capture.cpp:122 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:158 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1067
 msgid "Color"
 msgstr "色"
 
@@ -4808,6 +4808,11 @@ msgstr "レイヤー 2 の雲層を構成する雲のまとまりや帯の大き
 msgid "How far the sun sets below the horizon, in degrees [3..18], before the sky's own light has faded out. The fade begins halfway there; above it the atmosphere's own twilight shows, which already dims by orders of magnitude. The default keeps the blue hour and the glow over the sunset through nautical twilight."
 msgstr "空自体の光が消えるまでに太陽が地平線の下へ沈む深さ (度) [3..18] です。減衰はその深さの半分から始まり、それより上では大気本来の薄明が見えますが、その明るさもすでに数桁低下しています。既定値では、航海薄明の間もブルーアワーと日没方向の残照が残ります。"
 
+#. option rtx.atmosphere.noHorizon
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1188
+msgid "Sky in every direction, for maps that float in the sky or in space. Below the horizon the sky goes on instead of the haze of the ground: the colours of the sky above, mirrored, with clouds and high clouds from the opposite side, so they are no reflection of those above. The sun's glow stays around the sun, and the stars and moons show where they are. The sun still sets: below the horizon it is night."
+msgstr "空や宇宙に浮かぶマップ向けに、あらゆる方向を空にします。地平線の下には地面のもやの代わりに空が続きます。色は上の空を鏡に映したものですが、雲と上層雲は反対側のものなので、上の雲の映り込みにはなりません。太陽の輝きは太陽の周りに残り、星と月は実際の位置に表示されます。太陽は沈みます。太陽が地平線の下にある間は夜です。"
+
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:101
 msgid "Sky Mode"
 msgstr "スカイモード"
@@ -4876,7 +4881,7 @@ msgstr "プロシージャルな表面のプリセット。下の設定で選択
 msgid "Crater Density"
 msgstr "クレーターの密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:182 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1153
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:182 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1157
 msgid "Detail"
 msgstr "ディテール"
 
@@ -5303,27 +5308,31 @@ msgstr "オゾン"
 msgid "Density of ozone layer"
 msgstr "オゾン層の密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:747
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:749
+msgid "No Horizon"
+msgstr "地平線なし"
+
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:751
 msgid "Aerial Perspective"
 msgstr "空気遠近法"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:750
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:754
 msgid "Apply the atmosphere's in-scatter and extinction to scene geometry, which is what gives distant buildings and terrain their haze and desaturation - the strongest distance cue an outdoor scene has. With this off, everything past the global volumetrics froxel range renders at full saturation and contrast. Hands off to the volumetrics grid at its range so the two do not double count."
 msgstr "大気のインスキャッタと消散をシーンのジオメトリに適用します。これにより、遠くの建物や地形にかすみと彩度の低下が加わります。これは屋外シーンにおける最も強い距離の手がかりです。オフにすると、グローバルボリューメトリックのフロクセル範囲より先にあるものはすべて、彩度とコントラストが最大のままレンダリングされます。ボリューメトリックのグリッドとはその範囲の境界で処理を引き継ぐため、二重に計算されません。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:757
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:761
 msgid "Range"
 msgstr "範囲"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:760
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:764
 msgid "Depth covered by the 32-slice aerial perspective volume. Reduce for denser atmospheres to spend the slices over a shorter, more accurate range."
 msgstr "32 スライスの空気遠近法ボリュームがカバーする奥行き。濃い大気では値を下げると、スライスをより短く正確な範囲に割り当てられます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:763
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767
 msgid "Near Fade Start"
 msgstr "近距離フェードの開始"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:771
 msgid ""
 "Distance below which this volume is not applied to a surface at all - its fogStart.\n"
 "\n"
@@ -5337,19 +5346,19 @@ msgstr ""
 "\n"
 "ハローがまだ屋内のジオメトリに届く場合は値を上げ、近距離のかすみが明らかに欠けている場合は値を下げてください。最初の数百メートルでの晴天時の大気の消散は無視できるほど小さいため、ここで失われる実際のかすみはごくわずかです。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:778
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:782
 msgid "Near Fade End"
 msgstr "近距離フェードの終了"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:782
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:786
 msgid "Distance at which this volume reaches full strength. Between the fade start and here it ramps in smoothly, so a receding floor or road shows no band where the volume takes over. At or below the start distance the transition becomes a hard step."
 msgstr "このボリュームが最大の強さに達する距離。フェードの開始からここまでの間で滑らかに強まるため、奥へ続く床や道路に、ボリュームに切り替わる境目の帯が現れません。開始距離以下にすると、切り替わりが急な段差になります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:786
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:790
 msgid "Resolution"
 msgstr "解像度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:790
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:794
 msgid ""
 "Screen-space resolution of this volume, on both axes.\n"
 "\n"
@@ -5363,11 +5372,11 @@ msgstr ""
 "\n"
 "コストはこの値の 2 乗に比例し、演算のみです。下の「シーンの影」が有効でない限り、ベイクではレイをトレースしません。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:797
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:801
 msgid "Depth Slices"
 msgstr "深度スライス数"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:801
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:805
 msgid ""
 "Depth slices in this volume.\n"
 "\n"
@@ -5377,11 +5386,11 @@ msgstr ""
 "\n"
 "この軸はかすみが「距離」によってどう変化するかを解像し、指数関数的なスライス分布によってすでにすべてのスライスが同じ相対深度解像度を持つため、上の解像度とは別になっています。そのため、スクリーンの軸よりはるかに少ないサンプル数で済みます。コストはこの値に比例します。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:807
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:811
 msgid "Scene Shadows"
 msgstr "シーンの影"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:810
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:814
 msgid ""
 "Trace the scene for sun occlusion of the air column this volume integrates.\n"
 "\n"
@@ -5395,31 +5404,31 @@ msgstr ""
 "\n"
 "影の筋はグローバルボリューメトリックのグリッドが担当します。グリッドはスカイでミスしたピクセルを含むすべてのピクセルについて積分するため、シルエットをまたいで継ぎ目なく影を表現できます。このボリュームは rtx.volumetrics.froxelMaxDistanceMeters の終わりから始まるため、その範囲を広げると、影になる近距離部分のより多くを、それを正しく解像できるシステムに任せられます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:815
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:819
 msgid "Shadow Range"
 msgstr "影の範囲"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:819
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:823
 msgid "How far from the camera scene geometry may shadow the column. Samples past this trace nothing and count as sunlit, which is what the air above the rooftops actually is. Raise it for scenes with occluders far larger than a kilometre; lower it to spend fewer rays."
 msgstr "シーンのジオメトリが列に影を落とせる、カメラからの距離。これより先のサンプルは何もトレースせず、日が当たっているものとみなされます。屋根の上の空気は実際にそうです。1 キロメートルよりはるかに大きな遮蔽物があるシーンでは値を上げ、レイの数を減らしたい場合は値を下げてください。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:825
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:829
 msgid "Off (production)"
 msgstr "オフ (本番用)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:826
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:830
 msgid "1: Force occluded (no trace)"
 msgstr "1: 遮蔽を強制 (トレースなし)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:827
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:831
 msgid "2: Trace, inverted"
 msgstr "2: トレースして反転"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:829
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:833
 msgid "Scene Shadow Diagnostic"
 msgstr "シーンの影の診断"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:833
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:837
 msgid ""
 "Takes apart the ways scene shadowing can silently do nothing - they all look the same on screen otherwise.\n"
 "\n"
@@ -5433,11 +5442,11 @@ msgstr ""
 "\n"
 "2 はトレースして反転します: ハローはレイがジオメトリを見つけた場所に「のみ」残るはずです。画面が一様に明るいままなら、レイが何にも当たっていません。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:842
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:846
 msgid "Forward Scatter Cap"
 msgstr "前方散乱の上限"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:846
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:850
 msgid ""
 "Caps the Mie anisotropy the aerial perspective volume may use. The sky keeps the full Mie Anisotropy under Advanced, so this does not touch the glow around the sun itself.\n"
 "\n"
@@ -5447,616 +5456,616 @@ msgstr ""
 "\n"
 "強い前方散乱ローブは太陽を正面から見たときに最も明るくなりますが、そこはサーフェスの手前の空気がそのサーフェス自体の影の中にある可能性が最も高い場所でもあります。その結果生じるハローは上の「シーンの影」で除去します。この上限は、何もトレースしない「影の範囲」より先の列に対する第 2 の防衛線です。遠くのジオメトリに太陽方向のかすみをより強くかけたい場合は、「ミー散乱の異方性」に向けて値を上げてください。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:859 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:473
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:863 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:473
 msgid "Planet Radius"
 msgstr "惑星の半径"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:860
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:864
 msgid "Atmosphere Thickness"
 msgstr "大気の厚さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:863
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:867
 msgid "Mie Anisotropy"
 msgstr "ミー散乱の異方性"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:867
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:871
 msgid "Sun Color (Base)"
 msgstr "太陽の色 (基本)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:867
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:871
 msgid "Sun Illuminance"
 msgstr "太陽の照度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:870
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:874
 msgid "Sun spectral color (Hillaire base illuminance, chromaticity)."
 msgstr "太陽のスペクトルの色 (Hillaire の基本照度、色度)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:871
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:875
 msgid "Sun base illuminance magnitude (overall sun-power level)."
 msgstr "太陽の基本照度の大きさ (太陽の全体的な強さ)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:876
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:880
 msgid "Air Color (Base)"
 msgstr "空気の色 (基本)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:876
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:880
 msgid "Air Scattering Strength"
 msgstr "空気の散乱の強さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:879
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:883
 msgid "Air molecule scattering chromaticity (Rayleigh per-channel scattering coefficients). Larger blue = cooler sky."
 msgstr "空気分子の散乱の色度 (レイリー散乱のチャンネルごとの散乱係数)。青が大きいほど寒色系の空になります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:881
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:885
 msgid "Air scattering magnitude. Higher = more atmospheric scattering overall."
 msgstr "空気の散乱の大きさ。大きいほど全体的に大気の散乱が増えます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:886
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:890
 msgid "Dust Color (Base)"
 msgstr "塵の色 (基本)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:886
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:890
 msgid "Dust Scattering Strength"
 msgstr "塵の散乱の強さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:889
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:893
 msgid "Aerosol / dust scattering chromaticity (Mie per-channel coefficients)."
 msgstr "エアロゾル / 塵の散乱の色度 (ミー散乱のチャンネルごとの係数)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:890
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:894
 msgid "Dust scattering magnitude. Higher = hazier atmosphere."
 msgstr "塵の散乱の大きさ。大きいほど大気がかすみます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:894
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:898
 msgid "Dust Absorption Strength"
 msgstr "塵の吸収の強さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:894
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:898
 msgid "Dust Absorption Tint (Base)"
 msgstr "塵の吸収の色味 (基本)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:897
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:901
 msgid "Aerosol / dust ABSORPTION chromaticity. Aerosols absorb as well as scatter, and this is the half that darkens rather than brightens. Tinting it is what makes dust brown-and-dim or smoke grey-and-dark instead of merely denser; a blue-weighted absorption is what inverts a Mars-like sky and its sunsets."
 msgstr "エアロゾル / 塵の「吸収」の色度。エアロゾルは散乱するだけでなく吸収もし、これは明るくするのではなく暗くする側の半分です。これに色を付けることで、塵を単に濃くするのではなく茶色く薄暗く、煙を灰色で暗くできます。青に重みを置いた吸収にすると、火星のような空とその夕焼けのように色が反転します。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:901
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:905
 msgid "Dust absorption magnitude. Raise relative to Dust Scattering Strength to darken haze as it thickens; Earth's aerosols sit at roughly 4.4e-3 /km, comparable to their scattering."
 msgstr "塵の吸収の大きさ。「塵の散乱の強さ」に対して値を上げると、かすみが濃くなるにつれて暗くなります。地球のエアロゾルはおよそ 4.4e-3 /km で、散乱と同程度です。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:906
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:910
 msgid "Ozone Absorption Strength"
 msgstr "オゾンの吸収の強さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:906
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:910
 msgid "Ozone Tint (Base)"
 msgstr "オゾンの色味 (基本)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:909
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:913
 msgid "Ozone absorption chromaticity (per-channel coefficients). Affects twilight color and high-altitude tint."
 msgstr "オゾンの吸収の色度 (チャンネルごとの係数)。薄明の色と高高度の色味に影響します。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:911
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:915
 msgid "Ozone absorption magnitude."
 msgstr "オゾンの吸収の大きさ。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:913
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:917
 msgid "Ozone Layer Altitude"
 msgstr "オゾン層の高度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:914
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:918
 msgid "Ozone Layer Width"
 msgstr "オゾン層の幅"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:916
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:920
 msgid "Half-width of the ozone tent profile, and therefore the vertical ozone column in km (the paper uses a 30 km wide tent, so 15)."
 msgstr "オゾンのテント型プロファイルの半幅で、これによりオゾンの鉛直カラム量も決まります (km) (論文では幅 30 km のテントを使用しているため、15)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:919
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:923
 msgid "Multiscatter Physical Strength"
 msgstr "多重散乱の物理的な強さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:921
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:925
 msgid "0 = artistic multiscattering (analytical inline fit; preset color stays faithful, easy to style). 1 = physical multiscattering (the Hillaire EGSR 2020 Psi_ms LUT: second-order scattering plus the 1/(1-f_ms) series for every higher order, with the ground bounce evaluated in-march. Its colour is derived from the atmosphere's composition rather than assumed, so it is harder to art-direct but correct). Intermediate values blend."
 msgstr "0 = 芸術的な多重散乱 (解析的なインライン近似。プリセットの色に忠実で、スタイルを付けやすい)。1 = 物理的な多重散乱 (Hillaire EGSR 2020 の Psi_ms LUT: 2 次散乱に加えて、それより高次のすべてを 1/(1-f_ms) の級数で扱い、地面でのバウンスもマーチ内で評価します。色は仮定ではなく大気の組成から導かれるため、演出による調整は難しくなりますが正確です)。中間の値ではブレンドされます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:930
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:934
 msgid "Multiscatter Strength"
 msgstr "多重散乱の強さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:932
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:936
 msgid "Global scale on the multiscattering 'fill' term. The physical model adds a broadband (pale-blue) multiscatter term that desaturates warm sunset color. Lower (e.g. 0.3-0.6) to let warm single-scatter dominate for a punchier sunset; 1.0 = physical. Feeds the sky-view LUT, so clouds inherit it."
 msgstr "多重散乱の「補填」項に対するグローバルスケール。物理モデルは広帯域 (淡い青) の多重散乱項を加えるため、夕焼けの暖かい色の彩度が下がります。値を下げる (例: 0.3-0.6) と暖かい単一散乱が支配的になり、より鮮烈な夕焼けになります。1.0 = 物理的。スカイビュー LUT に反映されるため、雲にも引き継がれます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:936
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:940
 msgid "Sunset Saturation"
 msgstr "夕焼けの彩度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:938
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:942
 msgid "Saturation boost on sky radiance, ramped in only as the sun nears the horizon (midday sky untouched). >1 amplifies the warm horizon hues the physical model renders accurately but undersaturated; 1.0 = no change. Feeds the sky-view LUT, so clouds inherit the warmer ambient."
 msgstr "スカイの放射輝度の彩度を上げます。太陽が地平線に近づいたときにのみ徐々に強まります (日中のスカイには影響しません)。>1 で、物理モデルが正確ではあるものの彩度不足にレンダリングする地平線の暖かい色合いが強まります。1.0 = 変化なし。スカイビュー LUT に反映されるため、雲にもより暖かい環境光が引き継がれます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:943
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:947
 msgid "Sky Indirect Scale"
 msgstr "スカイの間接スケール"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:947
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:951
 msgid "Multiplier for sky radiance gathered by diffuse indirect bounces only. 1.0 = physical. Raise it to brighten diffuse sky fill (the distant-light sun out-radiates the sky, so indirect lighting reads dull). Sky seen via reflection, refraction, alpha-cutout, or the primary view stays at physical brightness, so reflections keep matching the visible sky."
 msgstr "ディフューズの間接バウンスで収集されるスカイの放射輝度にのみ適用する乗数。1.0 = 物理的。ディフューズのスカイによる補填を明るくするには値を上げてください (ディスタントライトの太陽はスカイより放射輝度がはるかに高いため、間接ライティングがくすんで見えます)。反射、屈折、アルファカットアウト、またはプライマリビューで見えるスカイは物理的な明るさのままなので、反射は見えているスカイと一致し続けます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:973
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:977
 msgid "Night Sky"
 msgstr "夜空"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:975
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:979
 msgid "Twilight Depth"
 msgstr "薄明の深さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:978
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:982
 msgid "How far the sun sets below the horizon before the sky's own light has faded out. The default keeps the blue hour and the glow over the sunset through nautical twilight."
 msgstr "空自体の光が消えるまでに太陽が地平線の下へ沈む深さです。既定値では、航海薄明の間もブルーアワーと日没方向の残照が残ります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:981
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:985
 msgid "Night Sky Brightness"
 msgstr "夜空の明るさ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:984
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:988
 msgid "Airglow / ambient night-sky brightness."
 msgstr "大気光 / 夜空の環境光の明るさ。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:986
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:990
 msgid "Night Sky Color"
 msgstr "夜空の色"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:989
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:993
 msgid "Tint of the ambient night-sky / airglow contribution. Magnitude is set by Night Sky Brightness above."
 msgstr "夜空の環境光 / 大気光の寄与の色味。強さは上の「夜空の明るさ」で設定します。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:999
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1003
 msgid "Moons"
 msgstr "月"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1018
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1022
 msgid "Clouds"
 msgstr "雲"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1019
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1023
 msgid "Enable Clouds"
 msgstr "雲を有効化"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1027
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1031
 msgid "Basic"
 msgstr "基本"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1029 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1401
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1033 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1405
 msgid "Coverage"
 msgstr "雲量"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1033
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1037
 msgid "How much of the sky has clouds. 0 = clear, 1 = overcast."
 msgstr "空のどれだけが雲に覆われるか。0 = 快晴、1 = 曇天。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1035
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1039
 msgid "Cloud Type"
 msgstr "雲の種類"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1039
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1043
 msgid "Erosion character of the clouds: 0 = wispy / stratiform carving, 1 = billowy cumulus lumps. (Under the Nubis3 SDF model, vertical cloud shape comes from the baked bodies - this styles how they are carved, it no longer re-profiles stratus -> cumulus.)"
 msgstr "雲の侵食の性質: 0 = すじ状 / 層状の削り、1 = もこもこした積雲の塊。(Nubis3 の SDF モデルでは、雲の垂直方向の形状はベイクされた本体から得られます。これは本体の削り方のスタイルを決めるもので、層雲 -> 積雲 へのプロファイルの変更は行わなくなりました。)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1045
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1049
 msgid "Density"
 msgstr "密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1049
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1053
 msgid "Cloud opacity. Higher = thicker / darker clouds."
 msgstr "雲の不透明度。大きいほど雲が厚く / 暗くなります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1051
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1055
 msgid "Altitude"
 msgstr "高度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1055
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1059
 msgid "Cloud layer altitude (km above the ground)."
 msgstr "雲の層の高度 (地上からの km)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1057
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1061
 msgid "Depth"
 msgstr "厚さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1061
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1065
 msgid "Vertical depth of the cloud layer in km."
 msgstr "雲の層の垂直方向の厚さ (km)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1066
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1070
 msgid "Base cloud albedo (RGB). Click the swatch for a color picker."
 msgstr "雲の基本アルベド (RGB)。色見本をクリックするとカラーピッカーが開きます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1080
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1084
 msgid "Shape"
 msgstr "形状"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1081
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1085
 msgid "Shape Variety"
 msgstr "形状の多様性"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1084
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1088
 msgid "Mid-frequency (~2.4 km) push/pull of the whole body surface — lobes, notches and full splits that break round singular blobs into varied cloud clusters (the GT7 mid-band role). Live, no rebake. Higher costs some empty-space-skip perf."
 msgstr "本体表面全体を中周波数 (~2.4 km) で押し引きし、ふくらみ、切れ込み、完全な分裂を作って、丸い単一の塊を変化に富んだ雲の集まりに分けます (GT7 の中帯域の役割)。再ベイクなしで即座に反映されます。値を大きくすると、空白領域のスキップのパフォーマンスが多少低下します。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1088
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1092
 msgid "Lighting LOD"
 msgstr "ライティング LOD"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1091
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1095
 msgid "Skips the expensive Sun Shadow (Near) refinement and the moon shadow march on samples that barely reach the pixel — weight = view transmittance x aerial haze x the sample's own opacity. Recovers most of Sun Shadow (Near)'s cost while keeping the lobe shading where it is actually visible. Raise until crevice contrast or edges visibly soften, then back off. 0 = off."
 msgstr "ピクセルにほとんど寄与しないサンプルで、高コストな Sun Shadow (Near) の精緻化と月の影のマーチをスキップします。重み = 視線方向の透過率 x 大気のかすみ x サンプル自体の不透明度。実際に見える部分のローブのシェーディングを保ちながら、Sun Shadow (Near) のコストの大部分を取り戻せます。割れ目のコントラストや縁が目に見えて柔らかくなるまで値を上げ、そこから少し戻してください。0 = オフ。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1097
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1101
 msgid "Edge Wisp Cut"
 msgstr "縁のすじ状カット"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1100
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1104
 msgid "Extra erosion shaped by the wispy noise, concentrated at the silhouette — cuts trailing wisp shapes out of cloud edges. Billowy cores keep rounded edges. 0 = off."
 msgstr "すじ状ノイズによって形作られる追加の侵食で、シルエットに集中します。雲の縁からたなびくすじ状の形を切り出します。もこもこした中心部は丸い縁を保ちます。0 = オフ。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1103
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1107
 msgid "Erosion Strength"
 msgstr "侵食の強さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1106
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1110
 msgid "Wispy/billowy erosion of the body profile. 0 = smooth SDF blobs; 1 = paper-faithful; higher = ragged carved clouds."
 msgstr "本体のプロファイルのすじ状/もこもこの侵食。0 = 滑らかな SDF の塊。1 = 論文に忠実。大きいほど削られたぎざぎざの雲になります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1108
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1112
 msgid "Body Erosion"
 msgstr "本体の侵食"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1111
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1115
 msgid "3D noise carve baked into the cloud BODIES (the anti-blobby body lever): shifts the placement waterline per voxel so columns bake in overhangs, notches and lumps instead of convex blobs. 0 = smooth bodies. Re-bakes the SDF on change (amortized, ~6 frames)."
 msgstr "雲の「本体」にベイクする 3D ノイズの削り (本体が塊っぽくなるのを防ぐ調整項目): ボクセルごとに配置の水位線をずらし、柱が凸の塊ではなく張り出し、切れ込み、こぶを持つようにベイクします。0 = 滑らかな本体。変更すると SDF が再ベイクされます (分散処理、~6 フレーム)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1117
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1121
 msgid "Cloud Cell Size"
 msgstr "雲のセルサイズ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1121
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1125
 msgid "Average footprint of a cloud cluster in km. Smaller = many small clouds; larger = fewer, broader cloud banks. Re-bakes the placement map live on change."
 msgstr "雲の集まりの平均的な広さ (km)。小さいほど小さな雲が多くなり、大きいほど数が少なく幅の広い雲の塊になります。変更すると配置マップがその場で再ベイクされます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1126
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1130
 msgid "Profile Depth"
 msgstr "プロファイルの深さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1130
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1134
 msgid "Depth into the body over which the dimensional profile ramps 0 -> 1. Small = hard-shelled dense clouds; large = soft translucent edges."
 msgstr "次元プロファイルが 0 -> 1 に変化する、本体の内側への深さ。小さいほど外殻の硬い密な雲になり、大きいほど縁が半透明で柔らかくなります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1155
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1159
 msgid "Edge Billows"
 msgstr "雲の縁の盛り上がり"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1159
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1163
 msgid "Grows small billows on the clouds' edges, as cumulus has. 0 = smooth edges."
 msgstr "積雲のように雲の縁に小さな盛り上がりを作ります。0 = 滑らかな縁。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1160
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1164
 msgid "Detail Shading"
 msgstr "ディテールのシェーディング"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1163
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1167
 msgid "Shades the carved detail: grown knuckles brighten, carved crevices darken, so the detail reads INSIDE the cloud body instead of only at the silhouette. Silver linings are exempt. 0 = off (smooth legacy shading)."
 msgstr "削られたディテールに陰影を付けます: 盛り上がったこぶは明るく、削られた割れ目は暗くなるため、ディテールがシルエットだけでなく雲本体の「内側」でも見えるようになります。シルバーライニングは対象外です。0 = オフ (従来の滑らかなシェーディング)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1171
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1175
 msgid "Forward Scatter"
 msgstr "前方散乱"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1174
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1178
 msgid "Strength of the silver-lining glow when looking toward the sun. Higher = sharper rim of bright light around backlit clouds."
 msgstr "太陽の方を見たときのシルバーライニングの光の強さ。大きいほど、逆光の雲の周りの明るい縁取りが鋭くなります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1179
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1183
 msgid "Multi-Scatter"
 msgstr "多重散乱"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1182
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1186
 msgid "Extinction scale on the multi-scatter body lobe. 1.0 = Nubis Cubed paper baseline; HIGHER = darker sun-shadowed bulk (more shading contrast), LOWER = brighter, flatter body fill. (Tooltip direction fixed 2026-07-14.)"
 msgstr "多重散乱の本体ローブに対する消散のスケール。1.0 = Nubis Cubed の論文の基準値。「大きい」ほど太陽の影になった本体が暗くなり (陰影のコントラストが増す)、「小さい」ほど本体が明るく平坦に満たされます。(ツールチップの方向は 2026-07-14 に修正済み。)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1187
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1191
 msgid "Ground Shadow"
 msgstr "地面の影"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1191
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1195
 msgid "How strongly clouds cast shadows on terrain. 0 = no cloud shadows, 1 = full voxel-grid cumulus-shaped shadow patches."
 msgstr "雲が地形にどれだけ強く影を落とすか。0 = 雲の影なし、1 = ボクセルグリッドによる積雲の形の影をすべて適用。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1194
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1198
 msgid "Bottom Darkening"
 msgstr "底面の暗化"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1198
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1202
 msgid "Overall strength of the cloud-underside darkening. Scales the analytic per-column light field on the multi-scatter and ambient terms; the direct sun beam (silver lining) is unaffected. Strongest with the sun overhead and fades out toward the horizon, where the low sun lights the bases directly (sunset glow). 0 = uniformly lit (paper baseline). The falloff SHAPE is the conf-only cloudUndersideLightSigma (per-preset: Weather > Clouds > Lighting > Underside Shading)."
 msgstr "雲の底面の暗化の全体の強さ。多重散乱項と環境光項に対する、列ごとの解析的な光の場をスケーリングします。直接の太陽光 (シルバーライニング) には影響しません。太陽が真上にあるときに最も強く、地平線に向かってフェードアウトします。地平線付近では低い太陽が底面を直接照らします (夕焼けの輝き)。0 = 均一に照らす (論文の基準値)。減衰の「形状」は .conf 専用の cloudUndersideLightSigma で設定します (プリセットごと: Weather > Clouds > Lighting > Underside Shading)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1208
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1212
 msgid "Ambient Shadowing"
 msgstr "環境光の遮蔽"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1211
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1215
 msgid "How much sun-shadow depth darkens the cloud's ambient fill. The sky-ambient otherwise refloods shaded bulk with bright daytime sky, flattening the cloud; with this, shadowed cores fall toward dark grey while sunlit faces and silver linings keep their full ambient - the dramatic high-contrast cumulus read. Sky Fill is exempt (it is the underside floor). 0 = off (flat legacy ambient)."
 msgstr "太陽の影の深さによって、雲の環境光の補填をどれだけ暗くするか。これがないと、スカイの環境光が影になった本体を明るい日中の空で再び満たし、雲が平坦に見えます。これを使うと、影になった中心部は濃い灰色に近づき、日の当たる面とシルバーライニングは環境光をすべて保つため、ドラマチックでコントラストの高い積雲に見えます。「スカイの補填」は対象外です (底面の最低限の明るさであるため)。0 = オフ (従来の平坦な環境光)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1218
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1222
 msgid "Sky Fill"
 msgstr "スカイの補填"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1221
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1225
 msgid "How strongly cloud undersides pick up the open sky around them. Adds the overhead sky color as fill light that bypasses Bottom Darkening (skylight reaches the base from below/around, not through the cloud), so a bright daytime sky lifts gloomy undersides and tints them with the real sky color. Fades on its own at sunset. Higher = brighter, more sky-colored bases; 0 = undersides ignore the open sky."
 msgstr "雲の底面が周囲の開けた空の光をどれだけ強く受けるか。頭上の空の色を補助光として加えます。この補助光は「底面の暗化」をバイパスするため (天空光は雲を通ってではなく下や周囲から底面に届きます)、明るい日中の空が陰気な底面を明るくし、実際の空の色で色付けします。日没時には自動的にフェードします。大きいほど底面が明るく空の色に近くなり、0 = 底面は開けた空を無視します。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1241
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1245
 msgid "Cloud Motion"
 msgstr "雲の動き"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1242
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1246
 msgid "Wind Speed"
 msgstr "風速"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1246
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1250
 msgid "How fast the whole cloud field drifts across the sky (m/s). Real decks drift ~5-30 m/s. (Stored as km/s in the conf.)"
 msgstr "雲のフィールド全体が空を流れる速さ (m/s)。実際の雲層は ~5-30 m/s で流れます。(.conf には km/s で保存されます。)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1249
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1253
 msgid "Wind Direction"
 msgstr "風向"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1253
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1257
 msgid "Compass direction the wind blows toward in degrees. 0 = +X, 90 = +Z."
 msgstr "風が吹いていく方位 (度)。0 = +X、90 = +Z。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1258
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1262
 msgid "Morph Speed"
 msgstr "変形の速度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1261
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1265
 msgid "How fast the carved cloud detail churns in place (m/s), decorrelated from wind. Under the Nubis3 SDF model the cloud BODIES change only on amortized re-bakes - this animates the erosion / edge detail, not whole formations. 0 = detail frozen. (Stored as km/s in the conf.)"
 msgstr "削られた雲のディテールがその場で変化する速さ (m/s) で、風とは無相関です。Nubis3 の SDF モデルでは、雲の「本体」は分散処理の再ベイク時にのみ変化します。これがアニメーションさせるのは侵食 / 縁のディテールで、雲全体の形ではありません。0 = ディテールを固定。(.conf には km/s で保存されます。)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1274
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1278
 #, c-format
 msgid "Slow weather-scale wind/coverage wander: Weather -> Weather Variation"
 msgstr "天候スケールのゆっくりした風/雲量の変動: 天候 -> 天候の変動"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1282
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1286
 msgid "Lightning"
 msgstr "雷"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1283
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1287
 msgid "Enable Lightning"
 msgstr "雷を有効化"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1285
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1289
 msgid "Master switch (on by default). Lightning only actually fires when Strikes Per Minute > 0 - raised automatically by storm weather presets. Uncheck to mute lightning everywhere, storm presets included."
 msgstr "マスタースイッチ (デフォルトでオン)。雷が実際に発生するのは「1 分あたりの落雷数」> 0 の場合のみで、この値は嵐の天候プリセットによって自動的に上げられます。チェックを外すと、嵐のプリセットを含め、すべての雷が無効になります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1290
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1294
 msgid "Test Strike"
 msgstr "テスト落雷"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1294
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1298
 msgid "Fire one strike right now (requires Enable Lightning; works at 0 strikes/min). Handy for tuning intensities without waiting on the random schedule."
 msgstr "今すぐ 1 回落雷させます (「雷を有効化」が必要です。0 回/分でも機能します)。ランダムなスケジュールを待たずに強度を調整するのに便利です。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1298
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1302
 msgid "Strikes Per Minute"
 msgstr "1 分あたりの落雷数"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1302
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1306
 msgid "Mean strike rate. Gaps are randomized so strikes cluster and lull like a real storm. 0 = no automatic strikes. The weather presets drive this while active (thunderstorm 12, rainstorm 4) - manual edits will be overridden during a preset blend."
 msgstr "平均落雷頻度。間隔はランダム化されるため、本物の嵐のように落雷が集中したり途切れたりします。0 = 自動の落雷なし。天候プリセットが有効な間はプリセットがこれを制御するため (雷雨 12、暴風雨 4)、プリセットのブレンド中は手動での編集がオーバーライドされます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1306
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1310
 msgid "Cloud Flash Brightness"
 msgstr "雲の閃光の明るさ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1309
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1313
 msgid "Radiance of the glow inside the cloud deck. The flash competes with direct sunlight - day storms need much more than night ones."
 msgstr "雲の層の中の光の放射輝度。閃光は直射日光と競合するため、昼の嵐では夜の嵐よりはるかに大きな値が必要です。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1312
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1316
 msgid "Scene Flash Brightness"
 msgstr "シーンの閃光の明るさ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1315
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1319
 msgid "Radiance of the transient light that flashes the ground / scene, independent of the in-cloud glow. 0 = cloud-only lightning."
 msgstr "地面 / シーンを照らす一時的なライトの放射輝度で、雲の中の光とは独立しています。0 = 雲だけの雷。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1318
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1322
 msgid "Max Strike Distance"
 msgstr "最大落雷距離"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1321
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1325
 msgid "How far from the camera strikes may land. Distant strikes read as horizon sheet-lightning; near ones light the ground hard."
 msgstr "カメラからどれだけ離れた場所に落雷できるか。遠くの落雷は地平線の幕電光に見え、近くの落雷は地面を強く照らします。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1324
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1328
 msgid "Flash Color"
 msgstr "閃光の色"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1326
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1330
 msgid "Flash tint for both the in-cloud glow and the scene flash. Default is a cool blue-white."
 msgstr "雲の中の光とシーンの閃光の両方の色味。デフォルトは寒色系の青白い色です。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1331
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1335
 msgid "Layer 2"
 msgstr "レイヤー 2"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1333
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1337
 msgid "Enable Layer 2"
 msgstr "レイヤー 2 を有効化"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1337
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1341
 msgid "A middle cloud deck above the main layer: altocumulus in patches or an altostratus sheet. The weathers set it. Voxel-grid terrain shadows still come from layer 1 only."
 msgstr "主な層の上にある中層雲の層です。斑状の高積雲または一様に広がる高層雲になります。天候プリセットで設定されます。ボクセル格子による地形の影は引き続きレイヤー 1 のみから生じます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1342
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1346
 msgid "Layer 2 Altitude"
 msgstr "レイヤー 2 の高度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1346
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1350
 msgid "Layer-2 altitude in km. Altocumulus and altostratus form at about 2 to 7 km."
 msgstr "レイヤー 2 の高度 (km) です。高積雲と高層雲は約 2~7 km にできます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1348
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1352
 msgid "Layer 2 Depth"
 msgstr "レイヤー 2 の厚さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1352
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1356
 msgid "Vertical depth of the layer-2 slab in km."
 msgstr "レイヤー 2 の雲層の鉛直方向の厚さ (km) です。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1354
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1358
 msgid "Layer 2 Coverage"
 msgstr "レイヤー 2 の雲量"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1358
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1362
 msgid "How much of the sky has layer-2 clouds. 0 = none (nothing is marched)."
 msgstr "レイヤー 2 の雲が空を覆う割合です。0 = なし (レイマーチングを行いません)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1360
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1364
 msgid "Layer 2 Cloud Type"
 msgstr "レイヤー 2 の雲の種類"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1364
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1368
 msgid "Cloud type for layer 2: low values (~0.05) read as an altostratus sheet, higher ones as altocumulus patches."
 msgstr "レイヤー 2 の雲の種類です。低い値 (~0.05) では一面の高層雲に、高い値では斑状の高積雲に見えます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1369
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1373
 msgid "Layer 2 Density"
 msgstr "レイヤー 2 の密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1373
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1377
 msgid "Per-step density multiplier for layer 2 only. Lower values keep the echo deck from competing with the main cumulus deck."
 msgstr "レイヤー 2 のみに適用するステップごとの密度の乗数。値を小さくすると、エコー雲層がメインの積雲の層と競合しなくなります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1376
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1380
 msgid "Layer 2 Cell Size"
 msgstr "レイヤー 2 のセルサイズ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1379
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1383
 msgid "Size of the deck's cloudlets. Altocumulus elements are a few hundred metres across."
 msgstr "雲層を構成する小さな雲の大きさです。高積雲の雲片は幅が数百メートルです。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1380
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1384
 msgid "Layer 2 Patch Size"
 msgstr "レイヤー 2 のパッチサイズ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1383
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1387
 msgid "Size of the patches and bands the deck comes in, longer along the wind. Its coverage sets how much of the sky they fill."
 msgstr "雲層の雲のまとまりや帯の大きさです。風向に沿って長く伸び、雲量によって空を覆う割合が決まります。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1388
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1392
 msgid "Layer 2 Color"
 msgstr "レイヤー 2 の色"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1390
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1394
 msgid "Base color (albedo) of the echo deck, independent of the main cloud Color. Defaults to the same near-white; tint it to differentiate the upper deck. All other look knobs stay shared with layer 1."
 msgstr "エコー雲層の基本色 (アルベド) で、メインの雲の「色」とは独立しています。デフォルトは同じほぼ白色です。上層の雲を区別するには色を付けてください。その他の見た目の設定はすべてレイヤー 1 と共有されます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1399
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1403
 msgid "High Clouds"
 msgstr "上層雲"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1405
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1409
 msgid "How much of the sky the high clouds cover. 0 = none."
 msgstr "上層雲が空を覆う割合です。0 = なし。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1407
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1411
 msgid "Fibrous (Cirrus)"
 msgstr "繊維状 (巻雲)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1411
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1415
 msgid "Share of thin streaks drawn out by the wind: cirrus."
 msgstr "風に引き伸ばされた細い筋の割合です。巻雲を表します。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1413
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1417
 msgid "Veil (Cirrostratus)"
 msgstr "ベール状 (巻層雲)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1417
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1421
 msgid "Share of the even veil that rings the sun and moon with the 22 degree halo: cirrostratus."
 msgstr "太陽や月の周囲に 22度ハロ (内暈) を生じさせる均一なベール状の雲の割合です。巻層雲を表します。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1419
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1423
 msgid "Dappled (Cirrocumulus)"
 msgstr "まだら状 (巻積雲)"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1423
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1427
 msgid "Share of small grains in rows: cirrocumulus."
 msgstr "列をなす小さな粒状の雲の割合です。巻積雲を表します。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1425
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1429
 msgid "Optical Depth"
 msgstr "光学的厚さ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1429
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1433
 msgid "How opaque the densest parts are. Below 1 the sun shines through."
 msgstr "最も密な部分の不透明さです。1 未満では太陽光が透けます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1430
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1434
 msgid "High Cloud Height"
 msgstr "上層雲の高度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1432
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1436
 msgid "Halo"
 msgstr "ハロ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1435
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1439
 msgid "Sun Dogs and Arcs"
 msgstr "幻日と環天頂アーク"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1438
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1442
 msgid "Sun dogs beside a low sun and the circumzenithal arc above it, where the high clouds hold level plate crystals. The moon gets them too. 0 = none."
 msgstr "上層雲に水平な板状氷晶があると、低い太陽の左右に幻日が、その上に環天頂アークが現れます。月でも同様に現れます。0 = なし。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1440
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1444
 msgid "Feature Size"
 msgstr "模様の大きさ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1442
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1446
 msgid "High Cloud Brightness"
 msgstr "上層雲の明るさ"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1448
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1452
 msgid "Fast Cloud Reflections"
 msgstr "高速な雲の反射"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1450
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1454
 msgid "Reflections and indirect light sample a small per-frame cloud lookup table instead of re-marching the cloud volume per ray. Large performance win on cloudy skies; reflected clouds also match the main sky exactly. Uncheck to restore the legacy per-ray cloud march for comparison."
 msgstr "反射と間接光で、レイごとに雲のボリュームを再マーチする代わりに、フレームごとの小さな雲のルックアップテーブルをサンプリングします。曇り空でパフォーマンスが大きく向上し、反射された雲もメインの空と正確に一致します。比較のために従来のレイごとの雲のマーチに戻すには、チェックを外してください。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1455
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1459
 msgid "Cloud Render Scale"
 msgstr "雲のレンダリングスケール"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1458
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1462
 msgid "Resolution of the cloud render relative to the internal render resolution. 0.5 = quarter the pixels (~4x cheaper clouds, slightly softer); 1.0 = native (legacy). Applies live."
 msgstr "内部レンダリング解像度に対する雲のレンダリング解像度。0.5 = ピクセル数が 4 分の 1 (雲が ~4 倍軽量、やや柔らかくなる)。1.0 = ネイティブ (従来どおり)。即座に反映されます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1461
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1465
 msgid "Temporal Smoothing"
 msgstr "テンポラルスムージング"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1464
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1468
 msgid "EMA history weight of the cloud temporal smoother. Higher = smoother but softer/smearier clouds that respond slowly; lower = crisper detail with more visible per-frame jitter. 0 = raw jittered march (no temporal blend). 0.92 = previous hardcoded behavior. Applies live."
 msgstr "雲のテンポラルスムーザーの EMA 履歴ウェイト。大きいほど滑らかになりますが、雲が柔らかく / にじんだようになり反応が遅くなります。小さいほどディテールがくっきりしますが、フレームごとのジッターが目立ちます。0 = ジッターのある生のマーチ (テンポラルブレンドなし)。0.92 = 以前のハードコードされた動作。即座に反映されます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1469
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1473
 msgid "Cloud Sample Spacing"
 msgstr "雲のサンプル間隔"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1472
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1476
 msgid ""
 "Distance between cloud samples along each view ray, in km. This is the fix for the horizontal banding near the horizon: sightlines there cross 50+ km of cloud layer, and the old fixed 32-sample march spaced samples too far apart to resolve the clouds.\n"
 "\n"
@@ -6066,11 +6075,11 @@ msgstr ""
 "\n"
 "パフォーマンス: コストはレイに必要なサンプル数に比例します。真上を見る視線は変わりませんが、地平線が多い視点では雲のコストが最大で「雲の最大サンプル数」/ 32 倍になります (デフォルトでは 2 倍)。コストを抑えるには間隔を広げるか「雲の最大サンプル数」を下げてください。0 にすると従来の固定のマーチに戻ります (バンディングが再発します)。上の「雲のレンダリングスケール」もこのコストを直接相殺します。即座に反映されます。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1484
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1488
 msgid "Max Cloud Samples"
 msgstr "雲の最大サンプル数"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1487
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1491
 msgid "Hard cap on cloud samples per ray -- the performance governor for Cloud Sample Spacing. 64 resolves the default spacing out to ~6 km of cloud span; lower values cost less but let a little banding back in at the far horizon. 32 = legacy cost ceiling. Applies live."
 msgstr "レイあたりの雲のサンプル数の上限で、「雲のサンプル間隔」のパフォーマンスを制御します。64 ではデフォルトの間隔で雲の範囲 ~6 km まで解像します。小さい値ではコストが下がりますが、遠くの地平線で多少のバンディングが再び生じます。32 = 従来のコストの上限。即座に反映されます。"
 
@@ -6669,11 +6678,11 @@ msgstr "強調フィルターの種類。有効な値: <Normal Difference=1, Lap
 msgid "The specular portion when we reuse last frame's pixel value."
 msgstr "前フレームのピクセル値を再利用する際のスペキュラーの割合。"
 
-#: src/dxvk/rtx_render/rtx_context.cpp:3108
+#: src/dxvk/rtx_render/rtx_context.cpp:3109
 msgid "Begin Pass must be before the End Pass"
 msgstr "開始パスは終了パスより前にする必要があります"
 
-#: src/dxvk/rtx_render/rtx_context.cpp:3144
+#: src/dxvk/rtx_render/rtx_context.cpp:3145
 msgid "Please select aliasing compatible texture format."
 msgstr "エイリアシングに対応するテクスチャフォーマットを選択してください。"
 

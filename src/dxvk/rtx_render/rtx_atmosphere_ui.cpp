@@ -744,6 +744,10 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
       RemixGui::DragFloat("Ozone", &RtxAtmosphere::ozoneDensityObject(), 0.01f, 0.0f, 100.0f, "%.2f", sliderFlags);
       RemixGui::SetTooltipToLastWidgetOnHover("Density of ozone layer");
 
+      // R26 (fork): the sky in every direction, for maps that float in the sky or in space. The
+      // option's own description is the tooltip.
+      RemixGui::Checkbox("No Horizon", &RtxAtmosphere::noHorizonObject());
+
       if (ImGui::TreeNode("Aerial Perspective")) {
         RemixGui::Checkbox("Enable", &RtxAtmosphere::aerialPerspectiveObject());
         RemixGui::SetTooltipToLastWidgetOnHover(

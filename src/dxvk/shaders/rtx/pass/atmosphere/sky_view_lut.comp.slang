@@ -70,9 +70,13 @@ vec3 computeSkyView(vec2 uv, AtmosphereArgs args,
   viewDir = normalize(viewDir);
 
   // Compute atmosphere radiance along this ray using precomputed LUTs
+  // Without a horizon (fork — R26) the LUT's lower half marches the air of its mirror above the
+  // horizon, seen along the true direction: the upper half's sky gradient, the sun's glow round the
+  // sun alone (noHorizonMirror). Off, the march is the view's own, through the ground's haze.
   vec3 sunDir = args.sunDirection;
   vec3 radiance = evalAtmosphereRadiance(
     cameraPos,
+    noHorizonMirror(viewDir, args),
     viewDir,
     sunDir,
     args,

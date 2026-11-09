@@ -441,7 +441,8 @@ namespace {
     args.cirrusArcStrength           = 0.0f;
     // The twilight fade (fork — R18) multiplies the sky-view LUT's result per pixel; no bake reads it.
     args.twilightFadeSin             = 0.0f;
-    args.r18Pad0                     = 0.0f;
+    // noHorizon (fork — R26) stays in this key: the sky-view LUT bakes its lower half from it. The
+    // transmittance, multiscattering and voxel-grid keys below zero it.
   }
 
   float quantizeDirComponent(float v, float stepRad) {
@@ -526,6 +527,9 @@ namespace {
     args.milkyWayDustAmount           = 0.0f;
     args.milkyWayCoreColor            = vec3(0.0f, 0.0f, 0.0f);
     args.milkyWayDustColor            = vec3(0.0f, 0.0f, 0.0f);
+
+    // The grids hold the clouds above the ground, whatever the sky below the horizon shows (fork — R26).
+    args.noHorizon = 0u;
   }
 
   // Neither transmittance nor multiscatter reads sun direction or any moon field; zeroing them here means
@@ -543,6 +547,9 @@ namespace {
 
     args.moonAtmosphericCouplingStrength = 0.0f;
     memset(&args.moons[0], 0, sizeof(args.moons));
+
+    // Nor the sky without a horizon (fork — R26): only the sky-view bake reads it.
+    args.noHorizon = 0u;
   }
 } // anonymous namespace
 
@@ -1070,7 +1077,8 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
   // The twilight sky (fork — R18): the sky's light fades out as the sun sinks to twilightFadeDepth below.
   args.twilightFadeSin      = -std::sin(std::clamp(RtxAtmosphere::twilightFadeDepth(), 3.0f, 18.0f)
                                         * dxvk::kDegreesToRadians);
-  args.r18Pad0              = 0.0f;
+  // The sky without a horizon (fork — R26): below it, the mirror image of the sky above.
+  args.noHorizon            = RtxAtmosphere::noHorizon() ? 1u : 0u;
 
   // ----- Moon NEE / atmospheric-coupling strengths (fork) -----
   args.moonNeeStrength                 = wx ? wx->moonNeeStrength                 : RtxAtmosphere::moonNeeStrength();

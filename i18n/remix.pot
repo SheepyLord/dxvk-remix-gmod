@@ -385,7 +385,7 @@ msgstr ""
 msgid "Ultra Performance"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4028 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1447 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
+#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4028 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1451 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
 msgid "Performance"
 msgstr ""
 
@@ -1375,7 +1375,7 @@ msgstr ""
 msgid "Shake Period"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1756 src/dxvk/imgui/dxvk_imgui.cpp:3393 src/dxvk/imgui/dxvk_imgui.cpp:4920 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:858 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
+#: src/dxvk/imgui/dxvk_imgui.cpp:1756 src/dxvk/imgui/dxvk_imgui.cpp:3393 src/dxvk/imgui/dxvk_imgui.cpp:4920 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:862 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
 msgid "Advanced"
 msgstr ""
 
@@ -2712,7 +2712,7 @@ msgstr ""
 msgid "Enable In Integrate Indirect Pass"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4497 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1170
+#: src/dxvk/imgui/dxvk_imgui.cpp:4497 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1174
 msgid "Lighting"
 msgstr ""
 
@@ -2943,7 +2943,7 @@ msgstr ""
 msgid "Weighted Blended OIT"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4714 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:748 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:648 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:4714 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:752 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:648 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
 msgid "Enable"
 msgstr ""
 
@@ -3534,7 +3534,7 @@ msgstr ""
 msgid "Texcoord"
 msgstr ""
 
-#: src/dxvk/imgui/dxvk_imgui_capture.cpp:122 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:158 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1063
+#: src/dxvk/imgui/dxvk_imgui_capture.cpp:122 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:158 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1067
 msgid "Color"
 msgstr ""
 
@@ -4671,6 +4671,11 @@ msgstr ""
 msgid "How far the sun sets below the horizon, in degrees [3..18], before the sky's own light has faded out. The fade begins halfway there; above it the atmosphere's own twilight shows, which already dims by orders of magnitude. The default keeps the blue hour and the glow over the sunset through nautical twilight."
 msgstr ""
 
+#. option rtx.atmosphere.noHorizon
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1188
+msgid "Sky in every direction, for maps that float in the sky or in space. Below the horizon the sky goes on instead of the haze of the ground: the colours of the sky above, mirrored, with clouds and high clouds from the opposite side, so they are no reflection of those above. The sun's glow stays around the sun, and the stars and moons show where they are. The sun still sets: below the horizon it is night."
+msgstr ""
+
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:101
 msgid "Sky Mode"
 msgstr ""
@@ -4739,7 +4744,7 @@ msgstr ""
 msgid "Crater Density"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:182 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1153
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:182 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1157
 msgid "Detail"
 msgstr ""
 
@@ -5159,27 +5164,31 @@ msgstr ""
 msgid "Density of ozone layer"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:747
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:749
+msgid "No Horizon"
+msgstr ""
+
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:751
 msgid "Aerial Perspective"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:750
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:754
 msgid "Apply the atmosphere's in-scatter and extinction to scene geometry, which is what gives distant buildings and terrain their haze and desaturation - the strongest distance cue an outdoor scene has. With this off, everything past the global volumetrics froxel range renders at full saturation and contrast. Hands off to the volumetrics grid at its range so the two do not double count."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:757
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:761
 msgid "Range"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:760
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:764
 msgid "Depth covered by the 32-slice aerial perspective volume. Reduce for denser atmospheres to spend the slices over a shorter, more accurate range."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:763
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767
 msgid "Near Fade Start"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:771
 msgid ""
 "Distance below which this volume is not applied to a surface at all - its fogStart.\n"
 "\n"
@@ -5188,19 +5197,19 @@ msgid ""
 "Raise this if halos still reach interior geometry, lower it if near-field haze is visibly missing. Clear-air extinction over the first few hundred metres is negligible, so there is very little real haze to lose here."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:778
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:782
 msgid "Near Fade End"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:782
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:786
 msgid "Distance at which this volume reaches full strength. Between the fade start and here it ramps in smoothly, so a receding floor or road shows no band where the volume takes over. At or below the start distance the transition becomes a hard step."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:786
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:790
 msgid "Resolution"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:790
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:794
 msgid ""
 "Screen-space resolution of this volume, on both axes.\n"
 "\n"
@@ -5209,22 +5218,22 @@ msgid ""
 "Cost is quadratic in this value, and arithmetic only - the bake traces no rays unless scene shadows are enabled below."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:797
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:801
 msgid "Depth Slices"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:801
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:805
 msgid ""
 "Depth slices in this volume.\n"
 "\n"
 "Separate from the resolution above because this axis resolves how the haze varies with DISTANCE, and the exponential slice distribution already gives every slice the same relative depth resolution - so it needs far fewer samples than the screen axes do. Cost is linear in this value."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:807
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:811
 msgid "Scene Shadows"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:810
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:814
 msgid ""
 "Trace the scene for sun occlusion of the air column this volume integrates.\n"
 "\n"
@@ -5233,31 +5242,31 @@ msgid ""
 "Shadow shafts belong to the global volumetrics grid, which integrates for every pixel including sky misses and so carries shadows across silhouettes without a seam. This volume begins where rtx.volumetrics.froxelMaxDistanceMeters ends, so widening that range hands more of the shadowed near field to the system that resolves it correctly."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:815
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:819
 msgid "Shadow Range"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:819
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:823
 msgid "How far from the camera scene geometry may shadow the column. Samples past this trace nothing and count as sunlit, which is what the air above the rooftops actually is. Raise it for scenes with occluders far larger than a kilometre; lower it to spend fewer rays."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:825
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:829
 msgid "Off (production)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:826
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:830
 msgid "1: Force occluded (no trace)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:827
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:831
 msgid "2: Trace, inverted"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:829
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:833
 msgid "Scene Shadow Diagnostic"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:833
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:837
 msgid ""
 "Takes apart the ways scene shadowing can silently do nothing - they all look the same on screen otherwise.\n"
 "\n"
@@ -5266,638 +5275,638 @@ msgid ""
 "2 traces and inverts: the halo must survive ONLY where a ray found geometry. A screen that stays uniformly lit means the rays are hitting nothing."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:842
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:846
 msgid "Forward Scatter Cap"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:846
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:850
 msgid ""
 "Caps the Mie anisotropy the aerial perspective volume may use. The sky keeps the full Mie Anisotropy under Advanced, so this does not touch the glow around the sun itself.\n"
 "\n"
 "A strongly forward-scattering lobe is brightest looking straight into the sun, which is also where the air in front of a surface is most likely to sit in that surface's own shadow. Scene Shadows above is what removes the resulting halo; this cap is the second line of defence for the column beyond Shadow Range, where nothing is traced. Raise it toward Mie Anisotropy for a stronger sunward haze wash on distant geometry."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:859 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:473
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:863 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:473
 msgid "Planet Radius"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:860
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:864
 msgid "Atmosphere Thickness"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:863
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:867
 msgid "Mie Anisotropy"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:867
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:871
 msgid "Sun Color (Base)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:867
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:871
 msgid "Sun Illuminance"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:870
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:874
 msgid "Sun spectral color (Hillaire base illuminance, chromaticity)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:871
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:875
 msgid "Sun base illuminance magnitude (overall sun-power level)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:876
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:880
 msgid "Air Color (Base)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:876
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:880
 msgid "Air Scattering Strength"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:879
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:883
 msgid "Air molecule scattering chromaticity (Rayleigh per-channel scattering coefficients). Larger blue = cooler sky."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:881
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:885
 msgid "Air scattering magnitude. Higher = more atmospheric scattering overall."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:886
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:890
 msgid "Dust Color (Base)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:886
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:890
 msgid "Dust Scattering Strength"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:889
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:893
 msgid "Aerosol / dust scattering chromaticity (Mie per-channel coefficients)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:890
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:894
 msgid "Dust scattering magnitude. Higher = hazier atmosphere."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:894
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:898
 msgid "Dust Absorption Strength"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:894
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:898
 msgid "Dust Absorption Tint (Base)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:897
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:901
 msgid "Aerosol / dust ABSORPTION chromaticity. Aerosols absorb as well as scatter, and this is the half that darkens rather than brightens. Tinting it is what makes dust brown-and-dim or smoke grey-and-dark instead of merely denser; a blue-weighted absorption is what inverts a Mars-like sky and its sunsets."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:901
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:905
 msgid "Dust absorption magnitude. Raise relative to Dust Scattering Strength to darken haze as it thickens; Earth's aerosols sit at roughly 4.4e-3 /km, comparable to their scattering."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:906
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:910
 msgid "Ozone Absorption Strength"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:906
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:910
 msgid "Ozone Tint (Base)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:909
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:913
 msgid "Ozone absorption chromaticity (per-channel coefficients). Affects twilight color and high-altitude tint."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:911
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:915
 msgid "Ozone absorption magnitude."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:913
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:917
 msgid "Ozone Layer Altitude"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:914
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:918
 msgid "Ozone Layer Width"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:916
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:920
 msgid "Half-width of the ozone tent profile, and therefore the vertical ozone column in km (the paper uses a 30 km wide tent, so 15)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:919
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:923
 msgid "Multiscatter Physical Strength"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:921
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:925
 msgid "0 = artistic multiscattering (analytical inline fit; preset color stays faithful, easy to style). 1 = physical multiscattering (the Hillaire EGSR 2020 Psi_ms LUT: second-order scattering plus the 1/(1-f_ms) series for every higher order, with the ground bounce evaluated in-march. Its colour is derived from the atmosphere's composition rather than assumed, so it is harder to art-direct but correct). Intermediate values blend."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:930
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:934
 msgid "Multiscatter Strength"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:932
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:936
 msgid "Global scale on the multiscattering 'fill' term. The physical model adds a broadband (pale-blue) multiscatter term that desaturates warm sunset color. Lower (e.g. 0.3-0.6) to let warm single-scatter dominate for a punchier sunset; 1.0 = physical. Feeds the sky-view LUT, so clouds inherit it."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:936
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:940
 msgid "Sunset Saturation"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:938
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:942
 msgid "Saturation boost on sky radiance, ramped in only as the sun nears the horizon (midday sky untouched). >1 amplifies the warm horizon hues the physical model renders accurately but undersaturated; 1.0 = no change. Feeds the sky-view LUT, so clouds inherit the warmer ambient."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:943
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:947
 msgid "Sky Indirect Scale"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:947
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:951
 msgid "Multiplier for sky radiance gathered by diffuse indirect bounces only. 1.0 = physical. Raise it to brighten diffuse sky fill (the distant-light sun out-radiates the sky, so indirect lighting reads dull). Sky seen via reflection, refraction, alpha-cutout, or the primary view stays at physical brightness, so reflections keep matching the visible sky."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:973
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:977
 msgid "Night Sky"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:975
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:979
 msgid "Twilight Depth"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:978
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:982
 msgid "How far the sun sets below the horizon before the sky's own light has faded out. The default keeps the blue hour and the glow over the sunset through nautical twilight."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:981
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:985
 msgid "Night Sky Brightness"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:984
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:988
 msgid "Airglow / ambient night-sky brightness."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:986
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:990
 msgid "Night Sky Color"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:989
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:993
 msgid "Tint of the ambient night-sky / airglow contribution. Magnitude is set by Night Sky Brightness above."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:999
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1003
 msgid "Moons"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1018
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1022
 msgid "Clouds"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1019
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1023
 msgid "Enable Clouds"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1027
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1031
 msgid "Basic"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1029 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1401
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1033 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1405
 msgid "Coverage"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1033
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1037
 msgid "How much of the sky has clouds. 0 = clear, 1 = overcast."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1035
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1039
 msgid "Cloud Type"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1039
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1043
 msgid "Erosion character of the clouds: 0 = wispy / stratiform carving, 1 = billowy cumulus lumps. (Under the Nubis3 SDF model, vertical cloud shape comes from the baked bodies - this styles how they are carved, it no longer re-profiles stratus -> cumulus.)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1045
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1049
 msgid "Density"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1049
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1053
 msgid "Cloud opacity. Higher = thicker / darker clouds."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1051
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1055
 msgid "Altitude"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1055
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1059
 msgid "Cloud layer altitude (km above the ground)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1057
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1061
 msgid "Depth"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1061
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1065
 msgid "Vertical depth of the cloud layer in km."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1066
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1070
 msgid "Base cloud albedo (RGB). Click the swatch for a color picker."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1080
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1084
 msgid "Shape"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1081
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1085
 msgid "Shape Variety"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1084
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1088
 msgid "Mid-frequency (~2.4 km) push/pull of the whole body surface — lobes, notches and full splits that break round singular blobs into varied cloud clusters (the GT7 mid-band role). Live, no rebake. Higher costs some empty-space-skip perf."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1088
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1092
 msgid "Lighting LOD"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1091
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1095
 msgid "Skips the expensive Sun Shadow (Near) refinement and the moon shadow march on samples that barely reach the pixel — weight = view transmittance x aerial haze x the sample's own opacity. Recovers most of Sun Shadow (Near)'s cost while keeping the lobe shading where it is actually visible. Raise until crevice contrast or edges visibly soften, then back off. 0 = off."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1097
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1101
 msgid "Edge Wisp Cut"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1100
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1104
 msgid "Extra erosion shaped by the wispy noise, concentrated at the silhouette — cuts trailing wisp shapes out of cloud edges. Billowy cores keep rounded edges. 0 = off."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1103
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1107
 msgid "Erosion Strength"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1106
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1110
 msgid "Wispy/billowy erosion of the body profile. 0 = smooth SDF blobs; 1 = paper-faithful; higher = ragged carved clouds."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1108
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1112
 msgid "Body Erosion"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1111
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1115
 msgid "3D noise carve baked into the cloud BODIES (the anti-blobby body lever): shifts the placement waterline per voxel so columns bake in overhangs, notches and lumps instead of convex blobs. 0 = smooth bodies. Re-bakes the SDF on change (amortized, ~6 frames)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1117
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1121
 msgid "Cloud Cell Size"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1121
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1125
 msgid "Average footprint of a cloud cluster in km. Smaller = many small clouds; larger = fewer, broader cloud banks. Re-bakes the placement map live on change."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1126
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1130
 msgid "Profile Depth"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1130
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1134
 msgid "Depth into the body over which the dimensional profile ramps 0 -> 1. Small = hard-shelled dense clouds; large = soft translucent edges."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1155
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1159
 msgid "Edge Billows"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1159
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1163
 msgid "Grows small billows on the clouds' edges, as cumulus has. 0 = smooth edges."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1160
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1164
 msgid "Detail Shading"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1163
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1167
 msgid "Shades the carved detail: grown knuckles brighten, carved crevices darken, so the detail reads INSIDE the cloud body instead of only at the silhouette. Silver linings are exempt. 0 = off (smooth legacy shading)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1171
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1175
 msgid "Forward Scatter"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1174
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1178
 msgid "Strength of the silver-lining glow when looking toward the sun. Higher = sharper rim of bright light around backlit clouds."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1179
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1183
 msgid "Multi-Scatter"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1182
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1186
 msgid "Extinction scale on the multi-scatter body lobe. 1.0 = Nubis Cubed paper baseline; HIGHER = darker sun-shadowed bulk (more shading contrast), LOWER = brighter, flatter body fill. (Tooltip direction fixed 2026-07-14.)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1187
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1191
 msgid "Ground Shadow"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1191
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1195
 msgid "How strongly clouds cast shadows on terrain. 0 = no cloud shadows, 1 = full voxel-grid cumulus-shaped shadow patches."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1194
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1198
 msgid "Bottom Darkening"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1198
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1202
 msgid "Overall strength of the cloud-underside darkening. Scales the analytic per-column light field on the multi-scatter and ambient terms; the direct sun beam (silver lining) is unaffected. Strongest with the sun overhead and fades out toward the horizon, where the low sun lights the bases directly (sunset glow). 0 = uniformly lit (paper baseline). The falloff SHAPE is the conf-only cloudUndersideLightSigma (per-preset: Weather > Clouds > Lighting > Underside Shading)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1208
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1212
 msgid "Ambient Shadowing"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1211
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1215
 msgid "How much sun-shadow depth darkens the cloud's ambient fill. The sky-ambient otherwise refloods shaded bulk with bright daytime sky, flattening the cloud; with this, shadowed cores fall toward dark grey while sunlit faces and silver linings keep their full ambient - the dramatic high-contrast cumulus read. Sky Fill is exempt (it is the underside floor). 0 = off (flat legacy ambient)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1218
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1222
 msgid "Sky Fill"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1221
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1225
 msgid "How strongly cloud undersides pick up the open sky around them. Adds the overhead sky color as fill light that bypasses Bottom Darkening (skylight reaches the base from below/around, not through the cloud), so a bright daytime sky lifts gloomy undersides and tints them with the real sky color. Fades on its own at sunset. Higher = brighter, more sky-colored bases; 0 = undersides ignore the open sky."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1241
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1245
 msgid "Cloud Motion"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1242
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1246
 msgid "Wind Speed"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1246
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1250
 msgid "How fast the whole cloud field drifts across the sky (m/s). Real decks drift ~5-30 m/s. (Stored as km/s in the conf.)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1249
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1253
 msgid "Wind Direction"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1253
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1257
 msgid "Compass direction the wind blows toward in degrees. 0 = +X, 90 = +Z."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1258
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1262
 msgid "Morph Speed"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1261
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1265
 msgid "How fast the carved cloud detail churns in place (m/s), decorrelated from wind. Under the Nubis3 SDF model the cloud BODIES change only on amortized re-bakes - this animates the erosion / edge detail, not whole formations. 0 = detail frozen. (Stored as km/s in the conf.)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1274
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1278
 #, c-format
 msgid "Slow weather-scale wind/coverage wander: Weather -> Weather Variation"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1282
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1286
 msgid "Lightning"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1283
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1287
 msgid "Enable Lightning"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1285
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1289
 msgid "Master switch (on by default). Lightning only actually fires when Strikes Per Minute > 0 - raised automatically by storm weather presets. Uncheck to mute lightning everywhere, storm presets included."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1290
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1294
 msgid "Test Strike"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1294
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1298
 msgid "Fire one strike right now (requires Enable Lightning; works at 0 strikes/min). Handy for tuning intensities without waiting on the random schedule."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1298
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1302
 msgid "Strikes Per Minute"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1302
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1306
 msgid "Mean strike rate. Gaps are randomized so strikes cluster and lull like a real storm. 0 = no automatic strikes. The weather presets drive this while active (thunderstorm 12, rainstorm 4) - manual edits will be overridden during a preset blend."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1306
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1310
 msgid "Cloud Flash Brightness"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1309
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1313
 msgid "Radiance of the glow inside the cloud deck. The flash competes with direct sunlight - day storms need much more than night ones."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1312
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1316
 msgid "Scene Flash Brightness"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1315
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1319
 msgid "Radiance of the transient light that flashes the ground / scene, independent of the in-cloud glow. 0 = cloud-only lightning."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1318
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1322
 msgid "Max Strike Distance"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1321
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1325
 msgid "How far from the camera strikes may land. Distant strikes read as horizon sheet-lightning; near ones light the ground hard."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1324
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1328
 msgid "Flash Color"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1326
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1330
 msgid "Flash tint for both the in-cloud glow and the scene flash. Default is a cool blue-white."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1331
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1335
 msgid "Layer 2"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1333
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1337
 msgid "Enable Layer 2"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1337
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1341
 msgid "A middle cloud deck above the main layer: altocumulus in patches or an altostratus sheet. The weathers set it. Voxel-grid terrain shadows still come from layer 1 only."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1342
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1346
 msgid "Layer 2 Altitude"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1346
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1350
 msgid "Layer-2 altitude in km. Altocumulus and altostratus form at about 2 to 7 km."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1348
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1352
 msgid "Layer 2 Depth"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1352
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1356
 msgid "Vertical depth of the layer-2 slab in km."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1354
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1358
 msgid "Layer 2 Coverage"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1358
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1362
 msgid "How much of the sky has layer-2 clouds. 0 = none (nothing is marched)."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1360
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1364
 msgid "Layer 2 Cloud Type"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1364
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1368
 msgid "Cloud type for layer 2: low values (~0.05) read as an altostratus sheet, higher ones as altocumulus patches."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1369
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1373
 msgid "Layer 2 Density"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1373
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1377
 msgid "Per-step density multiplier for layer 2 only. Lower values keep the echo deck from competing with the main cumulus deck."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1376
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1380
 msgid "Layer 2 Cell Size"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1379
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1383
 msgid "Size of the deck's cloudlets. Altocumulus elements are a few hundred metres across."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1380
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1384
 msgid "Layer 2 Patch Size"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1383
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1387
 msgid "Size of the patches and bands the deck comes in, longer along the wind. Its coverage sets how much of the sky they fill."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1388
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1392
 msgid "Layer 2 Color"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1390
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1394
 msgid "Base color (albedo) of the echo deck, independent of the main cloud Color. Defaults to the same near-white; tint it to differentiate the upper deck. All other look knobs stay shared with layer 1."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1399
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1403
 msgid "High Clouds"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1405
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1409
 msgid "How much of the sky the high clouds cover. 0 = none."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1407
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1411
 msgid "Fibrous (Cirrus)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1411
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1415
 msgid "Share of thin streaks drawn out by the wind: cirrus."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1413
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1417
 msgid "Veil (Cirrostratus)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1417
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1421
 msgid "Share of the even veil that rings the sun and moon with the 22 degree halo: cirrostratus."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1419
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1423
 msgid "Dappled (Cirrocumulus)"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1423
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1427
 msgid "Share of small grains in rows: cirrocumulus."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1425
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1429
 msgid "Optical Depth"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1429
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1433
 msgid "How opaque the densest parts are. Below 1 the sun shines through."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1430
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1434
 msgid "High Cloud Height"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1432
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1436
 msgid "Halo"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1435
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1439
 msgid "Sun Dogs and Arcs"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1438
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1442
 msgid "Sun dogs beside a low sun and the circumzenithal arc above it, where the high clouds hold level plate crystals. The moon gets them too. 0 = none."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1440
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1444
 msgid "Feature Size"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1442
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1446
 msgid "High Cloud Brightness"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1448
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1452
 msgid "Fast Cloud Reflections"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1450
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1454
 msgid "Reflections and indirect light sample a small per-frame cloud lookup table instead of re-marching the cloud volume per ray. Large performance win on cloudy skies; reflected clouds also match the main sky exactly. Uncheck to restore the legacy per-ray cloud march for comparison."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1455
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1459
 msgid "Cloud Render Scale"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1458
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1462
 msgid "Resolution of the cloud render relative to the internal render resolution. 0.5 = quarter the pixels (~4x cheaper clouds, slightly softer); 1.0 = native (legacy). Applies live."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1461
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1465
 msgid "Temporal Smoothing"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1464
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1468
 msgid "EMA history weight of the cloud temporal smoother. Higher = smoother but softer/smearier clouds that respond slowly; lower = crisper detail with more visible per-frame jitter. 0 = raw jittered march (no temporal blend). 0.92 = previous hardcoded behavior. Applies live."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1469
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1473
 msgid "Cloud Sample Spacing"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1472
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1476
 msgid ""
 "Distance between cloud samples along each view ray, in km. This is the fix for the horizontal banding near the horizon: sightlines there cross 50+ km of cloud layer, and the old fixed 32-sample march spaced samples too far apart to resolve the clouds.\n"
 "\n"
 "PERFORMANCE: cost scales with how many samples a ray needs -- overhead sightlines are unchanged, but horizon-heavy views can take up to Max Cloud Samples / 32 times the cloud cost (2x at the defaults). Raise the spacing or lower Max Cloud Samples to claw the cost back, or set 0 to restore the legacy fixed march (banding returns). Cloud Render Scale above also directly offsets this cost. Applies live."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1484
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1488
 msgid "Max Cloud Samples"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1487
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1491
 msgid "Hard cap on cloud samples per ray -- the performance governor for Cloud Sample Spacing. 64 resolves the default spacing out to ~6 km of cloud span; lower values cost less but let a little banding back in at the far horizon. 32 = legacy cost ceiling. Applies live."
 msgstr ""
 
@@ -6493,11 +6502,11 @@ msgstr ""
 msgid "The specular portion when we reuse last frame's pixel value."
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_context.cpp:3108
+#: src/dxvk/rtx_render/rtx_context.cpp:3109
 msgid "Begin Pass must be before the End Pass"
 msgstr ""
 
-#: src/dxvk/rtx_render/rtx_context.cpp:3144
+#: src/dxvk/rtx_render/rtx_context.cpp:3145
 msgid "Please select aliasing compatible texture format."
 msgstr ""
 

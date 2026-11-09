@@ -797,7 +797,10 @@ struct AtmosphereArgs {
   float cloudLayer2FieldScale;   // The deck reads layer 1's body field this many times finer: its cloudlets' size
   float cloudLayer2PatchKm;      // Size of the deck's patches (km); its cover sets how much of the sky they fill
   float twilightFadeSin;         // The sky's light is gone when the sun is this far below the horizon (sine, < 0)
-  float r18Pad0;
+  // R26 (fork), the former r18Pad0 slot; CB layout unchanged. Non-zero: the sky has no horizon, a
+  // direction below it shows the mirror image of the sky above (noHorizonMirror in atmosphere_common).
+  // Kept in the sky-view LUT's key: that bake draws the LUT's lower half from it.
+  uint noHorizon;
 };
 
 // AtmosphereArgs::skyTextureFlags bits.

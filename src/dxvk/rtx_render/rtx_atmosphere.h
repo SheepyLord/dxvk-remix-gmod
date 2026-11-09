@@ -1184,6 +1184,13 @@ public:
                "faded out. The fade begins halfway there; above it the atmosphere's own twilight shows, which "
                "already dims by orders of magnitude. The default keeps the blue hour and the glow over the "
                "sunset through nautical twilight.");
+    // The sky without a horizon (fork — R26).
+    RTX_OPTION("rtx.atmosphere", bool, noHorizon, false,
+               "Sky in every direction, for maps that float in the sky or in space. Below the horizon the sky "
+               "goes on instead of the haze of the ground: the colours of the sky above, mirrored, with clouds "
+               "and high clouds from the opposite side, so they are no reflection of those above. The sun's "
+               "glow stays around the sun, and the stars and moons show where they are. The sun still sets: "
+               "below the horizon it is night.");
 
 private:
   struct ChromaticityUiState {

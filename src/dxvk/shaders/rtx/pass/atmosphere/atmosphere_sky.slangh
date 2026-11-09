@@ -481,6 +481,12 @@ void evalNightSky(vec3 viewDir, AtmosphereArgs args,
   // Atmospheric extinction for stars near horizon — gentle fade only
   float viewElevation = viewDir.y;
   float horizonExtinction = smoothstep(-0.02f, 0.1f, viewElevation);
+  // No horizon (fork — R26): the stars are whole in every direction, and the airglow below the
+  // horizon is its mirror's above it (its van Rhijn boost grew without bound toward the nadir).
+  if (args.noHorizon != 0u) {
+    horizonExtinction = 1.0f;
+    viewElevation = abs(viewElevation);
+  }
 
   // Star field: the photographic star map when it is loaded and enabled (fork —
   // 2026-10-29), otherwise the procedural field (which includes the galactic
@@ -838,7 +844,8 @@ vec3 evalTexturedMoon(vec3 viewDir, MoonParams m, vec3 moonDir, float moonRadius
   // it fullest.
   float earthshine = m.darkSideBrightness * (0.5f - 0.5f * cos(phaseAngle));
 
-  vec3 moonAirTrans = getAtmosphericTransmittanceForDir(moonDir, args);
+  // Without a horizon (fork — R26) a moon below it shines through the air of its mirror above.
+  vec3 moonAirTrans = getAtmosphericTransmittanceForDir(noHorizonMirror(moonDir, args), args);
   vec3 sunlit = args.sunIlluminance * moonAirTrans * (m.brightness / kPi);
   return max(sunlit * albedo * (lit * eclipse + earthshine), vec3(0.0f));
 }
@@ -930,7 +937,10 @@ vec3 evalMoonDisk(vec3 viewDir, uint moonIdx, AtmosphereArgs args, out float dis
   //   sharedFactor ≈ 20 × 0.12 × 0.97 × 1.0 / π ≈ 0.74 per channel
   //   litRadiance  ≈ 0.74 (vs prior ~3.0) -- 4× drop. Recoverable via
   //   m.brightness if user prefers current visual.
-  vec3 sharedFactor = computeMoonSharedFactor(m, args, surfaceColor);
+  // Without a horizon (fork — R26) a moon below it shines through the air of its mirror above.
+  MoonParams seen = m;
+  seen.direction = noHorizonMirror(m.direction, args);
+  vec3 sharedFactor = computeMoonSharedFactor(seen, args, surfaceColor);
 
   // Lit side: full surface detail × per-pixel diffuse × limb darkening.
   vec3 litRadiance = sharedFactor * surfaceDetail * diffuse * limbDarkening;
@@ -1350,7 +1360,11 @@ vec3 cirrusIceArcs(vec3 viewDir, vec3 lightDir, float plates) {
 // halo needs the veil; the moon gets one too. Rays other than the primary view
 // take a coarse version: they gather light, not detail.
 vec4 evalCirrusLayer(vec3 viewDir, AtmosphereArgs args, bool detailed) {
-  if (args.cirrusCoverage <= 0.001f || args.cirrusOpticalDepth <= 0.0f || viewDir.y <= 0.0f) {
+  // Where the ray meets the shell: below a missing horizon (fork — R26) its antipode does, as the
+  // volumetric clouds' (noHorizonCloudDir). The angles to the sun and the moon (phase, halos, arcs)
+  // stay the view's own.
+  vec3 shellDir = noHorizonCloudDir(viewDir, args);
+  if (args.cirrusCoverage <= 0.001f || args.cirrusOpticalDepth <= 0.0f || shellDir.y <= 0.0f) {
     return vec4(0.0f, 0.0f, 0.0f, 1.0f);
   }
 
@@ -1358,11 +1372,11 @@ vec4 evalCirrusLayer(vec3 viewDir, AtmosphereArgs args, bool detailed) {
   float cloudR = cloudPlanetRadius(args);
   float h = args.cirrusAltitudeKm;
   float k = h * (2.0f * cloudR + h);
-  float b = cloudR * viewDir.y;
+  float b = cloudR * shellDir.y;
   float t = k / (b + sqrt(b * b + k));
-  vec3 hit = viewDir * t;
+  vec3 hit = shellDir * t;
   vec3 normal = vec3(hit.x, hit.y + cloudR, hit.z) / (cloudR + h);
-  float muView = max(dot(viewDir, normal), 0.06f);
+  float muView = max(dot(shellDir, normal), 0.06f);
 
   float footprint = t * max(args.skyPixelAngle, 1e-5f) / muView;
   if (!detailed) {
@@ -1374,7 +1388,7 @@ vec4 evalCirrusLayer(vec3 viewDir, AtmosphereArgs args, bool detailed) {
   }
 
   // Toward the horizon the layer recedes into the haze in front of it.
-  float fade = exp(-(t - h) / 180.0f) * smoothstep(0.0f, 0.035f, viewDir.y);
+  float fade = exp(-(t - h) / 180.0f) * smoothstep(0.0f, 0.035f, shellDir.y);
   float opacity = (1.0f - exp(-args.cirrusOpticalDepth * density / muView)) * fade;
   if (opacity <= 1e-4f) {
     return vec4(0.0f, 0.0f, 0.0f, 1.0f);
@@ -1436,7 +1450,7 @@ vec4 evalCirrusLayer(vec3 viewDir, AtmosphereArgs args, bool detailed) {
   // Seen through the air between the camera and the layer: dimmer and redder
   // low down, where the sky in front of it (kept by the caller) takes over.
   const float kIceAlbedo = 0.95f;
-  vec3 throughAir = pow(getAtmosphericTransmittanceForDir(viewDir, args), vec3(inFront));
+  vec3 throughAir = pow(getAtmosphericTransmittanceForDir(shellDir, args), vec3(inFront));
   return vec4(light * throughAir * (kIceAlbedo * args.cirrusBrightness * opacity), 1.0f - opacity);
 }
 
@@ -1507,6 +1521,12 @@ vec3 evalSkyRadiance(
   // Transform view direction to Y-up space if needed
   vec3 viewDirYUp = worldToAtmosphereYUp(viewDir, isZUp, args.flipUpAxis != 0);
   viewDirYUp = normalize(viewDirYUp);
+  // The sky without a horizon (fork — R26): below it the air's gradient is its mirror's above (the
+  // sky-view LUT bakes its lower half that way) and the clouds are its antipode's: the high layer and
+  // the screen-space clouds turn their own rays, and the dome LUT of the secondary clouds and the
+  // bleed below read cloudDirYUp. The stars, moons and the sun disc keep viewDirYUp. The identity
+  // while the option is off.
+  vec3 cloudDirYUp = noHorizonCloudDir(viewDirYUp, args);
 
   // Sample the pre-baked sky-view LUT instead of marching the atmosphere live.
   // sky_view_lut.comp.slang bakes evalAtmosphereRadiance from cameraPos =
@@ -1611,7 +1631,10 @@ vec3 evalSkyRadiance(
         // Phase 3 (2026-05-08): args.haloMoonBrightness is the per-path stylistic
         // multiplier on halo glow (default 5.0 = matches pre-Phase-2 halo magnitude
         // at m.brightness=1.0 under FNV tonemapper).
-        vec3 sharedFactor = computeMoonSharedFactor(m, args, m.color);
+        // Below a missing horizon (fork — R26) through the air of the moon's mirror, as its disc.
+        MoonParams seen = m;
+        seen.direction = noHorizonMirror(m.direction, args);
+        vec3 sharedFactor = computeMoonSharedFactor(seen, args, m.color);
         vec3 glowColor = sharedFactor * phaseGlow * glow * kHaloMagnitude
                        * args.haloMoonBrightness * moonFade;
         radiance += glowColor * cirrusT;
@@ -1695,8 +1718,10 @@ vec3 evalSkyRadiance(
     // Wrenninge analytical approximation. Below-horizon directions clamp to
     // the horizon row via cloudDomeDirToUv's y-clamp — downward sky-miss
     // rays are horizon-adjacent in practice. Azimuth seam wraps via the
-    // sampler's REPEAT-U address mode.
-    vec2 domeUv = cloudDomeDirToUv(viewDirYUp);
+    // sampler's REPEAT-U address mode. Without a horizon (fork — R26) they
+    // read their antipode's texel, so reflections see the clouds below too
+    // (lit, as the LUT was baked, for the antipode's angle to the sun).
+    vec2 domeUv = cloudDomeDirToUv(cloudDirYUp);
     vec4 lut = AtmosphereCloudSecondaryLut.SampleLevel(AtmosphereSkyViewSampler, domeUv, 0.0f);
     cloudLayer = vec4(lut.rgb, 1.0f - lut.a);
   } else {
@@ -1723,7 +1748,8 @@ vec3 evalSkyRadiance(
   // fraction and out of opaque cloud cores. Gated on the secondary LUT being
   // baked (it is, by default); 0 strength = no coupling (legacy).
   if (args.cloudSkyBleedStrength > 0.0f && args.cloudSecondaryLutEnable != 0u) {
-    vec2 bleedUv = cloudDomeDirToUv(viewDirYUp);
+    // The antipode's clouds below a missing horizon (fork — R26), as the cloud layer itself.
+    vec2 bleedUv = cloudDomeDirToUv(cloudDirYUp);
     // Sample a COARSE mip of the secondary cloud dome LUT (fork — 2026-06-19):
     // a wide neighborhood blur in one tap. Sampling mip 0 here showed the LUT's
     // coarse 256x128 texels as faceted cloud edges, and gave ~0 in true gaps
@@ -1744,10 +1770,15 @@ vec3 evalSkyRadiance(
     // the dome, where the slab is thinnest (≈4 km edge-on, the least cloud color
     // to bleed) and the singularity lives. viewDirYUp.y = sin(elevation): the
     // band 0.95..0.9995 is ≈72°..88° elevation.
-    const float zenithFade = 1.0f - smoothstep(0.95f, 0.9995f, viewDirYUp.y);
+    const float zenithFade = 1.0f - smoothstep(0.95f, 0.9995f, cloudDirYUp.y);
+    // Below a missing horizon (fork — R26) the bleed fades out over the first
+    // 6 degrees: a dome texel holds its clouds as lit for its own direction,
+    // so the antipode's silver lining would glow at the antisolar point below
+    // (the mirror's, in R26 session s1, below the sun). 1 while off.
+    const float belowFade = (args.noHorizon != 0u) ? smoothstep(-0.1f, 0.0f, viewDirYUp.y) : 1.0f;
     // bleedCloud.rgb is premultiplied (now wide-blurred) cloud radiance; the blur
     // makes it non-zero in gaps near clouds, so the sky picks up their color.
-    radiance += (args.cloudSkyBleedStrength * zenithFade) * bleedCloud.rgb;
+    radiance += (args.cloudSkyBleedStrength * zenithFade * belowFade) * bleedCloud.rgb;
   }
 
   // Temporal cloud smoothing. Per-frame blue-noise jitter on the cloud
