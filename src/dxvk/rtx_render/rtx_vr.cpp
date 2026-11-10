@@ -200,7 +200,7 @@ namespace dxvk {
     }
     // The session layer precedes quality presets and never has a file path.
     Config preset({{"rtx.dlfg.enable","False"},{"rtx.fsrfg.enable","False"},{"rtx.frameGenerationType","0"},
-      {"rtx.upscalerType","1"},{"rtx.qualityDLSS","2"},{"rtx.enableRayReconstruction","True"},
+      {"rtx.upscalerType","1"},{"rtx.qualityDLSS","1"},{"rtx.enableRayReconstruction","True"},
       {"rtx.pathMinBounces","1"},{"rtx.pathMaxBounces","4"},
       {"rtx.postfx.enableMotionBlur","False"},{"rtx.postfx.enableChromaticAberration","False"},
       {"rtx.postfx.enableVignette","False"},{"rtx.enablePresentThrottle","False"},
