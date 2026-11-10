@@ -70,6 +70,7 @@ namespace dxvk {
     vr::IVRCompositor* m_compositor=nullptr;
     vr::IVROverlay* m_overlay=nullptr;
     const RtxOptionLayer* m_layer=nullptr;
+    VkExtent3D m_flatExtent {};
     bool m_ready=false;
     std::set<uint64_t> m_submittedOverlays;
     uint64_t m_timingFrame=~uint64_t(0);
