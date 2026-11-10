@@ -22,6 +22,7 @@
 #include "rtx_camera_manager.h"
 
 #include "dxvk_device.h"
+#include "dxvk_objects.h"
 
 namespace {
   constexpr float kFovToleranceRadians = 0.001f;
@@ -98,7 +99,8 @@ namespace dxvk {
         }
         if (getCamera(CameraType::Main).isValid(frameId)) {
           // FOV is different from Main camera => assume that it's a ViewModel one
-          if (!areFovsClose(fov, getCamera(CameraType::Main))) {
+          const float mainFov = m_device->getCommon()->metaVr().active() ? m_gameMainFov : getCamera(CameraType::Main).getFov();
+          if (std::abs(fov - mainFov) >= kFovToleranceRadians) {
             return true;
           }
         }
@@ -118,7 +120,7 @@ namespace dxvk {
     }
     
     // Check fov consistency across frames
-    if (frameId > 0) {
+    if (frameId > 0 && !m_device->getCommon()->metaVr().active()) {
       if (getCamera(cameraType).isValid(frameId - 1) && !areFovsClose(decomposeProjectionParams.fov, getCamera(cameraType))) {
         ONCE(Logger::warn("[RTX] CameraManager: FOV of a camera changed between frames"));
       }
@@ -132,6 +134,12 @@ namespace dxvk {
     bool isCameraCut = false;
     Matrix4 worldToView = input.getTransformData().worldToView;
     Matrix4 viewToProjection = input.getTransformData().viewToProjection;
+    if (shouldUpdateMainCamera) {
+      m_gameMainFov = decomposeProjectionParams.fov;
+      if (m_device->getCommon()->metaVr().active()) {
+        m_device->getCommon()->metaVr().projection(viewToProjection, decomposeProjectionParams.fov, decomposeProjectionParams.aspectRatio);
+      }
+    }
     if (isPlaying || isBrowsing) {
       if (shouldUpdateMainCamera) {
         RtCamera::RtCameraSetting setting;

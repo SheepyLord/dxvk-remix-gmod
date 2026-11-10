@@ -223,8 +223,10 @@ exe = executable('test_upscaling_options', files('test_upscaling_options.cpp'),
 test('test_upscaling_options', exe, env: test_env)
 tests += exe
 
-alias_target('unit_tests', tests)
+
 
 exe = executable('test_vr_math', files('test_vr_math.cpp'), dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_vr_math', exe, env: test_env)
 tests += exe
+
+alias_target('unit_tests', tests)

@@ -21,6 +21,9 @@
 */
 #pragma once
 
+// NV-DXVK start: On-demand VR output
+#include "rtx_render/rtx_vr.h"
+// NV-DXVK end
 #include "dxvk_gpu_event.h"
 #include "dxvk_gpu_query.h"
 #include "dxvk_memory.h"
@@ -105,6 +108,10 @@ namespace dxvk {
   public:
 
     explicit DxvkObjects(DxvkDevice* device);
+
+    // NV-DXVK start: On-demand VR output
+    RtxVr& metaVr() { return m_vr.get(); }
+    // NV-DXVK end
 
     DxvkMemoryAllocator& memoryManager() {
       return m_memoryManager;
@@ -385,6 +392,9 @@ namespace dxvk {
 
     DxvkDevice*                       m_device;
 
+    // NV-DXVK start: On-demand VR output
+    Active<RtxVr>                      m_vr;
+    // NV-DXVK end
     DxvkMemoryAllocator               m_memoryManager;
 
     // NV-DXVK start: Local memory diagnostics

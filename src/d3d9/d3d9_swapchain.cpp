@@ -560,6 +560,9 @@ namespace dxvk {
     }
     // NV-DXVK end
 
+    // NV-DXVK start: SteamVR paces VR frames; the mirror must not wait for the monitor
+    if (m_device->getCommon()->metaVr().active()) { presentInterval = 0; }
+    // NV-DXVK end
     bool vsync  = presentInterval != 0;
 
     HWND window = m_presentParams.hDeviceWindow;

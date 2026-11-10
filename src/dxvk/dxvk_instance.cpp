@@ -759,6 +759,12 @@ namespace dxvk {
       extensionsEnabled.add(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     // NV-DXVK end
 
+    // NV-DXVK start: SteamVR starts after device creation; enable supported prerequisites now
+    for (const char* name : {VK_KHR_EXTERNAL_FENCE_CAPABILITIES_EXTENSION_NAME, VK_NV_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME}) {
+      if (extensionsAvailable.supports(name)) { extensionsEnabled.add(name); }
+    }
+    m_enabledExtensionNames = extensionsEnabled;
+    // NV-DXVK end
     DxvkNameList extensionNameList = extensionsEnabled.toNameList();
     
     Logger::info("Enabled instance extensions:");

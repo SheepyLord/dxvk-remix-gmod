@@ -493,6 +493,11 @@ namespace dxvk {
 
     // Enable additional extensions if necessary
     extensionsEnabled.merge(m_extraExtensions);
+    // NV-DXVK start: SteamVR starts after device creation; these add no feature or allocation
+    for (const char* name : {VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME, VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME, VK_KHR_WIN32_KEYED_MUTEX_EXTENSION_NAME}) {
+      if (m_deviceExtensions.supports(name)) { extensionsEnabled.add(name); }
+    }
+    // NV-DXVK end
     DxvkNameList extensionNameList = extensionsEnabled.toNameList();
 
     // Enable additional device features if supported
@@ -919,6 +924,9 @@ namespace dxvk {
     Rc<DxvkDevice> result = new DxvkDevice(m_vki, instance, this,
       new vk::DeviceFn(true, m_vki->instance(), device),
       devExtensions, enabledFeatures, queueInfos);
+    // NV-DXVK start: Preserve provider names for the late OpenVR check
+    result->setEnabledExtensionNames(extensionsEnabled);
+    // NV-DXVK end
     result->initResources();
 
     // NV-DXVK start: Update Sentry GPU tags now that the real adapter has been chosen.

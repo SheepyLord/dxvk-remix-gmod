@@ -443,6 +443,9 @@ namespace dxvk {
           bool                      insertReflexRenderMarkers /*= false*/,
           uint64_t                  cachedReflexFrameId /*= 0*/) {
     ScopedCpuProfileZone();
+    // NV-DXVK start: SteamVR explicit timing uses the submission queue lock
+    if (getCommon()->metaVr().active()) { getCommon()->metaVr().beforeSubmission(); }
+    // NV-DXVK end
     DxvkSubmitInfo submitInfo;
     submitInfo.cmdList  = commandList;
     submitInfo.waitSync = waitSync;
@@ -535,6 +538,9 @@ namespace dxvk {
 
   DxvkObjects::DxvkObjects(DxvkDevice* device)
     : m_device(device),
+    // NV-DXVK start: On-demand VR output
+    m_vr(device),
+    // NV-DXVK end
     m_memoryManager(device),
     // NV-DXVK start: Local memory diagnostics
     m_memoryDiagnostics(device),

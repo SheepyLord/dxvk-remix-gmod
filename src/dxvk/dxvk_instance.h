@@ -132,6 +132,10 @@ namespace dxvk {
       return m_extensions;
     }
 
+    // NV-DXVK start: Retain actual enabled names, including extension providers
+    const DxvkNameSet& enabledExtensionNames() const { return m_enabledExtensionNames; }
+    // NV-DXVK end
+
   private:
     Config              m_config;
     DxvkOptions         m_options;
@@ -145,6 +149,9 @@ namespace dxvk {
     Rc<vk::LibraryFn>       m_vkl;
     Rc<vk::InstanceFn>      m_vki;
     DxvkInstanceExtensions  m_extensions;
+    // NV-DXVK start: Retain actual enabled names
+    DxvkNameSet m_enabledExtensionNames;
+    // NV-DXVK end
     // NV-DXVK start: use EXT_debug_utils
     VkDebugUtilsMessengerEXT m_debugUtilsMessenger = nullptr;
     // NV-DXVK end

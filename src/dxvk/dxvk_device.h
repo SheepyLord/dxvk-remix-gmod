@@ -199,6 +199,11 @@ namespace dxvk {
      * \brief Enabled device extensions
      * \returns Enabled device extensions
      */
+    // NV-DXVK start: Actual enabled names, including extension providers
+    const DxvkNameSet& enabledExtensionNames() const { return m_enabledExtensionNames; }
+    void setEnabledExtensionNames(const DxvkNameSet& names) { m_enabledExtensionNames = names; }
+    // NV-DXVK end
+
     const DxvkDeviceExtensions& extensions() const {
       return m_extensions;
     }
@@ -660,6 +665,9 @@ namespace dxvk {
     Rc<DxvkAdapter>             m_adapter;
     Rc<vk::DeviceFn>            m_vkd;
     DxvkDeviceExtensions        m_extensions;
+    // NV-DXVK start: Actual enabled names
+    DxvkNameSet m_enabledExtensionNames;
+    // NV-DXVK end
     Rc<vk::Presenter>           m_presenterInFlight;
 
     DxvkDeviceFeatures          m_features;

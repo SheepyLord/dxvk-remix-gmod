@@ -556,6 +556,10 @@ namespace dxvk {
 
     m_device->setPresentThrottleDelay(computedPresentThrottleDelay);
 
+    auto& vr = common->metaVr();
+    // Consume Stop even on a menu frame, where there may be no camera or surface buffer.
+    if (vr.hasWork() && !vr.active()) { vr.beginFrame(*this, {1,1,1}); }
+
     // Early out if ray tracing is not supported or if Remix has already been injected
 
     if (!m_rayTracingSupported) {
@@ -692,7 +696,9 @@ namespace dxvk {
       // If we really don't have any RT to do, just bail early (could be UI/menus rendering)
       if (getSceneManager().getSurfaceBuffer() != nullptr) {
 
-        VkExtent3D downscaledExtent = onInjectRtxFrameBegin(targetImage->info().extent);
+        const VkExtent3D outputExtent = vr.hasWork() ? vr.beginFrame(*this, targetImage->info().extent) : targetImage->info().extent;
+        VkExtent3D downscaledExtent = onInjectRtxFrameBegin(outputExtent);
+        if (vr.active()) { vr.timestamp(*this, 0); }
 
         Resources::RaytracingOutput& rtOutput = getResourceManager().getRaytracingOutput();
 
@@ -708,7 +714,7 @@ namespace dxvk {
         getCommonObjects()->getTextureManager().prepareSamplerFeedback(this);
 
         // Generate ray tracing constant buffer
-        updateRaytraceArgsConstantBuffer(rtOutput, downscaledExtent, targetImage->info().extent);
+        updateRaytraceArgsConstantBuffer(rtOutput, downscaledExtent, outputExtent);
 
         // Volumetric Lighting
         dispatchVolumetrics(rtOutput);
@@ -760,7 +766,8 @@ namespace dxvk {
         }
 
         getCommonObjects()->getTextureManager().copySamplerFeedbackToHost(this);
-        dispatchObjectPicking(rtOutput, downscaledExtent, targetImage->info().extent);
+        dispatchObjectPicking(rtOutput, downscaledExtent, outputExtent);
+        if (vr.active()) { vr.timestamp(*this, 1); }
 
         // Upscaling if DLSS/NIS enabled, or the Composition Pass will do upscaling
         if (m_currentUpscaler == InternalUpscaler::DLSS) {
@@ -793,6 +800,7 @@ namespace dxvk {
         }
         fork_hooks::dispatchRcasSharpening(*this, rtOutput);
         m_previousUpscaler = m_currentUpscaler;
+        if (vr.active()) { vr.timestamp(*this, 2); }
 
         RtxDustParticles& dust = m_common->metaDustParticles();
         dust.simulateAndDraw(this, m_state, rtOutput);
@@ -844,6 +852,10 @@ namespace dxvk {
         // Match FSR-3.1 sequencing: configure/prepare frame generation before final game-target blit.
         fork_hooks::dispatchFsrFrameGeneration(*this, srcImage);
 
+        // VR owns the centre output; the original target remains the game's raster canvas.
+        if (vr.active()) {
+          vr.output(*this, srcImage, rtOutput.m_primaryLinearViewZ.view, targetImage);
+        } else {
         // Blit to the game target
         {
           ScopedGpuProfileZone(this, "Blit to Game");
@@ -852,6 +864,8 @@ namespace dxvk {
           // so we can use the same blit with nearest neighbor filtering
           assert(srcImage->info().extent == targetImage->info().extent);
           blitImageHelper(this, srcImage, targetImage, VkFilter::VK_FILTER_NEAREST);
+        }
+
         }
 
         // Log stats when an image is taken
@@ -916,6 +930,9 @@ namespace dxvk {
 
   // Called right before D3D9 present
   void RtxContext::onPresent(Rc<DxvkImage> targetImage) {
+    if (m_common->metaVr().hasWork()) {
+      m_common->metaVr().present(*this, targetImage != nullptr ? targetImage : m_state.om.renderTargets.color[0].view->image());
+    }
     m_common->getRtxInitializer().publishUpscalingState();
     m_common->metaMemoryDiagnostics().onFrame(getSceneManager().getCameraManager().isCameraCutThisFrame());
     {

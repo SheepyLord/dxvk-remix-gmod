@@ -165,6 +165,12 @@ namespace dxvk {
   void DxvkContext::bindRenderTargets(
     const DxvkRenderTargets& targets) {
     ScopedCpuProfileZone();
+    // NV-DXVK start: Copy an overlay canvas when its raster pass ends
+    if (m_common->metaVr().active()) {
+      const auto& old = m_state.om.renderTargets.color[0].view;
+      if (old != nullptr && old != targets.color[0].view) { m_common->metaVr().observeTarget(*this, old->image()); }
+    }
+    // NV-DXVK end
     // Set up default render pass ops
     m_state.om.renderTargets = targets;
 

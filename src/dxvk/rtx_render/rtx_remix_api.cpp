@@ -34,6 +34,7 @@
 #include "rtx_debug_view.h"
 #include "rtx_fork_game_state.h"
 #include "rtx_weather.h"
+#include "rtx_vr.h"
 
 #include "../dxvk_device.h"
 #include "../dxvk_objects.h"
@@ -2850,6 +2851,38 @@ extern "C"
     }
     applyWeatherGameValue(getWeatherBlender(tryAsDxvk()), key, value);
     return REMIXAPI_ERROR_CODE_SUCCESS;
+  }
+
+  REMIXAPI uint32_t REMIXAPI_CALL rtxvr_GetApiVersion(void) { return RTXVR_API_VERSION; }
+  REMIXAPI int REMIXAPI_CALL rtxvr_Start(const rtxvr_StartInfo* info) {
+    std::lock_guard lock(s_mutex);
+    return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().start(info) : RTXVR_E_NO_DEVICE;
+  }
+  REMIXAPI void REMIXAPI_CALL rtxvr_Stop(void) {
+    std::lock_guard lock(s_mutex);
+    if (s_dxvkDevice) { s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().stop(); }
+  }
+  REMIXAPI int REMIXAPI_CALL rtxvr_UpdateEyes(const rtxvr_Eye eyes[2]) {
+    std::lock_guard lock(s_mutex);
+    return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().updateEyes(eyes) : RTXVR_E_NO_DEVICE;
+  }
+  REMIXAPI int REMIXAPI_CALL rtxvr_PushFramePose(const rtxvr_FramePose* pose) {
+    std::lock_guard lock(s_mutex);
+    return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().pushPose(pose) : RTXVR_E_NO_DEVICE;
+  }
+  REMIXAPI int REMIXAPI_CALL rtxvr_SetOverlaySource(uint64_t handle, uint32_t width, uint32_t height) {
+    std::lock_guard lock(s_mutex);
+    return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().overlaySource(handle,width,height) : RTXVR_E_NO_DEVICE;
+  }
+  REMIXAPI int REMIXAPI_CALL rtxvr_Capture(const wchar_t* folder, uint32_t what) {
+    std::lock_guard lock(s_mutex);
+    return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().capture(folder,what) : RTXVR_E_NO_DEVICE;
+  }
+  REMIXAPI int REMIXAPI_CALL rtxvr_GetStatus(rtxvr_Status* status) {
+    std::lock_guard lock(s_mutex);
+    if (!status || status->structSize != sizeof(*status)) { return RTXVR_E_ARGUMENT; }
+    if (!s_dxvkDevice) { *status={}; status->structSize=sizeof(*status); return RTXVR_OK; }
+    return s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().status(status);
   }
 
   remixapi_ErrorCode REMIXAPI_CALL remixapi_GetGameValue(

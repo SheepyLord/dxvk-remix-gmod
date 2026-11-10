@@ -20,3 +20,12 @@ EXPORTS
 
   Direct3DCreate9 @37
   Direct3DCreate9Ex @38
+
+  rtxvr_GetApiVersion
+  rtxvr_Start
+  rtxvr_Stop
+  rtxvr_UpdateEyes
+  rtxvr_PushFramePose
+  rtxvr_SetOverlaySource
+  rtxvr_Capture
+  rtxvr_GetStatus

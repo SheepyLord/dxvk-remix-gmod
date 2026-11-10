@@ -24,6 +24,8 @@
 // DLL from the same directory as itself and forwards every export to it via GetProcAddress.
 // This lets arm systems to use arm64ec implementation without client app changes.
 
+#include "../dxvk/rtx_render/rtx_vr_exports.h"
+#include "../dxvk/rtx_render/rtx_vr_api.h"
 #include <filesystem>
 #include <mutex>
 
@@ -71,6 +73,15 @@ namespace {
   using PFN_remixinternal_GetDlssNeuralRenderingStatus = int(*)();
 
   struct ShimExports {
+    decltype(&::rtxvr_GetApiVersion) rtxvr_GetApiVersion = nullptr;
+    decltype(&::rtxvr_Start) rtxvr_Start = nullptr;
+    decltype(&::rtxvr_Stop) rtxvr_Stop = nullptr;
+    decltype(&::rtxvr_UpdateEyes) rtxvr_UpdateEyes = nullptr;
+    decltype(&::rtxvr_PushFramePose) rtxvr_PushFramePose = nullptr;
+    decltype(&::rtxvr_SetOverlaySource) rtxvr_SetOverlaySource = nullptr;
+    decltype(&::rtxvr_Capture) rtxvr_Capture = nullptr;
+    decltype(&::rtxvr_GetStatus) rtxvr_GetStatus = nullptr;
+
     PFN_D3DPERF_BeginEvent                       D3DPERF_BeginEvent = nullptr;
     PFN_D3DPERF_EndEvent                         D3DPERF_EndEvent = nullptr;
     PFN_D3DPERF_GetStatus                        D3DPERF_GetStatus = nullptr;
@@ -180,6 +191,14 @@ namespace {
     LOAD_SHIM_EXPORT(writeMarkdownDocumentation);
     LOAD_SHIM_EXPORT(writeRemixCategoriesSchemaUsda);
     LOAD_SHIM_EXPORT(remixinternal_GetDlssNeuralRenderingStatus);
+    LOAD_SHIM_EXPORT(rtxvr_GetApiVersion);
+    LOAD_SHIM_EXPORT(rtxvr_Start);
+    LOAD_SHIM_EXPORT(rtxvr_Stop);
+    LOAD_SHIM_EXPORT(rtxvr_UpdateEyes);
+    LOAD_SHIM_EXPORT(rtxvr_PushFramePose);
+    LOAD_SHIM_EXPORT(rtxvr_SetOverlaySource);
+    LOAD_SHIM_EXPORT(rtxvr_Capture);
+    LOAD_SHIM_EXPORT(rtxvr_GetStatus);
 #undef LOAD_SHIM_EXPORT
   }
 
@@ -271,6 +290,15 @@ extern "C" {
 // Remix exports
 
 extern "C" {
+
+  REMIXAPI uint32_t REMIXAPI_CALL rtxvr_GetApiVersion(void) { return shim().rtxvr_GetApiVersion ? shim().rtxvr_GetApiVersion() : 0; }
+  REMIXAPI int REMIXAPI_CALL rtxvr_Start(const rtxvr_StartInfo* info) { return shim().rtxvr_Start ? shim().rtxvr_Start(info) : RTXVR_E_INTERFACE; }
+  REMIXAPI void REMIXAPI_CALL rtxvr_Stop(void) { if (shim().rtxvr_Stop) { shim().rtxvr_Stop(); } }
+  REMIXAPI int REMIXAPI_CALL rtxvr_UpdateEyes(const rtxvr_Eye eyes[2]) { return shim().rtxvr_UpdateEyes ? shim().rtxvr_UpdateEyes(eyes) : RTXVR_E_INTERFACE; }
+  REMIXAPI int REMIXAPI_CALL rtxvr_PushFramePose(const rtxvr_FramePose* pose) { return shim().rtxvr_PushFramePose ? shim().rtxvr_PushFramePose(pose) : RTXVR_E_INTERFACE; }
+  REMIXAPI int REMIXAPI_CALL rtxvr_SetOverlaySource(uint64_t handle, uint32_t w, uint32_t h) { return shim().rtxvr_SetOverlaySource ? shim().rtxvr_SetOverlaySource(handle,w,h) : RTXVR_E_INTERFACE; }
+  REMIXAPI int REMIXAPI_CALL rtxvr_Capture(const wchar_t* folder, uint32_t what) { return shim().rtxvr_Capture ? shim().rtxvr_Capture(folder,what) : RTXVR_E_INTERFACE; }
+  REMIXAPI int REMIXAPI_CALL rtxvr_GetStatus(rtxvr_Status* status) { return shim().rtxvr_GetStatus ? shim().rtxvr_GetStatus(status) : RTXVR_E_INTERFACE; }
 
   REMIXAPI uint64_t REMIXAPI_CALL QueryFeatureVersion(version::Feature feat) {
     return shim().QueryFeatureVersion ? shim().QueryFeatureVersion(feat) : 0ull;
