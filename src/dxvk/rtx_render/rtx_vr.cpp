@@ -134,9 +134,11 @@ namespace dxvk {
   bool RtxVr::projection(Matrix4& matrix,float& fov,float& aspect) {
     std::lock_guard lock(m_requestMutex);
     if (!m_active) { return false; }
-    matrix[0][0]=float(1/m_projection.tanX); matrix[1][1]=float(1/m_projection.tanY);
+    m_frame=m_requested; m_frameProjection=m_projection;
+    m_cameraFrame=m_device->getCurrentFrameId(); m_cameraGeneration=m_generation;
+    matrix[0][0]=float(1/m_frameProjection.tanX); matrix[1][1]=float(1/m_frameProjection.tanY);
     matrix[2][0]=0; matrix[2][1]=0;
-    fov=float(2*std::atan(m_projection.tanY)); aspect=float(m_projection.tanX/m_projection.tanY);
+    fov=float(2*std::atan(m_frameProjection.tanY)); aspect=float(m_frameProjection.tanX/m_frameProjection.tanY);
     return true;
   }
 
@@ -245,7 +247,9 @@ namespace dxvk {
     {
       std::lock_guard lock(m_requestMutex);
       generation=m_generation; requested=m_active;
-      m_frame=m_requested; m_frameProjection=m_projection;
+      if (m_cameraFrame!=m_device->getCurrentFrameId() || m_cameraGeneration!=generation) {
+        m_frame=m_requested; m_frameProjection=m_projection;
+      }
     }
     if (generation!=m_renderGeneration || !requested) {
       const bool hadResources=m_ready;

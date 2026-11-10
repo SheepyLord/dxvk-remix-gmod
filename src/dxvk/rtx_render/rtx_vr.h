@@ -54,6 +54,7 @@ namespace dxvk {
     std::mutex m_requestMutex, m_openVrMutex;
     std::atomic<bool> m_active {false}, m_work {false};
     uint64_t m_generation=0, m_renderGeneration=0;
+    uint64_t m_cameraFrame=~uint64_t(0), m_cameraGeneration=0;
     rtxvr_StartInfo m_requested {}, m_frame {};
     vrmath::Projection m_projection {}, m_frameProjection {};
     vrmath::PoseRing m_poses;
