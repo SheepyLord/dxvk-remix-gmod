@@ -514,7 +514,8 @@ namespace dxvk {
       args.eyeRow0={m[0][0],m[0][1],m[0][2],m[0][3]*m_frame.worldUnitsPerMetre};
       args.eyeRow1={m[1][0],m[1][1],m[1][2],m[1][3]*m_frame.worldUnitsPerMetre};
       args.eyeRow2={m[2][0],m[2][1],m[2][2],m[2][3]*m_frame.worldUnitsPerMetre};
-      args.centre={float(m_frameProjection.tanX),float(m_frameProjection.tanY),0,0};
+      args.centre={float(m_frameProjection.tanX),float(m_frameProjection.tanY),
+        float(vrmath::kNearestEyeDepthMetres*m_frame.worldUnitsPerMetre),float(std::clamp(warpSearchTaps(),1u,128u))};
       ctx.changeImageLayout(m_eyes[i].image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.bindResourceView(0,view,nullptr); ctx.bindResourceView(1,depth,nullptr); ctx.bindResourceView(2,m_eyes[i].view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrWarpShader::getShader());

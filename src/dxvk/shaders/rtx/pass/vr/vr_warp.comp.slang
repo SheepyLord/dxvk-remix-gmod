@@ -21,6 +21,45 @@ float4 colour(float2 uv) {
   return lerp(lerp(Centre.Load(int3(clamp(base,int2(0),hi),0)), Centre.Load(int3(clamp(base+int2(1,0),int2(0),hi),0)), f.x),
               lerp(Centre.Load(int3(clamp(base+int2(0,1),int2(0),hi),0)), Centre.Load(int3(clamp(base+int2(1,1),int2(0),hi),0)), f.x), f.y);
 }
+float2 atDepth(float3 origin,float3 ray,float depth) {
+  const float t=(depth+origin.z)/(-ray.z);
+  return project(float3(origin.xy+ray.xy*t,-depth));
+}
+float2 nearestSample(float3 origin,float3 ray) {
+  const float2 infinity=project(ray);
+  const float2 start=atDepth(origin,ray,cb.centre.z);
+  const uint taps=clamp(uint(cb.centre.w),1u,128u);
+  float previousDepth=readDepth(start);
+  for(uint i=0;i<=taps;++i) {
+    float s=1-float(i)/float(taps);
+    float2 uv=lerp(infinity,start,s);
+    const float rayDepth=s>0 ? cb.centre.z/s : 1e20;
+    const float depth=readDepth(uv);
+    // Carry a surface across the interval containing its edge, rather than stepping past it.
+    const float candidate=min(depth,previousDepth);
+    if(candidate<=rayDepth) {
+      uv=atDepth(origin,ray,candidate);
+      for(uint j=0;j<8;++j) {
+        const float2 next=atDepth(origin,ray,readDepth(uv));
+        if(length(next-uv)<1e-6) { return next; }
+        uv=next;
+      }
+      break;
+    }
+    previousDepth=depth;
+  }
+  float2 uv=infinity;
+  float2 farUv=uv;
+  float farDepth=0;
+  for(uint step=0;step<8;++step) {
+    const float depth=readDepth(uv);
+    const float2 next=atDepth(origin,ray,depth);
+    if(depth>farDepth) { farDepth=depth;farUv=uv; }
+    if(length(next-uv)<1e-6) { return next; }
+    uv=next;
+  }
+  return farUv;
+}
 [shader("compute")]
 [numthreads(16,16,1)]
 void main(uint2 id:SV_DispatchThreadID) {
@@ -30,16 +69,5 @@ void main(uint2 id:SV_DispatchThreadID) {
   const float3 eyeRay=float3(lerp(cb.tangents.x,cb.tangents.y,uvEye.x),-lerp(cb.tangents.z,cb.tangents.w,uvEye.y),-1);
   const float3 ray=float3(dot(cb.eyeRow0.xyz,eyeRay),dot(cb.eyeRow1.xyz,eyeRay),dot(cb.eyeRow2.xyz,eyeRay));
   const float3 origin=float3(cb.eyeRow0.w,cb.eyeRow1.w,cb.eyeRow2.w);
-  float2 uv=project(ray);
-  float2 farUv=uv;
-  float farDepth=0;
-  for (int step=0; step<8; ++step) {
-    const float depth=readDepth(uv);
-    const float t=(depth+origin.z)/(-ray.z);
-    const float2 next=project(float3(origin.xy+ray.xy*t,-depth));
-    if (depth>farDepth) { farDepth=depth; farUv=uv; }
-    if (length(next-uv)<1e-6) { farUv=next; break; }
-    uv=next;
-  }
-  Eye[id]=colour(saturate(farUv));
+  Eye[id]=colour(saturate(nearestSample(origin,ray)));
 }

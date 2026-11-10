@@ -103,11 +103,40 @@ namespace dxvk::vrmath {
 
   template<typename Depth>
   inline std::array<double, 2> warp(const Projection& p, const rtxvr_Eye& eye,
-                                  double u, double v, double unitsPerMetre, Depth depthAt) {
+                                  double u, double v, double unitsPerMetre, Depth depthAt, unsigned taps=64) {
+    const auto infinity=project(p,eyeRay(eye,u,v));
+    const double nearest=kNearestEyeDepthMetres*unitsPerMetre;
+    const auto start=warpAtDepth(p,eye,u,v,nearest,unitsPerMetre);
+    auto refine=[&](std::array<double,2> uv, bool& settled) {
+      for(unsigned i=0;i<8;++i) {
+        const auto next=warpAtDepth(p,eye,u,v,depthAt(uv[0],uv[1]),unitsPerMetre);
+        if(std::hypot(next[0]-uv[0],next[1]-uv[1])<1e-6) { settled=true;return next; }
+        uv=next;
+      }
+      settled=false;return uv;
+    };
+    taps=std::clamp(taps,1u,128u);
+    double previousDepth=depthAt(start[0],start[1]);
+    for(unsigned i=0;i<=taps;++i) {
+      double s=1-double(i)/taps;
+      auto sample=[&](double inverse) { return std::array<double,2>{
+        infinity[0]+(start[0]-infinity[0])*inverse,infinity[1]+(start[1]-infinity[1])*inverse}; };
+      auto uv=sample(s);
+      const double rayDepth=s>0 ? nearest/s : 1e20;
+      const double depth=depthAt(uv[0],uv[1]);
+      const double candidate=std::min(depth,previousDepth);
+      if(candidate<=rayDepth) {
+        bool settled=false;
+        const auto hit=refine(warpAtDepth(p,eye,u,v,candidate,unitsPerMetre),settled);
+        if(settled) { return hit; }
+        break;
+      }
+      previousDepth=depth;
+    }
     auto uv = project(p, eyeRay(eye, u, v));
     auto farUv = uv;
     double farDepth = 0;
-    // A backward gather cannot invent hidden surfaces. At a discontinuity prefer the farther observed surface.
+    // No visible intersection was resolved: retain an observed background sample at a disocclusion.
     for (int i = 0; i < 8; ++i) {
       const double z = depthAt(uv[0], uv[1]);
       const auto next = warpAtDepth(p, eye, u, v, z, unitsPerMetre);

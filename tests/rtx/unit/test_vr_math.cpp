@@ -68,6 +68,26 @@ int main() {
   require(std::abs(gap[0]-near[0]) < 1e-9, "disocclusion keeps observed background coordinate");
   require(gap[0] < .4995, "gap colour comes from the farther surface, not hidden foreground");
   auto bad = eyes[0]; bad.tanRight = bad.tanLeft;
+  for(double depth : {0.6,1.5}) for(double halfWidth : {0.3,0.05,0.003}) {
+    Projection boxProjection;require(centreProjection(parallel,2468,2740,1,boxProjection),"box projection");
+    auto depthAt=[&](double x,double) { return std::abs((x-.5)*2*boxProjection.tanX*depth)<halfWidth ? depth : 10.; };
+    for(const auto& boxEye:parallel) {
+      unsigned missing=0,extra=0;
+      for(unsigned column=0;column<2468;++column) {
+        const double u=(column+.5)/2468;
+        const auto ray=eyeRay(boxEye,u,.5);
+        const bool expected=std::abs(boxEye.eyeToHead.m[0][3]+ray.x*depth/(-ray.z))<halfWidth;
+        const auto hit=warp(boxProjection,boxEye,u,.5,1,depthAt);
+        const bool nearHit=depthAt(hit[0],hit[1])==depth;
+        if(expected&&!nearHit) std::printf("miss %u ideal %.9f picked %.9f\n",column,
+          warpAtDepth(boxProjection,boxEye,u,.5,depth,1)[0],hit[0]);
+        missing+=expected&&!nearHit;extra+=!expected&&nearHit;
+      }
+      std::printf("box depth %.2f width %.3f eye %.3f missing %u extra %u\n",depth,2*halfWidth,boxEye.eyeToHead.m[0][3],missing,extra);
+      require(missing==0,"mirrored visible near edge and thin object are retained");
+      require(extra==0,"disocclusion does not extend the foreground silhouette");
+    }
+  }
   rtxvr_Eye invalid[] {bad,eyes[1]};
   require(!centreProjection(invalid,2016,2240,1,p), "empty eye rejected");
   invalid[0] = eyes[0]; invalid[0].eyeToHead.m[0][0] = std::numeric_limits<float>::quiet_NaN();
