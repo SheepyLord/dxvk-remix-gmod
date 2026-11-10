@@ -858,7 +858,7 @@ namespace dxvk {
         fork_hooks::dispatchFsrFrameGeneration(*this, srcImage);
 
         // VR owns the centre output; the original target remains the game's raster canvas.
-        if (vr.active()) {
+        if (vr.frameActive()) {
           vr.output(*this, srcImage, rtOutput.m_primaryLinearViewZ.view, targetImage);
         } else {
         // Blit to the game target

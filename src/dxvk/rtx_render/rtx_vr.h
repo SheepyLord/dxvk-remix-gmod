@@ -31,6 +31,7 @@ namespace dxvk {
     void onDestroy() override;
     bool hasWork() const { return m_work.load(std::memory_order_acquire); }
     bool active() const { return m_active.load(std::memory_order_acquire); }
+    bool frameActive() const { return m_frameEligible && active(); }
     int start(const rtxvr_StartInfo* info);
     void stop();
     int updateEyes(const rtxvr_Eye eyes[2]);
@@ -76,6 +77,8 @@ namespace dxvk {
     std::mutex m_requestMutex, m_openVrMutex;
     std::atomic<bool> m_active {false}, m_work {false};
     uint64_t m_generation=0, m_renderGeneration=0;
+    uint64_t m_latestPose=0, m_consumedPose=0;
+    bool m_frameEligible=false;
     uint64_t m_cameraFrame=~uint64_t(0), m_cameraGeneration=0;
     rtxvr_StartInfo m_requested {}, m_frame {};
     vrmath::Projection m_projection {}, m_frameProjection {};

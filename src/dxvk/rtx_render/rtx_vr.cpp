@@ -78,7 +78,7 @@ namespace dxvk {
     std::lock_guard lock(m_requestMutex);
     if (m_active) { return RTXVR_E_ALREADY; }
     m_requested=*info; m_projection=p; ++m_generation;
-    m_poses.clear(); m_overlayRequests.clear(); m_captureWhat=0;
+    m_poses.clear(); m_latestPose=0; m_consumedPose=0; m_overlayRequests.clear(); m_captureWhat=0;
     m_status={}; m_status.structSize=sizeof(m_status); m_status.state=RTXVR_STATE_STARTING;
     m_active.store(true,std::memory_order_release); m_work.store(true,std::memory_order_release);
     return RTXVR_OK;
@@ -117,7 +117,9 @@ namespace dxvk {
     if (!pose || pose->structSize!=sizeof(*pose) || (pose->flags&~RTXVR_POSE_SCRIPTED) || !finitePose(*pose)) { return RTXVR_E_ARGUMENT; }
     std::lock_guard lock(m_requestMutex);
     if (!m_active) { return RTXVR_E_NOT_RUNNING; }
-    return m_poses.push(*pose) ? RTXVR_OK : RTXVR_E_ARGUMENT;
+    if (!m_poses.push(*pose)) { return RTXVR_E_ARGUMENT; }
+    m_latestPose=pose->sequence;
+    return RTXVR_OK;
   }
 
   int RtxVr::overlaySource(uint64_t handle,uint32_t w,uint32_t h) {
@@ -142,7 +144,7 @@ namespace dxvk {
 
   bool RtxVr::projection(Matrix4& matrix,float& fov,float& aspect) {
     std::lock_guard lock(m_requestMutex);
-    if (!m_active) { return false; }
+    if (!m_active || m_latestPose<=m_consumedPose) { return false; }
     m_frame=m_requested; m_frameProjection=m_projection;
     m_cameraFrame=m_device->getCurrentFrameId(); m_cameraGeneration=m_generation;
     matrix[0][0]=float(1/m_frameProjection.tanX); matrix[1][1]=float(1/m_frameProjection.tanY);
@@ -264,6 +266,7 @@ namespace dxvk {
   }
 
   VkExtent3D RtxVr::beginFrame(RtxContext& ctx,VkExtent3D flat) {
+    m_frameEligible=false;
     uint64_t generation;
     bool requested;
     {
@@ -286,6 +289,12 @@ namespace dxvk {
       }
     }
     m_flatExtent=flat;
+    {
+      std::lock_guard lock(m_requestMutex);
+      // SDK readiness precedes the add-on's view hooks. Wait for their first camera, and never
+      // submit the same pose twice while Lua waits for a queued render or a scene is absent.
+      if (!m_active || m_latestPose<=m_consumedPose) { return flat; }
+    }
     try {
       if (!m_ready && !initialise(ctx)) { return flat; }
     } catch (const std::exception& e) { fail(RTXVR_E_RESOURCES,e.what()); return flat; }
@@ -299,7 +308,10 @@ namespace dxvk {
       if (!m_active || generation!=m_generation) { return flat; }
       overlayRequests.swap(m_overlayRequests);
       m_frameCaptureFolder=m_captureFolder; m_frameCaptureWhat=std::exchange(m_captureWhat,0u);
-      if (m_poses.match(pos,{dir.x,dir.y,dir.z},{up.x,up.y,up.z},m_framePose)) { ++m_status.posesMatched; } else { ++m_status.posesUnmatched; }
+      const bool poseMatched=m_poses.match(pos,{dir.x,dir.y,dir.z},{up.x,up.y,up.z},m_framePose);
+      if (m_framePose.sequence<=m_consumedPose) { return flat; }
+      m_frameEligible=true;
+      if (poseMatched) { ++m_status.posesMatched; } else { ++m_status.posesUnmatched; }
       m_status.centreWidth=m_frameProjection.width; m_status.centreHeight=m_frameProjection.height;
       m_status.eyeWidth=m_eyes[0].image->info().extent.width; m_status.eyeHeight=m_eyes[0].image->info().extent.height;
       matched=m_status.posesMatched; unmatched=m_status.posesUnmatched;
@@ -447,7 +459,7 @@ namespace dxvk {
   }
 
   void RtxVr::timestamp(RtxContext& ctx,vrtiming::Stage stage) {
-    if (!m_ready || !active()) { return; }
+    if (!m_ready || !frameActive()) { return; }
     const auto index=static_cast<size_t>(stage);
     if (stage==vrtiming::Stage::FrameBegin) {
       if (m_armTiming) {
@@ -479,7 +491,7 @@ namespace dxvk {
   }
 
   void RtxVr::output(RtxContext& ctx,const Rc<DxvkImage>& colour,const Rc<DxvkImageView>& depth,const Rc<DxvkImage>& game) {
-    if (!m_ready || !active()) { return; }
+    if (!m_ready || !frameActive()) { return; }
     ScopedCpuProfileZone();
     timestamp(ctx,vrtiming::Stage::WarpBegin);
     {
@@ -539,6 +551,7 @@ namespace dxvk {
     {
       std::lock_guard lock(m_requestMutex);
       if (m_generation==m_renderGeneration) {
+        m_consumedPose=m_framePose.sequence;
         ++m_status.framesRendered;
         if (m_active) { m_status.state=RTXVR_STATE_RUNNING; }
         m_status.renderWidth=depth->imageInfo().extent.width; m_status.renderHeight=depth->imageInfo().extent.height;
