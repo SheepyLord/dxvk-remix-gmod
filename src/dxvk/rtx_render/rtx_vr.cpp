@@ -196,6 +196,7 @@ namespace dxvk {
         fail(RTXVR_E_EXTENSION,"Vulkan extension not enabled: "+missing); return false;
       }
       m_compositor->SetExplicitTimingMode(vr::VRCompositorTimingMode_Explicit_ApplicationPerformsPostPresentHandoff);
+      m_timingFrame=~uint64_t(0);
     }
     // The session layer precedes quality presets and never has a file path.
     Config preset({{"rtx.dlfg.enable","False"},{"rtx.fsrfg.enable","False"},{"rtx.frameGenerationType","0"},
@@ -345,13 +346,16 @@ namespace dxvk {
       }
     }
     timestamp(ctx,5);
+    submit(ctx);
     {
       std::lock_guard lock(m_requestMutex);
-      ++m_status.framesRendered; m_status.state=RTXVR_STATE_RUNNING;
-      m_status.renderWidth=depth->imageInfo().extent.width; m_status.renderHeight=depth->imageInfo().extent.height;
+      if (m_generation==m_renderGeneration) {
+        ++m_status.framesRendered;
+        if (m_active) { m_status.state=RTXVR_STATE_RUNNING; }
+        m_status.renderWidth=depth->imageInfo().extent.width; m_status.renderHeight=depth->imageInfo().extent.height;
+      }
     }
     ++m_frames;
-    submit(ctx);
   }
 
   vr::VRVulkanTextureData_t RtxVr::textureData(const Image& image) const {
