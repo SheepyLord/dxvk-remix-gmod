@@ -201,6 +201,8 @@ dxvk_src = files([
   'rtx_render/rtx_bloom.cpp',
   'rtx_render/rtx_bloom.h',
   'rtx_render/rtx_bridge_message_channel.h',
+  'rtx_render/rtx_vr_api.h',
+  'rtx_render/rtx_vr_math.h',
   'rtx_render/rtx_camera.cpp',
   'rtx_render/rtx_camera.h',
   'rtx_render/rtx_camera_manager.cpp',

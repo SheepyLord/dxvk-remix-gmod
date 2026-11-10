@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: MIT
+#include "../../../src/dxvk/rtx_render/rtx_vr_math.h"
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
+
+namespace {
+  int checks = 0;
+  void require(bool good, const char* name) {
+    ++checks;
+    if (!good) { std::fprintf(stderr, "FAILED: %s\n", name); std::exit(1); }
+  }
+  rtxvr_Eye eye(double cant, double offset) {
+    rtxvr_Eye e { -1, 1, -1, 1, {} };
+    e.eyeToHead.m[0][0] = float(std::cos(cant)); e.eyeToHead.m[0][2] = float(std::sin(cant));
+    e.eyeToHead.m[1][1] = 1;
+    e.eyeToHead.m[2][0] = float(-std::sin(cant)); e.eyeToHead.m[2][2] = float(std::cos(cant));
+    e.eyeToHead.m[0][3] = float(offset);
+    return e;
+  }
+}
+int main() {
+  using namespace dxvk::vrmath;
+  rtxvr_Eye eyes[] { eye(-0.0872664626, -0.032), eye(0.0872664626, 0.032) };
+  Projection p;
+  require(centreProjection(eyes, 2016, 2240, 1, p), "canted projection accepted");
+  require(p.width >= 2384 && p.height >= 2440, "canted density kept");
+  std::printf("Index-like canted union: %u x %u, tan %.9f %.9f, HFOV %.6f VFOV %.6f\n",
+    p.width,p.height,p.tanX,p.tanY,2*std::atan(p.tanX)*180/3.141592653589793,2*std::atan(p.tanY)*180/3.141592653589793);
+  for (const auto& e : eyes) {
+    for (double u : {0.,0.5,1.}) {
+      for (double v : {0.,0.5,1.}) {
+        const auto uv = project(p, eyeRay(e,u,v));
+        require(uv[0] >= -1e-7 && uv[0] <= 1.0000001 && uv[1] >= -1e-7 && uv[1] <= 1.0000001, "eye inside union");
+        const auto warped = warp(p,e,u,v,39.3701,[](double,double) { return 100000000.; });
+        require(std::abs(warped[0]-uv[0]) < 1e-7 && std::abs(warped[1]-uv[1]) < 1e-7, "rotation exact at infinity");
+      }
+    }
+  }
+  auto e = eye(0,-0.032);
+  const auto near = warpAtDepth(p,e,.5,.5,10,1);
+  const auto far = warpAtDepth(p,e,.5,.5,100,1);
+  require(std::abs((.5-near[0])/(.5-far[0])-10) < 1e-9, "disparity inverse distance");
+  const auto gather = warp(p,e,.5,.5,1,[](double,double) { return 10.; });
+  require(std::abs(gather[0]-near[0]) < 1e-9, "plane gather exact");
+  const auto gap = warp(p,e,.5,.5,1,[](double u,double) { return u < .4995 ? 100. : 10.; });
+  require(std::abs(gap[0]-far[0]) < 1e-9, "disocclusion prefers farther surface");
+  auto bad = eyes[0]; bad.tanRight = bad.tanLeft;
+  rtxvr_Eye invalid[] {bad,eyes[1]};
+  require(!centreProjection(invalid,2016,2240,1,p), "empty eye rejected");
+  invalid[0] = eyes[0]; invalid[0].eyeToHead.m[0][0] = std::numeric_limits<float>::quiet_NaN();
+  require(!centreProjection(invalid,2016,2240,1,p), "NaN rejected");
+  require(!centreProjection(eyes,2016,2240,0,p), "zero scale rejected");
+  require(!centreProjection(eyes,201600,224000,1,p), "oversize allocation rejected");
+  PoseRing ring;
+  rtxvr_FramePose pose {}, selected {};
+  float origin[3] {}, angles[3] {};
+  require(!ring.match(origin,angles,selected), "empty ring");
+  for (int i = 1; i <= 20; ++i) {
+    pose.sequence=i; pose.cameraOrigin[0]=float(i); pose.cameraAngles[1]=359.9f;
+    require(ring.push(pose), "monotonic push");
+  }
+  require(!ring.push(pose), "duplicate sequence rejected");
+  origin[0]=6; angles[1]=-.1f;
+  require(ring.match(origin,angles,selected) && selected.sequence==6, "queued frame and wrapped yaw matched");
+  origin[0]=1;
+  require(!ring.match(origin,angles,selected) && selected.sequence==20, "evicted frame uses newest fallback");
+  origin[0]=20; angles[1]=90;
+  require(!ring.match(origin,angles,selected), "angle tolerance enforced");
+  ring.clear(); require(!ring.match(origin,angles,selected), "restart clears ring");
+  std::printf("PASS: %d projection/warp/pose checks\n",checks);
+  return 0;
+}

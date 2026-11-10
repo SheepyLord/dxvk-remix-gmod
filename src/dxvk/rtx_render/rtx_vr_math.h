@@ -1,0 +1,145 @@
+﻿// SPDX-License-Identifier: MIT
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include "rtx_vr_api.h"
+
+namespace dxvk::vrmath {
+  struct Vec3 { double x, y, z; };
+  struct Projection { double tanX = 0, tanY = 0; uint32_t width = 0, height = 0; };
+
+  inline Vec3 rotate(const rtxvr_Matrix34& m, Vec3 p) {
+    return { m.m[0][0]*p.x + m.m[0][1]*p.y + m.m[0][2]*p.z,
+             m.m[1][0]*p.x + m.m[1][1]*p.y + m.m[1][2]*p.z,
+             m.m[2][0]*p.x + m.m[2][1]*p.y + m.m[2][2]*p.z };
+  }
+
+  inline bool validEye(const rtxvr_Eye& eye) {
+    if (!(std::isfinite(eye.tanLeft) && std::isfinite(eye.tanRight) &&
+          std::isfinite(eye.tanTop) && std::isfinite(eye.tanBottom)) ||
+        eye.tanLeft >= eye.tanRight || eye.tanTop >= eye.tanBottom) {
+      return false;
+    }
+    for (int i = 0; i < 3; ++i) {
+      for (int j = 0; j < 4; ++j) {
+        if (!std::isfinite(eye.eyeToHead.m[i][j])) { return false; }
+      }
+      for (int j = 0; j < 3; ++j) {
+        double dot = 0;
+        for (int k = 0; k < 3; ++k) { dot += eye.eyeToHead.m[k][i] * eye.eyeToHead.m[k][j]; }
+        if (std::abs(dot - (i == j ? 1.0 : 0.0)) > 0.002) { return false; }
+      }
+    }
+    const auto& m = eye.eyeToHead.m;
+    const double determinant = m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1]) -
+      m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0]) + m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]);
+    return determinant > 0.998;
+  }
+
+  inline bool centreProjection(const rtxvr_Eye eyes[2], uint32_t width, uint32_t height, float scale, Projection& out) {
+    out = {};
+    if (!width || !height || !std::isfinite(scale) || scale <= 0 || scale > 2) { return false; }
+    double densityX = 0, densityY = 0;
+    for (int i = 0; i < 2; ++i) {
+      const auto& e = eyes[i];
+      if (!validEye(e)) { return false; }
+      for (double x : { double(e.tanLeft), double(e.tanRight) }) {
+        for (double y : { double(e.tanTop), double(e.tanBottom) }) {
+          const auto ray = rotate(e.eyeToHead, { x, -y, -1 });
+          if (ray.z >= -0.01) { return false; }
+          out.tanX = std::max(out.tanX, std::abs(ray.x/ray.z));
+          out.tanY = std::max(out.tanY, std::abs(ray.y/ray.z));
+        }
+      }
+      // Inverse Jacobian at the eye's optical centre: preserve density even with cant and roll.
+      const auto d = rotate(e.eyeToHead, { 0, 0, -1 });
+      const auto dx = rotate(e.eyeToHead, { 1, 0, 0 });
+      const auto dy = rotate(e.eyeToHead, { 0, 1, 0 });
+      const double a = (-dx.x*d.z+d.x*dx.z)/(d.z*d.z);
+      const double b = (-dy.x*d.z+d.x*dy.z)/(d.z*d.z);
+      const double c = (-dx.y*d.z+d.y*dx.z)/(d.z*d.z);
+      const double f = (-dy.y*d.z+d.y*dy.z)/(d.z*d.z);
+      const double det = a*f-b*c;
+      const double px = double(width)*scale/(e.tanRight-e.tanLeft);
+      const double py = double(height)*scale/(e.tanBottom-e.tanTop);
+      densityX = std::max(densityX, std::hypot(px*f/det, py*c/det));
+      densityY = std::max(densityY, std::hypot(px*b/det, py*a/det));
+    }
+    const double w = std::ceil(2*out.tanX*densityX/8)*8;
+    const double h = std::ceil(2*out.tanY*densityY/8)*8;
+    if (!(w >= 8 && h >= 8 && w <= 16384 && h <= 16384)) { return false; }
+    out.width = uint32_t(w); out.height = uint32_t(h);
+    return true;
+  }
+
+  inline Vec3 eyeRay(const rtxvr_Eye& eye, double u, double v) {
+    return rotate(eye.eyeToHead, { eye.tanLeft+(eye.tanRight-eye.tanLeft)*u,
+      -(eye.tanTop+(eye.tanBottom-eye.tanTop)*v), -1 });
+  }
+
+  inline std::array<double, 2> project(const Projection& p, Vec3 q) {
+    return { 0.5 + q.x/(-q.z)/(2*p.tanX), 0.5 - q.y/(-q.z)/(2*p.tanY) };
+  }
+
+  inline std::array<double, 2> warpAtDepth(const Projection& p, const rtxvr_Eye& eye,
+                                         double u, double v, double depth, double unitsPerMetre) {
+    const auto d = eyeRay(eye, u, v);
+    const Vec3 o { eye.eyeToHead.m[0][3]*unitsPerMetre, eye.eyeToHead.m[1][3]*unitsPerMetre,
+                   eye.eyeToHead.m[2][3]*unitsPerMetre };
+    const double t = (depth+o.z)/(-d.z);
+    return project(p, { o.x+d.x*t, o.y+d.y*t, -depth });
+  }
+
+  template<typename Depth>
+  inline std::array<double, 2> warp(const Projection& p, const rtxvr_Eye& eye,
+                                  double u, double v, double unitsPerMetre, Depth depthAt) {
+    auto uv = project(p, eyeRay(eye, u, v));
+    auto farUv = uv;
+    double farDepth = 0;
+    // A backward gather cannot invent hidden surfaces. At a discontinuity prefer the farther observed surface.
+    for (int i = 0; i < 8; ++i) {
+      const double z = depthAt(uv[0], uv[1]);
+      const auto next = warpAtDepth(p, eye, u, v, z, unitsPerMetre);
+      if (z > farDepth) { farDepth = z; farUv = next; }
+      if (std::hypot(next[0]-uv[0], next[1]-uv[1]) < 1e-6) { return next; }
+      uv = next;
+    }
+    return farUv;
+  }
+
+  class PoseRing {
+  public:
+    bool push(const rtxvr_FramePose& pose) {
+      if (m_count && pose.sequence <= m_poses[(m_next+15)%16].sequence) { return false; }
+      m_poses[m_next] = pose; m_next = (m_next+1)%16; m_count = std::min(m_count+1, size_t(16));
+      return true;
+    }
+    void clear() { m_count = 0; m_next = 0; }
+    bool match(const float origin[3], const float angles[3], rtxvr_FramePose& result) const {
+      if (!m_count) { result = {}; return false; }
+      result = m_poses[(m_next+15)%16];
+      double best = std::numeric_limits<double>::infinity();
+      bool matched = false;
+      for (size_t n = 0; n < m_count; ++n) {
+        const auto& pose = m_poses[(m_next+15-n)%16];
+        double pos = 0, ang = 0;
+        for (int j = 0; j < 3; ++j) {
+          pos += std::pow(double(origin[j])-pose.cameraOrigin[j], 2);
+          ang += std::pow(std::remainder(double(angles[j])-pose.cameraAngles[j], 360.0), 2);
+        }
+        const double score = pos + ang*4;
+        if (pos <= 0.25 && ang <= 0.25 && score < best) {
+          best = score; result = pose; matched = true;
+        }
+      }
+      return matched;
+    }
+  private:
+    std::array<rtxvr_FramePose, 16> m_poses {};
+    size_t m_next = 0, m_count = 0;
+  };
+}
