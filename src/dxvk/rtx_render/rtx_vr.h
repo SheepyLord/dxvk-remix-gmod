@@ -42,7 +42,7 @@ namespace dxvk {
   private:
     struct Image { Rc<DxvkImage> image; Rc<DxvkImageView> view; };
     struct Overlay { uint32_t width=0,height=0; Image texture; bool dirty=false; };
-    struct Timer { std::array<Rc<DxvkGpuQuery>,6> queries; bool pending=false; };
+    struct Timer { std::array<Rc<DxvkGpuQuery>,7> queries; bool pending=false; };
     Image makeImage(DxvkContext& ctx, VkExtent3D size, VkFormat format=VK_FORMAT_R8G8B8A8_UNORM);
     void captureImage(RtxContext& ctx, const Rc<DxvkImage>& image, const std::filesystem::path& path, bool depth=false);
     void submit(RtxContext& ctx);

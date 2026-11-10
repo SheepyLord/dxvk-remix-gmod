@@ -300,22 +300,22 @@ namespace dxvk {
     if (!stage) {
       auto& old=m_timers[m_timerIndex]; m_timer=nullptr;
       if (old.pending) {
-        std::array<DxvkQueryData,6> data {};
+        std::array<DxvkQueryData,7> data {};
         bool ready=true;
-        for (int i=0;i<6;++i) { ready &= old.queries[i]->getData(data[i])==DxvkGpuQueryStatus::Available; }
+        for (int i=0;i<7;++i) { ready &= old.queries[i]->getData(data[i])==DxvkGpuQueryStatus::Available; }
         if (!ready) { return; }
         const double factor=m_device->properties().core.properties.limits.timestampPeriod/1e6;
         std::lock_guard lock(m_requestMutex);
-        m_status.gpuMsTotal=float((data[5].timestamp.time-data[0].timestamp.time)*factor);
-        m_status.gpuMsPathTrace=float((data[1].timestamp.time-data[0].timestamp.time)*factor);
-        m_status.gpuMsUpscale=float((data[2].timestamp.time-data[1].timestamp.time)*factor);
-        m_status.gpuMsWarp=float((data[4].timestamp.time-data[3].timestamp.time)*factor);
+        m_status.gpuMsTotal=float((data[6].timestamp.time-data[0].timestamp.time)*factor);
+        m_status.gpuMsPathTrace=float((data[2].timestamp.time-data[1].timestamp.time)*factor);
+        m_status.gpuMsUpscale=float((data[3].timestamp.time-data[2].timestamp.time)*factor);
+        m_status.gpuMsWarp=float((data[5].timestamp.time-data[4].timestamp.time)*factor);
         m_status.gpuMsOther=std::max(0.f,m_status.gpuMsTotal-m_status.gpuMsPathTrace-m_status.gpuMsUpscale-m_status.gpuMsWarp);
       }
       old.pending=false; m_timer=&old;
     }
-    if (m_timer && stage<6) { ctx.writeTimestamp(m_timer->queries[stage]); }
-    if (stage==5) {
+    if (m_timer && stage<7) { ctx.writeTimestamp(m_timer->queries[stage]); }
+    if (stage==6) {
       if (m_timer) { m_timer->pending=true; }
       m_timer=nullptr; m_timerIndex=(m_timerIndex+1)%m_timers.size();
     }
@@ -324,7 +324,7 @@ namespace dxvk {
   void RtxVr::output(RtxContext& ctx,const Rc<DxvkImage>& colour,const Rc<DxvkImageView>& depth,const Rc<DxvkImage>& game) {
     if (!m_ready || !active()) { return; }
     ScopedCpuProfileZone();
-    timestamp(ctx,3);
+    timestamp(ctx,4);
     {
     ScopedGpuProfileZone(&ctx, "VR eye warp");
     DxvkImageViewCreateInfo desc {};
@@ -348,7 +348,7 @@ namespace dxvk {
       ctx.dispatch((size.width+15)/16,(size.height+15)/16,1);
     }
     }
-    timestamp(ctx,4);
+    timestamp(ctx,5);
     if (!(m_frame.flags&RTXVR_START_NO_MIRROR)) {
       // Crop the eye to the desktop aspect, keeping the centre and leaving subsequent game UI on top.
       const auto src=m_eyes[0].image->info().extent; const auto dst=game->info().extent;
@@ -373,7 +373,6 @@ namespace dxvk {
         captureImage(ctx,m_eyes[0].image,m_frameCaptureFolder/L"left.png"); captureImage(ctx,m_eyes[1].image,m_frameCaptureFolder/L"right.png");
       }
     }
-    timestamp(ctx,5);
     submit(ctx);
     {
       std::lock_guard lock(m_requestMutex);
@@ -463,6 +462,7 @@ namespace dxvk {
     }
     if ((m_frameCaptureWhat&RTXVR_CAPTURE_MIRROR) && game != nullptr) { captureImage(ctx,game,m_frameCaptureFolder/L"mirror.png"); }
     m_frameCaptureWhat=0;
+    timestamp(ctx,6);
     std::lock_guard lock(m_requestMutex); m_status.overlaysBound=bound;
   }
 

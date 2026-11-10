@@ -623,6 +623,9 @@ namespace dxvk {
         targetImage = m_state.om.renderTargets.color[0].view->image();  
       }
 
+      const VkExtent3D outputExtent = vr.hasWork() ? vr.beginFrame(*this, targetImage->info().extent) : targetImage->info().extent;
+      if (vr.active()) { vr.timestamp(*this, 0); }
+
       const bool captureTestScreenshot = (m_screenshotFrameEnabled && m_device->getCurrentFrameId() == m_screenshotFrameNum);
       const bool captureScreenImage = s_triggerScreenshot || (captureTestScreenshot && !s_capturePrePresentTestScreenshot);
       const bool captureDebugImage = RtxOptions::captureDebugImage();
@@ -696,9 +699,8 @@ namespace dxvk {
       // If we really don't have any RT to do, just bail early (could be UI/menus rendering)
       if (getSceneManager().getSurfaceBuffer() != nullptr) {
 
-        const VkExtent3D outputExtent = vr.hasWork() ? vr.beginFrame(*this, targetImage->info().extent) : targetImage->info().extent;
         VkExtent3D downscaledExtent = onInjectRtxFrameBegin(outputExtent);
-        if (vr.active()) { vr.timestamp(*this, 0); }
+        if (vr.active()) { vr.timestamp(*this, 1); }
 
         Resources::RaytracingOutput& rtOutput = getResourceManager().getRaytracingOutput();
 
@@ -767,7 +769,7 @@ namespace dxvk {
 
         getCommonObjects()->getTextureManager().copySamplerFeedbackToHost(this);
         dispatchObjectPicking(rtOutput, downscaledExtent, outputExtent);
-        if (vr.active()) { vr.timestamp(*this, 1); }
+        if (vr.active()) { vr.timestamp(*this, 2); }
 
         // Upscaling if DLSS/NIS enabled, or the Composition Pass will do upscaling
         if (m_currentUpscaler == InternalUpscaler::DLSS) {
@@ -800,7 +802,7 @@ namespace dxvk {
         }
         fork_hooks::dispatchRcasSharpening(*this, rtOutput);
         m_previousUpscaler = m_currentUpscaler;
-        if (vr.active()) { vr.timestamp(*this, 2); }
+        if (vr.active()) { vr.timestamp(*this, 3); }
 
         RtxDustParticles& dust = m_common->metaDustParticles();
         dust.simulateAndDraw(this, m_state, rtOutput);
