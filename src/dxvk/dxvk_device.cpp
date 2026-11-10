@@ -444,7 +444,7 @@ namespace dxvk {
           uint64_t                  cachedReflexFrameId /*= 0*/) {
     ScopedCpuProfileZone();
     // NV-DXVK start: SteamVR explicit timing uses the submission queue lock
-    if (getCommon()->metaVr().active()) { getCommon()->metaVr().beforeSubmission(); }
+    if (getCommon()->metaVr().active()) { getCommon()->metaVr().noteSubmission(commandList.ptr()); getCommon()->metaVr().beforeSubmission(); }
     // NV-DXVK end
     DxvkSubmitInfo submitInfo;
     submitInfo.cmdList  = commandList;

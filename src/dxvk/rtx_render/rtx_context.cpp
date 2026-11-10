@@ -624,7 +624,7 @@ namespace dxvk {
       }
 
       const VkExtent3D outputExtent = vr.hasWork() ? vr.beginFrame(*this, targetImage->info().extent) : targetImage->info().extent;
-      if (vr.active()) { vr.timestamp(*this, 0); }
+      if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::FrameBegin); }
 
       const bool captureTestScreenshot = (m_screenshotFrameEnabled && m_device->getCurrentFrameId() == m_screenshotFrameNum);
       const bool captureScreenImage = s_triggerScreenshot || (captureTestScreenshot && !s_capturePrePresentTestScreenshot);
@@ -700,7 +700,7 @@ namespace dxvk {
       if (getSceneManager().getSurfaceBuffer() != nullptr) {
 
         VkExtent3D downscaledExtent = onInjectRtxFrameBegin(outputExtent);
-        if (vr.active()) { vr.timestamp(*this, 1); }
+        if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::PathBegin); }
 
         Resources::RaytracingOutput& rtOutput = getResourceManager().getRaytracingOutput();
 
@@ -739,8 +739,10 @@ namespace dxvk {
           takeScreenshot("sharedSubsurfaceDiffusionProfileData", rtOutput.m_sharedSubsurfaceDiffusionProfileData.image);
         }
 
+        if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::DemodulateBegin); }
         // Demodulation
         dispatchDemodulate(rtOutput);
+        if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::DenoiseBegin); }
 
         // Note: Primary direct diffuse/specular radiance textures noisy and in a demodulated state after demodulation step.
         if (captureScreenImage && captureDebugImage) {
@@ -750,6 +752,7 @@ namespace dxvk {
 
         // Denoising
         dispatchDenoise(rtOutput);
+        if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::ComposeBegin); }
 
         // Note: Primary direct diffuse/specular radiance textures denoised but in a still demodulated state after denoising step.
         if (captureScreenImage && captureDebugImage) {
@@ -769,7 +772,7 @@ namespace dxvk {
 
         getCommonObjects()->getTextureManager().copySamplerFeedbackToHost(this);
         dispatchObjectPicking(rtOutput, downscaledExtent, outputExtent);
-        if (vr.active()) { vr.timestamp(*this, 2); }
+        if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::UpscaleBegin); }
 
         // Upscaling if DLSS/NIS enabled, or the Composition Pass will do upscaling
         if (m_currentUpscaler == InternalUpscaler::DLSS) {
@@ -802,7 +805,7 @@ namespace dxvk {
         }
         fork_hooks::dispatchRcasSharpening(*this, rtOutput);
         m_previousUpscaler = m_currentUpscaler;
-        if (vr.active()) { vr.timestamp(*this, 3); }
+        if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::PostBegin); }
 
         RtxDustParticles& dust = m_common->metaDustParticles();
         dust.simulateAndDraw(this, m_state, rtOutput);

@@ -116,6 +116,9 @@ namespace dxvk {
       DxvkContextFlag::RpDirtyPipelineState,
       DxvkContextFlag::RpDirtyResources,
       DxvkContextFlag::DirtyDrawBuffer);
+    // NV-DXVK start: Active VR records command-list GPU coverage
+    if (m_common->metaVr().active()) { m_common->metaVr().recordingBegin(*this); }
+    // NV-DXVK end
   }
 
 
@@ -129,6 +132,9 @@ namespace dxvk {
     m_initBarriers.recordCommands(m_cmd);
     m_execBarriers.recordCommands(m_cmd);
 
+    // NV-DXVK start: Active VR records command-list GPU coverage
+    if (m_common->metaVr().active()) { m_common->metaVr().recordingEnd(*this); }
+    // NV-DXVK end
     m_cmd->endRecording();
     return std::exchange(m_cmd, nullptr);
   }

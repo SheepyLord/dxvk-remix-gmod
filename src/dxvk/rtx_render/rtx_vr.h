@@ -3,6 +3,8 @@
 #include <array>
 #include <atomic>
 #include <filesystem>
+#include <deque>
+#include <vector>
 #include <map>
 #include <mutex>
 #include <set>
@@ -10,6 +12,7 @@
 #include "rtx_common_object.h"
 #include "rtx_vr_exports.h"
 #include "rtx_vr_math.h"
+#include "rtx_vr_timing.h"
 #include "../dxvk_image.h"
 #include "../dxvk_gpu_query.h"
 
@@ -17,6 +20,7 @@ namespace vr { class IVRCompositor; class IVROverlay; struct VRVulkanTextureData
 namespace dxvk {
   class RtxContext;
   class DxvkContext;
+  class DxvkCommandList;
   class RtxOptionLayer;
   class RtCamera;
   class RtxVr : public CommonDeviceObject {
@@ -34,7 +38,10 @@ namespace dxvk {
     int status(rtxvr_Status* out);
     bool projection(Matrix4& matrix, float& fov, float& aspect);
     VkExtent3D beginFrame(RtxContext& ctx, VkExtent3D flat);
-    void timestamp(RtxContext& ctx, uint32_t stage);
+    void timestamp(RtxContext& ctx, vrtiming::Stage stage);
+    void recordingBegin(DxvkContext& ctx);
+    void recordingEnd(DxvkContext& ctx);
+    void noteSubmission(const DxvkCommandList* list);
     void output(RtxContext& ctx, const Rc<DxvkImage>& colour, const Rc<DxvkImageView>& depth, const Rc<DxvkImage>& game);
     void observeTarget(DxvkContext& ctx, const Rc<DxvkImage>& image);
     void beforeSubmission();
@@ -42,11 +49,24 @@ namespace dxvk {
   private:
     struct Image { Rc<DxvkImage> image; Rc<DxvkImageView> view; };
     struct Overlay { uint32_t width=0,height=0; Image texture; bool dirty=false; };
-    struct Timer { std::array<Rc<DxvkGpuQuery>,7> queries; bool pending=false; };
+    struct Timer {
+      std::array<Rc<DxvkGpuQuery>,vrtiming::kStages> queries;
+      bool pending=false;
+      uint64_t frame=0,pose=0,untrackedBegin=0,untrackedEnd=0;
+      double cpuWallBegin=0,cpuScopeBegin=0,cpuRunBegin=0,cpuRunEnd=0,cpuWallEnd=0;
+      float cpuSubmit=0;
+      std::filesystem::path captureFolder;
+    };
+    struct Recording { Rc<DxvkGpuQuery> begin,end; };
     Image makeImage(DxvkContext& ctx, VkExtent3D size, VkFormat format=VK_FORMAT_R8G8B8A8_UNORM);
     void captureImage(RtxContext& ctx, const Rc<DxvkImage>& image, const std::filesystem::path& path, bool depth=false);
     void submit(RtxContext& ctx);
     void clearResources(bool synchronize = false);
+    void collectRecordings();
+    bool resolveTimer(Timer& timer);
+    std::string profileJson(const Timer& timer,const std::array<DxvkQueryData,vrtiming::kStages>& data);
+    static double cpuWallMs();
+    static double threadRunMs();
     void retireOverlay(RtxContext& ctx, uint64_t handle);
     bool initialise(RtxContext& ctx);
     void fail(int error, const std::string& message);
@@ -76,5 +96,18 @@ namespace dxvk {
     bool m_ready=false;
     std::set<uint64_t> m_submittedOverlays;
     uint64_t m_timingFrame=~uint64_t(0);
+    std::atomic<uint32_t> m_recordingThread {0};
+    std::atomic<uint64_t> m_untrackedSubmissions {0};
+    std::mutex m_recordingMutex;
+    std::set<const DxvkCommandList*> m_markedSubmissions;
+    std::map<DxvkContext*,Recording> m_recordings;
+    std::deque<Recording> m_closedRecordings;
+    std::vector<Recording> m_freeRecordings;
+    std::vector<vrtiming::Interval> m_gpuIntervals;
+    double m_lastCpuWall=0,m_lastCpuRun=0;
+    bool m_armTiming=true;
+    uint64_t m_lastOutputFrame=~uint64_t(0);
+    bool m_hadTracedScene=false;
+    std::string m_lastProfile;
   };
 }

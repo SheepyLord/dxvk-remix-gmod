@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "../../../src/dxvk/rtx_render/rtx_vr_math.h"
+#include "../../../src/dxvk/rtx_render/rtx_vr_timing.h"
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
@@ -95,6 +96,13 @@ int main() {
     angles[2]+=2;
     require(!ring.match(origin,angles,selected), "genuine roll error still rejected near pole");
   }
+  const std::vector<dxvk::vrtiming::Interval> coverage {{0,2},{4,7},{6,9}};
+  require(dxvk::vrtiming::covered(0,10,coverage)==7, "GPU batches are unioned without double counting");
+  require(dxvk::vrtiming::covered(1,8,coverage)==5, "GPU coverage clips to pass boundaries");
+  require(dxvk::vrtiming::covered(2,4,coverage)==0, "CPU-fed queue gap has no batch coverage");
+  require(dxvk::vrtiming::covered(4,4,coverage)==0, "empty pass interval");
+  require(dxvk::vrtiming::external(10) && dxvk::vrtiming::external(12) && !dxvk::vrtiming::external(11),
+    "external compositor intervals are not labelled CPU idle");
   std::printf("PASS: %d projection/warp/pose checks\n",checks);
   return 0;
 }

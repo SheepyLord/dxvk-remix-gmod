@@ -2,6 +2,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <locale>
+#include <windows.h>
 #include <sstream>
 #include <utility>
 #include <vector>
@@ -171,7 +175,17 @@ namespace dxvk {
   void RtxVr::clearResources(bool synchronize) {
     if (synchronize && (m_eyes[0].image!=nullptr || m_eyes[1].image!=nullptr || !m_overlays.empty())) {
       m_device->waitForIdle();
+      collectRecordings();
+      for (auto& timer:m_timers) { resolveTimer(timer); }
     }
+    m_recordingThread.store(0,std::memory_order_release);
+    {
+      std::lock_guard lock(m_recordingMutex);
+      m_recordings.clear(); m_closedRecordings.clear(); m_freeRecordings.clear(); m_gpuIntervals.clear();
+      m_markedSubmissions.clear();
+    }
+    m_lastCpuWall=0; m_lastCpuRun=0; m_armTiming=true;
+    m_lastOutputFrame=~uint64_t(0); m_hadTracedScene=false;
     RtxOptionManager::releaseLayer(m_layer); m_layer=nullptr;
     m_eyes={}; m_overlays.clear(); m_timers={}; m_timer=nullptr; m_ready=false;
     m_frameCaptureWhat=0;
@@ -300,35 +314,162 @@ namespace dxvk {
     return {m_frameProjection.width,m_frameProjection.height,1};
   }
 
-  void RtxVr::timestamp(RtxContext& ctx,uint32_t stage) {
-    if (!m_ready || !active()) { return; }
-    if (!stage) {
-      auto& old=m_timers[m_timerIndex]; m_timer=nullptr;
-      if (old.pending) {
-        std::array<DxvkQueryData,7> data {};
-        bool ready=true;
-        for (int i=0;i<7;++i) { ready &= old.queries[i]->getData(data[i])==DxvkGpuQueryStatus::Available; }
-        if (!ready) { return; }
-        const double factor=m_device->properties().core.properties.limits.timestampPeriod/1e6;
-        std::lock_guard lock(m_requestMutex);
-        m_status.gpuMsTotal=float((data[6].timestamp.time-data[0].timestamp.time)*factor);
-        m_status.gpuMsPathTrace=float((data[2].timestamp.time-data[1].timestamp.time)*factor);
-        m_status.gpuMsUpscale=float((data[3].timestamp.time-data[2].timestamp.time)*factor);
-        m_status.gpuMsWarp=float((data[5].timestamp.time-data[4].timestamp.time)*factor);
-        m_status.gpuMsOther=std::max(0.f,m_status.gpuMsTotal-m_status.gpuMsPathTrace-m_status.gpuMsUpscale-m_status.gpuMsWarp);
-      }
-      old.pending=false; m_timer=&old;
+  double RtxVr::cpuWallMs() {
+    return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  }
+
+  double RtxVr::threadRunMs() {
+    FILETIME creation {},exit {},kernel {},user {};
+    if (!GetThreadTimes(GetCurrentThread(),&creation,&exit,&kernel,&user)) { return 0; }
+    const uint64_t ticks=(uint64_t(kernel.dwHighDateTime)<<32)+kernel.dwLowDateTime+
+      (uint64_t(user.dwHighDateTime)<<32)+user.dwLowDateTime;
+    return ticks*0.0001;
+  }
+
+  void RtxVr::recordingBegin(DxvkContext& ctx) {
+    if (!m_recordingThread.load(std::memory_order_acquire) || !active()) { return; }
+    std::lock_guard lock(m_recordingMutex);
+    if (!m_recordingThread.load() || !active()) { return; }
+    Recording recording;
+    if (!m_freeRecordings.empty()) {
+      recording=std::move(m_freeRecordings.back()); m_freeRecordings.pop_back();
+    } else {
+      recording.begin=m_device->createGpuQuery(VK_QUERY_TYPE_TIMESTAMP,0,0);
+      recording.end=m_device->createGpuQuery(VK_QUERY_TYPE_TIMESTAMP,0,0);
     }
-    if (m_timer && stage<7 && (stage!=6 || m_timer->pending)) { ctx.writeTimestamp(m_timer->queries[stage]); }
-    if (stage==6) {
+    ctx.writeTimestamp(recording.begin);
+    m_recordings[&ctx]=std::move(recording);
+  }
+
+  void RtxVr::recordingEnd(DxvkContext& ctx) {
+    if (!m_recordingThread.load(std::memory_order_acquire) || !active()) { return; }
+    std::lock_guard lock(m_recordingMutex);
+    if (!m_recordingThread.load() || !active()) { return; }
+    const auto found=m_recordings.find(&ctx);
+    if (found==m_recordings.end()) { return; }
+    ctx.writeTimestamp(found->second.end);
+    m_markedSubmissions.insert(ctx.getCommandList().ptr());
+    m_closedRecordings.push_back(std::move(found->second)); m_recordings.erase(found);
+  }
+
+  void RtxVr::noteSubmission(const DxvkCommandList* list) {
+    if (!m_recordingThread.load() || !active()) { return; }
+    std::lock_guard lock(m_recordingMutex);
+    if (!m_markedSubmissions.erase(list)) { ++m_untrackedSubmissions; }
+  }
+
+  void RtxVr::collectRecordings() {
+    std::lock_guard lock(m_recordingMutex);
+    for (auto at=m_closedRecordings.begin(); at!=m_closedRecordings.end();) {
+      DxvkQueryData first {},last {};
+      if (at->begin->getData(first)!=DxvkGpuQueryStatus::Available ||
+          at->end->getData(last)!=DxvkGpuQueryStatus::Available) { ++at; continue; }
+      const vrtiming::Interval interval {first.timestamp.time,last.timestamp.time};
+      if (interval.end>=interval.begin) {
+        const auto position=std::lower_bound(m_gpuIntervals.begin(),m_gpuIntervals.end(),interval.begin,
+          [](const auto& value,uint64_t begin) { return value.begin<begin; });
+        m_gpuIntervals.insert(position,interval);
+      }
+      m_freeRecordings.push_back(std::move(*at)); at=m_closedRecordings.erase(at);
+    }
+    if (m_gpuIntervals.size()>4096) { m_gpuIntervals.erase(m_gpuIntervals.begin(),m_gpuIntervals.end()-4096); }
+    if (m_closedRecordings.size()>1024) { ++m_untrackedSubmissions; m_closedRecordings.pop_front(); }
+  }
+
+  std::string RtxVr::profileJson(const Timer& timer,const std::array<DxvkQueryData,vrtiming::kStages>& data) {
+    const double factor=m_device->properties().core.properties.limits.timestampPeriod/1e6;
+    const bool coverage=timer.untrackedBegin==timer.untrackedEnd && !m_gpuIntervals.empty() &&
+      m_gpuIntervals.front().begin<=data.front().timestamp.time && m_gpuIntervals.back().end>=data.back().timestamp.time;
+    std::array<double,vrtiming::kPasses> elapsed {},work {};
+    double gaps=0;
+    for (size_t i=0; i<vrtiming::kPasses; ++i) {
+      const uint64_t begin=data[i].timestamp.time,end=data[i+1].timestamp.time;
+      elapsed[i]=(end-begin)*factor;
+      const double covered=vrtiming::covered(begin,end,m_gpuIntervals)*factor;
+      work[i]=vrtiming::external(i) ? elapsed[i] : std::min(elapsed[i],covered);
+      gaps+=elapsed[i]-work[i];
+    }
+    const float path=float(work[1]+work[2]+work[3]+work[4]);
+    const float upscale=float(work[5]),warp=float(work[7]);
+    const double rawTotal=(data.back().timestamp.time-data.front().timestamp.time)*factor;
+    const float other=float(std::max(0.0,rawTotal-path-upscale-warp));
+    const float total=path+upscale+warp+other;
+    {
+      std::lock_guard lock(m_requestMutex);
+      m_status.gpuMsPathTrace=path; m_status.gpuMsUpscale=upscale; m_status.gpuMsWarp=warp;
+      m_status.gpuMsOther=other; m_status.gpuMsTotal=total;
+    }
+    std::ostringstream json; json.imbue(std::locale::classic()); json<<std::fixed<<std::setprecision(6);
+    json<<"{\"frame\":"<<timer.frame<<",\"pose\":"<<timer.pose
+      <<",\"coverage_known\":"<<(coverage ? "true" : "false")
+      <<",\"untracked_submissions\":"<<(timer.untrackedEnd-timer.untrackedBegin)
+      <<",\"gpu_total_ms\":"<<rawTotal<<",\"gpu_queue_wait_cpu_ms\":"<<(coverage ? gaps : 0)
+      <<",\"unattributed_queue_ms\":"<<(coverage ? 0 : gaps)
+      <<",\"render_thread_cpu_ms\":"<<std::max(0.0,timer.cpuRunEnd-timer.cpuRunBegin)
+      <<",\"render_thread_cycle_ms\":"<<std::max(0.0,timer.cpuWallEnd-timer.cpuWallBegin)
+      <<",\"render_injection_wall_ms\":"<<std::max(0.0,timer.cpuWallEnd-timer.cpuScopeBegin)
+      <<",\"cpu_submit_ms\":"<<timer.cpuSubmit<<",\"denoising_fused_in_upscaler\":true,\"passes\":{";
+    for (size_t i=0; i<vrtiming::kPasses; ++i) {
+      if (i) { json<<','; }
+      json<<'\"'<<vrtiming::kNames[i]<<"\":{\"gpu_ms\":"<<work[i]<<",\"span_ms\":"<<elapsed[i]<<'}';
+    }
+    json<<"},\"status_sums\":{\"path\":"<<path<<",\"upscale\":"<<upscale<<",\"warp\":"<<warp
+      <<",\"other\":"<<other<<",\"total\":"<<total<<"}}";
+    return json.str();
+  }
+
+  bool RtxVr::resolveTimer(Timer& timer) {
+    if (!timer.pending) { return true; }
+    std::array<DxvkQueryData,vrtiming::kStages> data {};
+    for (size_t i=0; i<data.size(); ++i) {
+      if (timer.queries[i]->getData(data[i])!=DxvkGpuQueryStatus::Available) { return false; }
+    }
+    m_lastProfile=profileJson(timer,data);
+    if ((timer.frame%60)==0 || !timer.captureFolder.empty()) { Logger::info(str::format("RTX VR profile ",m_lastProfile)); }
+    if (!timer.captureFolder.empty()) {
+      std::error_code error; std::filesystem::create_directories(timer.captureFolder,error);
+      std::ofstream file(timer.captureFolder/L"timings.json",std::ios::binary);
+      file<<m_lastProfile<<'\n';
+    }
+    timer.pending=false; return true;
+  }
+
+  void RtxVr::timestamp(RtxContext& ctx,vrtiming::Stage stage) {
+    if (!m_ready || !active()) { return; }
+    const auto index=static_cast<size_t>(stage);
+    if (stage==vrtiming::Stage::FrameBegin) {
+      if (m_armTiming) {
+        m_recordingThread.store(GetCurrentThreadId(),std::memory_order_release);
+        m_armTiming=false; ctx.flushCommandList();
+      }
+      collectRecordings();
+      auto& old=m_timers[m_timerIndex]; m_timer=nullptr;
+      if (!resolveTimer(old)) { return; }
+      old.frame=m_device->getCurrentFrameId(); old.pose=m_framePose.sequence;
+      old.untrackedBegin=m_untrackedSubmissions.load();
+      old.cpuScopeBegin=cpuWallMs();
+      old.cpuWallBegin=m_lastCpuWall ? m_lastCpuWall : old.cpuScopeBegin;
+      old.cpuRunBegin=m_lastCpuRun ? m_lastCpuRun : threadRunMs();
+      old.captureFolder=m_frameCaptureWhat ? m_frameCaptureFolder : std::filesystem::path();
+      m_timer=&old;
+    }
+    if (m_timer && (stage!=vrtiming::Stage::FrameEnd || m_timer->pending)) { ctx.writeTimestamp(m_timer->queries[index]); }
+    if (stage==vrtiming::Stage::FrameEnd) {
+      m_lastCpuWall=cpuWallMs(); m_lastCpuRun=threadRunMs();
+      if (m_timer) {
+        m_timer->cpuWallEnd=m_lastCpuWall; m_timer->cpuRunEnd=m_lastCpuRun;
+        m_timer->untrackedEnd=m_untrackedSubmissions.load();
+        std::lock_guard lock(m_requestMutex); m_timer->cpuSubmit=m_status.cpuMsSubmit;
+      }
       m_timer=nullptr; m_timerIndex=(m_timerIndex+1)%m_timers.size();
+      collectRecordings();
     }
   }
 
   void RtxVr::output(RtxContext& ctx,const Rc<DxvkImage>& colour,const Rc<DxvkImageView>& depth,const Rc<DxvkImage>& game) {
     if (!m_ready || !active()) { return; }
     ScopedCpuProfileZone();
-    timestamp(ctx,4);
+    timestamp(ctx,vrtiming::Stage::WarpBegin);
     {
     ScopedGpuProfileZone(&ctx, "VR eye warp");
     DxvkImageViewCreateInfo desc {};
@@ -352,7 +493,7 @@ namespace dxvk {
       ctx.dispatch((size.width+15)/16,(size.height+15)/16,1);
     }
     }
-    timestamp(ctx,5);
+    timestamp(ctx,vrtiming::Stage::MirrorBegin);
     if (!(m_frame.flags&RTXVR_START_NO_MIRROR)) {
       // Crop the eye to the desktop aspect, keeping the centre and leaving subsequent game UI on top.
       const auto src=m_eyes[0].image->info().extent; const auto dst=game->info().extent;
@@ -367,6 +508,7 @@ namespace dxvk {
       const VkComponentMapping identity {VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY};
       ctx.blitImage(game,identity,m_eyes[0].image,identity,blit,VK_FILTER_LINEAR);
     }
+    timestamp(ctx,vrtiming::Stage::CaptureBegin);
     if (m_frameCaptureWhat) {
       std::error_code error; std::filesystem::create_directories(m_frameCaptureFolder,error);
       if (m_frameCaptureWhat&RTXVR_CAPTURE_CENTRE) {
@@ -377,7 +519,11 @@ namespace dxvk {
         captureImage(ctx,m_eyes[0].image,m_frameCaptureFolder/L"left.png"); captureImage(ctx,m_eyes[1].image,m_frameCaptureFolder/L"right.png");
       }
     }
+    timestamp(ctx,vrtiming::Stage::SubmitBegin);
     submit(ctx);
+    timestamp(ctx,vrtiming::Stage::RasterBegin);
+    // Close the SDK interval before later game-thread work can delay this recording.
+    ctx.flushCommandList();
     {
       std::lock_guard lock(m_requestMutex);
       if (m_generation==m_renderGeneration) {
@@ -386,7 +532,7 @@ namespace dxvk {
         m_status.renderWidth=depth->imageInfo().extent.width; m_status.renderHeight=depth->imageInfo().extent.height;
       }
     }
-    ++m_frames;
+    ++m_frames; m_lastOutputFrame=m_device->getCurrentFrameId();
     // Menu and camera-only frames must not arm a query set with missing dispatch timestamps.
     if (m_timer) { m_timer->pending=true; }
   }
@@ -441,6 +587,13 @@ namespace dxvk {
 
   void RtxVr::present(RtxContext& ctx,const Rc<DxvkImage>& game) {
     if (!m_ready || !active()) { return; }
+    const bool traced=m_lastOutputFrame==m_device->getCurrentFrameId();
+    if (traced!=m_hadTracedScene) {
+      Logger::info(traced ? "RTX VR scene resumed: producing new eyes" :
+        "RTX VR no traced scene: no new eyes; SteamVR retains the previous submission; raster overlays may update");
+      m_hadTracedScene=traced;
+    }
+    timestamp(ctx,vrtiming::Stage::OverlayBegin);
     bool updates=false;
     uint32_t bound=0;
     for (auto& item:m_overlays) {
@@ -470,7 +623,7 @@ namespace dxvk {
     }
     if ((m_frameCaptureWhat&RTXVR_CAPTURE_MIRROR) && game != nullptr) { captureImage(ctx,game,m_frameCaptureFolder/L"mirror.png"); }
     m_frameCaptureWhat=0;
-    timestamp(ctx,6);
+    timestamp(ctx,vrtiming::Stage::FrameEnd);
     std::lock_guard lock(m_requestMutex); m_status.overlaysBound=bound;
   }
 

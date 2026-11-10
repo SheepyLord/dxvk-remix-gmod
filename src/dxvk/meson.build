@@ -398,6 +398,7 @@ dxvk_src = files([
   'rtx_render/rtx_vr_exports.h',
   'rtx_render/rtx_vr_math.h',
   'rtx_render/rtx_vr_png.h',
+  'rtx_render/rtx_vr_timing.h',
   'rtx_render/rtx_weather.cpp',
   'rtx_render/rtx_weather.h',
   'rtx_render/rtx_xess.cpp',
