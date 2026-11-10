@@ -40,6 +40,8 @@ namespace dxvk::vrmath {
     return determinant > 0.998;
   }
 
+  constexpr double kNearestEyeDepthMetres=0.5;
+
   inline bool centreProjection(const rtxvr_Eye eyes[2], uint32_t width, uint32_t height, float scale, Projection& out) {
     out = {};
     if (!width || !height || !std::isfinite(scale) || scale <= 0 || scale > 2) { return false; }
@@ -53,6 +55,11 @@ namespace dxvk::vrmath {
           if (ray.z >= -0.01) { return false; }
           out.tanX = std::max(out.tanX, std::abs(ray.x/ray.z));
           out.tanY = std::max(out.tanY, std::abs(ray.y/ray.z));
+          // Include translated eye rays down to the phase-1 nearest axial depth.
+          const double t=(kNearestEyeDepthMetres+e.eyeToHead.m[2][3])/(-ray.z);
+          if (t<=0) { return false; }
+          out.tanX=std::max(out.tanX,std::abs((e.eyeToHead.m[0][3]+t*ray.x)/kNearestEyeDepthMetres));
+          out.tanY=std::max(out.tanY,std::abs((e.eyeToHead.m[1][3]+t*ray.y)/kNearestEyeDepthMetres));
         }
       }
       // Inverse Jacobian at the eye's optical centre: preserve density even with cant and roll.

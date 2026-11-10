@@ -24,7 +24,7 @@ int main() {
   rtxvr_Eye eyes[] { eye(-0.0872664626, -0.032), eye(0.0872664626, 0.032) };
   Projection p;
   require(centreProjection(eyes, 2016, 2240, 1, p), "canted projection accepted");
-  require(p.width >= 2384 && p.height >= 2440, "canted density kept");
+  require(p.width >= 2384 && p.height >= 2440, "canted density and near-edge margin kept");
   std::printf("Index-like canted union: %u x %u, tan %.9f %.9f, HFOV %.6f VFOV %.6f\n",
     p.width,p.height,p.tanX,p.tanY,2*std::atan(p.tanX)*180/3.141592653589793,2*std::atan(p.tanY)*180/3.141592653589793);
   for (const auto& e : eyes) {
@@ -32,11 +32,18 @@ int main() {
       for (double v : {0.,0.5,1.}) {
         const auto uv = project(p, eyeRay(e,u,v));
         require(uv[0] >= -1e-7 && uv[0] <= 1.0000001 && uv[1] >= -1e-7 && uv[1] <= 1.0000001, "eye inside union");
+        for (double depth : {kNearestEyeDepthMetres,1.,100.}) {
+          const auto edge=warpAtDepth(p,e,u,v,depth,1);
+          require(edge[0]>=-1e-7 && edge[0]<=1.0000001 && edge[1]>=-1e-7 && edge[1]<=1.0000001,
+            "translated eye edge stays inside centre from nearest depth to infinity");
+        }
         const auto warped = warp(p,e,u,v,39.3701,[](double,double) { return 100000000.; });
         require(std::abs(warped[0]-uv[0]) < 1e-7 && std::abs(warped[1]-uv[1]) < 1e-7, "rotation exact at infinity");
       }
     }
   }
+  require(std::abs(p.tanX-1.191753592-.032/kNearestEyeDepthMetres)<1e-7,
+    "near margin is half-IPD divided by nearest axial depth");
   auto e = eye(0,-0.032);
   const auto near = warpAtDepth(p,e,.5,.5,10,1);
   const auto far = warpAtDepth(p,e,.5,.5,100,1);
