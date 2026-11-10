@@ -63,6 +63,14 @@ int main() {
     require(ring.match(origin,angles,found)&&found.sequence==1,"nearest old camera without lower bound");
     require(ring.match(origin,angles,found,1)&&found.sequence==2,"consumed camera cannot hide pending sequence");
     require(!ring.match(origin,angles,found,2)&&found.sequence==0,"no eligible sequence");
+    b.sequence=3;b.cameraOrigin[0]=10;require(ring.push(b),"moving pending pose");
+    require(ring.select(origin,{1,0,0},{0,0,1},found,2)==dxvk::vrmath::PoseRing::Selection::Stale,
+      "a known consumed camera is skipped while a newer different pose is pending");
+    origin[0]=10;
+    require(ring.select(origin,{1,0,0},{0,0,1},found,2)==dxvk::vrmath::PoseRing::Selection::Fresh&&found.sequence==3,"pending camera resumes");
+    origin[0]=5;
+    require(ring.select(origin,{1,0,0},{0,0,1},found,2)==dxvk::vrmath::PoseRing::Selection::Unknown&&found.sequence==3,
+      "genuinely unknown camera retains the documented newest-pose fallback");
   }
 
   using namespace dxvk::vrmath;

@@ -67,6 +67,8 @@ namespace dxvk {
     void captureImage(RtxContext& ctx, const Rc<DxvkImage>& image, const std::filesystem::path& path, bool depth=false);
     void submit(RtxContext& ctx);
     bool pace();
+    enum class AllocationTestSite : uint32_t { None,Eye,Overlay,Capture };
+    void testAllocation(AllocationTestSite site);
     void resolvePoses();
     struct PoseTiming { uint32_t index; rtxvr_FramePose pose; double submit; };
     std::deque<PoseTiming> m_poseTimings;
@@ -86,6 +88,7 @@ namespace dxvk {
     std::atomic<bool> m_active {false}, m_work {false};
     uint64_t m_generation=0, m_renderGeneration=0;
     uint64_t m_latestPose=0, m_consumedPose=0;
+    uint64_t m_staleCameras=0;
     bool m_frameEligible=false;
     uint64_t m_cameraFrame=~uint64_t(0), m_cameraGeneration=0;
     rtxvr_StartInfo m_requested {}, m_frame {};
@@ -110,6 +113,9 @@ namespace dxvk {
     bool m_ready=false;
     bool m_hasFocus=true;
     uint32_t m_warpSearchTaps=64;
+    bool m_diagnosticsRead=false;
+    uint32_t m_testFocusIntervals=0;
+    AllocationTestSite m_testAllocationSite=AllocationTestSite::None;
     vrpolicy::WaitPolicy m_waitPolicy;
     vrpolicy::CanvasOwner m_canvasOwner;
     std::set<uint64_t> m_submittedOverlays;
