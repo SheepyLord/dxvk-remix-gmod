@@ -314,9 +314,8 @@ namespace dxvk {
       }
       old.pending=false; m_timer=&old;
     }
-    if (m_timer && stage<7) { ctx.writeTimestamp(m_timer->queries[stage]); }
+    if (m_timer && stage<7 && (stage!=6 || m_timer->pending)) { ctx.writeTimestamp(m_timer->queries[stage]); }
     if (stage==6) {
-      if (m_timer) { m_timer->pending=true; }
       m_timer=nullptr; m_timerIndex=(m_timerIndex+1)%m_timers.size();
     }
   }
@@ -383,6 +382,8 @@ namespace dxvk {
       }
     }
     ++m_frames;
+    // Menu and camera-only frames must not arm a query set with missing dispatch timestamps.
+    if (m_timer) { m_timer->pending=true; }
   }
 
   vr::VRVulkanTextureData_t RtxVr::textureData(const Image& image) const {
