@@ -28,7 +28,9 @@ float2 atDepth(float3 origin,float3 ray,float depth) {
 float2 nearestSample(float3 origin,float3 ray) {
   const float2 infinity=project(ray);
   const float2 start=atDepth(origin,ray,cb.centre.z);
-  const uint taps=clamp(uint(cb.centre.w),1u,128u);
+  uint depthWidth,depthHeight;Depth.GetDimensions(depthWidth,depthHeight);
+  const float span=max(abs(start.x-infinity.x)*depthWidth,abs(start.y-infinity.y)*depthHeight);
+  const uint taps=cb.centre.w>0 ? clamp(uint(cb.centre.w),1u,128u) : clamp(uint(ceil(span))+1,1u,128u);
   float previousDepth=readDepth(start);
   for(uint i=0;i<=taps;++i) {
     float s=1-float(i)/float(taps);
@@ -36,18 +38,24 @@ float2 nearestSample(float3 origin,float3 ray) {
     const float rayDepth=s>0 ? cb.centre.z/s : 1e20;
     const float depth=readDepth(uv);
     // Carry a surface across the interval containing its edge, rather than stepping past it.
-    const float candidate=min(depth,previousDepth);
-    if(candidate<=rayDepth) {
-      uv=atDepth(origin,ray,candidate);
+    float best=1e30;
+    float2 closest=uv;
+    for(uint candidateIndex=0;candidateIndex<2;++candidateIndex) {
+      if(candidateIndex==1&&depth==previousDepth) { break; }
+      const float candidate=candidateIndex==0?min(depth,previousDepth):max(depth,previousDepth);
+      if(candidate>rayDepth) { continue; }
+      float2 hit=atDepth(origin,ray,candidate);
       for(uint j=0;j<8;++j) {
-        const float2 next=atDepth(origin,ray,readDepth(uv));
-        if(length(next-uv)<1e-6) {
-          if(readDepth(next)<=rayDepth*(1+1e-6)) { return next; }
+        const float2 next=atDepth(origin,ray,readDepth(hit));
+        if(length(next-hit)<1e-6) {
+          const float resolved=readDepth(next);
+          if(resolved<=rayDepth*(1+1e-6)&&resolved<best) { best=resolved;closest=next; }
           break;
         }
-        uv=next;
+        hit=next;
       }
     }
+    if(best<1e30) { return closest; }
     previousDepth=depth;
   }
   float2 uv=infinity;

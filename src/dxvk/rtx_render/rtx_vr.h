@@ -112,7 +112,7 @@ namespace dxvk {
     VkExtent3D m_flatExtent {};
     bool m_ready=false;
     bool m_hasFocus=true;
-    uint32_t m_warpSearchTaps=64;
+    uint32_t m_warpSearchTaps=0,m_maxWarpSteps=0;
     bool m_diagnosticsRead=false;
     uint32_t m_testFocusIntervals=0;
     AllocationTestSite m_testAllocationSite=AllocationTestSite::None;

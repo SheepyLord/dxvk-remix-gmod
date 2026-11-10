@@ -207,6 +207,7 @@ namespace dxvk {
     m_frameCaptureWhat=0;
     m_waitPolicy={};m_hasFocus=true;
     m_staleCameras=0;
+    m_maxWarpSteps=0;
     m_diagnosticsRead=false;m_testFocusIntervals=0;m_testAllocationSite=AllocationTestSite::None;
   }
 
@@ -239,12 +240,12 @@ namespace dxvk {
           !diagnostic("RTX_VR_TEST_FOCUS_INTERVALS",m_testFocusIntervals,120)) { return false; }
       m_testAllocationSite=static_cast<AllocationTestSite>(site);m_diagnosticsRead=true;
     }
-    m_warpSearchTaps=64;
+    m_warpSearchTaps=0;
     const auto searchSetting=env::getEnvVar("RTX_VR_WARP_TAPS");
     if(!searchSetting.empty()) {
       std::istringstream parse(searchSetting);char tail=0;
-      if(!(parse>>m_warpSearchTaps)||(parse>>tail)||m_warpSearchTaps<1||m_warpSearchTaps>128) {
-        fail(RTXVR_E_ARGUMENT,"RTX_VR_WARP_TAPS must be an integer from 1 to 128");return false;
+      if(!(parse>>m_warpSearchTaps)||(parse>>tail)||m_warpSearchTaps>128) {
+        fail(RTXVR_E_ARGUMENT,"RTX_VR_WARP_TAPS must be 0 (pixel spacing) or an integer from 1 to 128");return false;
       }
     }
     std::lock_guard calls(m_openVrMutex);
@@ -296,7 +297,8 @@ namespace dxvk {
     }
     m_frames=0; m_timerIndex=0; m_ready=true;
     Logger::info(str::format("RTX VR: centre ",m_frameProjection.width,"x",m_frameProjection.height,
-      ", eyes ",size.width,"x",size.height,", window unchanged, refresh ",m_frame.refreshHz,", warp search taps ",m_warpSearchTaps));
+      ", eyes ",size.width,"x",size.height,", window unchanged, refresh ",m_frame.refreshHz,
+      ", warp search override ",m_warpSearchTaps," (0=pixel spacing)"));
     return true;
   }
 
@@ -486,6 +488,7 @@ namespace dxvk {
     std::ostringstream json; json.imbue(std::locale::classic()); json<<std::fixed<<std::setprecision(6);
     json<<"{\"frame\":"<<timer.frame<<",\"pose\":"<<timer.pose
       <<",\"stale_camera_frames\":"<<m_staleCameras
+      <<",\"warp_search_override\":"<<m_warpSearchTaps<<",\"warp_maximum_steps\":"<<m_maxWarpSteps
       <<",\"coverage_known\":"<<(coverage ? "true" : "false")
       <<",\"untracked_submissions\":"<<(timer.untrackedEnd-timer.untrackedBegin)
       <<",\"gpu_total_ms\":"<<rawTotal<<",\"gpu_queue_wait_cpu_ms\":"<<(coverage ? gaps : 0)
@@ -557,6 +560,19 @@ namespace dxvk {
     if (!m_frameEligible) { mirror(ctx,game); return; }
     ScopedCpuProfileZone();
     timestamp(ctx,vrtiming::Stage::WarpBegin);
+    uint32_t maxSteps=0;
+    for(const auto& eye:m_frame.eyes) for(double u:{0.,1.}) for(double v:{0.,1.}) {
+      const auto start=vrmath::warpAtDepth(m_frameProjection,eye,u,v,
+        vrmath::kNearestEyeDepthMetres*m_frame.worldUnitsPerMetre,m_frame.worldUnitsPerMetre);
+      const auto infinity=vrmath::project(m_frameProjection,vrmath::eyeRay(eye,u,v));
+      maxSteps=std::max(maxSteps,vrmath::searchSteps(start,infinity,depth->imageInfo().extent.width,
+        depth->imageInfo().extent.height,m_warpSearchTaps));
+    }
+    if(maxSteps!=m_maxWarpSteps) {
+      m_maxWarpSteps=maxSteps;
+      Logger::info(str::format("RTX VR warp search: ",maxSteps," intervals, ",maxSteps+1,
+        " positions, depth ",depth->imageInfo().extent.width,"x",depth->imageInfo().extent.height));
+    }
     {
     ScopedGpuProfileZone(&ctx, "VR eye warp");
     DxvkImageViewCreateInfo desc {};

@@ -111,6 +111,31 @@ int main() {
   require(std::abs(gap[0]-near[0]) < 1e-9, "disocclusion keeps observed background coordinate");
   require(gap[0] < .4995, "gap colour comes from the farther surface, not hidden foreground");
   auto bad = eyes[0]; bad.tanRight = bad.tanLeft;
+  {
+    rtxvr_Eye index[]={eye(0,-.0342683),eye(0,.0342683)};
+    index[0].tanLeft=-1.5383247137f;index[0].tanRight=1.0495523214f;index[0].tanTop=-1.4038075209f;index[0].tanBottom=1.411382556f;
+    index[1].tanLeft=-1.049559474f;index[1].tanRight=1.541975141f;index[1].tanTop=-1.411364913f;index[1].tanBottom=1.406647086f;
+    Projection actual;require(centreProjection(index,2468,2740,1,actual),"actual Index projection");
+    const auto start=warpAtDepth(actual,index[0],.5,.5,.5,1);
+    const auto infinity=project(actual,eyeRay(index[0],.5,.5));
+    require(searchSteps(start,infinity,1536,1376)==34,"Index spacing is derived from its depth texels, not guessed");
+    unsigned fixedMisses=0;
+    for(int cell:{700,750,800}) for(const auto& side:index) {
+      auto depthAt=[&](double u,double) { return std::clamp(int(u*1536),0,1535)==cell?1.5:10.; };
+      unsigned wrong=0,known=0;
+      for(unsigned column=0;column<2468;++column) {
+        const double u=(column+.5)/2468;double expected=0;
+        for(double z:{1.5,10.}) { const auto at=warpAtDepth(actual,side,u,.5,z,1);if(depthAt(at[0],at[1])==z) {expected=z;break;} }
+        if(!expected) continue;
+        ++known;const auto hit=warp(actual,side,u,.5,1,depthAt,0,1536,1376);
+        wrong+=depthAt(hit[0],hit[1])!=expected;
+        const auto sparse=warp(actual,side,u,.5,1,depthAt,16,1536,1376);
+        fixedMisses+=depthAt(sparse[0],sparse[1])!=expected;
+      }
+      require(known&&!wrong,"one-depth-texel foreground survives in either eye");
+    }
+    require(fixedMisses>0,"sparse fixed steps are rejected by the thin-texel test");
+  }
   for(int stripe=0;stripe<4;++stripe) for(const auto& boxEye:parallel) {
     Projection layered;require(centreProjection(parallel,2468,2740,1,layered),"layered projection");
     auto depthAt=[&](double u,double) {
