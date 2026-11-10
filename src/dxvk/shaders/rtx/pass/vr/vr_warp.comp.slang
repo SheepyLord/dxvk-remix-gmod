@@ -41,10 +41,12 @@ float2 nearestSample(float3 origin,float3 ray) {
       uv=atDepth(origin,ray,candidate);
       for(uint j=0;j<8;++j) {
         const float2 next=atDepth(origin,ray,readDepth(uv));
-        if(length(next-uv)<1e-6) { return next; }
+        if(length(next-uv)<1e-6) {
+          if(readDepth(next)<=rayDepth*(1+1e-6)) { return next; }
+          break;
+        }
         uv=next;
       }
-      break;
     }
     previousDepth=depth;
   }

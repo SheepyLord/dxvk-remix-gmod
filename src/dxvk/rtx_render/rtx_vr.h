@@ -10,7 +10,6 @@
 #include <set>
 #include "../../util/util_matrix.h"
 #include "rtx_common_object.h"
-#include "rtx_option.h"
 #include "rtx_vr_exports.h"
 #include "rtx_vr_math.h"
 #include "rtx_vr_timing.h"
@@ -28,8 +27,6 @@ namespace dxvk {
   class RtCamera;
   class RtxVr : public CommonDeviceObject {
   public:
-    RTX_OPTION_ENV("rtx.vr", uint32_t, warpSearchTaps, 64, "RTX_VR_WARP_TAPS",
-      "Near-to-far centre-depth search taps per eye pixel (1 to 128). Restart VR after changing.");
     explicit RtxVr(DxvkDevice* device) : CommonDeviceObject(device) { m_status.structSize=sizeof(m_status); }
     ~RtxVr();
     void onDestroy() override;
@@ -112,6 +109,7 @@ namespace dxvk {
     VkExtent3D m_flatExtent {};
     bool m_ready=false;
     bool m_hasFocus=true;
+    uint32_t m_warpSearchTaps=64;
     vrpolicy::WaitPolicy m_waitPolicy;
     vrpolicy::CanvasOwner m_canvasOwner;
     std::set<uint64_t> m_submittedOverlays;

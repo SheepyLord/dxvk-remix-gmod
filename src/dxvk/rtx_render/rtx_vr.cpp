@@ -219,6 +219,14 @@ namespace dxvk {
   }
 
   bool RtxVr::initialise(RtxContext& ctx) {
+    m_warpSearchTaps=64;
+    const auto searchSetting=env::getEnvVar("RTX_VR_WARP_TAPS");
+    if(!searchSetting.empty()) {
+      std::istringstream parse(searchSetting);char tail=0;
+      if(!(parse>>m_warpSearchTaps)||(parse>>tail)||m_warpSearchTaps<1||m_warpSearchTaps>128) {
+        fail(RTXVR_E_ARGUMENT,"RTX_VR_WARP_TAPS must be an integer from 1 to 128");return false;
+      }
+    }
     std::lock_guard calls(m_openVrMutex);
     {
       std::lock_guard lock(m_requestMutex);
@@ -268,7 +276,7 @@ namespace dxvk {
     }
     m_frames=0; m_timerIndex=0; m_ready=true;
     Logger::info(str::format("RTX VR: centre ",m_frameProjection.width,"x",m_frameProjection.height,
-      ", eyes ",size.width,"x",size.height,", window unchanged, refresh ",m_frame.refreshHz));
+      ", eyes ",size.width,"x",size.height,", window unchanged, refresh ",m_frame.refreshHz,", warp search taps ",m_warpSearchTaps));
     return true;
   }
 
@@ -532,7 +540,7 @@ namespace dxvk {
       args.eyeRow1={m[1][0],m[1][1],m[1][2],m[1][3]*m_frame.worldUnitsPerMetre};
       args.eyeRow2={m[2][0],m[2][1],m[2][2],m[2][3]*m_frame.worldUnitsPerMetre};
       args.centre={float(m_frameProjection.tanX),float(m_frameProjection.tanY),
-        float(vrmath::kNearestEyeDepthMetres*m_frame.worldUnitsPerMetre),float(std::clamp(warpSearchTaps(),1u,128u))};
+        float(vrmath::kNearestEyeDepthMetres*m_frame.worldUnitsPerMetre),float(m_warpSearchTaps)};
       ctx.changeImageLayout(m_eyes[i].image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.bindResourceView(0,view,nullptr); ctx.bindResourceView(1,depth,nullptr); ctx.bindResourceView(2,m_eyes[i].view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrWarpShader::getShader());

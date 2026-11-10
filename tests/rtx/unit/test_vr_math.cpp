@@ -103,6 +103,26 @@ int main() {
   require(std::abs(gap[0]-near[0]) < 1e-9, "disocclusion keeps observed background coordinate");
   require(gap[0] < .4995, "gap colour comes from the farther surface, not hidden foreground");
   auto bad = eyes[0]; bad.tanRight = bad.tanLeft;
+  for(int stripe=0;stripe<4;++stripe) for(const auto& boxEye:parallel) {
+    Projection layered;require(centreProjection(parallel,2468,2740,1,layered),"layered projection");
+    auto depthAt=[&](double u,double) {
+      const int band=int(std::floor((u-.4)*500));
+      return band%3==stripe%3?1.5:band%3==(stripe+1)%3?3.:10.;
+    };
+    unsigned wrong=0;
+    for(unsigned column=900;column<1600;++column) {
+      const double u=(column+.5)/2468;double expected=0;
+      for(double z:{1.5,3.,10.}) {
+        const auto at=warpAtDepth(layered,boxEye,u,.5,z,1);
+        if(depthAt(at[0],at[1])==z) { expected=z;break; }
+      }
+      if(expected) {
+        const auto at=warp(layered,boxEye,u,.5,1,depthAt);
+        wrong+=depthAt(at[0],at[1])!=expected;
+      }
+    }
+    require(!wrong,"refinement cannot jump past a nearer visible layer");
+  }
   for(double depth : {0.6,1.5}) for(double halfWidth : {0.3,0.05,0.003}) {
     Projection boxProjection;require(centreProjection(parallel,2468,2740,1,boxProjection),"box projection");
     auto depthAt=[&](double x,double) { return std::abs((x-.5)*2*boxProjection.tanX*depth)<halfWidth ? depth : 10.; };

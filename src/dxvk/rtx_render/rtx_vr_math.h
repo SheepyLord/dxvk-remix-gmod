@@ -128,8 +128,7 @@ namespace dxvk::vrmath {
       if(candidate<=rayDepth) {
         bool settled=false;
         const auto hit=refine(warpAtDepth(p,eye,u,v,candidate,unitsPerMetre),settled);
-        if(settled) { return hit; }
-        break;
+        if(settled&&depthAt(hit[0],hit[1])<=rayDepth*(1+1e-6)) { return hit; }
       }
       previousDepth=depth;
     }
