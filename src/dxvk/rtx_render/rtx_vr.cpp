@@ -144,7 +144,7 @@ namespace dxvk {
 
   bool RtxVr::projection(Matrix4& matrix,float& fov,float& aspect) {
     std::lock_guard lock(m_requestMutex);
-    if (!m_active || m_latestPose<=m_consumedPose) { return false; }
+    if (!m_active || !m_latestPose) { return false; }
     m_frame=m_requested; m_frameProjection=m_projection;
     m_cameraFrame=m_device->getCurrentFrameId(); m_cameraGeneration=m_generation;
     matrix[0][0]=float(1/m_frameProjection.tanX); matrix[1][1]=float(1/m_frameProjection.tanY);
@@ -293,7 +293,10 @@ namespace dxvk {
       std::lock_guard lock(m_requestMutex);
       // SDK readiness precedes the add-on's view hooks. Wait for their first camera, and never
       // submit the same pose twice while Lua waits for a queued render or a scene is absent.
-      if (!m_active || m_latestPose<=m_consumedPose) { return flat; }
+      if (!m_active) { return flat; }
+      if (m_latestPose<=m_consumedPose) {
+        return m_ready ? VkExtent3D{m_frameProjection.width,m_frameProjection.height,1} : flat;
+      }
     }
     try {
       if (!m_ready && !initialise(ctx)) { return flat; }
@@ -309,7 +312,7 @@ namespace dxvk {
       overlayRequests.swap(m_overlayRequests);
       m_frameCaptureFolder=m_captureFolder; m_frameCaptureWhat=std::exchange(m_captureWhat,0u);
       const bool poseMatched=m_poses.match(pos,{dir.x,dir.y,dir.z},{up.x,up.y,up.z},m_framePose);
-      if (m_framePose.sequence<=m_consumedPose) { return flat; }
+      if (m_framePose.sequence<=m_consumedPose) { return {m_frameProjection.width,m_frameProjection.height,1}; }
       m_frameEligible=true;
       if (poseMatched) { ++m_status.posesMatched; } else { ++m_status.posesUnmatched; }
       m_status.centreWidth=m_frameProjection.width; m_status.centreHeight=m_frameProjection.height;
@@ -491,7 +494,8 @@ namespace dxvk {
   }
 
   void RtxVr::output(RtxContext& ctx,const Rc<DxvkImage>& colour,const Rc<DxvkImageView>& depth,const Rc<DxvkImage>& game) {
-    if (!m_ready || !frameActive()) { return; }
+    if (!m_ready || !active()) { return; }
+    if (!m_frameEligible) { mirror(ctx,game); return; }
     ScopedCpuProfileZone();
     timestamp(ctx,vrtiming::Stage::WarpBegin);
     {
@@ -518,20 +522,7 @@ namespace dxvk {
     }
     }
     timestamp(ctx,vrtiming::Stage::MirrorBegin);
-    if (!(m_frame.flags&RTXVR_START_NO_MIRROR)) {
-      // Crop the eye to the desktop aspect, keeping the centre and leaving subsequent game UI on top.
-      const auto src=m_eyes[0].image->info().extent; const auto dst=game->info().extent;
-      uint32_t w=src.width,h=src.height;
-      if (uint64_t(w)*dst.height>uint64_t(h)*dst.width) { w=uint32_t(uint64_t(h)*dst.width/dst.height); }
-      else { h=uint32_t(uint64_t(w)*dst.height/dst.width); }
-      VkImageBlit blit {};
-      blit.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1}; blit.dstSubresource=blit.srcSubresource;
-      blit.srcOffsets[0]={int32_t((src.width-w)/2),int32_t((src.height-h)/2),0};
-      blit.srcOffsets[1]={blit.srcOffsets[0].x+int32_t(w),blit.srcOffsets[0].y+int32_t(h),1};
-      blit.dstOffsets[1]={int32_t(dst.width),int32_t(dst.height),1};
-      const VkComponentMapping identity {VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY};
-      ctx.blitImage(game,identity,m_eyes[0].image,identity,blit,VK_FILTER_LINEAR);
-    }
+    mirror(ctx,game);
     timestamp(ctx,vrtiming::Stage::CaptureBegin);
     if (m_frameCaptureWhat) {
       std::error_code error; std::filesystem::create_directories(m_frameCaptureFolder,error);
@@ -560,6 +551,23 @@ namespace dxvk {
     ++m_frames; m_lastOutputFrame=m_device->getCurrentFrameId();
     // Menu and camera-only frames must not arm a query set with missing dispatch timestamps.
     if (m_timer) { m_timer->pending=true; }
+  }
+
+  void RtxVr::mirror(RtxContext& ctx,const Rc<DxvkImage>& game) {
+    if (!(m_frame.flags&RTXVR_START_NO_MIRROR)) {
+      // Crop the eye to the desktop aspect, keeping the centre and leaving subsequent game UI on top.
+      const auto src=m_eyes[0].image->info().extent; const auto dst=game->info().extent;
+      uint32_t w=src.width,h=src.height;
+      if (uint64_t(w)*dst.height>uint64_t(h)*dst.width) { w=uint32_t(uint64_t(h)*dst.width/dst.height); }
+      else { h=uint32_t(uint64_t(w)*dst.height/dst.width); }
+      VkImageBlit blit {};
+      blit.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1}; blit.dstSubresource=blit.srcSubresource;
+      blit.srcOffsets[0]={int32_t((src.width-w)/2),int32_t((src.height-h)/2),0};
+      blit.srcOffsets[1]={blit.srcOffsets[0].x+int32_t(w),blit.srcOffsets[0].y+int32_t(h),1};
+      blit.dstOffsets[1]={int32_t(dst.width),int32_t(dst.height),1};
+      const VkComponentMapping identity {VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY,VK_COMPONENT_SWIZZLE_IDENTITY};
+      ctx.blitImage(game,identity,m_eyes[0].image,identity,blit,VK_FILTER_LINEAR);
+    }
   }
 
   vr::VRVulkanTextureData_t RtxVr::textureData(const Image& image) const {

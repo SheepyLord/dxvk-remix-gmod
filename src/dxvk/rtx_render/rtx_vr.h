@@ -32,6 +32,7 @@ namespace dxvk {
     bool hasWork() const { return m_work.load(std::memory_order_acquire); }
     bool active() const { return m_active.load(std::memory_order_acquire); }
     bool frameActive() const { return m_frameEligible && active(); }
+    bool useOutput() const { return m_ready && active(); }
     int start(const rtxvr_StartInfo* info);
     void stop();
     int updateEyes(const rtxvr_Eye eyes[2]);
@@ -64,6 +65,7 @@ namespace dxvk {
     Image makeImage(DxvkContext& ctx, VkExtent3D size, VkFormat format=VK_FORMAT_R8G8B8A8_UNORM);
     void captureImage(RtxContext& ctx, const Rc<DxvkImage>& image, const std::filesystem::path& path, bool depth=false);
     void submit(RtxContext& ctx);
+    void mirror(RtxContext& ctx,const Rc<DxvkImage>& game);
     void clearResources(bool synchronize = false);
     void collectRecordings();
     bool resolveTimer(Timer& timer);
