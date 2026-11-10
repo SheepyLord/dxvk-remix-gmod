@@ -13,6 +13,7 @@
 #include "rtx_option_layer.h"
 #include "rtx_shader_manager.h"
 #include "../dxvk_device.h"
+#include "../dxvk_scoped_annotation.h"
 #include "../dxvk_instance.h"
 #include "../dxvk_adapter.h"
 #include "rtx/pass/vr/vr_warp.h"
@@ -299,7 +300,10 @@ namespace dxvk {
 
   void RtxVr::output(RtxContext& ctx,const Rc<DxvkImage>& colour,const Rc<DxvkImageView>& depth,const Rc<DxvkImage>& game) {
     if (!m_ready || !active()) { return; }
+    ScopedCpuProfileZone();
     timestamp(ctx,3);
+    {
+    ScopedGpuProfileZone(&ctx, "VR eye warp");
     DxvkImageViewCreateInfo desc {};
     desc.type=VK_IMAGE_VIEW_TYPE_2D; desc.format=colour->info().format; desc.aspect=VK_IMAGE_ASPECT_COLOR_BIT;
     desc.usage=VK_IMAGE_USAGE_SAMPLED_BIT; desc.numLevels=1; desc.numLayers=1;
@@ -319,6 +323,7 @@ namespace dxvk {
       ctx.pushConstants(0,sizeof(args),&args);
       auto size=m_eyes[i].image->info().extent;
       ctx.dispatch((size.width+15)/16,(size.height+15)/16,1);
+    }
     }
     timestamp(ctx,4);
     if (!(m_frame.flags&RTXVR_START_NO_MIRROR)) {
@@ -367,6 +372,7 @@ namespace dxvk {
 
   void RtxVr::submit(RtxContext& ctx) {
     if (m_frame.flags&RTXVR_START_NO_SUBMIT) { return; }
+    ScopedCpuProfileZoneN("SteamVR Submit");
     std::lock_guard calls(m_openVrMutex);
     if (!active() || !m_compositor) { return; }
     for (auto& eye:m_eyes) { ctx.changeImageLayout(eye.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL); }
