@@ -21,6 +21,15 @@ namespace {
   }
 }
 int main() {
+  {
+    dxvk::vrmath::PoseRing ring;rtxvr_FramePose a{};a.sequence=1;a.structSize=sizeof a;
+    require(ring.push(a),"first sequence");auto b=a;b.sequence=2;b.cameraOrigin[0]=0.00001f;require(ring.push(b),"near-identical sequence");
+    float origin[3]{},angles[3]{};rtxvr_FramePose found{};
+    require(ring.match(origin,angles,found)&&found.sequence==1,"nearest old camera without lower bound");
+    require(ring.match(origin,angles,found,1)&&found.sequence==2,"consumed camera cannot hide pending sequence");
+    require(!ring.match(origin,angles,found,2)&&found.sequence==0,"no eligible sequence");
+  }
+
   using namespace dxvk::vrmath;
   rtxvr_Eye eyes[] { eye(-0.0872664626, -0.032), eye(0.0872664626, 0.032) };
   Projection p;

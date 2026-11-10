@@ -158,19 +158,21 @@ namespace dxvk::vrmath {
       return true;
     }
     void clear() { m_count=0; m_next=0; }
-    bool match(const float origin[3], const float angles[3], rtxvr_FramePose& result) const {
+    bool match(const float origin[3], const float angles[3], rtxvr_FramePose& result,uint64_t afterSequence=0) const {
       const auto o=sourceOrientation(angles);
-      return match(origin,o.forward,o.up,result);
+      return match(origin,o.forward,o.up,result,afterSequence);
     }
-    bool match(const float origin[3], Vec3 forward, Vec3 up, rtxvr_FramePose& result) const {
+    bool match(const float origin[3], Vec3 forward, Vec3 up, rtxvr_FramePose& result,uint64_t afterSequence=0) const {
       if (!m_count) { result={}; return false; }
       result=m_poses[(m_next+15)%16].pose;
+      if(result.sequence<=afterSequence) { result={};return false; }
       Orientation orientation {forward,up};
       if (!normalise(orientation)) { return false; }
       double best=std::numeric_limits<double>::infinity();
       bool matched=false;
       for (size_t n=0; n<m_count; ++n) {
         const auto& entry=m_poses[(m_next+15-n)%16];
+        if(entry.pose.sequence<=afterSequence) { continue; }
         double position=0;
         for (int j=0; j<3; ++j) { position+=std::pow(double(origin[j])-entry.pose.cameraOrigin[j],2); }
         if (position>0.25) { continue; }
