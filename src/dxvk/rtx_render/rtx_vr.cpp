@@ -712,11 +712,14 @@ namespace dxvk {
 
   void RtxVr::beforeSubmission() {
     std::unique_lock calls(m_openVrMutex,std::try_to_lock);
-    if (!calls.owns_lock() || !active() || !m_compositor || m_timingFrame==m_device->getCurrentFrameId()) { return; }
+    if (!calls.owns_lock() || !active() || !m_compositor) { return; }
+    uint64_t epoch=m_device->getCurrentFrameId();
+    if (m_frame.flags&RTXVR_START_RENDER_PACING) { std::lock_guard lock(m_requestMutex); epoch=m_status.renderWaitCalls; }
+    if (m_timingFrame==epoch) { return; }
     SubmissionLock queue(m_device);
     const auto error=m_compositor->SubmitExplicitTimingData();
     if (error!=vr::VRCompositorError_None) { Logger::warn(str::format("RTX VR explicit timing error: ",int(error))); }
-    m_timingFrame=m_device->getCurrentFrameId();
+    m_timingFrame=epoch;
   }
 
   void RtxVr::captureImage(RtxContext& ctx,const Rc<DxvkImage>& image,const std::filesystem::path& path,bool depth) {
