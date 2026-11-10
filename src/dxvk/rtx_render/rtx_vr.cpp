@@ -59,6 +59,11 @@ namespace dxvk {
 
   RtxVr::~RtxVr() { stop(); clearResources(); }
 
+  void RtxVr::onDestroy() {
+    // Common-object pools/allocators must still exist when VR releases their handles.
+    stop(); clearResources(true);
+  }
+
   int RtxVr::start(const rtxvr_StartInfo* info) {
     if (!info || info->structSize!=sizeof(*info)) { return RTXVR_E_ARGUMENT; }
     if (info->apiVersion!=RTXVR_API_VERSION) { return RTXVR_E_VERSION; }
@@ -185,6 +190,7 @@ namespace dxvk {
       m_markedSubmissions.clear();
     }
     m_lastCpuWall=0; m_lastCpuRun=0; m_armTiming=true;
+    m_cpuProfileRunTotal=0; m_cpuProfileFrames=0;
     m_lastOutputFrame=~uint64_t(0); m_hadTracedScene=false;
     RtxOptionManager::releaseLayer(m_layer); m_layer=nullptr;
     m_eyes={}; m_overlays.clear(); m_timers={}; m_timer=nullptr; m_ready=false;
@@ -337,6 +343,7 @@ namespace dxvk {
       recording.begin=m_device->createGpuQuery(VK_QUERY_TYPE_TIMESTAMP,0,0);
       recording.end=m_device->createGpuQuery(VK_QUERY_TYPE_TIMESTAMP,0,0);
     }
+    recording.completed=new sync::Fence(0);
     ctx.writeTimestamp(recording.begin);
     m_recordings[&ctx]=std::move(recording);
   }
@@ -348,6 +355,7 @@ namespace dxvk {
     const auto found=m_recordings.find(&ctx);
     if (found==m_recordings.end()) { return; }
     ctx.writeTimestamp(found->second.end);
+    ctx.signal(found->second.completed,1);
     m_markedSubmissions.insert(ctx.getCommandList().ptr());
     m_closedRecordings.push_back(std::move(found->second)); m_recordings.erase(found);
   }
@@ -361,6 +369,8 @@ namespace dxvk {
   void RtxVr::collectRecordings() {
     std::lock_guard lock(m_recordingMutex);
     for (auto at=m_closedRecordings.begin(); at!=m_closedRecordings.end();) {
+      // This fork resets queries on the GPU; old availability can survive until that reset.
+      if (!at->completed->value()) { ++at; continue; }
       DxvkQueryData first {},last {};
       if (at->begin->getData(first)!=DxvkGpuQueryStatus::Available ||
           at->end->getData(last)!=DxvkGpuQueryStatus::Available) { ++at; continue; }
@@ -389,6 +399,7 @@ namespace dxvk {
       work[i]=vrtiming::external(i) ? elapsed[i] : std::min(elapsed[i],covered);
       gaps+=elapsed[i]-work[i];
     }
+    m_cpuProfileRunTotal+=std::max(0.0,timer.cpuRunEnd-timer.cpuRunBegin); ++m_cpuProfileFrames;
     const float path=float(work[1]+work[2]+work[3]+work[4]);
     const float upscale=float(work[5]),warp=float(work[7]);
     const double rawTotal=(data.back().timestamp.time-data.front().timestamp.time)*factor;
@@ -406,6 +417,7 @@ namespace dxvk {
       <<",\"gpu_total_ms\":"<<rawTotal<<",\"gpu_queue_wait_cpu_ms\":"<<(coverage ? gaps : 0)
       <<",\"unattributed_queue_ms\":"<<(coverage ? 0 : gaps)
       <<",\"render_thread_cpu_ms\":"<<std::max(0.0,timer.cpuRunEnd-timer.cpuRunBegin)
+      <<",\"render_thread_cpu_average_ms\":"<<(m_cpuProfileRunTotal/m_cpuProfileFrames)
       <<",\"render_thread_cycle_ms\":"<<std::max(0.0,timer.cpuWallEnd-timer.cpuWallBegin)
       <<",\"render_injection_wall_ms\":"<<std::max(0.0,timer.cpuWallEnd-timer.cpuScopeBegin)
       <<",\"cpu_submit_ms\":"<<timer.cpuSubmit<<",\"denoising_fused_in_upscaler\":true,\"passes\":{";

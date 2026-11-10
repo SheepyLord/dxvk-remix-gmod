@@ -606,6 +606,9 @@ namespace dxvk {
   }
 
   void DxvkObjects::onDestroy() {
+    // NV-DXVK start: Retire VR before common query/image allocators are destroyed
+    metaVr().onDestroy();
+    // NV-DXVK end
     getRtxInitializer().onDestroy();
 
     metaGeometryUtils().onDestroy();

@@ -15,6 +15,7 @@
 #include "rtx_vr_timing.h"
 #include "../dxvk_image.h"
 #include "../dxvk_gpu_query.h"
+#include "../../util/sync/sync_signal.h"
 
 namespace vr { class IVRCompositor; class IVROverlay; struct VRVulkanTextureData_t; }
 namespace dxvk {
@@ -27,6 +28,7 @@ namespace dxvk {
   public:
     explicit RtxVr(DxvkDevice* device) : CommonDeviceObject(device) { m_status.structSize=sizeof(m_status); }
     ~RtxVr();
+    void onDestroy() override;
     bool hasWork() const { return m_work.load(std::memory_order_acquire); }
     bool active() const { return m_active.load(std::memory_order_acquire); }
     int start(const rtxvr_StartInfo* info);
@@ -57,7 +59,7 @@ namespace dxvk {
       float cpuSubmit=0;
       std::filesystem::path captureFolder;
     };
-    struct Recording { Rc<DxvkGpuQuery> begin,end; };
+    struct Recording { Rc<DxvkGpuQuery> begin,end; Rc<sync::Fence> completed; };
     Image makeImage(DxvkContext& ctx, VkExtent3D size, VkFormat format=VK_FORMAT_R8G8B8A8_UNORM);
     void captureImage(RtxContext& ctx, const Rc<DxvkImage>& image, const std::filesystem::path& path, bool depth=false);
     void submit(RtxContext& ctx);
@@ -109,5 +111,7 @@ namespace dxvk {
     uint64_t m_lastOutputFrame=~uint64_t(0);
     bool m_hadTracedScene=false;
     std::string m_lastProfile;
+    double m_cpuProfileRunTotal=0;
+    uint64_t m_cpuProfileFrames=0;
   };
 }
