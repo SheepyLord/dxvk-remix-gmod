@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define RTXVR_API_VERSION 1u
+#define RTXVR_API_VERSION 2u
 
 typedef struct rtxvr_Matrix34 { float m[3][4]; } rtxvr_Matrix34;      /* OpenVR's HmdMatrix34_t layout */
 
@@ -31,6 +31,7 @@ typedef struct rtxvr_StartInfo {
 } rtxvr_StartInfo;
 
 #define RTXVR_START_NO_SUBMIT   0x1u   /* render and warp, hand nothing to the compositor (tests without SteamVR) */
+#define RTXVR_START_RENDER_PACING 0x4u /* render thread owns Submit/WaitGetPoses; module predicts without waiting */
 #define RTXVR_START_NO_MIRROR   0x2u   /* leave the game's own target alone */
 
 typedef struct rtxvr_FramePose {
@@ -40,6 +41,9 @@ typedef struct rtxvr_FramePose {
   rtxvr_Matrix34 hmdToTracking;                 /* the head pose this frame is rendered for */
   float cameraOrigin[3];                        /* the game camera the add-on set for it: world units */
   float cameraAngles[3];                        /* pitch, yaw, roll in degrees, Source's convention */
+  double sampleTimeSeconds;                    /* QPC seconds, when the module sampled tracking */
+  double predictedDisplayTimeSeconds;          /* same clock, prediction target */
+  double baseSecondsToPhotons;                 /* next vsync + vsync-to-photons, excluding measured pipeline */
 } rtxvr_FramePose;
 
 #define RTXVR_POSE_SCRIPTED     0x1u   /* a test pose: submit without a pose (the compositor uses its own) */
@@ -59,6 +63,10 @@ typedef struct rtxvr_Status {
   float    cpuMsSubmit;                         /* time inside the two Submit calls, last frame */
   uint32_t overlaysBound;                       /* overlay sources that found their render target */
   uint64_t overlayUpdates;
+  uint64_t timingSamples, renderWaitCalls;
+  double poseAgeMs, predictionErrorMs, pipelineIntervals;
+  float renderWaitMs, renderWaitMaxMs;
+  uint64_t lastPoseSequence;
 } rtxvr_Status;
 
 enum { RTXVR_STATE_OFF = 0, RTXVR_STATE_STARTING = 1, RTXVR_STATE_RUNNING = 2, RTXVR_STATE_FAILED = 3 };

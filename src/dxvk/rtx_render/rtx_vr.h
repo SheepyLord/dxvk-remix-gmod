@@ -17,7 +17,7 @@
 #include "../dxvk_gpu_query.h"
 #include "../../util/sync/sync_signal.h"
 
-namespace vr { class IVRCompositor; class IVROverlay; struct VRVulkanTextureData_t; }
+namespace vr { class IVRSystem; class IVRCompositor; class IVROverlay; struct VRVulkanTextureData_t; }
 namespace dxvk {
   class RtxContext;
   class DxvkContext;
@@ -65,6 +65,11 @@ namespace dxvk {
     Image makeImage(DxvkContext& ctx, VkExtent3D size, VkFormat format=VK_FORMAT_R8G8B8A8_UNORM);
     void captureImage(RtxContext& ctx, const Rc<DxvkImage>& image, const std::filesystem::path& path, bool depth=false);
     void submit(RtxContext& ctx);
+    void pace();
+    void resolvePoses();
+    struct PoseTiming { uint32_t index; rtxvr_FramePose pose; double submit; };
+    std::deque<PoseTiming> m_poseTimings;
+    vr::IVRSystem* m_system=nullptr;
     void mirror(RtxContext& ctx,const Rc<DxvkImage>& game);
     void clearResources(bool synchronize = false);
     void collectRecordings();
