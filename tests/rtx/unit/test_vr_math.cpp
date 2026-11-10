@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT
 #include "../../../src/dxvk/rtx_render/rtx_vr_math.h"
 #include "../../../src/dxvk/rtx_render/rtx_vr_timing.h"
+#include "../../../src/dxvk/rtx_render/rtx_vr_policy.h"
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <deque>
+#include <thread>
 
 namespace {
   int checks = 0;
@@ -21,6 +24,38 @@ namespace {
   }
 }
 int main() {
+  {
+    using namespace dxvk::vrpolicy;
+    require(!cameraReady(2,1,1,1),"new pose cannot make the old flat camera eligible");
+    require(!cameraReady(2,2,2,1),"previous session camera is ineligible");
+    require(cameraReady(2,2,2,2),"latched VR projection is eligible");
+    CanvasOwner owner;int render=1,swapchain=2;
+    require(!owner.owns(&swapchain),"canvas owner initially absent");owner.set(&render);
+    require(owner.owns(&render)&&!owner.owns(&swapchain),"game-thread swapchain cannot touch render-owned overlay map");
+    owner.set(nullptr);require(!owner.owns(&render),"canvas owner released");
+    unsigned wrong=0;
+    std::thread reader([&] { for(unsigned i=0;i<100000;++i) wrong+=owner.owns(&swapchain); });
+    for(unsigned i=0;i<100000;++i) { owner.set(&render);owner.set(nullptr); }reader.join();
+    require(!wrong,"foreign context remains excluded during owner changes");
+    std::deque<int> records(2048);
+    require(boundRecordings(records)==1024&&records.size()==kMaxRecordings,"recordings bounded without an eligible frame or collection");
+    WaitPolicy wait;
+    require(wait.result(101,0)==WaitResult::Skip,"focus loss is not fatal");
+    require(wait.result(101,60)==WaitResult::Skip,"another scene may retain focus");
+    require(wait.result(0,61)==WaitResult::Ready,"focus return resumes output");
+    require(wait.result(1,62)==WaitResult::Skip&&wait.result(1,66.9)==WaitResult::Skip,"transient wait error tolerated");
+    require(wait.result(1,67)==WaitResult::Fail,"persistent wait error fails after five seconds");
+    require(wait.result(102,68)==WaitResult::Fail,"invalid texture error is fatal");
+    std::string message;
+    require(!resources([] { throw dxvk::DxvkError(std::string("allocation")); },[&](const std::string& e) { message=e; })&&message=="allocation",
+      "DxvkError becomes an allocation result instead of escaping the render thread");
+    require(!resources([] { throw std::bad_alloc(); },[&](const std::string& e) { message=e; }),"standard allocation error caught too");
+    require(resources([] {},[&](const std::string&) { require(false,"successful allocation must not fail"); }),"allocation success");
+    require(upscaler(false)==Upscaler::Taau&&upscaler(true)==Upscaler::Dlss,"strong VR preset follows GPU capability");
+    CaptureRequest request;request.folder=L"capture";request.what=15;
+    require(request.what==15,"untraced frame leaves capture pending");
+    const auto captured=request.consume();require(captured.second==15&&request.what==0,"output consumes capture exactly once");
+  }
   {
     dxvk::vrmath::PoseRing ring;rtxvr_FramePose a{};a.sequence=1;a.structSize=sizeof a;
     require(ring.push(a),"first sequence");auto b=a;b.sequence=2;b.cameraOrigin[0]=0.00001f;require(ring.push(b),"near-identical sequence");

@@ -494,7 +494,8 @@ namespace dxvk {
     // Enable additional extensions if necessary
     extensionsEnabled.merge(m_extraExtensions);
     // NV-DXVK start: SteamVR starts after device creation; these add no feature or allocation
-    for (const char* name : {VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME, VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME, VK_KHR_WIN32_KEYED_MUTEX_EXTENSION_NAME}) {
+    for (const char* name : {VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME, VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME,
+                           VK_KHR_WIN32_KEYED_MUTEX_EXTENSION_NAME, VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME}) {
       if (m_deviceExtensions.supports(name)) { extensionsEnabled.add(name); }
     }
     // NV-DXVK end

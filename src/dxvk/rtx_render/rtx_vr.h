@@ -14,6 +14,7 @@
 #include "rtx_vr_exports.h"
 #include "rtx_vr_math.h"
 #include "rtx_vr_timing.h"
+#include "rtx_vr_policy.h"
 #include "../dxvk_image.h"
 #include "../dxvk_gpu_query.h"
 #include "../../util/sync/sync_signal.h"
@@ -68,7 +69,7 @@ namespace dxvk {
     Image makeImage(DxvkContext& ctx, VkExtent3D size, VkFormat format=VK_FORMAT_R8G8B8A8_UNORM);
     void captureImage(RtxContext& ctx, const Rc<DxvkImage>& image, const std::filesystem::path& path, bool depth=false);
     void submit(RtxContext& ctx);
-    void pace();
+    bool pace();
     void resolvePoses();
     struct PoseTiming { uint32_t index; rtxvr_FramePose pose; double submit; };
     std::deque<PoseTiming> m_poseTimings;
@@ -97,8 +98,9 @@ namespace dxvk {
     rtxvr_Status m_status {};
     std::map<uint64_t,Overlay> m_overlays;
     std::map<uint64_t,std::pair<uint32_t,uint32_t>> m_overlayRequests;
-    std::filesystem::path m_captureFolder, m_frameCaptureFolder;
-    uint32_t m_captureWhat=0, m_frameCaptureWhat=0;
+    vrpolicy::CaptureRequest m_captureRequest;
+    std::filesystem::path m_frameCaptureFolder;
+    uint32_t m_frameCaptureWhat=0;
     std::array<Image,2> m_eyes;
     std::array<Timer,8> m_timers;
     Timer* m_timer=nullptr;
@@ -109,6 +111,9 @@ namespace dxvk {
     const RtxOptionLayer* m_layer=nullptr;
     VkExtent3D m_flatExtent {};
     bool m_ready=false;
+    bool m_hasFocus=true;
+    vrpolicy::WaitPolicy m_waitPolicy;
+    vrpolicy::CanvasOwner m_canvasOwner;
     std::set<uint64_t> m_submittedOverlays;
     uint64_t m_timingFrame=~uint64_t(0);
     std::atomic<uint32_t> m_recordingThread {0};

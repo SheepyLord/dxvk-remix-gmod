@@ -78,7 +78,7 @@ namespace dxvk {
     std::lock_guard lock(m_requestMutex);
     if (m_active) { return RTXVR_E_ALREADY; }
     m_requested=*info; m_projection=p; ++m_generation;
-    m_poseTimings.clear(); m_poses.clear(); m_latestPose=0; m_consumedPose=0; m_overlayRequests.clear(); m_captureWhat=0;
+    m_poseTimings.clear(); m_poses.clear(); m_latestPose=0; m_consumedPose=0; m_overlayRequests.clear(); m_captureRequest.clear();
     m_status={}; m_status.structSize=sizeof(m_status); m_status.state=RTXVR_STATE_STARTING;
     m_active.store(true,std::memory_order_release); m_work.store(true,std::memory_order_release);
     return RTXVR_OK;
@@ -89,7 +89,7 @@ namespace dxvk {
       std::lock_guard lock(m_requestMutex);
       m_active.store(false,std::memory_order_release); ++m_generation;
       m_status.state=RTXVR_STATE_OFF;
-      m_poses.clear(); m_overlayRequests.clear(); m_captureWhat=0;
+      m_poses.clear(); m_overlayRequests.clear(); m_captureRequest.clear();
     }
     // The module may unload OpenVR as soon as Stop returns.
     std::lock_guard calls(m_openVrMutex);
@@ -134,7 +134,7 @@ namespace dxvk {
     if (!folder || !*folder || !what || (what&~15u)) { return RTXVR_E_ARGUMENT; }
     std::lock_guard lock(m_requestMutex);
     if (!m_active) { return RTXVR_E_NOT_RUNNING; }
-    m_captureFolder=folder; m_captureWhat=what; return RTXVR_OK;
+    m_captureRequest.folder=folder; m_captureRequest.what=what; return RTXVR_OK;
   }
 
   int RtxVr::status(rtxvr_Status* out) {
@@ -170,12 +170,13 @@ namespace dxvk {
     desc.usage=VK_IMAGE_USAGE_STORAGE_BIT|VK_IMAGE_USAGE_SAMPLED_BIT|VK_IMAGE_USAGE_TRANSFER_SRC_BIT|VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     desc.stages=VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT|VK_PIPELINE_STAGE_TRANSFER_BIT;
     desc.access=VK_ACCESS_SHADER_READ_BIT|VK_ACCESS_SHADER_WRITE_BIT|VK_ACCESS_TRANSFER_READ_BIT|VK_ACCESS_TRANSFER_WRITE_BIT;
-    desc.tiling=VK_IMAGE_TILING_OPTIMAL; desc.layout=VK_IMAGE_LAYOUT_GENERAL;
+    desc.tiling=VK_IMAGE_TILING_OPTIMAL; desc.layout=VK_IMAGE_LAYOUT_UNDEFINED;
     Image result; result.image=m_device->createImage(desc,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,DxvkMemoryStats::Category::RTXRenderTarget,"VR image");
     DxvkImageViewCreateInfo view {};
     view.type=VK_IMAGE_VIEW_TYPE_2D; view.format=format; view.usage=desc.usage; view.aspect=VK_IMAGE_ASPECT_COLOR_BIT;
     view.numLevels=1; view.numLayers=1;
     result.view=m_device->createImageView(result.image,view);
+    ctx.changeImageLayout(result.image,VK_IMAGE_LAYOUT_GENERAL);
     return result;
   }
 
@@ -186,6 +187,7 @@ namespace dxvk {
       for (auto& timer:m_timers) { resolveTimer(timer); }
     }
     m_recordingThread.store(0,std::memory_order_release);
+    m_canvasOwner.set(nullptr);
     {
       std::lock_guard lock(m_recordingMutex);
       m_recordings.clear(); m_closedRecordings.clear(); m_freeRecordings.clear(); m_gpuIntervals.clear();
@@ -197,6 +199,7 @@ namespace dxvk {
     RtxOptionManager::releaseLayer(m_layer); m_layer=nullptr;
     m_eyes={}; m_overlays.clear(); m_timers={}; m_timer=nullptr; m_ready=false;
     m_frameCaptureWhat=0;
+    m_waitPolicy={};m_hasFocus=true;
   }
 
   void RtxVr::retireOverlay(RtxContext& ctx,uint64_t handle) {
@@ -244,11 +247,13 @@ namespace dxvk {
       }
       m_compositor->SetExplicitTimingMode(vr::VRCompositorTimingMode_Explicit_ApplicationPerformsPostPresentHandoff);
       m_timingFrame=~uint64_t(0);
-      if (m_frame.flags&RTXVR_START_RENDER_PACING) { pace(); }
+      if (m_frame.flags&RTXVR_START_RENDER_PACING) { m_hasFocus=pace();if(!active()) { return false; } }
     }
     // The session layer precedes quality presets and never has a file path.
+    static_assert(int(vrpolicy::Upscaler::Dlss)==int(UpscalerType::DLSS)&&int(vrpolicy::Upscaler::Taau)==int(UpscalerType::TAAU));
     Config preset({{"rtx.dlfg.enable","False"},{"rtx.fsrfg.enable","False"},{"rtx.frameGenerationType","0"},
-      {"rtx.upscalerType","1"},{"rtx.qualityDLSS","1"},{"rtx.enableRayReconstruction","True"},
+      {"rtx.upscalerType",std::to_string(int(vrpolicy::upscaler(ctx.getCommonObjects()->metaDLSS().supportsDLSS())))},
+      {"rtx.qualityDLSS","1"},{"rtx.enableRayReconstruction",ctx.getCommonObjects()->metaDLSS().supportsDLSS()?"True":"False"},
       {"rtx.pathMinBounces","1"},{"rtx.pathMaxBounces","4"},
       {"rtx.postfx.enableMotionBlur","False"},{"rtx.postfx.enableChromaticAberration","False"},
       {"rtx.postfx.enableVignette","False"},{"rtx.enablePresentThrottle","False"},
@@ -269,6 +274,7 @@ namespace dxvk {
 
   VkExtent3D RtxVr::beginFrame(RtxContext& ctx,VkExtent3D flat) {
     m_frameEligible=false;
+    if(m_recordingThread.load(std::memory_order_acquire)) { collectRecordings(); }
     uint64_t generation;
     bool requested;
     {
@@ -291,18 +297,25 @@ namespace dxvk {
       }
     }
     m_flatExtent=flat;
+    m_canvasOwner.set(&ctx);
     {
       std::lock_guard lock(m_requestMutex);
       // SDK readiness precedes the add-on's view hooks. Wait for their first camera, and never
       // submit the same pose twice while Lua waits for a queued render or a scene is absent.
       if (!m_active) { return flat; }
-      if (m_latestPose<=m_consumedPose) {
+      if (m_latestPose<=m_consumedPose ||
+          !vrpolicy::cameraReady(m_device->getCurrentFrameId(),generation,m_cameraFrame,m_cameraGeneration)) {
         return m_ready ? VkExtent3D{m_frameProjection.width,m_frameProjection.height,1} : flat;
       }
     }
-    try {
-      if (!m_ready && !initialise(ctx)) { return flat; }
-    } catch (const std::exception& e) { fail(RTXVR_E_RESOURCES,e.what()); return flat; }
+    bool initialised=true;
+    if(!vrpolicy::resources([&] { if(!m_ready) { initialised=initialise(ctx); } },
+        [&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); }) || !initialised) { return flat; }
+    if(!m_hasFocus) {
+      std::lock_guard calls(m_openVrMutex);
+      if(active()&&m_compositor) { m_hasFocus=pace(); }
+      if(!m_hasFocus) { return {m_frameProjection.width,m_frameProjection.height,1}; }
+    }
     std::map<uint64_t,std::pair<uint32_t,uint32_t>> overlayRequests;
     const auto& camera=ctx.getSceneManager().getCamera();
     const auto origin=camera.getPosition(false); const auto dir=camera.getDirection(false); const auto up=camera.getUp(false);
@@ -312,7 +325,6 @@ namespace dxvk {
       std::lock_guard lock(m_requestMutex);
       if (!m_active || generation!=m_generation) { return flat; }
       overlayRequests.swap(m_overlayRequests);
-      m_frameCaptureFolder=m_captureFolder; m_frameCaptureWhat=std::exchange(m_captureWhat,0u);
       const bool poseMatched=m_poses.match(pos,{dir.x,dir.y,dir.z},{up.x,up.y,up.z},m_framePose,m_consumedPose);
       if (m_framePose.sequence<=m_consumedPose) { return {m_frameProjection.width,m_frameProjection.height,1}; }
       m_frameEligible=true;
@@ -353,6 +365,7 @@ namespace dxvk {
     if (!m_recordingThread.load(std::memory_order_acquire) || !active()) { return; }
     std::lock_guard lock(m_recordingMutex);
     if (!m_recordingThread.load() || !active()) { return; }
+    vrpolicy::resources([&] {
     Recording recording;
     if (!m_freeRecordings.empty()) {
       recording=std::move(m_freeRecordings.back()); m_freeRecordings.pop_back();
@@ -363,6 +376,7 @@ namespace dxvk {
     recording.completed=new sync::Fence(0);
     ctx.writeTimestamp(recording.begin);
     m_recordings[&ctx]=std::move(recording);
+    },[&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); });
   }
 
   void RtxVr::recordingEnd(DxvkContext& ctx) {
@@ -375,6 +389,7 @@ namespace dxvk {
     ctx.signal(found->second.completed,1);
     m_markedSubmissions.insert(ctx.getCommandList().ptr());
     m_closedRecordings.push_back(std::move(found->second)); m_recordings.erase(found);
+    m_untrackedSubmissions.fetch_add(vrpolicy::boundRecordings(m_closedRecordings));
   }
 
   void RtxVr::noteSubmission(const DxvkCommandList* list) {
@@ -505,7 +520,9 @@ namespace dxvk {
     DxvkImageViewCreateInfo desc {};
     desc.type=VK_IMAGE_VIEW_TYPE_2D; desc.format=colour->info().format; desc.aspect=VK_IMAGE_ASPECT_COLOR_BIT;
     desc.usage=VK_IMAGE_USAGE_SAMPLED_BIT; desc.numLevels=1; desc.numLayers=1;
-    auto view=m_device->createImageView(colour,desc);
+    Rc<DxvkImageView> view;
+    if(!vrpolicy::resources([&] { view=m_device->createImageView(colour,desc); },
+        [&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) { return; }
     ctx.setPushConstantBank(DxvkPushConstantBank::RTX);
     for (int i=0;i<2;++i) {
       const auto& e=m_frame.eyes[i]; const auto& m=e.eyeToHead.m;
@@ -527,6 +544,11 @@ namespace dxvk {
     timestamp(ctx,vrtiming::Stage::MirrorBegin);
     mirror(ctx,game);
     timestamp(ctx,vrtiming::Stage::CaptureBegin);
+    {
+      std::lock_guard lock(m_requestMutex);
+      auto request=m_captureRequest.consume();m_frameCaptureFolder=std::move(request.first);m_frameCaptureWhat=request.second;
+      if(m_timer&&m_frameCaptureWhat) { m_timer->captureFolder=m_frameCaptureFolder; }
+    }
     if (m_frameCaptureWhat) {
       std::error_code error; std::filesystem::create_directories(m_frameCaptureFolder,error);
       if (m_frameCaptureWhat&RTXVR_CAPTURE_CENTRE) {
@@ -553,7 +575,7 @@ namespace dxvk {
     }
     if (m_frame.flags&RTXVR_START_RENDER_PACING) {
       std::lock_guard calls(m_openVrMutex);
-      if (active() && m_compositor) { pace(); }
+      if (active() && m_compositor) { m_hasFocus=pace(); }
     }
     ++m_frames; m_lastOutputFrame=m_device->getCurrentFrameId();
     // Menu and camera-only frames must not arm a query set with missing dispatch timestamps.
@@ -613,15 +635,22 @@ namespace dxvk {
       if (resolved || m_poseTimings.size()>24) { at=m_poseTimings.erase(at); } else { ++at; }
     }
   }
-  void RtxVr::pace() {
+  bool RtxVr::pace() {
     std::array<vr::TrackedDevicePose_t,vr::k_unMaxTrackedDeviceCount> unused {};
     const auto began=std::chrono::steady_clock::now();
     const auto error=m_compositor->WaitGetPoses(unused.data(),uint32_t(unused.size()),nullptr,0);
     const auto ms=std::chrono::duration<float,std::milli>(std::chrono::steady_clock::now()-began).count();
     { std::lock_guard lock(m_requestMutex); ++m_status.renderWaitCalls; m_status.renderWaitMs=ms;
       m_status.renderWaitMaxMs=std::max(m_status.renderWaitMaxMs,ms); }
-    if (error!=vr::VRCompositorError_None) { fail(RTXVR_E_INTERFACE,str::format("Render-side WaitGetPoses: ",int(error))); }
+    const auto result=m_waitPolicy.result(int(error),cpuWallMs()/1000);
+    if(error!=vr::VRCompositorError_None) {
+      std::lock_guard lock(m_requestMutex);
+      if(error==vr::VRCompositorError_DoNotHaveFocus) { ++m_status.focusLossIntervals; }
+      else { ++m_status.waitFailures; }
+    }
+    if(result==vrpolicy::WaitResult::Fail) { fail(RTXVR_E_INTERFACE,str::format("Render-side WaitGetPoses: ",int(error))); }
     resolvePoses();
+    return result==vrpolicy::WaitResult::Ready;
   }
   void RtxVr::submit(RtxContext& ctx) {
     if (m_frame.flags&RTXVR_START_NO_SUBMIT) { return; }
@@ -656,20 +685,22 @@ namespace dxvk {
   }
 
   void RtxVr::observeTarget(DxvkContext& ctx,const Rc<DxvkImage>& image) {
+    if(!m_canvasOwner.owns(&ctx)) { return; }
     if (!m_ready || !active() || image == nullptr) { return; }
     const auto size=image->info().extent;
     for (auto& item:m_overlays) {
       auto& overlay=item.second;
       if (size.width!=overlay.width || size.height!=overlay.height) { continue; }
-      try {
+      if(!vrpolicy::resources([&] {
         if (overlay.texture.image == nullptr) { overlay.texture=makeImage(ctx,size); }
         RtxContext::blitImageHelper(&ctx,image,overlay.texture.image,VK_FILTER_NEAREST);
         overlay.dirty=true;
-      } catch (const std::exception& e) { fail(RTXVR_E_RESOURCES,e.what()); return; }
+      },[&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) { return; }
     }
   }
 
   void RtxVr::present(RtxContext& ctx,const Rc<DxvkImage>& game) {
+    if(m_recordingThread.load(std::memory_order_acquire)) { collectRecordings(); }
     if (!m_ready || !active()) { return; }
     const bool traced=m_lastOutputFrame==m_device->getCurrentFrameId();
     if (traced!=m_hadTracedScene) {
@@ -678,6 +709,7 @@ namespace dxvk {
       m_hadTracedScene=traced;
     }
     timestamp(ctx,vrtiming::Stage::OverlayBegin);
+    if(m_frameCaptureWhat) { std::error_code error;std::filesystem::create_directories(m_frameCaptureFolder,error); }
     bool updates=false;
     uint32_t bound=0;
     for (auto& item:m_overlays) {
@@ -724,6 +756,7 @@ namespace dxvk {
   }
 
   void RtxVr::captureImage(RtxContext& ctx,const Rc<DxvkImage>& image,const std::filesystem::path& path,bool depth) {
+    vrpolicy::resources([&] {
     Rc<DxvkImage> source=image;
     Image temp;
     if (!depth && image->info().format!=VK_FORMAT_R8G8B8A8_UNORM) {
@@ -753,5 +786,6 @@ namespace dxvk {
       }
       if (!vrpng::save(path,size.width,size.height,data)) { Logger::err("RTX VR: PNG capture write failed"); }
     });
+    },[&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); });
   }
 }

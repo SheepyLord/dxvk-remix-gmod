@@ -7,13 +7,13 @@
 extern "C" {
 #endif
 
-#define RTXVR_API_VERSION 2u
+#define RTXVR_API_VERSION 3u
 
 typedef struct rtxvr_Matrix34 { float m[3][4]; } rtxvr_Matrix34;      /* OpenVR's HmdMatrix34_t layout */
 
 typedef struct rtxvr_Eye {
   float tanLeft, tanRight, tanTop, tanBottom;   /* IVRSystem::GetProjectionRaw, as OpenVR returns them */
-  rtxvr_Matrix34 eyeToHead;                     /* IVRSystem::GetEyeToHeadTransform (the Index's eyes are canted) */
+  rtxvr_Matrix34 eyeToHead;                     /* IVRSystem::GetEyeToHeadTransform, full rotation and translation */
 } rtxvr_Eye;
 
 typedef void* (*rtxvr_GetGenericInterfaceFn)(const char* interfaceVersion, int* error);
@@ -67,6 +67,7 @@ typedef struct rtxvr_Status {
   double poseAgeMs, predictionErrorMs, pipelineIntervals;
   float renderWaitMs, renderWaitMaxMs;
   uint64_t lastPoseSequence;
+  uint64_t focusLossIntervals, waitFailures;    /* skipped focus intervals and other WaitGetPoses errors */
 } rtxvr_Status;
 
 enum { RTXVR_STATE_OFF = 0, RTXVR_STATE_STARTING = 1, RTXVR_STATE_RUNNING = 2, RTXVR_STATE_FAILED = 3 };
