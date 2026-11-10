@@ -271,9 +271,7 @@ namespace dxvk {
     } catch (const std::exception& e) { fail(RTXVR_E_RESOURCES,e.what()); return flat; }
     std::map<uint64_t,std::pair<uint32_t,uint32_t>> overlayRequests;
     const auto& camera=ctx.getSceneManager().getCamera();
-    const auto origin=camera.getPosition(false); const auto dir=camera.getDirection(false); const auto right=camera.getRight(false);
-    const float angles[3] {float(std::atan2(-dir.z,std::hypot(dir.x,dir.y))*180/M_PI),
-      float(std::atan2(dir.y,dir.x)*180/M_PI),float(std::atan2(-right.z,camera.getUp(false).z)*180/M_PI)};
+    const auto origin=camera.getPosition(false); const auto dir=camera.getDirection(false); const auto up=camera.getUp(false);
     const float pos[3] {origin.x,origin.y,origin.z};
     uint64_t matched=0,unmatched=0;
     {
@@ -281,7 +279,7 @@ namespace dxvk {
       if (!m_active || generation!=m_generation) { return flat; }
       overlayRequests.swap(m_overlayRequests);
       m_frameCaptureFolder=m_captureFolder; m_frameCaptureWhat=std::exchange(m_captureWhat,0u);
-      if (m_poses.match(pos,angles,m_framePose)) { ++m_status.posesMatched; } else { ++m_status.posesUnmatched; }
+      if (m_poses.match(pos,{dir.x,dir.y,dir.z},{up.x,up.y,up.z},m_framePose)) { ++m_status.posesMatched; } else { ++m_status.posesUnmatched; }
       m_status.centreWidth=m_frameProjection.width; m_status.centreHeight=m_frameProjection.height;
       m_status.eyeWidth=m_eyes[0].image->info().extent.width; m_status.eyeHeight=m_eyes[0].image->info().extent.height;
       matched=m_status.posesMatched; unmatched=m_status.posesUnmatched;

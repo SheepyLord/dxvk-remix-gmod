@@ -111,35 +111,71 @@ namespace dxvk::vrmath {
     return farUv;
   }
 
+  struct Orientation { Vec3 forward, up; };
+
+  inline double dot(Vec3 a, Vec3 b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+  inline Vec3 cross(Vec3 a, Vec3 b) { return {a.y*b.z-a.z*b.y, a.z*b.x-a.x*b.z, a.x*b.y-a.y*b.x}; }
+  inline bool normalise(Vec3& v) {
+    const double length=std::sqrt(dot(v,v));
+    if (!std::isfinite(length) || length<1e-12) { return false; }
+    v={v.x/length,v.y/length,v.z/length};
+    return true;
+  }
+  inline bool normalise(Orientation& o) {
+    if (!normalise(o.forward)) { return false; }
+    const double along=dot(o.forward,o.up);
+    o.up={o.up.x-along*o.forward.x,o.up.y-along*o.forward.y,o.up.z-along*o.forward.z};
+    return normalise(o.up);
+  }
+  inline Orientation sourceOrientation(const float angles[3]) {
+    constexpr double radians=3.14159265358979323846/180;
+    const double p=std::remainder(double(angles[0]),360.0)*radians;
+    const double y=std::remainder(double(angles[1]),360.0)*radians;
+    const double r=std::remainder(double(angles[2]),360.0)*radians;
+    const double sp=std::sin(p),cp=std::cos(p),sy=std::sin(y),cy=std::cos(y),sr=std::sin(r),cr=std::cos(r);
+    return {{cp*cy,cp*sy,-sp},{cr*sp*cy+sr*sy,cr*sp*sy-sr*cy,cr*cp}};
+  }
+  inline double orientationDegrees(Orientation a, Orientation b) {
+    constexpr double degrees=180/3.14159265358979323846;
+    const double trace=dot(a.forward,b.forward)+dot(a.up,b.up)+dot(cross(a.forward,a.up),cross(b.forward,b.up));
+    return std::acos(std::clamp((trace-1)*0.5,-1.0,1.0))*degrees;
+  }
+
   class PoseRing {
   public:
     bool push(const rtxvr_FramePose& pose) {
-      if (m_count && pose.sequence <= m_poses[(m_next+15)%16].sequence) { return false; }
-      m_poses[m_next] = pose; m_next = (m_next+1)%16; m_count = std::min(m_count+1, size_t(16));
+      if (m_count && pose.sequence<=m_poses[(m_next+15)%16].pose.sequence) { return false; }
+      auto orientation=sourceOrientation(pose.cameraAngles);
+      if (!normalise(orientation)) { return false; }
+      m_poses[m_next]={pose,orientation}; m_next=(m_next+1)%16; m_count=std::min(m_count+1,size_t(16));
       return true;
     }
-    void clear() { m_count = 0; m_next = 0; }
+    void clear() { m_count=0; m_next=0; }
     bool match(const float origin[3], const float angles[3], rtxvr_FramePose& result) const {
-      if (!m_count) { result = {}; return false; }
-      result = m_poses[(m_next+15)%16];
-      double best = std::numeric_limits<double>::infinity();
-      bool matched = false;
-      for (size_t n = 0; n < m_count; ++n) {
-        const auto& pose = m_poses[(m_next+15-n)%16];
-        double pos = 0, ang = 0;
-        for (int j = 0; j < 3; ++j) {
-          pos += std::pow(double(origin[j])-pose.cameraOrigin[j], 2);
-          ang += std::pow(std::remainder(double(angles[j])-pose.cameraAngles[j], 360.0), 2);
-        }
-        const double score = pos + ang*4;
-        if (pos <= 0.25 && ang <= 0.25 && score < best) {
-          best = score; result = pose; matched = true;
-        }
+      const auto o=sourceOrientation(angles);
+      return match(origin,o.forward,o.up,result);
+    }
+    bool match(const float origin[3], Vec3 forward, Vec3 up, rtxvr_FramePose& result) const {
+      if (!m_count) { result={}; return false; }
+      result=m_poses[(m_next+15)%16].pose;
+      Orientation orientation {forward,up};
+      if (!normalise(orientation)) { return false; }
+      double best=std::numeric_limits<double>::infinity();
+      bool matched=false;
+      for (size_t n=0; n<m_count; ++n) {
+        const auto& entry=m_poses[(m_next+15-n)%16];
+        double position=0;
+        for (int j=0; j<3; ++j) { position+=std::pow(double(origin[j])-entry.pose.cameraOrigin[j],2); }
+        if (position>0.25) { continue; }
+        const double angle=orientationDegrees(orientation,entry.orientation);
+        const double score=position+angle*angle*4;
+        if (angle<=0.500001 && score<best) { best=score; result=entry.pose; matched=true; }
       }
       return matched;
     }
   private:
-    std::array<rtxvr_FramePose, 16> m_poses {};
-    size_t m_next = 0, m_count = 0;
+    struct Entry { rtxvr_FramePose pose; Orientation orientation; };
+    std::array<Entry,16> m_poses {};
+    size_t m_next=0,m_count=0;
   };
 }

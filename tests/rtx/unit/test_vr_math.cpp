@@ -69,6 +69,25 @@ int main() {
   origin[0]=20; angles[1]=90;
   require(!ring.match(origin,angles,selected), "angle tolerance enforced");
   ring.clear(); require(!ring.match(origin,angles,selected), "restart clears ring");
+  for (float pitch : {89.f,-89.f,90.f,-90.f}) {
+    ring.clear(); pose={}; pose.structSize=sizeof(pose); pose.sequence=1;
+    pose.cameraAngles[0]=pitch; pose.cameraAngles[1]=30; pose.cameraAngles[2]=10;
+    require(ring.push(pose), "pole pose pushed");
+    origin[0]=0; angles[0]=std::abs(pitch)==90 ? pitch : (pitch>0 ? 180-pitch : -180-pitch);
+    angles[1]=std::abs(pitch)==90 ? 90.f : 210.f;
+    angles[2]=std::abs(pitch)==90 ? (pitch>0 ? 70.f : -50.f) : 190.f;
+    require(ring.match(origin,angles,selected), "equivalent Euler split matches near/at either pole");
+    const auto basis=sourceOrientation(angles);
+    require(ring.match(origin,basis.forward,basis.up,selected), "camera basis matches without Euler reconstruction");
+    require(!ring.match(origin,basis.forward,{-basis.up.x,-basis.up.y,-basis.up.z},selected), "up direction rejects wrong roll at pole");
+    origin[0]=1;
+    require(!ring.match(origin,basis.forward,basis.up,selected), "pole orientation does not bypass position tolerance");
+    origin[0]=0;
+    angles[0]=pitch; angles[1]=40; angles[2]=pitch>0 ? 20.f : 0.f;
+    require(ring.match(origin,angles,selected), "near-pole yaw/roll cancellation stays within rotation tolerance");
+    angles[2]+=2;
+    require(!ring.match(origin,angles,selected), "genuine roll error still rejected near pole");
+  }
   std::printf("PASS: %d projection/warp/pose checks\n",checks);
   return 0;
 }
