@@ -43,8 +43,12 @@ int main() {
       }
     }
   }
-  require(std::abs(p.tanX-1.191753592-.032/kNearestEyeDepthMetres)<1e-7,
-    "near margin is half-IPD divided by nearest axial depth");
+  rtxvr_Eye parallel[] {eye(0,-.032),eye(0,.032)};
+  Projection finite;
+  require(centreProjection(parallel,2016,2240,1,finite), "parallel-eye near projection accepted");
+  require(std::abs(finite.tanX-1-.032/kNearestEyeDepthMetres)<1e-7,
+    "parallel-eye margin is half-IPD divided by nearest axial depth");
+  require(p.tanX>=1.1917535, "infinite toe-in extremum remains covered when translation moves it inward");
   auto e = eye(0,-0.032);
   const auto near = warpAtDepth(p,e,.5,.5,10,1);
   const auto far = warpAtDepth(p,e,.5,.5,100,1);
