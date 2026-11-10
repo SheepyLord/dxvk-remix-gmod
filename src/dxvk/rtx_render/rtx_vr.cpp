@@ -100,7 +100,7 @@ namespace dxvk {
     if (!m_active) { return RTXVR_E_NOT_RUNNING; }
     vrmath::Projection p;
     if (!vrmath::centreProjection(eyes,m_requested.eyeWidth,m_requested.eyeHeight,m_requested.renderScale,p)) { return RTXVR_E_ARGUMENT; }
-    std::copy(eyes,eyes+2,m_requested.eyes); m_projection=p; ++m_generation;
+    std::copy(eyes,eyes+2,m_requested.eyes); m_projection=p;
     return RTXVR_OK;
   }
 
@@ -164,10 +164,29 @@ namespace dxvk {
     return result;
   }
 
-  void RtxVr::clearResources() {
+  void RtxVr::clearResources(bool synchronize) {
+    if (synchronize && (m_eyes[0].image!=nullptr || m_eyes[1].image!=nullptr || !m_overlays.empty())) {
+      m_device->waitForIdle();
+    }
     RtxOptionManager::releaseLayer(m_layer); m_layer=nullptr;
     m_eyes={}; m_overlays.clear(); m_timers={}; m_timer=nullptr; m_ready=false;
     m_frameCaptureWhat=0;
+  }
+
+  void RtxVr::retireOverlay(RtxContext& ctx,uint64_t handle) {
+    const auto found=m_overlays.find(handle);
+    if (found==m_overlays.end()) { return; }
+    const bool hasImage=found->second.texture.image!=nullptr;
+    {
+      std::lock_guard calls(m_openVrMutex);
+      if (m_overlay && m_submittedOverlays.erase(handle)) {
+        ctx.flushCommandList();
+        SubmissionLock queue(m_device);
+        m_overlay->ClearOverlayTexture(handle);
+      }
+    }
+    if (hasImage) { ctx.flushCommandList(); m_device->waitForIdle(); }
+    m_overlays.erase(found);
   }
 
   bool RtxVr::initialise(RtxContext& ctx) {
@@ -230,7 +249,8 @@ namespace dxvk {
     }
     if (generation!=m_renderGeneration || !requested) {
       const bool hadResources=m_ready;
-      clearResources(); m_renderGeneration=generation;
+      ctx.flushCommandList();
+      clearResources(true); m_renderGeneration=generation;
       if (!requested) {
         RtxOptionManager::applyPendingValues(m_device,false);
         if (hadResources && m_flatExtent.width) { ctx.resetScreenResolution(m_flatExtent); }
@@ -246,12 +266,11 @@ namespace dxvk {
     std::lock_guard lock(m_requestMutex);
     if (!m_active || generation!=m_generation) { return flat; }
     for (const auto& item:m_overlayRequests) {
+      const auto found=m_overlays.find(item.first);
       if (!item.second.first) {
-        std::lock_guard calls(m_openVrMutex);
-        if (m_overlay && m_submittedOverlays.erase(item.first)) { m_overlay->ClearOverlayTexture(item.first); }
-        m_overlays.erase(item.first);
-      }
-      else if (m_overlays[item.first].width!=item.second.first || m_overlays[item.first].height!=item.second.second) {
+        retireOverlay(ctx,item.first);
+      } else if (found==m_overlays.end() || found->second.width!=item.second.first || found->second.height!=item.second.second) {
+        retireOverlay(ctx,item.first);
         m_overlays[item.first]={item.second.first,item.second.second,{},false};
       }
     }

@@ -46,7 +46,8 @@ namespace dxvk {
     Image makeImage(DxvkContext& ctx, VkExtent3D size, VkFormat format=VK_FORMAT_R8G8B8A8_UNORM);
     void captureImage(RtxContext& ctx, const Rc<DxvkImage>& image, const std::filesystem::path& path, bool depth=false);
     void submit(RtxContext& ctx);
-    void clearResources();
+    void clearResources(bool synchronize = false);
+    void retireOverlay(RtxContext& ctx, uint64_t handle);
     bool initialise(RtxContext& ctx);
     void fail(int error, const std::string& message);
     vr::VRVulkanTextureData_t textureData(const Image& image) const;
