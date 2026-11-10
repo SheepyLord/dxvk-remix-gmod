@@ -104,7 +104,7 @@ namespace dxvk::vrmath {
     for (int i = 0; i < 8; ++i) {
       const double z = depthAt(uv[0], uv[1]);
       const auto next = warpAtDepth(p, eye, u, v, z, unitsPerMetre);
-      if (z > farDepth) { farDepth = z; farUv = next; }
+      if (z > farDepth) { farDepth = z; farUv = uv; }
       if (std::hypot(next[0]-uv[0], next[1]-uv[1]) < 1e-6) { return next; }
       uv = next;
     }

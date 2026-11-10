@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT
 #include "rtx/pass/vr/vr_warp.h"
 [[vk::binding(0)]] Texture2D<float4> Centre;
 [[vk::binding(1)]] Texture2D<float> Depth;
@@ -37,7 +37,7 @@ void main(uint2 id:SV_DispatchThreadID) {
     const float depth=readDepth(uv);
     const float t=(depth+origin.z)/(-ray.z);
     const float2 next=project(float3(origin.xy+ray.xy*t,-depth));
-    if (depth>farDepth) { farDepth=depth; farUv=next; }
+    if (depth>farDepth) { farDepth=depth; farUv=uv; }
     if (length(next-uv)<1e-6) { farUv=next; break; }
     uv=next;
   }

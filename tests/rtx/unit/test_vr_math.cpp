@@ -44,7 +44,8 @@ int main() {
   const auto gather = warp(p,e,.5,.5,1,[](double,double) { return 10.; });
   require(std::abs(gather[0]-near[0]) < 1e-9, "plane gather exact");
   const auto gap = warp(p,e,.5,.5,1,[](double u,double) { return u < .4995 ? 100. : 10.; });
-  require(std::abs(gap[0]-far[0]) < 1e-9, "disocclusion prefers farther surface");
+  require(std::abs(gap[0]-near[0]) < 1e-9, "disocclusion keeps observed background coordinate");
+  require(gap[0] < .4995, "gap colour comes from the farther surface, not hidden foreground");
   auto bad = eyes[0]; bad.tanRight = bad.tanLeft;
   rtxvr_Eye invalid[] {bad,eyes[1]};
   require(!centreProjection(invalid,2016,2240,1,p), "empty eye rejected");
