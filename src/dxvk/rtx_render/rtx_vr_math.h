@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT
 #pragma once
 
 #include <algorithm>
@@ -71,7 +71,7 @@ namespace dxvk::vrmath {
     }
     const double w = std::ceil(2*out.tanX*densityX/8)*8;
     const double h = std::ceil(2*out.tanY*densityY/8)*8;
-    if (!(w >= 8 && h >= 8 && w <= 16384 && h <= 16384)) { return false; }
+    if (!(w >= 8 && h >= 8 && w < 16384 && h < 16384)) { return false; }
     out.width = uint32_t(w); out.height = uint32_t(h);
     return true;
   }

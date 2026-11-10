@@ -83,6 +83,8 @@ namespace dxvk {
     }
     // The module may unload OpenVR as soon as Stop returns.
     std::lock_guard calls(m_openVrMutex);
+    std::unique_ptr<SubmissionLock> queue;
+    if (m_overlay || m_compositor) { queue=std::make_unique<SubmissionLock>(m_device); }
     if (m_overlay) {
       for (uint64_t handle:m_submittedOverlays) { m_overlay->ClearOverlayTexture(handle); }
       m_submittedOverlays.clear();
@@ -200,7 +202,8 @@ namespace dxvk {
       {"rtx.upscalerType","1"},{"rtx.qualityDLSS","2"},{"rtx.enableRayReconstruction","True"},
       {"rtx.pathMinBounces","1"},{"rtx.pathMaxBounces","4"},
       {"rtx.postfx.enableMotionBlur","False"},{"rtx.postfx.enableChromaticAberration","False"},
-      {"rtx.postfx.enableVignette","False"},{"rtx.enablePresentThrottle","False"}});
+      {"rtx.postfx.enableVignette","False"},{"rtx.enablePresentThrottle","False"},
+      {"rtx.camera.enableFreeCamera","False"},{"rtx.shakeCamera","False"}});
     m_layer=RtxOptionManager::acquireLayer("",kVrLayer,1,0.1f,true,&preset);
     RtxOptionManager::applyPendingValues(m_device,false);
     const VkExtent3D size {std::max(1u,uint32_t(std::ceil(m_frame.eyeWidth*m_frame.renderScale))),
@@ -260,7 +263,7 @@ namespace dxvk {
     if (m_poses.match(pos,angles,m_framePose)) { ++m_status.posesMatched; } else { ++m_status.posesUnmatched; }
     m_status.centreWidth=m_frameProjection.width; m_status.centreHeight=m_frameProjection.height;
     m_status.eyeWidth=m_eyes[0].image->info().extent.width; m_status.eyeHeight=m_eyes[0].image->info().extent.height;
-    if ((m_frames%120)==0) {
+    if ((m_frames%120)==0 || camera.isCameraCut()) {
       Logger::info(str::format("RTX VR camera: main, cut=",camera.isCameraCut(),", FOV=",camera.getFov(),
         ", pose=",m_framePose.sequence,", matched=",m_status.posesMatched,", unmatched=",m_status.posesUnmatched));
     }

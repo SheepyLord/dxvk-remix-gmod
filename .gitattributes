@@ -30,3 +30,7 @@
 # Note: Missing from buit-in linguist extensions for some reason, treat .comp
 # the same as other GLSL files such as .vert and .frag.
 *.comp linguist-language=GLSL
+
+# Pinned Valve SDK inputs are byte-identical to their upstream blobs.
+include/openvr_vr/openvr.h -text
+include/openvr_vr/LICENSE -text
