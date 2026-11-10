@@ -354,7 +354,6 @@ namespace dxvk {
     {
       std::lock_guard lock(m_requestMutex);
       if (!m_active || generation!=m_generation) { return flat; }
-      overlayRequests.swap(m_overlayRequests);
       const auto selection=m_poses.select(pos,{dir.x,dir.y,dir.z},{up.x,up.y,up.z},m_framePose,m_consumedPose);
       if(selection==vrmath::PoseRing::Selection::Stale) {
         ++m_staleCameras;
@@ -370,6 +369,7 @@ namespace dxvk {
           ", pose angles=",m_framePose.cameraAngles[0],",",m_framePose.cameraAngles[1],",",m_framePose.cameraAngles[2]));
       }
       if (m_framePose.sequence<=m_consumedPose) { return {m_frameProjection.width,m_frameProjection.height,1}; }
+      overlayRequests.swap(m_overlayRequests);
       m_frameEligible=true;
       if (poseMatched) { ++m_status.posesMatched; } else { ++m_status.posesUnmatched; }
       m_status.centreWidth=m_frameProjection.width; m_status.centreHeight=m_frameProjection.height;
