@@ -22,6 +22,7 @@
 #include "../dxvk_adapter.h"
 #include "rtx/pass/vr/vr_warp.h"
 #include <rtx_shaders/vr_warp.h>
+#include <rtx_shaders/vr_depth_coverage.h>
 
 namespace dxvk {
   namespace {
@@ -33,6 +34,13 @@ namespace dxvk {
         TEXTURE2D(0)
         TEXTURE2D(1)
         RW_TEXTURE2D(2)
+      END_PARAMETER()
+    };
+    class VrDepthCoverageShader : public ManagedShader {
+      SHADER_SOURCE(VrDepthCoverageShader,VK_SHADER_STAGE_COMPUTE_BIT,vr_depth_coverage)
+      BEGIN_PARAMETER()
+        TEXTURE2D(0)
+        RW_TEXTURE2D(1)
       END_PARAMETER()
     };
     bool finitePose(const rtxvr_FramePose& p) {
@@ -220,7 +228,7 @@ namespace dxvk {
     m_cpuProfileRunTotal=0; m_cpuProfileFrames=0;
     m_lastOutputFrame=~uint64_t(0); m_hadTracedScene=false;
     RtxOptionManager::releaseLayer(m_layer); m_layer=nullptr;
-    m_eyes={}; m_overlays.clear(); m_timers={}; m_timer=nullptr; m_ready=false;
+    m_eyes={};m_depthCoverage={}; m_overlays.clear(); m_timers={}; m_timer=nullptr; m_ready=false;
     m_frameCaptureWhat=0;
     m_waitPolicy={};m_hasFocus=true;
     m_staleCameras=0;
@@ -522,7 +530,7 @@ namespace dxvk {
     }
     m_cpuProfileRunTotal+=std::max(0.0,timer.cpuRunEnd-timer.cpuRunBegin); ++m_cpuProfileFrames;
     const float path=float(work[1]+work[2]+work[3]+work[4]);
-    const float upscale=float(work[5]),warp=float(work[7]);
+    const float upscale=float(work[5]),warp=float(work[7]+work[8]);
     const double rawTotal=(data.back().timestamp.time-data.front().timestamp.time)*factor;
     const float other=float(std::max(0.0,rawTotal-path-upscale-warp));
     const float total=path+upscale+warp+other;
@@ -606,6 +614,17 @@ namespace dxvk {
     if (!m_frameEligible) { mirror(ctx,game); return; }
     ScopedCpuProfileZone();
     timestamp(ctx,vrtiming::Stage::WarpBegin);
+    const auto depthSize=depth->imageInfo().extent;
+    if(!vrpolicy::resources([&] {
+      if(m_depthCoverage.image==nullptr||m_depthCoverage.image->info().extent.width!=depthSize.width||m_depthCoverage.image->info().extent.height!=depthSize.height) {
+        m_depthCoverage=makeImage(ctx,depthSize,VK_FORMAT_R32_SFLOAT);
+      }
+      ctx.changeImageLayout(m_depthCoverage.image,VK_IMAGE_LAYOUT_GENERAL);
+      ctx.bindResourceView(0,depth,nullptr);ctx.bindResourceView(1,m_depthCoverage.view,nullptr);
+      ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrDepthCoverageShader::getShader());
+      ctx.dispatch((depthSize.width+7)/8,(depthSize.height+7)/8,1);
+    },[&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) { return; }
+    timestamp(ctx,vrtiming::Stage::WarpDispatchBegin);
     uint32_t maxSteps=0;
     for(const auto& eye:m_frame.eyes) for(double u:{0.,1.}) for(double v:{0.,1.}) {
       const auto start=vrmath::warpAtDepth(m_frameProjection,eye,u,v,
@@ -638,7 +657,7 @@ namespace dxvk {
       args.centre={float(m_frameProjection.tanX),float(m_frameProjection.tanY),
         float(vrmath::kNearestEyeDepthMetres*m_frame.worldUnitsPerMetre),float(m_warpSearchTaps)};
       ctx.changeImageLayout(m_eyes[i].image,VK_IMAGE_LAYOUT_GENERAL);
-      ctx.bindResourceView(0,view,nullptr); ctx.bindResourceView(1,depth,nullptr); ctx.bindResourceView(2,m_eyes[i].view,nullptr);
+      ctx.bindResourceView(0,view,nullptr); ctx.bindResourceView(1,m_depthCoverage.view,nullptr); ctx.bindResourceView(2,m_eyes[i].view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrWarpShader::getShader());
       ctx.pushConstants(0,sizeof(args),&args);
       auto size=m_eyes[i].image->info().extent;
@@ -657,6 +676,7 @@ namespace dxvk {
       std::error_code error; std::filesystem::create_directories(m_frameCaptureFolder,error);
       if (m_frameCaptureWhat&RTXVR_CAPTURE_CENTRE) {
         captureImage(ctx,colour,m_frameCaptureFolder/L"centre.png");
+        captureImage(ctx,m_depthCoverage.image,m_frameCaptureFolder/L"centre_depth_coverage.png",true);
         captureImage(ctx,depth->image(),m_frameCaptureFolder/L"centre_depth.png",true);
       }
       if (m_frameCaptureWhat&RTXVR_CAPTURE_EYES) {
@@ -916,6 +936,8 @@ namespace dxvk {
       if (!data) { return; }
       std::vector<uint8_t> rgba;
       if (depth) {
+        const auto rawPath=path.parent_path()/(path.stem().wstring()+L".f32");
+        std::ofstream raw(rawPath,std::ios::binary);raw.write(reinterpret_cast<const char*>(data),size_t(size.width)*size.height*sizeof(float));
         rgba.resize(size_t(size.width)*size.height*4);
         const auto* z=reinterpret_cast<const float*>(data);
         for (size_t i=0;i<size_t(size.width)*size.height;++i) {

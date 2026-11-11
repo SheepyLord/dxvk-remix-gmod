@@ -24,6 +24,9 @@ namespace {
   }
 }
 int main() {
+  require(dxvk::vrmath::colourCoverageDepth([](double u,double) {return u<.5?1.5:10.;},.5,.5,100,100)==1.5,"thin colour coverage receives its neighbouring near depth");
+  require(dxvk::vrmath::colourCoverageDepth([](double u,double) {return 10.+u;},.5,.5,100,100)==10.5,"smooth depth gradients are not dilated");
+  require(dxvk::vrmath::colourCoverageDepth([](double,double) {return 0.;},.5,.5,100,100)==1e20,"invalid depth remains far");
   require(dxvk::vrpolicy::validWindowFlags(0)&&dxvk::vrpolicy::validWindowFlags(RTXVR_WINDOW_SHOW),"window source can be disabled or shown");
   require(dxvk::vrpolicy::validWindowFlags(RTXVR_WINDOW_SHOW|RTXVR_WINDOW_NO_MIRROR),"window panel can suppress the mirror");
   require(!dxvk::vrpolicy::validWindowFlags(RTXVR_WINDOW_NO_MIRROR)&&!dxvk::vrpolicy::validWindowFlags(4),"window flags reject orphan suppression and unknown bits");
@@ -155,7 +158,7 @@ int main() {
         if(!expected) continue;
         ++known;const auto hit=warp(actual,side,u,.5,1,depthAt,0,1536,1376);
         wrong+=depthAt(hit[0],hit[1])!=expected;
-        const auto sparse=warp(actual,side,u,.5,1,depthAt,16,1536,1376);
+        const auto sparse=warp(actual,side,u,.5,1,depthAt,16,1536,1376,false);
         fixedMisses+=depthAt(sparse[0],sparse[1])!=expected;
       }
       require(known&&!wrong,"one-depth-texel foreground survives in either eye");
@@ -248,7 +251,7 @@ int main() {
   require(dxvk::vrtiming::covered(1,8,coverage)==5, "GPU coverage clips to pass boundaries");
   require(dxvk::vrtiming::covered(2,4,coverage)==0, "CPU-fed queue gap has no batch coverage");
   require(dxvk::vrtiming::covered(4,4,coverage)==0, "empty pass interval");
-  require(dxvk::vrtiming::external(10) && dxvk::vrtiming::external(12) && !dxvk::vrtiming::external(11),
+  require(dxvk::vrtiming::external(size_t(dxvk::vrtiming::Stage::SubmitBegin)) && dxvk::vrtiming::external(size_t(dxvk::vrtiming::Stage::OverlayBegin)) && !dxvk::vrtiming::external(size_t(dxvk::vrtiming::Stage::RasterBegin)),
     "external compositor intervals are not labelled CPU idle");
   std::printf("PASS: %d projection/warp/pose checks\n",checks);
   return 0;

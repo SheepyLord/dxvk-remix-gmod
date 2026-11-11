@@ -8,14 +8,14 @@
 namespace dxvk::vrtiming {
   enum class Stage : uint32_t {
     FrameBegin, PathBegin, DemodulateBegin, DenoiseBegin, ComposeBegin,
-    UpscaleBegin, PostBegin, WarpBegin, MirrorBegin, CaptureBegin,
+    UpscaleBegin, PostBegin, WarpBegin, WarpDispatchBegin, MirrorBegin, CaptureBegin,
     SubmitBegin, RasterBegin, OverlayBegin, FrameEnd, Count
   };
   constexpr size_t kStages=static_cast<size_t>(Stage::Count);
   constexpr size_t kPasses=kStages-1;
   constexpr std::array<const char*,kPasses> kNames {
     "scene_prepare_as", "path_volumetrics", "demodulation", "denoising", "composition",
-    "upscaling", "post_tonemap", "eye_warp", "mirror", "capture_transfers",
+    "upscaling", "post_tonemap", "depth_coverage", "eye_warp", "mirror", "capture_transfers",
     "steamvr_submit_span", "late_raster", "overlay_transfer_span"
   };
   struct Interval { uint64_t begin=0,end=0; };
@@ -30,5 +30,5 @@ namespace dxvk::vrtiming {
     }
     return total;
   }
-  constexpr bool external(size_t pass) { return pass==10 || pass==12; }
+  constexpr bool external(size_t pass) { return pass==size_t(Stage::SubmitBegin) || pass==size_t(Stage::OverlayBegin); }
 }

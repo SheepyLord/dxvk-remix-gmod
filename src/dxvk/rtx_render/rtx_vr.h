@@ -111,6 +111,7 @@ namespace dxvk {
     std::filesystem::path m_frameCaptureFolder;
     uint32_t m_frameCaptureWhat=0;
     std::array<Image,2> m_eyes;
+    Image m_depthCoverage;
     std::array<Timer,8> m_timers;
     Timer* m_timer=nullptr;
     uint32_t m_timerIndex=0;
