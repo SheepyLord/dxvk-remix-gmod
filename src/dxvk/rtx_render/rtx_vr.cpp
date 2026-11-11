@@ -21,6 +21,7 @@
 #include "../dxvk_instance.h"
 #include "../dxvk_adapter.h"
 #include "rtx/pass/vr/vr_warp.h"
+#include "rtx/pass/vr/vr_warp_fixed.h"
 #include <rtx_shaders/vr_warp.h>
 #include <rtx_shaders/vr_warp_fixed.h>
 #include <rtx_shaders/vr_depth_coverage.h>
@@ -42,7 +43,7 @@ namespace dxvk {
     };
     class VrWarpFixedShader : public ManagedShader {
       SHADER_SOURCE(VrWarpFixedShader,VK_SHADER_STAGE_COMPUTE_BIT,vr_warp_fixed)
-      PUSH_CONSTANTS(VrWarpArgs)
+      PUSH_CONSTANTS(VrWarpFixedArgs)
       BEGIN_PARAMETER()
         TEXTURE2D(0)
         TEXTURE2D(1)
@@ -648,7 +649,7 @@ namespace dxvk {
     if(!vrpolicy::resources([&] {
       if(m_depthCoverage.image==nullptr||m_depthCoverage.image->info().extent.width!=depthSize.width||m_depthCoverage.image->info().extent.height!=depthSize.height) {
         m_depthCoverage=makeImage(ctx,depthSize,VK_FORMAT_R32_SFLOAT);
-        m_depthTileMinimum=makeImage(ctx,{(depthSize.width+7)/8,(depthSize.height+3)/4,1},VK_FORMAT_R32_SFLOAT);
+        m_depthTileMinimum=makeImage(ctx,{(depthSize.width+7)/8,(depthSize.height+7)/8,1},VK_FORMAT_R32_SFLOAT);
       }
       if(m_depthFrameMinimum.image==nullptr) { m_depthFrameMinimum=makeImage(ctx,{1,1,1},VK_FORMAT_R32_SFLOAT); }
       if(m_warpDispatchArguments==nullptr) {
@@ -664,7 +665,7 @@ namespace dxvk {
       ctx.bindResourceView(0,depth,nullptr);ctx.bindResourceView(1,m_depthCoverage.view,nullptr);
       ctx.bindResourceView(2,m_depthTileMinimum.view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrDepthCoverageShader::getShader());
-      ctx.dispatch((depthSize.width+7)/8,(depthSize.height+3)/4,1);
+      ctx.dispatch((depthSize.width+7)/8,(depthSize.height+7)/8,1);
       ctx.changeImageLayout(m_depthFrameMinimum.image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.bindResourceView(0,m_depthTileMinimum.view,nullptr);ctx.bindResourceView(1,m_depthFrameMinimum.view,nullptr);
       ctx.bindResourceBuffer(2,DxvkBufferSlice(m_warpDispatchArguments,0,2*sizeof(VkDispatchIndirectCommand)));
@@ -715,7 +716,8 @@ namespace dxvk {
       ctx.bindResourceView(3,m_depthFrameMinimum.view,nullptr);
       ctx.bindResourceView(4,m_depthTileMinimum.view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrWarpFixedShader::getShader());
-      ctx.pushConstants(0,sizeof(args),&args);
+      const VrWarpFixedArgs fixedArgs {args.tangents,args.eyeRow0,args.eyeRow1,args.eyeRow2,args.centre};
+      ctx.pushConstants(0,sizeof(fixedArgs),&fixedArgs);
       ctx.dispatchIndirect(0);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrWarpShader::getShader());
       ctx.pushConstants(0,sizeof(args),&args);

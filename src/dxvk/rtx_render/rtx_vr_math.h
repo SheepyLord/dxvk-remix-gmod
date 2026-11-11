@@ -137,7 +137,7 @@ namespace dxvk::vrmath {
     const double centre=valid(depthAt(u,v));
     if(!width||!height) { return centre; }
     double nearest=centre;
-    for(int y=-2;y<=2;++y) for(int x=-2;x<=2;++x) {
+    for(int y=-1;y<=1;++y) for(int x=-1;x<=1;++x) {
       nearest=std::min(nearest,valid(depthAt(u+double(x)/width,v+double(y)/height)));
     }
     return nearest<centre*.9 ? nearest : centre;
@@ -149,12 +149,12 @@ namespace dxvk::vrmath {
   };
   template<typename Depth>
   inline DepthTiles depthTiles(uint32_t width,uint32_t height,Depth depthAt,bool coverage=true) {
-    DepthTiles result {width,height,(width+7)/8,(height+3)/4,{}};
+    DepthTiles result {width,height,(width+7)/8,(height+7)/8,{}};
     result.minima.resize(size_t(result.width)*result.height,1e20);
     for(uint32_t y=0;y<height;++y) for(uint32_t x=0;x<width;++x) {
       const double u=(x+.5)/width,v=(y+.5)/height;
       const double z=coverage?colourCoverageDepth(depthAt,u,v,width,height):validDepth(depthAt(u,v));
-      auto& tile=result.minima[size_t(y/4)*result.width+x/8];tile=std::min(tile,z);
+      auto& tile=result.minima[size_t(y/8)*result.width+x/8];tile=std::min(tile,z);
     }
     return result;
   }
@@ -169,8 +169,8 @@ namespace dxvk::vrmath {
     };
     const uint32_t x0=index(std::min(start[0],infinity[0]),tiles.depthWidth,8,tiles.width);
     const uint32_t x1=index(std::max(start[0],infinity[0]),tiles.depthWidth,8,tiles.width);
-    const uint32_t y0=index(std::min(start[1],infinity[1]),tiles.depthHeight,4,tiles.height);
-    const uint32_t y1=index(std::max(start[1],infinity[1]),tiles.depthHeight,4,tiles.height);
+    const uint32_t y0=index(std::min(start[1],infinity[1]),tiles.depthHeight,8,tiles.height);
+    const uint32_t y1=index(std::max(start[1],infinity[1]),tiles.depthHeight,8,tiles.height);
     double nearest=fixed;
     for(uint32_t y=y0;y<=y1;++y) for(uint32_t x=x0;x<=x1;++x) {
       nearest=std::min(nearest,tiles.minima[size_t(y)*tiles.width+x]);

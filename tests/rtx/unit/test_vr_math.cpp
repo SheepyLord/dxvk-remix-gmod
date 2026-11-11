@@ -160,11 +160,11 @@ int main() {
       }
       require(!wrong,"conservative ray tiles retain the global search's exact result");
     }
-    auto edge=[](double u,double v) {return int(u*16)==8&&int(v*16)==4?.2:10.;};
+    auto edge=[](double u,double v) {return int(u*16)==8&&int(v*16)==8?.2:10.;};
     const auto halo=depthTiles(16,16,edge);
     require(halo.minima[0]==.2,"tile minima include colour coverage crossing a tile border");
     const auto partial=depthTiles(19,17,[](double,double){return 2.;});
-    require(partial.width==3&&partial.height==5&&partial.minima.back()==2.,"partial edge tiles keep valid depths");
+    require(partial.width==3&&partial.height==3&&partial.minima.back()==2.,"partial edge tiles keep valid depths");
   }
   {
     Projection fixed;require(centreProjection(parallel,2468,2740,1,fixed),"fixed projection for GPU-selected near range");
