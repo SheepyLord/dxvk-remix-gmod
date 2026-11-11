@@ -23,6 +23,7 @@
 #include "rtx/pass/vr/vr_warp.h"
 #include <rtx_shaders/vr_warp.h>
 #include <rtx_shaders/vr_depth_coverage.h>
+#include <rtx_shaders/vr_depth_range.h>
 
 namespace dxvk {
   namespace {
@@ -34,10 +35,19 @@ namespace dxvk {
         TEXTURE2D(0)
         TEXTURE2D(1)
         RW_TEXTURE2D(2)
+        TEXTURE2D(3)
       END_PARAMETER()
     };
     class VrDepthCoverageShader : public ManagedShader {
       SHADER_SOURCE(VrDepthCoverageShader,VK_SHADER_STAGE_COMPUTE_BIT,vr_depth_coverage)
+      BEGIN_PARAMETER()
+        TEXTURE2D(0)
+        RW_TEXTURE2D(1)
+        RW_TEXTURE2D(2)
+      END_PARAMETER()
+    };
+    class VrDepthRangeShader : public ManagedShader {
+      SHADER_SOURCE(VrDepthRangeShader,VK_SHADER_STAGE_COMPUTE_BIT,vr_depth_range)
       BEGIN_PARAMETER()
         TEXTURE2D(0)
         RW_TEXTURE2D(1)
@@ -234,7 +244,7 @@ namespace dxvk {
     m_cpuProfileRunTotal=0; m_cpuProfileFrames=0;
     m_lastOutputFrame=~uint64_t(0); m_hadTracedScene=false;
     RtxOptionManager::releaseLayer(m_layer); m_layer=nullptr;
-    m_eyes={};m_depthCoverage={}; m_overlays.clear(); m_timers={}; m_timer=nullptr; m_ready=false;
+    m_eyes={};m_depthCoverage={};m_depthTileMinimum={};m_depthFrameMinimum={}; m_overlays.clear(); m_timers={}; m_timer=nullptr; m_ready=false;
     m_frameCaptureWhat=0;
     m_waitPolicy={};m_hasFocus=true;
     m_staleCameras=0;
@@ -624,25 +634,33 @@ namespace dxvk {
     if(!vrpolicy::resources([&] {
       if(m_depthCoverage.image==nullptr||m_depthCoverage.image->info().extent.width!=depthSize.width||m_depthCoverage.image->info().extent.height!=depthSize.height) {
         m_depthCoverage=makeImage(ctx,depthSize,VK_FORMAT_R32_SFLOAT);
+        m_depthTileMinimum=makeImage(ctx,{(depthSize.width+7)/8,(depthSize.height+7)/8,1},VK_FORMAT_R32_SFLOAT);
       }
+      if(m_depthFrameMinimum.image==nullptr) { m_depthFrameMinimum=makeImage(ctx,{1,1,1},VK_FORMAT_R32_SFLOAT); }
       ctx.changeImageLayout(m_depthCoverage.image,VK_IMAGE_LAYOUT_GENERAL);
+      ctx.changeImageLayout(m_depthTileMinimum.image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.bindResourceView(0,depth,nullptr);ctx.bindResourceView(1,m_depthCoverage.view,nullptr);
+      ctx.bindResourceView(2,m_depthTileMinimum.view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrDepthCoverageShader::getShader());
       ctx.dispatch((depthSize.width+7)/8,(depthSize.height+7)/8,1);
+      ctx.changeImageLayout(m_depthFrameMinimum.image,VK_IMAGE_LAYOUT_GENERAL);
+      ctx.bindResourceView(0,m_depthTileMinimum.view,nullptr);ctx.bindResourceView(1,m_depthFrameMinimum.view,nullptr);
+      ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrDepthRangeShader::getShader());
+      ctx.dispatch(1,1,1);
     },[&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) { return; }
     timestamp(ctx,vrtiming::Stage::WarpDispatchBegin);
     uint32_t maxSteps=0;
     for(const auto& eye:m_frame.eyes) for(double u:{0.,1.}) for(double v:{0.,1.}) {
       const auto start=vrmath::warpAtDepth(m_frameProjection,eye,u,v,
-        m_frameNearestDepth*m_frame.worldUnitsPerMetre,m_frame.worldUnitsPerMetre);
+        vrmath::kMinimumSearchDepthMetres*m_frame.worldUnitsPerMetre,m_frame.worldUnitsPerMetre);
       const auto infinity=vrmath::project(m_frameProjection,vrmath::eyeRay(eye,u,v));
       maxSteps=std::max(maxSteps,vrmath::searchSteps(start,infinity,depth->imageInfo().extent.width,
         depth->imageInfo().extent.height,m_warpSearchTaps));
     }
     if(maxSteps!=m_maxWarpSteps) {
       m_maxWarpSteps=maxSteps;
-      Logger::info(str::format("RTX VR warp search: ",maxSteps," intervals, ",maxSteps+1,
-        " positions, depth ",depth->imageInfo().extent.width,"x",depth->imageInfo().extent.height));
+      Logger::info(str::format("RTX VR dynamic warp search: up to ",maxSteps," intervals, ",maxSteps+1,
+        " positions; GPU minimum chooses 0.15 m to ",m_frameNearestDepth," m, depth ",depth->imageInfo().extent.width,"x",depth->imageInfo().extent.height));
     }
     {
     ScopedGpuProfileZone(&ctx, "VR eye warp");
@@ -662,8 +680,10 @@ namespace dxvk {
       args.eyeRow2={m[2][0],m[2][1],m[2][2],m[2][3]*m_frame.worldUnitsPerMetre};
       args.centre={float(m_frameProjection.tanX),float(m_frameProjection.tanY),
         float(m_frameNearestDepth*m_frame.worldUnitsPerMetre),float(m_warpSearchTaps)};
+      args.range={float(vrmath::kMinimumSearchDepthMetres*m_frame.worldUnitsPerMetre),0,0,0};
       ctx.changeImageLayout(m_eyes[i].image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.bindResourceView(0,view,nullptr); ctx.bindResourceView(1,m_depthCoverage.view,nullptr); ctx.bindResourceView(2,m_eyes[i].view,nullptr);
+      ctx.bindResourceView(3,m_depthFrameMinimum.view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrWarpShader::getShader());
       ctx.pushConstants(0,sizeof(args),&args);
       auto size=m_eyes[i].image->info().extent;
@@ -683,6 +703,7 @@ namespace dxvk {
       if (m_frameCaptureWhat&RTXVR_CAPTURE_CENTRE) {
         captureImage(ctx,colour,m_frameCaptureFolder/L"centre.png");
         captureImage(ctx,m_depthCoverage.image,m_frameCaptureFolder/L"centre_depth_coverage.png",true);
+        captureImage(ctx,m_depthFrameMinimum.image,m_frameCaptureFolder/L"frame_minimum_depth.png",true);
         captureImage(ctx,depth->image(),m_frameCaptureFolder/L"centre_depth.png",true);
       }
       if (m_frameCaptureWhat&RTXVR_CAPTURE_EYES) {

@@ -3,11 +3,13 @@
 [[vk::binding(0)]] Texture2D<float4> Centre;
 [[vk::binding(1)]] Texture2D<float> Depth;
 [[vk::binding(2)]] RWTexture2D<float4> Eye;
+[[vk::binding(3)]] Texture2D<float> FrameMinimum;
 layout(push_constant) ConstantBuffer<VrWarpArgs> cb;
 float2 project(float3 p) {
   return float2(0.5 + p.x/(-p.z)/(2*cb.centre.x), 0.5 - p.y/(-p.z)/(2*cb.centre.y));
 }
 float readDepth(float2 uv) {
+  if(any(uv<0)||any(uv>1)) { return 1e20; }
   uint w,h; Depth.GetDimensions(w,h);
   int2 p=clamp(int2(uv*float2(w,h)),int2(0),int2(w-1,h-1));
   const float z=abs(Depth.Load(int3(p,0)));
@@ -27,15 +29,16 @@ float2 atDepth(float3 origin,float3 ray,float depth) {
 }
 float2 nearestSample(float3 origin,float3 ray) {
   const float2 infinity=project(ray);
-  const float2 start=atDepth(origin,ray,cb.centre.z);
+  const float nearest=clamp(FrameMinimum.Load(int3(0,0,0)),cb.range.x,cb.centre.z);
+  const float2 start=atDepth(origin,ray,nearest);
   uint depthWidth,depthHeight;Depth.GetDimensions(depthWidth,depthHeight);
   const float span=max(abs(start.x-infinity.x)*depthWidth,abs(start.y-infinity.y)*depthHeight);
-  const uint taps=cb.centre.w>0 ? clamp(uint(cb.centre.w),1u,128u) : clamp(uint(ceil(span))+1,1u,128u);
+  const uint taps=cb.centre.w>0 ? clamp(uint(cb.centre.w),1u,128u) : max(uint(ceil(span))+1,1u);
   float previousDepth=readDepth(start);
   for(uint i=0;i<=taps;++i) {
     float s=1-float(i)/float(taps);
     float2 uv=lerp(infinity,start,s);
-    const float rayDepth=s>0 ? cb.centre.z/s : 1e20;
+    const float rayDepth=s>0 ? nearest/s : 1e20;
     const float depth=readDepth(uv);
     // Carry a surface across the interval containing its edge, rather than stepping past it.
     float best=1e30;

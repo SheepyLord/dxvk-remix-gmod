@@ -103,6 +103,16 @@ int main() {
   }
 
   using namespace dxvk::vrmath;
+  {
+    const std::array<double,7> values {0.,std::numeric_limits<double>::quiet_NaN(),
+      std::numeric_limits<double>::infinity(),-8.,100.,0.,-12.};
+    require(frameMinimumDepth(values.begin(),values.end())==8.,"frame reduction ignores invalid depths and uses absolute view Z");
+    require(searchDepth(100,40)==16.,"far scene keeps the fixed 0.4 metre search and projection");
+    require(searchDepth(4,40)==6.,"too-close geometry clamps search to 0.15 metres");
+    require(searchDepth(8,40)==8.,"a twenty-centimetre frame expands only the search range");
+    require(searchDepth(0,40)==16.,"invalid frame reduction falls back to fixed search");
+    require(searchSteps({.7,.5},{.5,.5},1600,1400)==321,"long dynamic ranges retain one-depth-texel spacing beyond 128 intervals");
+  }
   rtxvr_Eye eyes[] { eye(-0.0872664626, -0.032), eye(0.0872664626, 0.032) };
   Projection p;
   require(centreProjection(eyes, 2016, 2240, 1, p), "canted projection accepted");
@@ -125,6 +135,30 @@ int main() {
     }
   }
   rtxvr_Eye parallel[] {eye(0,-.032),eye(0,.032)};
+  {
+    Projection fixed;require(centreProjection(parallel,2468,2740,1,fixed),"fixed projection for GPU-selected near range");
+    const auto width=fixed.width,height=fixed.height;
+    unsigned fixedMisses=0;
+    for(double z:{.15,.2,.3,.4}) for(double halfWidth:{.04,.003}) for(const auto& side:parallel) {
+      auto depthAt=[&](double u,double) {return std::abs((u-.5)*2*fixed.tanX*z)<halfWidth?z:10.;};
+      unsigned missing=0,extra=0;
+      for(unsigned x=0;x<2468;++x) {
+        const double u=(x+.5)/2468;
+        const auto ideal=warpAtDepth(fixed,side,u,.5,z,1);
+        if(ideal[0]<0||ideal[0]>1) { continue; }
+        const bool expected=depthAt(ideal[0],ideal[1])==z;
+        const auto hit=warp(fixed,side,u,.5,1,depthAt,0,width/2,height/2,false,kNearestEyeDepthMetres,z);
+        const bool actual=depthAt(hit[0],hit[1])==z;
+        const auto old=warp(fixed,side,u,.5,1,depthAt,0,width/2,height/2,false);
+        fixedMisses+=expected&&depthAt(old[0],old[1])!=z;
+        missing+=expected&&!actual;extra+=!expected&&actual;
+      }
+      std::printf("dynamic near %.2f eye %.3f missing %u extra %u\n",z,side.eyeToHead.m[0][3],missing,extra);
+      require(missing==0&&extra==0,"dynamic search preserves close silhouettes inside the fixed centre projection");
+      require(fixed.width==width&&fixed.height==height,"close depth never widens the centre projection");
+    }
+    require(fixedMisses>0,"a fixed search range demonstrably loses close thin foreground");
+  }
   Projection finite;
   require(centreProjection(parallel,2016,2240,1,finite), "parallel-eye near projection accepted");
   for(const auto& side:parallel) {

@@ -42,6 +42,18 @@ namespace dxvk::vrmath {
 
   // Use 5 cm experiment steps: the moving Index thin-feature scene exceeds 1 ms at 0.35 m.
   constexpr double kNearestEyeDepthMetres=0.4;
+  constexpr double kMinimumSearchDepthMetres=0.15;
+
+  inline double validDepth(double z) { return std::isfinite(z)&&std::abs(z)>0 ? std::abs(z) : 1e20; }
+  template<typename Iterator>
+  inline double frameMinimumDepth(Iterator first,Iterator last) {
+    double nearest=1e20;
+    for(;first!=last;++first) { nearest=std::min(nearest,validDepth(*first)); }
+    return nearest;
+  }
+  inline double searchDepth(double frameMinimumWorld,double unitsPerMetre,double fixedLimit=kNearestEyeDepthMetres) {
+    return std::clamp(validDepth(frameMinimumWorld),kMinimumSearchDepthMetres*unitsPerMetre,fixedLimit*unitsPerMetre);
+  }
 
   inline bool centreProjection(const rtxvr_Eye eyes[2], uint32_t width, uint32_t height, float scale, Projection& out,
                                double nearestDepth=kNearestEyeDepthMetres) {
@@ -109,7 +121,7 @@ namespace dxvk::vrmath {
     if(requested) { return std::clamp(requested,1u,128u); }
     if(!width||!height) { return 64; }
     const double span=std::max(std::abs(start[0]-infinity[0])*width,std::abs(start[1]-infinity[1])*height);
-    return std::clamp(unsigned(std::ceil(span))+1,1u,128u);
+    return std::max(unsigned(std::ceil(span))+1,1u);
   }
 
   template<typename Depth>
@@ -128,10 +140,13 @@ namespace dxvk::vrmath {
   inline std::array<double, 2> warp(const Projection& p, const rtxvr_Eye& eye,
                                   double u, double v, double unitsPerMetre, Depth depthAt, unsigned taps=0,
                                   uint32_t depthWidth=0,uint32_t depthHeight=0,bool colourCoverage=true,
-                                  double nearestDepth=kNearestEyeDepthMetres) {
-    auto read=[&](double x,double y) { return colourCoverage ? colourCoverageDepth(depthAt,x,y,depthWidth,depthHeight) : depthAt(x,y); };
+                                  double nearestDepth=kNearestEyeDepthMetres,double frameMinimumWorld=1e20) {
+    auto read=[&](double x,double y) {
+      if(x<0||x>1||y<0||y>1) { return 1e20; }
+      return colourCoverage ? colourCoverageDepth(depthAt,x,y,depthWidth,depthHeight) : depthAt(x,y);
+    };
     const auto infinity=project(p,eyeRay(eye,u,v));
-    const double nearest=nearestDepth*unitsPerMetre;
+    const double nearest=searchDepth(frameMinimumWorld,unitsPerMetre,nearestDepth);
     const auto start=warpAtDepth(p,eye,u,v,nearest,unitsPerMetre);
     auto refine=[&](std::array<double,2> uv, bool& settled) {
       for(unsigned i=0;i<8;++i) {

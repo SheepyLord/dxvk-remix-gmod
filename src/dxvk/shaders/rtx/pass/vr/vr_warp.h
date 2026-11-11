@@ -8,5 +8,6 @@ struct VrWarpArgs {
   vec4 eyeRow1;
   vec4 eyeRow2;
   vec4 centre;
+  vec4 range; // minimum search depth in world units; projection extent remains fixed
 };
 #endif
