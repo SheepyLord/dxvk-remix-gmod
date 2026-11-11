@@ -40,11 +40,13 @@ namespace dxvk::vrmath {
     return determinant > 0.998;
   }
 
-  constexpr double kNearestEyeDepthMetres=0.5;
+  constexpr double kNearestEyeDepthMetres=0.2;
 
-  inline bool centreProjection(const rtxvr_Eye eyes[2], uint32_t width, uint32_t height, float scale, Projection& out) {
+  inline bool centreProjection(const rtxvr_Eye eyes[2], uint32_t width, uint32_t height, float scale, Projection& out,
+                               double nearestDepth=kNearestEyeDepthMetres) {
     out = {};
-    if (!width || !height || !std::isfinite(scale) || scale <= 0 || scale > 2) { return false; }
+    if (!width || !height || !std::isfinite(scale) || scale <= 0 || scale > 2 ||
+        !std::isfinite(nearestDepth)||nearestDepth<=0) { return false; }
     double densityX = 0, densityY = 0;
     for (int i = 0; i < 2; ++i) {
       const auto& e = eyes[i];
@@ -56,10 +58,10 @@ namespace dxvk::vrmath {
           out.tanX = std::max(out.tanX, std::abs(ray.x/ray.z));
           out.tanY = std::max(out.tanY, std::abs(ray.y/ray.z));
           // Include translated eye rays down to the phase-1 nearest axial depth.
-          const double t=(kNearestEyeDepthMetres+e.eyeToHead.m[2][3])/(-ray.z);
+          const double t=(nearestDepth+e.eyeToHead.m[2][3])/(-ray.z);
           if (t<=0) { return false; }
-          out.tanX=std::max(out.tanX,std::abs((e.eyeToHead.m[0][3]+t*ray.x)/kNearestEyeDepthMetres));
-          out.tanY=std::max(out.tanY,std::abs((e.eyeToHead.m[1][3]+t*ray.y)/kNearestEyeDepthMetres));
+          out.tanX=std::max(out.tanX,std::abs((e.eyeToHead.m[0][3]+t*ray.x)/nearestDepth));
+          out.tanY=std::max(out.tanY,std::abs((e.eyeToHead.m[1][3]+t*ray.y)/nearestDepth));
         }
       }
       // Inverse Jacobian at the eye's optical centre: preserve density even with cant and roll.
@@ -124,10 +126,11 @@ namespace dxvk::vrmath {
   template<typename Depth>
   inline std::array<double, 2> warp(const Projection& p, const rtxvr_Eye& eye,
                                   double u, double v, double unitsPerMetre, Depth depthAt, unsigned taps=0,
-                                  uint32_t depthWidth=0,uint32_t depthHeight=0,bool colourCoverage=true) {
+                                  uint32_t depthWidth=0,uint32_t depthHeight=0,bool colourCoverage=true,
+                                  double nearestDepth=kNearestEyeDepthMetres) {
     auto read=[&](double x,double y) { return colourCoverage ? colourCoverageDepth(depthAt,x,y,depthWidth,depthHeight) : depthAt(x,y); };
     const auto infinity=project(p,eyeRay(eye,u,v));
-    const double nearest=kNearestEyeDepthMetres*unitsPerMetre;
+    const double nearest=nearestDepth*unitsPerMetre;
     const auto start=warpAtDepth(p,eye,u,v,nearest,unitsPerMetre);
     auto refine=[&](std::array<double,2> uv, bool& settled) {
       for(unsigned i=0;i<8;++i) {
