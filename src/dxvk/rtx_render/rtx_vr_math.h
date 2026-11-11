@@ -40,8 +40,8 @@ namespace dxvk::vrmath {
     return determinant > 0.998;
   }
 
-  // The Index experiments select 0.35 m: 0.2 m exceeded the 1 ms combined warp budget.
-  constexpr double kNearestEyeDepthMetres=0.35;
+  // Use 5 cm experiment steps: the moving Index thin-feature scene exceeds 1 ms at 0.35 m.
+  constexpr double kNearestEyeDepthMetres=0.4;
 
   inline bool centreProjection(const rtxvr_Eye eyes[2], uint32_t width, uint32_t height, float scale, Projection& out,
                                double nearestDepth=kNearestEyeDepthMetres) {

@@ -176,9 +176,9 @@ int main() {
     Projection actual;require(centreProjection(index,2468,2740,1,actual),"actual Index projection");
     const auto start=warpAtDepth(actual,index[0],.5,.5,kNearestEyeDepthMetres,1);
     const auto infinity=project(actual,eyeRay(index[0],.5,.5));
-    require(searchSteps(start,infinity,actual.width/2,actual.height/2)==48,"selected Index near-hand spacing follows its depth texels");
+    require(searchSteps(start,infinity,actual.width/2,actual.height/2)==42,"selected Index near-hand spacing follows its depth texels");
     Projection candidate;require(centreProjection(index,2468,2740,1,candidate,.2),"twenty-centimetre candidate remains reproducible");
-    require(candidate.width==3272&&actual.width==3128,"measured near-limit candidate and selected centre extents");
+    require(candidate.width==3272&&actual.width==3112,"measured near-limit candidate and selected centre extents");
     unsigned fixedMisses=0;
     for(int cell:{700,750,800}) for(const auto& side:index) {
       auto depthAt=[&](double u,double) { return std::clamp(int(u*1536),0,1535)==cell?1.5:10.; };
