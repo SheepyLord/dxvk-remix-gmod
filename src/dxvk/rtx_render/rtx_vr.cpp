@@ -56,7 +56,6 @@ namespace dxvk {
         TEXTURE2D(0)
         RW_TEXTURE2D(1)
         RW_TEXTURE2D(2)
-        TEXTURE2D(3)
       END_PARAMETER()
     };
     class VrDepthRangeShader : public ManagedShader {
@@ -645,12 +644,6 @@ namespace dxvk {
     if (!m_ready || !active()) { return; }
     if (!m_frameEligible) { mirror(ctx,game); return; }
     ScopedCpuProfileZone();
-    DxvkImageViewCreateInfo desc {};
-    desc.type=VK_IMAGE_VIEW_TYPE_2D; desc.format=colour->info().format; desc.aspect=VK_IMAGE_ASPECT_COLOR_BIT;
-    desc.usage=VK_IMAGE_USAGE_SAMPLED_BIT; desc.numLevels=1; desc.numLayers=1;
-    Rc<DxvkImageView> view;
-    if(!vrpolicy::resources([&] { view=m_device->createImageView(colour,desc); },
-        [&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) { return; }
     timestamp(ctx,vrtiming::Stage::WarpBegin);
     const auto depthSize=depth->imageInfo().extent;
     if(!vrpolicy::resources([&] {
@@ -671,7 +664,6 @@ namespace dxvk {
       ctx.changeImageLayout(m_depthTileMinimum.image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.bindResourceView(0,depth,nullptr);ctx.bindResourceView(1,m_depthCoverage.view,nullptr);
       ctx.bindResourceView(2,m_depthTileMinimum.view,nullptr);
-      ctx.bindResourceView(3,view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrDepthCoverageShader::getShader());
       ctx.dispatch((depthSize.width+7)/8,(depthSize.height+7)/8,1);
       ctx.changeImageLayout(m_depthFrameMinimum.image,VK_IMAGE_LAYOUT_GENERAL);
@@ -701,6 +693,12 @@ namespace dxvk {
     }
     {
     ScopedGpuProfileZone(&ctx, "VR eye warp");
+    DxvkImageViewCreateInfo desc {};
+    desc.type=VK_IMAGE_VIEW_TYPE_2D; desc.format=colour->info().format; desc.aspect=VK_IMAGE_ASPECT_COLOR_BIT;
+    desc.usage=VK_IMAGE_USAGE_SAMPLED_BIT; desc.numLevels=1; desc.numLayers=1;
+    Rc<DxvkImageView> view;
+    if(!vrpolicy::resources([&] { view=m_device->createImageView(colour,desc); },
+        [&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) { return; }
     ctx.setPushConstantBank(DxvkPushConstantBank::RTX);
     ctx.bindDrawBuffers(DxvkBufferSlice(m_warpDispatchArguments,0,2*sizeof(VkDispatchIndirectCommand)),DxvkBufferSlice());
     for (int i=0;i<2;++i) {

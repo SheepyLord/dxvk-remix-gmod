@@ -143,52 +143,6 @@ namespace dxvk::vrmath {
     return nearest<centre*.9 ? nearest : centre;
   }
 
-  using Colour3=std::array<double,3>;
-  inline double colourDistance(const Colour3& a,const Colour3& b) {
-    double sum=0;for(unsigned i=0;i<3;++i) { const double d=a[i]-b[i];sum+=d*d; }return sum;
-  }
-  // CPU counterpart of vr_depth_guidance.h. The returned grid can be supplied to warp()
-  // with colourCoverage=false, because this is already the complete coverage prefilter.
-  template<typename Depth,typename Colour>
-  inline double colourGuidedCoverageDepth(Depth depthAt,Colour colourAt,int px,int py,
-                                          uint32_t width,uint32_t height,uint32_t colourWidth,uint32_t colourHeight) {
-    auto raw=[&](int x,int y) {return validDepth(depthAt((std::clamp(x,0,int(width)-1)+.5)/width,
-      (std::clamp(y,0,int(height)-1)+.5)/height));};
-    const double centre=raw(px,py);double nearest=centre;int nx=px,ny=py;
-    for(int y=-1;y<=1;++y) for(int x=-1;x<=1;++x) {
-      const int ox=std::clamp(px+x,0,int(width)-1),oy=std::clamp(py+y,0,int(height)-1);
-      const double z=raw(ox,oy);if(z<nearest) {nearest=z;nx=ox;ny=oy;}
-    }
-    if(!(nearest<centre*.9)) { return centre; }
-    auto quad=[&](int x,int y) {
-      const int bx=int(std::floor((x+.5)/width*colourWidth-.5)),by=int(std::floor((y+.5)/height*colourHeight-.5));
-      std::array<Colour3,4> q{};unsigned i=0;
-      for(int dy=0;dy<2;++dy) for(int dx=0;dx<2;++dx) {
-        q[i++]=colourAt(std::clamp(bx+dx,0,int(colourWidth)-1),std::clamp(by+dy,0,int(colourHeight)-1));
-      }
-      return q;
-    };
-    const auto candidate=quad(px,py),near=quad(nx,ny);
-    std::array<double,4> candidateFar{1e20,1e20,1e20,1e20},nearFar=candidateFar;
-    bool hasFar=false;
-    for(int y=-1;y<=1;++y) for(int x=-1;x<=1;++x) {
-      if(!x&&!y) {continue;}
-      const int ox=std::clamp(px+x,0,int(width)-1),oy=std::clamp(py+y,0,int(height)-1);
-      if(raw(ox,oy)<centre*.9) {continue;}
-      hasFar=true;const auto far=quad(ox,oy);
-      for(const auto& f:far) for(unsigned i=0;i<4;++i) {
-        candidateFar[i]=std::min(candidateFar[i],colourDistance(candidate[i],f));
-        nearFar[i]=std::min(nearFar[i],colourDistance(near[i],f));
-      }
-    }
-    if(!hasFar) {return nearest;}
-    unsigned reference=0;for(unsigned i=1;i<4;++i) {if(nearFar[i]>nearFar[reference]) {reference=i;}}
-    for(unsigned i=0;i<4;++i) {
-      if(colourDistance(candidate[i],near[reference])<=candidateFar[i]*2+1e-5) {return nearest;}
-    }
-    return centre;
-  }
-
   struct DepthTiles {
     uint32_t depthWidth,depthHeight,width,height;
     std::vector<double> minima;
