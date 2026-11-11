@@ -24,6 +24,10 @@ namespace {
   }
 }
 int main() {
+  require(!dxvk::vrpolicy::sdkCallsEnabled(RTXVR_START_NO_SUBMIT),"null-interface simulated session never uses OpenVR");
+  require(!dxvk::vrpolicy::sdkCallsEnabled(RTXVR_START_NO_SUBMIT|RTXVR_START_RENDER_PACING),"render pacing cannot re-enable SDK calls in simulation");
+  require(dxvk::vrpolicy::sdkCallsEnabled(RTXVR_START_RENDER_PACING),"real render pacing uses the compositor");
+  require(dxvk::vrpolicy::sdkCallsEnabled(0),"legacy real submission remains enabled");
   {
     using namespace dxvk::vrpolicy;
     require(!cameraReady(2,1,1,1),"new pose cannot make the old flat camera eligible");

@@ -6,8 +6,10 @@
 #include <utility>
 #include <cstdint>
 #include "../../util/util_error.h"
+#include "rtx_vr_api.h"
 
 namespace dxvk::vrpolicy {
+  inline bool sdkCallsEnabled(uint32_t flags) { return !(flags&RTXVR_START_NO_SUBMIT); }
   template<typename Action,typename Error>
   bool resources(Action action,Error error) {
     try { action();return true; }
