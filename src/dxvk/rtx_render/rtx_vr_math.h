@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <vector>
 #include "rtx_vr_api.h"
 
 namespace dxvk::vrmath {
@@ -136,17 +137,54 @@ namespace dxvk::vrmath {
     return nearest<centre*.9 ? nearest : centre;
   }
 
+  struct DepthTiles {
+    uint32_t depthWidth,depthHeight,width,height;
+    std::vector<double> minima;
+  };
+  template<typename Depth>
+  inline DepthTiles depthTiles(uint32_t width,uint32_t height,Depth depthAt,bool coverage=true) {
+    DepthTiles result {width,height,(width+7)/8,(height+7)/8,{}};
+    result.minima.resize(size_t(result.width)*result.height,1e20);
+    for(uint32_t y=0;y<height;++y) for(uint32_t x=0;x<width;++x) {
+      const double u=(x+.5)/width,v=(y+.5)/height;
+      const double z=coverage?colourCoverageDepth(depthAt,u,v,width,height):validDepth(depthAt(u,v));
+      auto& tile=result.minima[size_t(y/8)*result.width+x/8];tile=std::min(tile,z);
+    }
+    return result;
+  }
+  inline double raySearchDepth(const Projection& p,const rtxvr_Eye& eye,double u,double v,
+                               double units,double frameMinimumWorld,const DepthTiles& tiles,
+                               double fixedLimit=kNearestEyeDepthMetres) {
+    const double global=searchDepth(frameMinimumWorld,units,fixedLimit),fixed=fixedLimit*units;
+    if(global>=fixed||!tiles.width||!tiles.height) { return global; }
+    const auto start=warpAtDepth(p,eye,u,v,global,units),infinity=project(p,eyeRay(eye,u,v));
+    auto index=[](double uv,uint32_t depth,uint32_t count) {
+      return std::min(uint32_t(std::floor(std::clamp(uv,0.,1.)*depth/8)),count-1);
+    };
+    const uint32_t x0=index(std::min(start[0],infinity[0]),tiles.depthWidth,tiles.width);
+    const uint32_t x1=index(std::max(start[0],infinity[0]),tiles.depthWidth,tiles.width);
+    const uint32_t y0=index(std::min(start[1],infinity[1]),tiles.depthHeight,tiles.height);
+    const uint32_t y1=index(std::max(start[1],infinity[1]),tiles.depthHeight,tiles.height);
+    double nearest=fixed;
+    for(uint32_t y=y0;y<=y1;++y) for(uint32_t x=x0;x<=x1;++x) {
+      nearest=std::min(nearest,tiles.minima[size_t(y)*tiles.width+x]);
+    }
+    return std::clamp(nearest,global,fixed);
+  }
+
   template<typename Depth>
   inline std::array<double, 2> warp(const Projection& p, const rtxvr_Eye& eye,
                                   double u, double v, double unitsPerMetre, Depth depthAt, unsigned taps=0,
                                   uint32_t depthWidth=0,uint32_t depthHeight=0,bool colourCoverage=true,
-                                  double nearestDepth=kNearestEyeDepthMetres,double frameMinimumWorld=1e20) {
+                                  double nearestDepth=kNearestEyeDepthMetres,double frameMinimumWorld=1e20,
+                                  const DepthTiles* tiles=nullptr) {
     auto read=[&](double x,double y) {
       if(x<0||x>1||y<0||y>1) { return 1e20; }
       return colourCoverage ? colourCoverageDepth(depthAt,x,y,depthWidth,depthHeight) : depthAt(x,y);
     };
     const auto infinity=project(p,eyeRay(eye,u,v));
-    const double nearest=searchDepth(frameMinimumWorld,unitsPerMetre,nearestDepth);
+    const double nearest=tiles?raySearchDepth(p,eye,u,v,unitsPerMetre,frameMinimumWorld,*tiles,nearestDepth):
+      searchDepth(frameMinimumWorld,unitsPerMetre,nearestDepth);
     const auto start=warpAtDepth(p,eye,u,v,nearest,unitsPerMetre);
     auto refine=[&](std::array<double,2> uv, bool& settled) {
       for(unsigned i=0;i<8;++i) {

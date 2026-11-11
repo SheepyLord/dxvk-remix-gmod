@@ -4,6 +4,7 @@
 [[vk::binding(1)]] Texture2D<float> Depth;
 [[vk::binding(2)]] RWTexture2D<float4> Eye;
 [[vk::binding(3)]] Texture2D<float> FrameMinimum;
+[[vk::binding(4)]] Texture2D<float> TileMinimum;
 layout(push_constant) ConstantBuffer<VrWarpArgs> cb;
 float2 project(float3 p) {
   return float2(0.5 + p.x/(-p.z)/(2*cb.centre.x), 0.5 - p.y/(-p.z)/(2*cb.centre.y));
@@ -27,11 +28,26 @@ float2 atDepth(float3 origin,float3 ray,float depth) {
   const float t=(depth+origin.z)/(-ray.z);
   return project(float3(origin.xy+ray.xy*t,-depth));
 }
+float searchNear(float3 origin,float3 ray,float2 infinity,uint2 depthSize) {
+  const float global=clamp(FrameMinimum.Load(int3(0,0,0)),cb.range.x,cb.centre.z);
+  if(global>=cb.centre.z) { return cb.centre.z; }
+  const float2 start=atDepth(origin,ray,global);
+  const int2 tileHi=int2((depthSize+7)/8)-1;
+  const int2 lo=clamp(int2(floor(saturate(min(start,infinity))*float2(depthSize)/8)),int2(0),tileHi);
+  const int2 hi=clamp(int2(floor(saturate(max(start,infinity))*float2(depthSize)/8)),int2(0),tileHi);
+  float local=cb.centre.z;
+  // Every possible intersection lies on this segment. Its tile rectangle is conservative,
+  // including the one-texel colour coverage stored in TileMinimum.
+  for(int y=lo.y;y<=hi.y;++y) for(int x=lo.x;x<=hi.x;++x) {
+    local=min(local,TileMinimum.Load(int3(x,y,0)));
+  }
+  return clamp(local,global,cb.centre.z);
+}
 float2 nearestSample(float3 origin,float3 ray) {
   const float2 infinity=project(ray);
-  const float nearest=clamp(FrameMinimum.Load(int3(0,0,0)),cb.range.x,cb.centre.z);
-  const float2 start=atDepth(origin,ray,nearest);
   uint depthWidth,depthHeight;Depth.GetDimensions(depthWidth,depthHeight);
+  const float nearest=searchNear(origin,ray,infinity,uint2(depthWidth,depthHeight));
+  const float2 start=atDepth(origin,ray,nearest);
   const float span=max(abs(start.x-infinity.x)*depthWidth,abs(start.y-infinity.y)*depthHeight);
   const uint taps=cb.centre.w>0 ? clamp(uint(cb.centre.w),1u,128u) : max(uint(ceil(span))+1,1u);
   float previousDepth=readDepth(start);

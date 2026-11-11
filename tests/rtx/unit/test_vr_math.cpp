@@ -136,6 +136,33 @@ int main() {
   }
   rtxvr_Eye parallel[] {eye(0,-.032),eye(0,.032)};
   {
+    auto raw=[](double u,double v) {
+      const int x=std::clamp(int(u*256),0,255),y=std::clamp(int(v*64),0,63);
+      return x>=126&&x<=129&&y>=31&&y<=33?.2:10.;
+    };
+    const auto tiles=depthTiles(256,64,raw);
+    const double frame=frameMinimumDepth(tiles.minima.begin(),tiles.minima.end());
+    Projection fixed;require(centreProjection(parallel,2468,2740,1,fixed),"tile-range projection");
+    for(const auto& side:parallel) {
+      require(raySearchDepth(fixed,side,.5,.1,1,frame,tiles)==.4,"a close object does not expand an unrelated world ray");
+      const double u=.5-side.eyeToHead.m[0][3]/.2/2;
+      require(raySearchDepth(fixed,side,u,.5,1,frame,tiles)==.2,"the tile rectangle includes a close visible intersection");
+      unsigned wrong=0;
+      for(unsigned x=0;x<2468;++x) {
+        const double eyeU=(x+.5)/2468;
+        const auto all=warp(fixed,side,eyeU,.5,1,raw,0,256,64,true,.4,frame);
+        const auto tiled=warp(fixed,side,eyeU,.5,1,raw,0,256,64,true,.4,frame,&tiles);
+        wrong+=std::hypot(all[0]-tiled[0],all[1]-tiled[1])>1e-6;
+      }
+      require(!wrong,"conservative ray tiles retain the global search's exact result");
+    }
+    auto edge=[](double u,double v) {return int(u*16)==8&&int(v*16)==8?.2:10.;};
+    const auto halo=depthTiles(16,16,edge);
+    require(halo.minima[0]==.2,"tile minima include colour coverage crossing a tile border");
+    const auto partial=depthTiles(19,17,[](double,double){return 2.;});
+    require(partial.width==3&&partial.height==3&&partial.minima.back()==2.,"partial edge tiles keep valid depths");
+  }
+  {
     Projection fixed;require(centreProjection(parallel,2468,2740,1,fixed),"fixed projection for GPU-selected near range");
     const auto width=fixed.width,height=fixed.height;
     unsigned fixedMisses=0;

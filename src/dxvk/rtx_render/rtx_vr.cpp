@@ -36,6 +36,7 @@ namespace dxvk {
         TEXTURE2D(1)
         RW_TEXTURE2D(2)
         TEXTURE2D(3)
+        TEXTURE2D(4)
       END_PARAMETER()
     };
     class VrDepthCoverageShader : public ManagedShader {
@@ -684,6 +685,7 @@ namespace dxvk {
       ctx.changeImageLayout(m_eyes[i].image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.bindResourceView(0,view,nullptr); ctx.bindResourceView(1,m_depthCoverage.view,nullptr); ctx.bindResourceView(2,m_eyes[i].view,nullptr);
       ctx.bindResourceView(3,m_depthFrameMinimum.view,nullptr);
+      ctx.bindResourceView(4,m_depthTileMinimum.view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrWarpShader::getShader());
       ctx.pushConstants(0,sizeof(args),&args);
       auto size=m_eyes[i].image->info().extent;
