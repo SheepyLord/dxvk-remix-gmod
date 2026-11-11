@@ -22,6 +22,7 @@
 #include "../dxvk_adapter.h"
 #include "rtx/pass/vr/vr_warp.h"
 #include <rtx_shaders/vr_warp.h>
+#include <rtx_shaders/vr_warp_fixed.h>
 #include <rtx_shaders/vr_depth_coverage.h>
 #include <rtx_shaders/vr_depth_range.h>
 
@@ -39,6 +40,15 @@ namespace dxvk {
         TEXTURE2D(4)
       END_PARAMETER()
     };
+    class VrWarpFixedShader : public ManagedShader {
+      SHADER_SOURCE(VrWarpFixedShader,VK_SHADER_STAGE_COMPUTE_BIT,vr_warp_fixed)
+      PUSH_CONSTANTS(VrWarpArgs)
+      BEGIN_PARAMETER()
+        TEXTURE2D(0)
+        TEXTURE2D(1)
+        RW_TEXTURE2D(2)
+      END_PARAMETER()
+    };
     class VrDepthCoverageShader : public ManagedShader {
       SHADER_SOURCE(VrDepthCoverageShader,VK_SHADER_STAGE_COMPUTE_BIT,vr_depth_coverage)
       BEGIN_PARAMETER()
@@ -49,9 +59,11 @@ namespace dxvk {
     };
     class VrDepthRangeShader : public ManagedShader {
       SHADER_SOURCE(VrDepthRangeShader,VK_SHADER_STAGE_COMPUTE_BIT,vr_depth_range)
+      PUSH_CONSTANTS(VrDepthRangeArgs)
       BEGIN_PARAMETER()
         TEXTURE2D(0)
         RW_TEXTURE2D(1)
+        RW_STRUCTURED_BUFFER(2)
       END_PARAMETER()
     };
     bool finitePose(const rtxvr_FramePose& p) {
@@ -246,6 +258,7 @@ namespace dxvk {
     m_lastOutputFrame=~uint64_t(0); m_hadTracedScene=false;
     RtxOptionManager::releaseLayer(m_layer); m_layer=nullptr;
     m_eyes={};m_depthCoverage={};m_depthTileMinimum={};m_depthFrameMinimum={}; m_overlays.clear(); m_timers={}; m_timer=nullptr; m_ready=false;
+    m_warpDispatchArguments=nullptr;
     m_frameCaptureWhat=0;
     m_waitPolicy={};m_hasFocus=true;
     m_staleCameras=0;
@@ -635,18 +648,32 @@ namespace dxvk {
     if(!vrpolicy::resources([&] {
       if(m_depthCoverage.image==nullptr||m_depthCoverage.image->info().extent.width!=depthSize.width||m_depthCoverage.image->info().extent.height!=depthSize.height) {
         m_depthCoverage=makeImage(ctx,depthSize,VK_FORMAT_R32_SFLOAT);
-        m_depthTileMinimum=makeImage(ctx,{(depthSize.width+7)/8,(depthSize.height+7)/8,1},VK_FORMAT_R32_SFLOAT);
+        m_depthTileMinimum=makeImage(ctx,{(depthSize.width+7)/8,(depthSize.height+3)/4,1},VK_FORMAT_R32_SFLOAT);
       }
       if(m_depthFrameMinimum.image==nullptr) { m_depthFrameMinimum=makeImage(ctx,{1,1,1},VK_FORMAT_R32_SFLOAT); }
+      if(m_warpDispatchArguments==nullptr) {
+        DxvkBufferCreateInfo info {};
+        info.size=2*sizeof(VkDispatchIndirectCommand);
+        info.usage=VK_BUFFER_USAGE_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
+        info.stages=VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT|VK_PIPELINE_STAGE_DRAW_INDIRECT_BIT;
+        info.access=VK_ACCESS_SHADER_WRITE_BIT|VK_ACCESS_INDIRECT_COMMAND_READ_BIT;
+        m_warpDispatchArguments=m_device->createBuffer(info,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,DxvkMemoryStats::Category::RTXBuffer,"VR warp dispatch arguments");
+      }
       ctx.changeImageLayout(m_depthCoverage.image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.changeImageLayout(m_depthTileMinimum.image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.bindResourceView(0,depth,nullptr);ctx.bindResourceView(1,m_depthCoverage.view,nullptr);
       ctx.bindResourceView(2,m_depthTileMinimum.view,nullptr);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrDepthCoverageShader::getShader());
-      ctx.dispatch((depthSize.width+7)/8,(depthSize.height+7)/8,1);
+      ctx.dispatch((depthSize.width+7)/8,(depthSize.height+3)/4,1);
       ctx.changeImageLayout(m_depthFrameMinimum.image,VK_IMAGE_LAYOUT_GENERAL);
       ctx.bindResourceView(0,m_depthTileMinimum.view,nullptr);ctx.bindResourceView(1,m_depthFrameMinimum.view,nullptr);
+      ctx.bindResourceBuffer(2,DxvkBufferSlice(m_warpDispatchArguments,0,2*sizeof(VkDispatchIndirectCommand)));
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrDepthRangeShader::getShader());
+      ctx.setPushConstantBank(DxvkPushConstantBank::RTX);
+      VrDepthRangeArgs rangeArgs {};
+      const auto eyeSize=m_eyes[0].image->info().extent;
+      rangeArgs.dispatch={float((eyeSize.width+15)/16),float((eyeSize.height+15)/16),float(m_frameNearestDepth*m_frame.worldUnitsPerMetre),0};
+      ctx.pushConstants(0,sizeof(rangeArgs),&rangeArgs);
       ctx.dispatch(1,1,1);
     },[&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) { return; }
     timestamp(ctx,vrtiming::Stage::WarpDispatchBegin);
@@ -672,6 +699,7 @@ namespace dxvk {
     if(!vrpolicy::resources([&] { view=m_device->createImageView(colour,desc); },
         [&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) { return; }
     ctx.setPushConstantBank(DxvkPushConstantBank::RTX);
+    ctx.bindDrawBuffers(DxvkBufferSlice(m_warpDispatchArguments,0,2*sizeof(VkDispatchIndirectCommand)),DxvkBufferSlice());
     for (int i=0;i<2;++i) {
       const auto& e=m_frame.eyes[i]; const auto& m=e.eyeToHead.m;
       VrWarpArgs args {};
@@ -686,10 +714,12 @@ namespace dxvk {
       ctx.bindResourceView(0,view,nullptr); ctx.bindResourceView(1,m_depthCoverage.view,nullptr); ctx.bindResourceView(2,m_eyes[i].view,nullptr);
       ctx.bindResourceView(3,m_depthFrameMinimum.view,nullptr);
       ctx.bindResourceView(4,m_depthTileMinimum.view,nullptr);
+      ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrWarpFixedShader::getShader());
+      ctx.pushConstants(0,sizeof(args),&args);
+      ctx.dispatchIndirect(0);
       ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT,VrWarpShader::getShader());
       ctx.pushConstants(0,sizeof(args),&args);
-      auto size=m_eyes[i].image->info().extent;
-      ctx.dispatch((size.width+15)/16,(size.height+15)/16,1);
+      ctx.dispatchIndirect(sizeof(VkDispatchIndirectCommand));
     }
     }
     timestamp(ctx,vrtiming::Stage::MirrorBegin);

@@ -15,6 +15,7 @@
 #include "rtx_vr_timing.h"
 #include "rtx_vr_policy.h"
 #include "../dxvk_image.h"
+#include "../dxvk_buffer.h"
 #include "../dxvk_gpu_query.h"
 #include "../../util/sync/sync_signal.h"
 
@@ -113,6 +114,7 @@ namespace dxvk {
     uint32_t m_frameCaptureWhat=0;
     std::array<Image,2> m_eyes;
     Image m_depthCoverage,m_depthTileMinimum,m_depthFrameMinimum;
+    Rc<DxvkBuffer> m_warpDispatchArguments;
     std::array<Timer,8> m_timers;
     Timer* m_timer=nullptr;
     uint32_t m_timerIndex=0;

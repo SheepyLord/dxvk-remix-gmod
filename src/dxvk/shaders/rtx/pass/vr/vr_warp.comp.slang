@@ -29,12 +29,15 @@ float2 atDepth(float3 origin,float3 ray,float depth) {
   return project(float3(origin.xy+ray.xy*t,-depth));
 }
 float searchNear(float3 origin,float3 ray,float2 infinity,uint2 depthSize) {
+#ifdef VR_FIXED_WARP
+  return cb.centre.z;
+#else
   const float global=clamp(FrameMinimum.Load(int3(0,0,0)),cb.range.x,cb.centre.z);
   if(global>=cb.centre.z) { return cb.centre.z; }
   const float2 start=atDepth(origin,ray,global);
-  const int2 tileHi=int2((depthSize+7)/8)-1;
-  const int2 lo=clamp(int2(floor(saturate(min(start,infinity))*float2(depthSize)/8)),int2(0),tileHi);
-  const int2 hi=clamp(int2(floor(saturate(max(start,infinity))*float2(depthSize)/8)),int2(0),tileHi);
+  const int2 tileHi=int2((depthSize+uint2(7,3))/uint2(8,4))-1;
+  const int2 lo=clamp(int2(floor(saturate(min(start,infinity))*float2(depthSize)/float2(8,4))),int2(0),tileHi);
+  const int2 hi=clamp(int2(floor(saturate(max(start,infinity))*float2(depthSize)/float2(8,4))),int2(0),tileHi);
   float local=cb.centre.z;
   // Every possible intersection lies on this segment. Its tile rectangle is conservative,
   // including the one-texel colour coverage stored in TileMinimum.
@@ -42,6 +45,7 @@ float searchNear(float3 origin,float3 ray,float2 infinity,uint2 depthSize) {
     local=min(local,TileMinimum.Load(int3(x,y,0)));
   }
   return clamp(local,global,cb.centre.z);
+#endif
 }
 float2 nearestSample(float3 origin,float3 ray) {
   const float2 infinity=project(ray);

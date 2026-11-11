@@ -112,6 +112,10 @@ int main() {
     require(searchDepth(8,40)==8.,"a twenty-centimetre frame expands only the search range");
     require(searchDepth(0,40)==16.,"invalid frame reduction falls back to fixed search");
     require(searchSteps({.7,.5},{.5,.5},1600,1400)==321,"long dynamic ranges retain one-depth-texel spacing beyond 128 intervals");
+    const auto farDispatch=warpDispatches(100,2468,2740,40);
+    const auto nearDispatch=warpDispatches(6,2468,2740,40);
+    require(farDispatch[0][0]==155&&farDispatch[0][1]==172&&farDispatch[1][0]==0,"GPU far selection dispatches only the lightweight fixed kernel");
+    require(nearDispatch[0][0]==0&&nearDispatch[1][0]==155,"GPU near selection dispatches only the adaptive kernel");
   }
   rtxvr_Eye eyes[] { eye(-0.0872664626, -0.032), eye(0.0872664626, 0.032) };
   Projection p;
@@ -156,11 +160,11 @@ int main() {
       }
       require(!wrong,"conservative ray tiles retain the global search's exact result");
     }
-    auto edge=[](double u,double v) {return int(u*16)==8&&int(v*16)==8?.2:10.;};
+    auto edge=[](double u,double v) {return int(u*16)==8&&int(v*16)==4?.2:10.;};
     const auto halo=depthTiles(16,16,edge);
     require(halo.minima[0]==.2,"tile minima include colour coverage crossing a tile border");
     const auto partial=depthTiles(19,17,[](double,double){return 2.;});
-    require(partial.width==3&&partial.height==3&&partial.minima.back()==2.,"partial edge tiles keep valid depths");
+    require(partial.width==3&&partial.height==5&&partial.minima.back()==2.,"partial edge tiles keep valid depths");
   }
   {
     Projection fixed;require(centreProjection(parallel,2468,2740,1,fixed),"fixed projection for GPU-selected near range");
