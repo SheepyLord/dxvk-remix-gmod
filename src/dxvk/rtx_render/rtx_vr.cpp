@@ -361,6 +361,10 @@ namespace dxvk {
         return {m_frameProjection.width,m_frameProjection.height,1};
       }
       const bool poseMatched=selection==vrmath::PoseRing::Selection::Fresh;
+      if(!vrpolicy::firstPoseReady(poseMatched,m_consumedPose)) {
+        Logger::info("RTX VR skipped initial camera: waiting for the first VR pose match");
+        return {m_frameProjection.width,m_frameProjection.height,1};
+      }
       if(!poseMatched) {
         Logger::warn(str::format("RTX VR unmatched camera: position=",origin.x,",",origin.y,",",origin.z,
           ", direction=",dir.x,",",dir.y,",",dir.z,", up=",up.x,",",up.y,",",up.z,

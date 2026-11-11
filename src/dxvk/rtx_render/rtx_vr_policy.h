@@ -18,6 +18,9 @@ namespace dxvk::vrpolicy {
   inline bool cameraReady(uint64_t frame,uint64_t generation,uint64_t cameraFrame,uint64_t cameraGeneration) {
     return frame==cameraFrame&&generation==cameraGeneration;
   }
+  inline bool firstPoseReady(bool matched,uint64_t consumed) {
+    return matched||consumed>0;
+  }
   class CanvasOwner {
     std::atomic<const void*> m_context {nullptr};
   public:

@@ -73,6 +73,22 @@ int main() {
       "genuinely unknown camera retains the documented newest-pose fallback");
   }
 
+  {
+    dxvk::vrmath::PoseRing ring;rtxvr_FramePose pose{};pose.structSize=sizeof pose;
+    pose.sequence=1;pose.cameraOrigin[0]=10;ring.push(pose);
+    float origin[3]{};rtxvr_FramePose selected{};
+    auto match=ring.select(origin,{1,0,0},{0,0,1},selected,0);
+    require(match==dxvk::vrmath::PoseRing::Selection::Unknown&&!dxvk::vrpolicy::firstPoseReady(false,0),
+      "a latched VR projection with an initial flat camera is not an eye frame");
+    origin[0]=10;match=ring.select(origin,{1,0,0},{0,0,1},selected,0);
+    require(match==dxvk::vrmath::PoseRing::Selection::Fresh&&dxvk::vrpolicy::firstPoseReady(true,0),
+      "the first actual camera match admits output");
+    pose.sequence=2;ring.push(pose);origin[0]=5;
+    match=ring.select(origin,{1,0,0},{0,0,1},selected,1);
+    require(match==dxvk::vrmath::PoseRing::Selection::Unknown&&dxvk::vrpolicy::firstPoseReady(false,1),
+      "later unknown cameras retain the counted fallback after a real first match");
+  }
+
   using namespace dxvk::vrmath;
   rtxvr_Eye eyes[] { eye(-0.0872664626, -0.032), eye(0.0872664626, 0.032) };
   Projection p;
