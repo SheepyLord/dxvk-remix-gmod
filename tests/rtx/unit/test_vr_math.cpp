@@ -226,6 +226,8 @@ int main() {
   require(std::abs((.5-near[0])/(.5-far[0])-10) < 1e-9, "disparity inverse distance");
   const auto gather = warp(p,e,.5,.5,1,[](double,double) { return 10.; });
   require(std::abs(gather[0]-near[0]) < 1e-9, "plane gather exact");
+  const auto signedGather=warp(p,e,.5,.5,1,[](double,double){return -10.;},0,0,0,false);
+  require(std::abs(signedGather[0]-near[0])<1e-9,"raw signed view depths use the shader's absolute-depth rule");
   const auto gap = warp(p,e,.5,.5,1,[](double u,double) { return u < .4995 ? 100. : 10.; });
   require(std::abs(gap[0]-near[0]) < 1e-9, "disocclusion keeps observed background coordinate");
   require(gap[0] < .4995, "gap colour comes from the farther surface, not hidden foreground");

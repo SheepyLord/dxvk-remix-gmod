@@ -180,7 +180,7 @@ namespace dxvk::vrmath {
                                   const DepthTiles* tiles=nullptr) {
     auto read=[&](double x,double y) {
       if(x<0||x>1||y<0||y>1) { return 1e20; }
-      return colourCoverage ? colourCoverageDepth(depthAt,x,y,depthWidth,depthHeight) : depthAt(x,y);
+      return colourCoverage ? colourCoverageDepth(depthAt,x,y,depthWidth,depthHeight) : validDepth(depthAt(x,y));
     };
     const auto infinity=project(p,eyeRay(eye,u,v));
     const double nearest=tiles?raySearchDepth(p,eye,u,v,unitsPerMetre,frameMinimumWorld,*tiles,nearestDepth):
