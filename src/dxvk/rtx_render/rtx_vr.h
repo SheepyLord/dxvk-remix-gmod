@@ -39,6 +39,9 @@ namespace dxvk {
     int updateEyes(const rtxvr_Eye eyes[2]);
     int pushPose(const rtxvr_FramePose* pose);
     int overlaySource(uint64_t handle, uint32_t w, uint32_t h);
+    int overlayWindow(uint64_t handle, uint32_t flags);
+    bool windowWithoutMirror() const { return active()&&m_windowNoMirror.load(std::memory_order_acquire); }
+    void prepareWindowFrame(DxvkContext& ctx,const Rc<DxvkImage>& game);
     int capture(const wchar_t* folder, uint32_t what);
     int status(rtxvr_Status* out);
     bool projection(Matrix4& matrix, float& fov, float& aspect);
@@ -53,7 +56,8 @@ namespace dxvk {
     void present(RtxContext& ctx, const Rc<DxvkImage>& game);
   private:
     struct Image { Rc<DxvkImage> image; Rc<DxvkImageView> view; };
-    struct Overlay { uint32_t width=0,height=0; Image texture; bool dirty=false; };
+    struct Overlay { uint32_t width=0,height=0; Image texture; bool dirty=false; uint32_t windowFlags=0; };
+    struct OverlayRequest { uint32_t width=0,height=0,windowFlags=0; };
     struct Timer {
       std::array<Rc<DxvkGpuQuery>,vrtiming::kStages> queries;
       bool pending=false;
@@ -80,7 +84,10 @@ namespace dxvk {
     std::string profileJson(const Timer& timer,const std::array<DxvkQueryData,vrtiming::kStages>& data);
     static double cpuWallMs();
     static double threadRunMs();
-    void retireOverlay(RtxContext& ctx, uint64_t handle);
+    void releaseOverlayImage(DxvkContext& ctx,uint64_t handle,Overlay& overlay);
+    void retireOverlay(DxvkContext& ctx, uint64_t handle);
+    void applyOverlayRequests(DxvkContext& ctx);
+    void clearWindow(DxvkContext& ctx,const Rc<DxvkImage>& game);
     bool initialise(RtxContext& ctx);
     void fail(int error, const std::string& message);
     vr::VRVulkanTextureData_t textureData(const Image& image) const;
@@ -97,7 +104,9 @@ namespace dxvk {
     rtxvr_FramePose m_framePose {};
     rtxvr_Status m_status {};
     std::map<uint64_t,Overlay> m_overlays;
-    std::map<uint64_t,std::pair<uint32_t,uint32_t>> m_overlayRequests;
+    std::map<uint64_t,OverlayRequest> m_overlayRequests;
+    std::map<uint64_t,uint32_t> m_windowSources;
+    std::atomic<bool> m_windowNoMirror {false};
     vrpolicy::CaptureRequest m_captureRequest;
     std::filesystem::path m_frameCaptureFolder;
     uint32_t m_frameCaptureWhat=0;

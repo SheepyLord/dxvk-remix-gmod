@@ -2878,6 +2878,10 @@ extern "C"
     std::lock_guard lock(s_mutex);
     return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().capture(folder,what) : RTXVR_E_NO_DEVICE;
   }
+  REMIXAPI int REMIXAPI_CALL rtxvr_SetOverlayWindow(uint64_t handle,uint32_t flags) {
+    std::lock_guard lock(s_mutex);
+    return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().overlayWindow(handle,flags) : RTXVR_E_NO_DEVICE;
+  }
   REMIXAPI int REMIXAPI_CALL rtxvr_GetStatus(rtxvr_Status* status) {
     std::lock_guard lock(s_mutex);
     if (!status || status->structSize != sizeof(*status)) { return RTXVR_E_ARGUMENT; }

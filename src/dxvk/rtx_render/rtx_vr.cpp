@@ -79,6 +79,7 @@ namespace dxvk {
     if (m_active) { return RTXVR_E_ALREADY; }
     m_requested=*info; m_projection=p; ++m_generation;
     m_poseTimings.clear(); m_poses.clear(); m_latestPose=0; m_consumedPose=0; m_overlayRequests.clear(); m_captureRequest.clear();
+    m_windowSources.clear();m_windowNoMirror=false;
     m_status={}; m_status.structSize=sizeof(m_status); m_status.state=RTXVR_STATE_STARTING;
     m_active.store(true,std::memory_order_release); m_work.store(true,std::memory_order_release);
     return RTXVR_OK;
@@ -92,6 +93,7 @@ namespace dxvk {
       m_active.store(false,std::memory_order_release); ++m_generation;
       m_status.state=RTXVR_STATE_OFF;
       m_poses.clear(); m_overlayRequests.clear(); m_captureRequest.clear();
+      m_windowSources.clear();m_windowNoMirror=false;
     }
     // The module may unload OpenVR as soon as Stop returns.
     std::lock_guard calls(m_openVrMutex);
@@ -129,7 +131,20 @@ namespace dxvk {
     std::lock_guard lock(m_requestMutex);
     if (!m_active) { return RTXVR_E_NOT_RUNNING; }
     if (m_overlayRequests.size()>=16 && !m_overlayRequests.count(handle)) { return RTXVR_E_RESOURCES; }
-    m_overlayRequests[handle]={w,h}; return RTXVR_OK;
+    m_overlayRequests[handle]={w,h,0};m_windowSources.erase(handle);
+    m_windowNoMirror=std::any_of(m_windowSources.begin(),m_windowSources.end(),[](const auto& v) { return v.second&RTXVR_WINDOW_NO_MIRROR; });
+    return RTXVR_OK;
+  }
+
+  int RtxVr::overlayWindow(uint64_t handle,uint32_t flags) {
+    if(!handle||!vrpolicy::validWindowFlags(flags)) { return RTXVR_E_ARGUMENT; }
+    std::lock_guard lock(m_requestMutex);
+    if(!m_active) { return RTXVR_E_NOT_RUNNING; }
+    if(m_overlayRequests.size()>=16&&!m_overlayRequests.count(handle)) { return RTXVR_E_RESOURCES; }
+    m_overlayRequests[handle]={0,0,flags};
+    if(flags) { m_windowSources[handle]=flags; } else { m_windowSources.erase(handle); }
+    m_windowNoMirror=std::any_of(m_windowSources.begin(),m_windowSources.end(),[](const auto& v) { return v.second&RTXVR_WINDOW_NO_MIRROR; });
+    return RTXVR_OK;
   }
 
   int RtxVr::capture(const wchar_t* folder,uint32_t what) {
@@ -213,10 +228,8 @@ namespace dxvk {
     m_diagnosticsRead=false;m_testFocusIntervals=0;m_testAllocationSite=AllocationTestSite::None;
   }
 
-  void RtxVr::retireOverlay(RtxContext& ctx,uint64_t handle) {
-    const auto found=m_overlays.find(handle);
-    if (found==m_overlays.end()) { return; }
-    const bool hasImage=found->second.texture.image!=nullptr;
+  void RtxVr::releaseOverlayImage(DxvkContext& ctx,uint64_t handle,Overlay& overlay) {
+    const bool hasImage=overlay.texture.image!=nullptr;
     {
       std::lock_guard calls(m_openVrMutex);
       if (m_overlay && m_submittedOverlays.erase(handle)) {
@@ -226,7 +239,42 @@ namespace dxvk {
       }
     }
     if (hasImage) { ctx.flushCommandList(); m_device->waitForIdle(); }
+    overlay.texture={};overlay.dirty=false;
+  }
+
+  void RtxVr::retireOverlay(DxvkContext& ctx,uint64_t handle) {
+    const auto found=m_overlays.find(handle);
+    if(found==m_overlays.end()) { return; }
+    releaseOverlayImage(ctx,handle,found->second);
     m_overlays.erase(found);
+  }
+
+  void RtxVr::applyOverlayRequests(DxvkContext& ctx) {
+    if(!m_ready||!active()) { return; }
+    std::map<uint64_t,OverlayRequest> requests;
+    { std::lock_guard lock(m_requestMutex);requests.swap(m_overlayRequests); }
+    for(const auto& item:requests) {
+      const auto& r=item.second;
+      const auto found=m_overlays.find(item.first);
+      if(!r.width&&!r.windowFlags) { retireOverlay(ctx,item.first); }
+      else if(found==m_overlays.end()||found->second.width!=r.width||found->second.height!=r.height||found->second.windowFlags!=r.windowFlags) {
+        retireOverlay(ctx,item.first);
+        m_overlays[item.first]={r.width,r.height,{},false,r.windowFlags};
+      }
+    }
+  }
+
+  void RtxVr::clearWindow(DxvkContext& ctx,const Rc<DxvkImage>& game) {
+    if(game==nullptr) { return; }
+    const VkClearColorValue black {{0.f,0.f,0.f,1.f}};
+    const VkImageSubresourceRange range {VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+    ctx.clearColorImage(game,black,range);
+  }
+
+  void RtxVr::prepareWindowFrame(DxvkContext& ctx,const Rc<DxvkImage>& game) {
+    if(!windowWithoutMirror()) { return; }
+    applyOverlayRequests(ctx);
+    clearWindow(ctx,game);
   }
 
   bool RtxVr::initialise(RtxContext& ctx) {
@@ -350,7 +398,6 @@ namespace dxvk {
       if(active()&&m_compositor) { m_hasFocus=pace(); }
       if(!m_hasFocus) { return {m_frameProjection.width,m_frameProjection.height,1}; }
     }
-    std::map<uint64_t,std::pair<uint32_t,uint32_t>> overlayRequests;
     const auto& camera=ctx.getSceneManager().getCamera();
     const auto origin=camera.getPosition(false); const auto dir=camera.getDirection(false); const auto up=camera.getUp(false);
     const float pos[3] {origin.x,origin.y,origin.z};
@@ -377,22 +424,13 @@ namespace dxvk {
           ", pose angles=",m_framePose.cameraAngles[0],",",m_framePose.cameraAngles[1],",",m_framePose.cameraAngles[2]));
       }
       if (m_framePose.sequence<=m_consumedPose) { return {m_frameProjection.width,m_frameProjection.height,1}; }
-      overlayRequests.swap(m_overlayRequests);
       m_frameEligible=true;
       if (poseMatched) { ++m_status.posesMatched; } else { ++m_status.posesUnmatched; }
       m_status.centreWidth=m_frameProjection.width; m_status.centreHeight=m_frameProjection.height;
       m_status.eyeWidth=m_eyes[0].image->info().extent.width; m_status.eyeHeight=m_eyes[0].image->info().extent.height;
       matched=m_status.posesMatched; unmatched=m_status.posesUnmatched;
     }
-    for (const auto& item:overlayRequests) {
-      const auto found=m_overlays.find(item.first);
-      if (!item.second.first) {
-        retireOverlay(ctx,item.first);
-      } else if (found==m_overlays.end() || found->second.width!=item.second.first || found->second.height!=item.second.second) {
-        retireOverlay(ctx,item.first);
-        m_overlays[item.first]={item.second.first,item.second.second,{},false};
-      }
-    }
+    applyOverlayRequests(ctx);
     if ((m_frames%120)==0 || camera.isCameraCut()) {
       Logger::info(str::format("RTX VR camera: main, cut=",camera.isCameraCut(),", FOV=",camera.getFov(),
         ", pose=",m_framePose.sequence,", matched=",matched,", unmatched=",unmatched));
@@ -649,6 +687,7 @@ namespace dxvk {
   }
 
   void RtxVr::mirror(RtxContext& ctx,const Rc<DxvkImage>& game) {
+    if(windowWithoutMirror()) { clearWindow(ctx,game);return; }
     if (!(m_frame.flags&RTXVR_START_NO_MIRROR)) {
       // Crop the eye to the desktop aspect, keeping the centre and leaving subsequent game UI on top.
       const auto src=m_eyes[0].image->info().extent; const auto dst=game->info().extent;
@@ -762,6 +801,7 @@ namespace dxvk {
     const auto size=image->info().extent;
     for (auto& item:m_overlays) {
       auto& overlay=item.second;
+      if(overlay.windowFlags) { continue; }
       if (size.width!=overlay.width || size.height!=overlay.height) { continue; }
       if(!vrpolicy::resources([&] {
         if (overlay.texture.image == nullptr) { testAllocation(AllocationTestSite::Overlay);overlay.texture=makeImage(ctx,size); }
@@ -774,6 +814,7 @@ namespace dxvk {
   void RtxVr::present(RtxContext& ctx,const Rc<DxvkImage>& game) {
     if(m_recordingThread.load(std::memory_order_acquire)) { collectRecordings(); }
     if (!m_ready || !active()) { return; }
+    applyOverlayRequests(ctx);
     const bool traced=m_lastOutputFrame==m_device->getCurrentFrameId();
     if (traced!=m_hadTracedScene) {
       Logger::info(traced ? "RTX VR scene resumed: producing new eyes" :
@@ -781,6 +822,21 @@ namespace dxvk {
       m_hadTracedScene=traced;
     }
     timestamp(ctx,vrtiming::Stage::OverlayBegin);
+    if(game!=nullptr) {
+      for(auto& item:m_overlays) {
+        auto& overlay=item.second;
+        if(!(overlay.windowFlags&RTXVR_WINDOW_SHOW)) { continue; }
+        if(!vrpolicy::resources([&] {
+          const auto extent=game->info().extent;
+          const auto size=vrpolicy::windowSize(extent.width,extent.height);
+          if(overlay.texture.image!=nullptr&&(overlay.texture.image->info().extent.width!=size.first||overlay.texture.image->info().extent.height!=size.second)) {
+            releaseOverlayImage(ctx,item.first,overlay);
+          }
+          if(overlay.texture.image==nullptr) { testAllocation(AllocationTestSite::Overlay);overlay.texture=makeImage(ctx,{size.first,size.second,1}); }
+          RtxContext::blitImageHelper(&ctx,game,overlay.texture.image,VK_FILTER_LINEAR);overlay.dirty=true;
+        },[&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) { return; }
+      }
+    }
     if(m_frameCaptureWhat) { std::error_code error;std::filesystem::create_directories(m_frameCaptureFolder,error); }
     bool updates=false;
     uint32_t bound=0;

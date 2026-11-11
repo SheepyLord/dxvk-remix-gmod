@@ -27,5 +27,6 @@ EXPORTS
   rtxvr_UpdateEyes
   rtxvr_PushFramePose
   rtxvr_SetOverlaySource
+  rtxvr_SetOverlayWindow
   rtxvr_Capture
   rtxvr_GetStatus

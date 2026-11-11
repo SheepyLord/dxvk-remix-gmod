@@ -1570,6 +1570,16 @@ namespace dxvk {
 
     m_flags.set(D3D9DeviceFlag::InScene);
 
+    auto& vr=m_dxvkDevice->getCommon()->metaVr();
+    if(vr.windowWithoutMirror()&&m_implicitSwapchain!=nullptr) {
+      auto* back=m_implicitSwapchain->GetBackBuffer(0);
+      if(back) {
+        EmitCs([cVr=&vr,cImage=back->GetCommonTexture()->GetImage()](DxvkContext* ctx) {
+          cVr->prepareWindowFrame(*ctx,cImage);
+        });
+      }
+    }
+
     return D3D_OK;
   }
 

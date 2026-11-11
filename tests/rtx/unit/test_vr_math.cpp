@@ -24,6 +24,12 @@ namespace {
   }
 }
 int main() {
+  require(dxvk::vrpolicy::validWindowFlags(0)&&dxvk::vrpolicy::validWindowFlags(RTXVR_WINDOW_SHOW),"window source can be disabled or shown");
+  require(dxvk::vrpolicy::validWindowFlags(RTXVR_WINDOW_SHOW|RTXVR_WINDOW_NO_MIRROR),"window panel can suppress the mirror");
+  require(!dxvk::vrpolicy::validWindowFlags(RTXVR_WINDOW_NO_MIRROR)&&!dxvk::vrpolicy::validWindowFlags(4),"window flags reject orphan suppression and unknown bits");
+  require(dxvk::vrpolicy::windowSize(3840,2160)==std::pair<uint32_t,uint32_t>{1920,1080},"4K window overlay is capped at 1920 wide");
+  require(dxvk::vrpolicy::windowSize(1280,720)==std::pair<uint32_t,uint32_t>{1280,720},"small window overlay retains its size");
+  require(dxvk::vrpolicy::windowSize(0,720)==std::pair<uint32_t,uint32_t>{0,0},"empty window has no copy extent");
   require(!dxvk::vrpolicy::sdkCallsEnabled(RTXVR_START_NO_SUBMIT),"null-interface simulated session never uses OpenVR");
   require(!dxvk::vrpolicy::sdkCallsEnabled(RTXVR_START_NO_SUBMIT|RTXVR_START_RENDER_PACING),"render pacing cannot re-enable SDK calls in simulation");
   require(dxvk::vrpolicy::sdkCallsEnabled(RTXVR_START_RENDER_PACING),"real render pacing uses the compositor");
