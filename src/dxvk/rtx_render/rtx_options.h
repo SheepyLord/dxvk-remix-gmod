@@ -1252,6 +1252,11 @@ namespace dxvk {
     RTX_OPTION_FLAG_ENV("rtx", bool, alwaysWaitForAsyncTextures, false, RtxOptionFlags::NoSave, "DXVK_WAIT_ASYNC_TEXTURES", 
                "Force CPU to wait for the texture upload. Do not use an asynchronous thread for textures. If true, a frame stutter should be expected.");
     RTX_OPTION_FLAG_ENV("rtx.initializer", bool, asyncAssetLoading, true, RtxOptionFlags::NoSave, "DXVK_ASYNC_ASSET_LOADING", "If true, a separate thread is created to load USD assets asynchronously.");
+    // NV-DXVK start: the mod texture cache (ADR 0195)
+    RTX_OPTION("rtx.initializer", bool, modTextureCache, true,
+               "Keep what a USD mod's first load reads from each replacement DDS file (its headers and smallest mips) in rtx-remix\\cache\\mod-textures, and use it at later starts while the file's size, times and file id are unchanged, instead of opening the file.\n"
+               "False reads every file at every start, as before. Deleting the folder is always safe.");
+    // NV-DXVK end
     RTX_OPTION("rtx", bool, usePartialDdsLoader, true,
                "A flag controlling if the partial DDS loader should be used, true to enable, false to disable and use GLI instead.\n"
                "Generally this should be always enabled as it allows for simple parsing of DDS header information without loading the entire texture into memory like GLI does to retrieve similar information.\n"

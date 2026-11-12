@@ -41,6 +41,9 @@
 #include "rtx_texture_manager.h"
 #include "rtx_lights_data.h"
 #include "rtx_file_watch.h"
+// NV-DXVK start: the mod texture cache (ADR 0195)
+#include "rtx_mod_texture_cache.h"
+// NV-DXVK end
 
 #include "../../lssusd/usd_include_begin.h"
 #include <pxr/base/gf/matrix4f.h>
@@ -269,6 +272,22 @@ private:
   };
   RebuildData m_pending;
   dxvk::thread m_rebuildThread;
+
+  // NV-DXVK start: what a mod's first load costs, phase by phase (one [RTX Mod Load] line per mod)
+  struct LoadStats {
+    std::chrono::steady_clock::time_point started;
+    double stageMs = 0, materialsMs = 0, meshesMs = 0, lightsMs = 0;
+    uint32_t materials = 0, meshes = 0, lights = 0;
+    // getTexture: reading the asset path from USD, finding the file's asset data, making its texture
+    uint32_t textures = 0;
+    double usdMs = 0, findMs = 0, preloadMs = 0;
+  };
+  mutable LoadStats m_loadStats;
+  void logLoadStats() const;
+  // NV-DXVK end
+  // NV-DXVK start: the mod texture cache (ADR 0195): during a mod's first load only
+  std::unique_ptr<ModTextureCache> m_textureCache;
+  // NV-DXVK end
 
   void rebuildWorkerEntry(Rc<DxvkDevice> device, bool isInitialLoad, bool isManualReload = false);
 
@@ -653,8 +672,17 @@ static std::string resolveTexturePath(
 Rc<ManagedTexture> UsdMod::Impl::getTexture(const Args& args, const pxr::UsdPrim& shader, const pxr::TfToken& textureToken, bool forcePreload) const {
   static const pxr::TfToken kSRGBColorSpace("sRGB");
   pxr::SdfAssetPath path;
+  // NV-DXVK start: [RTX Mod Load] timings
+  using LoadClock = std::chrono::steady_clock;
+  auto msSince = [](LoadClock::time_point from) {
+    return std::chrono::duration<double, std::milli>(LoadClock::now() - from).count();
+  };
+  const auto usdStart = LoadClock::now();
   auto attr = shader.GetAttribute(textureToken);
-  if (attr.Get(&path)) {
+  const bool hasPath = attr.Get(&path);
+  m_loadStats.usdMs += msSince(usdStart);
+  if (hasPath) {
+  // NV-DXVK end
     const ColorSpace colorSpace = ColorSpace::AUTO; // Always do this, whether or not force SRGB is required or not is unclear at this time.
 
     std::string resolvedTexturePath;
@@ -670,12 +698,23 @@ Rc<ManagedTexture> UsdMod::Impl::getTexture(const Args& args, const pxr::UsdPrim
       return nullptr;
     }
 
-    auto assetData = AssetDataManager::get().findAsset(resolvedTexturePath);
+    // NV-DXVK start: [RTX Mod Load] timings; the mod texture cache (ADR 0195)
+    ++m_loadStats.textures;
+    const auto findStart = LoadClock::now();
+    Rc<AssetData> assetData = m_textureCache ? m_textureCache->find(resolvedTexturePath) : nullptr;
+    if (assetData == nullptr) {
+      assetData = AssetDataManager::get().findAsset(resolvedTexturePath);
+    }
+    m_loadStats.findMs += msSince(findStart);
+    // NV-DXVK end
     if (assetData != nullptr) {
       auto device = args.context->getDevice();
       auto& textureManager = device->getCommon()->getTextureManager();
       // NV-DXVK start: R13 a material's preload gives way under real memory pressure while undrawn
-      return textureManager.preloadTextureAsset(assetData, colorSpace, forcePreload, /*preloadYields=*/true);
+      const auto preloadStart = LoadClock::now();
+      Rc<ManagedTexture> texture = textureManager.preloadTextureAsset(assetData, colorSpace, forcePreload, /*preloadYields=*/true);
+      m_loadStats.preloadMs += msSince(preloadStart);
+      return texture;
       // NV-DXVK end
     } else if (RtxOptions::Automation::suppressAssetLoadingErrors()) {
       Logger::warn(str::format("Texture ", resolvedTexturePath, " asset data cannot be found or corrupted."));
@@ -1465,11 +1504,23 @@ void UsdMod::Impl::load(const Rc<DxvkContext>& context) {
   }
   m_owner.setProgress(ProgressState::OpeningUSD);
 
+  // NV-DXVK start: [RTX Mod Load] timings
+  m_loadStats = LoadStats {};
+  m_loadStats.started = std::chrono::steady_clock::now();
+  // NV-DXVK end
   const std::string replacementsUsdPath(m_owner.m_filePath.string());
   if (!openStage(replacementsUsdPath)) {
     m_owner.setProgress(ProgressState::Unloaded);
     return;
   }
+  // NV-DXVK start: the mod texture cache (ADR 0195): the partial DDS loader's work, kept between starts
+  if (RtxOptions::modTextureCache() && RtxOptions::usePartialDdsLoader()) {
+    m_textureCache = std::make_unique<ModTextureCache>(m_owner.m_filePath);
+  }
+  // NV-DXVK end
+  // NV-DXVK start: [RTX Mod Load] timings
+  m_loadStats.stageMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - m_loadStats.started).count();
+  // NV-DXVK end
 
   m_rebuildInFlight.store(true, std::memory_order_release);
   m_rebuildReady.store(false, std::memory_order_release);
@@ -1774,6 +1825,16 @@ void UsdMod::Impl::rebuildWorkerEntry(Rc<DxvkDevice> device, bool isInitialLoad,
       m_lastDeviceLocalUpload = nullptr;
     }
 
+    // NV-DXVK start: [RTX Mod Load] timings; the mod texture cache (ADR 0195)
+    if (isInitialLoad) {
+      if (m_textureCache) {
+        m_textureCache->save();
+      }
+      logLoadStats();
+      m_textureCache.reset();
+    }
+    // NV-DXVK end
+
     // Release-store on m_rebuildReady pairs with the acquire-load in applyPendingRebuild.
     m_pending.status        = std::move(pendingStatus);
     m_pending.replacements  = std::move(scratch);
@@ -1789,6 +1850,32 @@ void UsdMod::Impl::rebuildWorkerEntry(Rc<DxvkDevice> device, bool isInitialLoad,
     m_rebuildAborted.store(true, std::memory_order_release);
   }
 }
+
+// NV-DXVK start: [RTX Mod Load] one line per mod's first load, key=value for scripts
+void UsdMod::Impl::logLoadStats() const {
+  const auto& s = m_loadStats;
+  const double totalMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s.started).count();
+  std::string name = m_owner.m_filePath.parent_path().filename().string();
+  std::replace_if(name.begin(), name.end(), [](char c) { return c == ' ' || c == '\t'; }, '_');
+  Logger::info(str::format("[RTX Mod Load] mod=", name, " ms=", uint64_t(totalMs + 0.5),
+                           " stage_ms=", uint64_t(s.stageMs + 0.5),
+                           " materials=", s.materials, " materials_ms=", uint64_t(s.materialsMs + 0.5),
+                           " textures=", s.textures, " usd_ms=", uint64_t(s.usdMs + 0.5),
+                           " find_ms=", uint64_t(s.findMs + 0.5), " preload_ms=", uint64_t(s.preloadMs + 0.5),
+                           " meshes=", s.meshes, " meshes_ms=", uint64_t(s.meshesMs + 0.5),
+                           " lights=", s.lights, " lights_ms=", uint64_t(s.lightsMs + 0.5)));
+  // NV-DXVK start: the mod texture cache (ADR 0195)
+  if (m_textureCache) {
+    const auto& c = m_textureCache->counters();
+    Logger::info(str::format("[RTX Mod Texture Cache] mod=", name, " lookups=", m_textureCache->lookups(), " repeats=", m_textureCache->repeats(),
+                             " hits=", c.hits, " misses=", c.misses, " unkept=", c.unkept, " unlisted=", c.unlisted, " folders=", c.folders,
+                             " list_ms=", uint64_t(c.listMs + 0.5), " read_ms=", uint64_t(c.readMs + 0.5),
+                             " save_ms=", uint64_t(c.saveMs + 0.5), " loaded=", c.loaded ? 1 : 0, " ignored=", c.ignored ? 1 : 0,
+                             " saved=", c.saved ? 1 : 0, " save_failed=", c.saveFailed ? 1 : 0));
+  }
+  // NV-DXVK end
+}
+// NV-DXVK end
 
 bool UsdMod::Impl::applyPendingRebuild(const Rc<DxvkContext>& context, AssetChanges& changes) {
   ScopedCpuProfileZone();
@@ -1987,6 +2074,13 @@ bool UsdMod::Impl::processUSD(const Rc<DxvkContext>& context, AssetReplacements&
   // Process Materials
 
   setProgress(ProgressState::ProcessingMaterials, 0);
+  // NV-DXVK start: [RTX Mod Load] timings
+  using PhaseClock = std::chrono::steady_clock;
+  auto phaseMs = [](PhaseClock::time_point from) {
+    return std::chrono::duration<double, std::milli>(PhaseClock::now() - from).count();
+  };
+  auto phaseStart = PhaseClock::now();
+  // NV-DXVK end
 
   pxr::UsdPrim materialRoot = stage->GetPrimAtPath(pxr::SdfPath("/RootNode/Looks"));
   if (materialRoot.IsValid()) {
@@ -2013,6 +2107,7 @@ bool UsdMod::Impl::processUSD(const Rc<DxvkContext>& context, AssetReplacements&
         }
       }
       processMaterial(args, materialPrim);
+      ++m_loadStats.materials;  // NV-DXVK: [RTX Mod Load]
 
       // Note: Update the state progress only every 16 materials to reduce the number of atomic writes.
       if ((++currentMaterialCount & 0b1111u) == 0u) {
@@ -2020,6 +2115,11 @@ bool UsdMod::Impl::processUSD(const Rc<DxvkContext>& context, AssetReplacements&
       }
     }
   }
+
+  // NV-DXVK start: [RTX Mod Load] timings
+  m_loadStats.materialsMs = phaseMs(phaseStart);
+  phaseStart = PhaseClock::now();
+  // NV-DXVK end
 
   // Process Meshes
 
@@ -2048,6 +2148,7 @@ bool UsdMod::Impl::processUSD(const Rc<DxvkContext>& context, AssetReplacements&
         Args args = {context, xformCache, child, replacementVec};
         args.target = &target;
 
+        ++m_loadStats.meshes;  // NV-DXVK: [RTX Mod Load]
         if (processReplacement(args)) {
           variantCounts[hash]++;
 
@@ -2105,6 +2206,11 @@ bool UsdMod::Impl::processUSD(const Rc<DxvkContext>& context, AssetReplacements&
     }
   }
 
+  // NV-DXVK start: [RTX Mod Load] timings
+  m_loadStats.meshesMs = phaseMs(phaseStart);
+  phaseStart = PhaseClock::now();
+  // NV-DXVK end
+
   // Process Lights
 
   setProgress(ProgressState::ProcessingLights, 0);
@@ -2131,6 +2237,7 @@ bool UsdMod::Impl::processUSD(const Rc<DxvkContext>& context, AssetReplacements&
         Args args = {context, xformCache, child, replacementVec};
         args.target = &target;
 
+        ++m_loadStats.lights;  // NV-DXVK: [RTX Mod Load]
         if (processReplacement(args)) {
           target.set<AssetReplacement::eLight>(hash, std::move(replacementVec));
         }
@@ -2142,6 +2249,10 @@ bool UsdMod::Impl::processUSD(const Rc<DxvkContext>& context, AssetReplacements&
       }
     }
   }
+
+  // NV-DXVK start: [RTX Mod Load] timings
+  m_loadStats.lightsMs = phaseMs(phaseStart);
+  // NV-DXVK end
 
   // flush entire cache, kinda a sledgehammer
   context->emitMemoryBarrier(0,

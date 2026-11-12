@@ -84,4 +84,17 @@ namespace dxvk {
     Rc<AssetData> findAsset(const std::string& filename, bool allowOnlyPartialDdsLoader = false);
   };
 
+  // NV-DXVK start: the mod texture cache (ADR 0195); both are defined in rtx_mod_texture_store.h
+  struct DdsAssetRecord;
+  struct DdsAssetTail;
+
+  // The partial DDS loader's asset for a file, as findAsset makes it (nullptr where findAsset's partial loader fails),
+  // with its record and, for a single 2D image whose smallest mips take at most maxTailBytes, their bytes.
+  Rc<AssetData> loadDdsAssetForCache(const std::string& filename, size_t maxTailBytes,
+                                     DdsAssetRecord& record, DdsAssetTail& tail);
+  // The same asset made from a record and tail an earlier start kept, without reading the file. Its larger mips
+  // are read from the file when they are asked for, as the partial loader does.
+  Rc<AssetData> restoreDdsAsset(const std::string& filename, const DdsAssetRecord& record, DdsAssetTail tail);
+  // NV-DXVK end
+
 } // namespace dxvk

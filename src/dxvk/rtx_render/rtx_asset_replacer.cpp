@@ -122,6 +122,9 @@ std::shared_ptr<MaterialData> AssetReplacer::getReplacementMaterial(XXH64_hash_t
 }
 
 void AssetReplacer::initialize(const Rc<DxvkContext>& context) {
+  // NV-DXVK start: [RTX Mod Load] the whole load, from the first mod's stage to the last mod's walk
+  const auto started = std::chrono::steady_clock::now();
+  // NV-DXVK end
   for (auto& mod : m_modManager.mods()) {
     // Each mod cancels internally too; this stops us starting the next one. Returning
     // rather than breaking skips the secret-replacement pass, which has nothing to do
@@ -132,6 +135,10 @@ void AssetReplacer::initialize(const Rc<DxvkContext>& context) {
     mod->load(context);
   }
   updateSecretReplacements();
+  // NV-DXVK start: [RTX Mod Load]
+  const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+  Logger::info(str::format("[RTX Mod Load] all mods=", m_modManager.mods().size(), " ms=", uint64_t(ms + 0.5)));
+  // NV-DXVK end
 }
 
 bool AssetReplacer::checkForChanges(const Rc<DxvkContext>& context) {

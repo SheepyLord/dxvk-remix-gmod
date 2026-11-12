@@ -303,6 +303,7 @@ dxvk_src = files([
   'rtx_render/rtx_mod_manager.cpp',
   'rtx_render/rtx_mod_manager.h',
   'rtx_render/rtx_mod_usd.cpp',
+  'rtx_render/rtx_mod_texture_cache.cpp',
   'rtx_render/rtx_mod_usd.h',
   'rtx_render/rtx_nee_cache.cpp',
   'rtx_render/rtx_nee_cache.h',
