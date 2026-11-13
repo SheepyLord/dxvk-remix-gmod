@@ -83,6 +83,8 @@ typedef struct rtxvr_Status {
   int32_t  qualityDlss, qualityMinBounces, qualityMaxBounces;
   uint32_t qualityFlags;
   uint64_t qualityChanges;                      /* quality steps applied since Start */
+  float    gpuMsWork;                           /* gpuMsTotal without the queue's waits for the CPU: the GPU's work */
+  uint32_t stereoActive;                        /* 1 while each eye is path traced (true stereo), 0 for the warp */
 } rtxvr_Status;
 
 enum { RTXVR_STATE_OFF = 0, RTXVR_STATE_STARTING = 1, RTXVR_STATE_RUNNING = 2, RTXVR_STATE_FAILED = 3 };

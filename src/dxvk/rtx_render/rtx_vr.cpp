@@ -635,6 +635,8 @@ namespace dxvk {
       std::lock_guard lock(m_requestMutex);
       m_status.gpuMsPathTrace=path; m_status.gpuMsUpscale=upscale; m_status.gpuMsWarp=warp;
       m_status.gpuMsOther=other; m_status.gpuMsTotal=total;
+      // On a headset the frame also waits on the CPU (pacing), which is not work: Auto reads this instead.
+      m_status.gpuMsWork=float(coverage ? std::max(0.0,rawTotal-gaps) : rawTotal);
     }
     std::ostringstream json; json.imbue(std::locale::classic()); json<<std::fixed<<std::setprecision(6);
     json<<"{\"frame\":"<<timer.frame<<",\"pose\":"<<timer.pose
