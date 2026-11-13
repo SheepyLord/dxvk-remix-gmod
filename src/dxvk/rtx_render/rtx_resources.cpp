@@ -957,6 +957,7 @@ namespace dxvk {
   }
 
   Rc<DxvkImageView> Resources::getWhiteTexture(Rc<DxvkContext> ctx) {
+    if (m_globals) { return m_globals->getWhiteTexture(ctx); }
     if (m_whiteTex == nullptr || m_whiteTexView == nullptr) {
       DxvkImageCreateInfo desc;
       desc.type = VK_IMAGE_TYPE_2D;
@@ -1011,6 +1012,7 @@ namespace dxvk {
   }
 
   Rc<DxvkImageView> Resources::getBlueNoiseTexture(dxvk::Rc<DxvkContext> ctx) {
+    if (m_globals) { return m_globals->getBlueNoiseTexture(ctx); }
     if (m_blueNoiseTex == nullptr) {
       createBlueNoiseTexture(ctx);
     }
@@ -1021,6 +1023,7 @@ namespace dxvk {
   }
 
   Rc<DxvkImageView> Resources::getValueNoiseLut(dxvk::Rc<DxvkContext> ctx) {
+    if (m_globals) { return m_globals->getValueNoiseLut(ctx); }
     if (m_valueNoiseLut == nullptr) {
       createValueNoiseLut(ctx);
     }
@@ -1031,6 +1034,7 @@ namespace dxvk {
   }
 
   Resources::Resource Resources::getSkyMatte(Rc<DxvkContext> ctx, VkFormat format) {
+    if (m_globals) { return m_globals->getSkyMatte(ctx, format); }
     if (format == VK_FORMAT_UNDEFINED) {
       return m_skyMatte;
     }
@@ -1048,6 +1052,7 @@ namespace dxvk {
   }
 
   Resources::Resource Resources::getSkyProbe(Rc<DxvkContext> ctx, VkFormat format) {
+    if (m_globals) { return m_globals->getSkyProbe(ctx, format); }
     if (format == VK_FORMAT_UNDEFINED) {
       return m_skyProbe;
     }
@@ -1069,18 +1074,21 @@ namespace dxvk {
   }
 
   Resources::Resource Resources::getAtmosphereTransmittanceLut(Rc<DxvkContext> ctx) {
+    if (m_globals) { return m_globals->getAtmosphereTransmittanceLut(ctx); }
     // Atmosphere LUTs are managed by RtxAtmosphere class
     // This method returns the cached resource
     return m_atmosphereTransmittanceLut;
   }
 
   Resources::Resource Resources::getAtmosphereMultiscatteringLut(Rc<DxvkContext> ctx) {
+    if (m_globals) { return m_globals->getAtmosphereMultiscatteringLut(ctx); }
     // Atmosphere LUTs are managed by RtxAtmosphere class
     // This method returns the cached resource
     return m_atmosphereMultiscatteringLut;
   }
 
   Resources::Resource Resources::getAtmosphereSkyViewLut(Rc<DxvkContext> ctx) {
+    if (m_globals) { return m_globals->getAtmosphereSkyViewLut(ctx); }
     // Atmosphere LUTs are managed by RtxAtmosphere class
     // This method returns the cached resource
     return m_atmosphereSkyViewLut;

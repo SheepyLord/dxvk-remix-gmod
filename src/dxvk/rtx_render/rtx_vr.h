@@ -54,6 +54,15 @@ namespace dxvk {
     void recordingEnd(DxvkContext& ctx);
     void noteSubmission(const DxvkCommandList* list);
     void output(RtxContext& ctx, const Rc<DxvkImage>& colour, const Rc<DxvkImageView>& depth, const Rc<DxvkImage>& game);
+    // True stereo (render thread): whether the cameras follow each eye, whether this frame traces each eye, an
+    // eye's camera and frustum from the centre camera, and each eye's picture into its image.
+    bool stereoCameras() const { return m_stereoMode; }
+    bool stereoFrame() const { return m_stereoFrame; }
+    bool eyeView(int eye, const Matrix4& centreWorldToView, const Matrix4& centreProjection, bool isLHS,
+                 Matrix4& worldToView, Matrix4& projection, float& fov, float& aspect) const;
+    bool eyeEdges(int eye, float& left, float& right, float& top, float& bottom) const;
+    void outputEye(RtxContext& ctx, int eye, const Rc<DxvkImage>& colour);
+    void finishStereo(RtxContext& ctx, const Rc<DxvkImage>& game, VkExtent3D traced);
     void observeTarget(DxvkContext& ctx, const Rc<DxvkImage>& image);
     void beforeSubmission();
     void present(RtxContext& ctx, const Rc<DxvkImage>& game);
@@ -71,6 +80,9 @@ namespace dxvk {
     };
     struct Recording { Rc<DxvkGpuQuery> begin,end; Rc<sync::Fence> completed; };
     Image makeImage(DxvkContext& ctx, VkExtent3D size, VkFormat format=VK_FORMAT_R8G8B8A8_UNORM);
+    void finish(RtxContext& ctx, const Rc<DxvkImage>& game, const Rc<DxvkImage>& centre, const Rc<DxvkImage>& depth, VkExtent3D traced);
+    void updateStereo(RtxContext& ctx);
+    VkExtent3D renderExtent() const;
     void captureImage(RtxContext& ctx, const Rc<DxvkImage>& image, const std::filesystem::path& path, bool depth=false);
     void submit(RtxContext& ctx);
     bool pace();
@@ -104,6 +116,7 @@ namespace dxvk {
     rtxvr_StartInfo m_requested {}, m_frame {};
     rtxvr_Quality m_quality {}, m_appliedQuality {};
     uint64_t m_qualityGeneration=0, m_renderQualityGeneration=0;
+    bool m_stereoMode=false, m_stereoFrame=false, m_stereoRefusalLogged=false;
     vrmath::Projection m_projection {}, m_frameProjection {};
     double m_nearestDepth=vrmath::kNearestEyeDepthMetres,m_frameNearestDepth=vrmath::kNearestEyeDepthMetres;
     vrmath::PoseRing m_poses;

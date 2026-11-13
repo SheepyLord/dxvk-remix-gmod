@@ -249,6 +249,11 @@ namespace dxvk {
 
     InternalUpscaler m_currentUpscaler = InternalUpscaler::None;
     InternalUpscaler m_previousUpscaler = InternalUpscaler::None;
+    // NV-DXVK start: VR true stereo
+    InternalUpscaler m_rightEyePreviousUpscaler = InternalUpscaler::None;  // the right eye's own upscaler record
+    bool m_tracedStereo = false;                                         // this frame traced each eye
+    AtmosphereArgs m_stereoAtmosphereArgs {};                            // the frame's sky, for the right eye
+    // NV-DXVK end
 
     uint32_t m_frameLastInjected = kInvalidFrameIndex;
     uint32_t m_firstRaytracedFrameId = kInvalidFrameIndex;

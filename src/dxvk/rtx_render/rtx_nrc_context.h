@@ -82,6 +82,9 @@ namespace dxvk {
 
     bool m_isSupported = false;
     bool m_isDebugBufferRequired = false;
+    // NV-DXVK start: VR true stereo
+    bool m_holdsLibrary = false;
+    // NV-DXVK end
     nrc::vulkan::Context* m_nrcContext = nullptr;
     nrc::ContextSettings m_nrcContextSettings;
     nrc::FrameSettings m_nrcFrameSettings;

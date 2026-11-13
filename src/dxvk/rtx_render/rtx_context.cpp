@@ -31,6 +31,7 @@
 #include "rtx_shader_manager.h"
 #include "dxvk_adapter.h"
 #include "rtx_context.h"
+#include "rtx_vr_eye.h"
 #include "rtx_asset_exporter.h"
 #include "rtx_options.h"
 #include "rtx_bindless_resource_manager.h"
@@ -309,6 +310,11 @@ namespace dxvk {
     dlssnr.setDlssNeuralRenderingSettings(displaySize);
 
     // Set resolution to cameras for jittering
+    // NV-DXVK start: VR true stereo
+    for (int eye = 0; eye < 2; ++eye) {
+      getSceneManager().getCameraManager().getEyeCamera(eye).setResolution(renderSize, displaySize);
+    }
+    // NV-DXVK end
     for (int i = 0; i < CameraType::Count; i++) {
       if (i == CameraType::Unknown) {
         continue;
@@ -464,11 +470,18 @@ namespace dxvk {
 
   void RtxContext::onInjectRtxFrameEnd(bool rayTracedThisFrame) {
     if (rayTracedThisFrame) {
+      // NV-DXVK start: VR true stereo: each eye's view state ends its frame.
+      for (int eye = m_tracedStereo ? 0 : -1; eye <= (m_tracedStereo ? 1 : -1); ++eye) {
+        vreye::Scope view(eye);
+      // NV-DXVK end
       Resources::RaytracingOutput& rtOutput = getResourceManager().getRaytracingOutput();
 
       m_common->metaNeuralRadianceCache().onFrameEnd(rtOutput);
       m_common->metaSpatiallyHashedRadianceCache().onFrameEnd(rtOutput);
       rtOutput.onFrameEnd();
+      // NV-DXVK start: VR true stereo
+      }
+      // NV-DXVK end
     }
 
     getSceneManager().onFrameEnd(this, rayTracedThisFrame);
@@ -698,7 +711,13 @@ namespace dxvk {
       
       // If we really don't have any RT to do, just bail early (could be UI/menus rendering)
       if (getSceneManager().getSurfaceBuffer() != nullptr) {
-
+        // NV-DXVK start: VR true stereo
+        // One view's passes, from its frame begin to its debug view. The flat game and the warp trace the centre
+        // (eye -1). True stereo traces each eye with its own view state (rtx_vr_eye.h); the frame's shared work
+        // happens once: the scene above, and the sky's integrators and the froxel volumetrics, which follow the
+        // centre camera, in the left eye's pass.
+        auto traceView = [&](const int eye, Rc<DxvkImageView>& linearViewZ) -> Rc<DxvkImage> {
+        // NV-DXVK end
         VkExtent3D downscaledExtent = onInjectRtxFrameBegin(outputExtent);
         if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::PathBegin); }
 
@@ -719,7 +738,12 @@ namespace dxvk {
         updateRaytraceArgsConstantBuffer(rtOutput, downscaledExtent, outputExtent);
 
         // Volumetric Lighting
-        dispatchVolumetrics(rtOutput);
+        // NV-DXVK start: VR true stereo
+        // Once a frame: in true stereo the left eye's pass integrates the froxel grid both eyes read.
+        if (eye != 1) {
+          dispatchVolumetrics(rtOutput);
+        }
+        // NV-DXVK end
         
         // Path Tracing
         dispatchPathTracing(rtOutput);
@@ -817,7 +841,9 @@ namespace dxvk {
         // Motion blur runs before tonemapping while the image is still in linear HDR space.
         dispatchPostFxMotionBlur(rtOutput);
 
-        dispatchToneMapping(rtOutput, !dlssNrEnabled);
+        // NV-DXVK start: VR true stereo: both eyes share one exposure, which the left eye adapts.
+        dispatchToneMapping(rtOutput, !dlssNrEnabled && eye != 1);
+        // NV-DXVK end
 
         // Lens effects (chromatic aberration, vignette) run AFTER tonemapping. They are
         // display-space artifacts so they operate on post-tonemap LDR data.
@@ -852,6 +878,29 @@ namespace dxvk {
         // Debug view
         dispatchDebugView(srcImage, rtOutput, captureScreenImage);
 
+        // NV-DXVK start: VR true stereo
+        linearViewZ = rtOutput.m_primaryLinearViewZ.view;
+        return srcImage;
+        };
+
+        m_tracedStereo = vr.stereoFrame();
+        if (m_tracedStereo) {
+          for (int eye = 0; eye < 2; ++eye) {
+            vreye::Scope view(eye);
+            // Each eye's upscaler keeps its own history, and with it its own record of the last upscaler.
+            const InternalUpscaler centreUpscaler = m_previousUpscaler;
+            if (eye == 1) { m_previousUpscaler = m_rightEyePreviousUpscaler; }
+            Rc<DxvkImageView> eyeViewZ;
+            const Rc<DxvkImage> eyeImage = traceView(eye, eyeViewZ);
+            if (eye == 1) { m_rightEyePreviousUpscaler = m_previousUpscaler; m_previousUpscaler = centreUpscaler; }
+            vr.outputEye(*this, eye, eyeImage);
+          }
+          vr.finishStereo(*this, targetImage, getResourceManager().getDownscaleDimensions());
+        } else {
+        Rc<DxvkImageView> linearViewZ;
+        Rc<DxvkImage> srcImage = traceView(-1, linearViewZ);
+        // NV-DXVK end
+
         dispatchDLFG();
 
         // Match FSR-3.1 sequencing: configure/prepare frame generation before final game-target blit.
@@ -859,7 +908,7 @@ namespace dxvk {
 
         // VR owns the centre output; the original target remains the game's raster canvas.
         if (vr.useOutput()) {
-          vr.output(*this, srcImage, rtOutput.m_primaryLinearViewZ.view, targetImage);
+          vr.output(*this, srcImage, linearViewZ, targetImage);
         } else {
         // Blit to the game target
         {
@@ -872,6 +921,9 @@ namespace dxvk {
         }
 
         }
+        // NV-DXVK start: VR true stereo
+        }
+        // NV-DXVK end
 
         // Log stats when an image is taken
         if (captureScreenImage) {
@@ -1494,7 +1546,12 @@ namespace dxvk {
     // Weather is transient frame state. Volumetrics and atmosphere consume the
     // same immutable snapshot; authored RtxOptions remain untouched.
     globalVolumetrics.applyWeatherOverride(weatherSnapshot);
-    constants.volumeArgs = globalVolumetrics.getVolumeArgs(cameraManager, getSceneManager().getFogState(), enablePortalVolumes);
+    {
+      // NV-DXVK start: VR true stereo: one froxel grid serves both eyes, on the centre camera, whose frustum holds both.
+      vreye::Scope centre(-1);
+      // NV-DXVK end
+      constants.volumeArgs = globalVolumetrics.getVolumeArgs(cameraManager, getSceneManager().getFogState(), enablePortalVolumes);
+    }
     constants.startInMediumMaterialIndex = getSceneManager().getStartInMediumMaterialIndex();
     OpaqueMaterialOptions::fillShaderParams(constants.opaqueMaterialArgs);
     TranslucentMaterialOptions::fillShaderParams(constants.translucentMaterialArgs);
@@ -1543,8 +1600,25 @@ namespace dxvk {
     }
 
     RtxAtmosphere& atmosphere = getCommonObjects()->metaAtmosphere();
-    const AtmosphereArgs atmosphereArgs = atmosphere.updateFrame(
-      *this, weatherSnapshot, GlobalTime::get().deltaTime());
+    // NV-DXVK start: VR true stereo
+    // The sky's integrators advance once a frame, on the centre camera; each eye then fits the aerial perspective
+    // volume to its own off-centre frustum.
+    const int eye = vreye::active();
+    AtmosphereArgs atmosphereArgs;
+    if (eye == 1) {
+      atmosphereArgs = m_stereoAtmosphereArgs;
+    } else {
+      vreye::Scope centre(-1);
+      atmosphereArgs = atmosphere.updateFrame(*this, weatherSnapshot, GlobalTime::get().deltaTime());
+      m_stereoAtmosphereArgs = atmosphereArgs;
+    }
+    if (eye >= 0 && currentSkyMode == SkyMode::Numos) {
+      float left = 0, right = 0, top = 0, bottom = 0;
+      if (m_common->metaVr().eyeEdges(eye, left, right, top, bottom)) {
+        atmosphere.fitAerialPerspective(*this, getSceneManager().getCamera(), left, right, top, bottom, atmosphereArgs);
+      }
+    }
+    // NV-DXVK end
     if (currentSkyMode == SkyMode::Numos) {
       constants.atmosphereArgs = atmosphereArgs;
     }

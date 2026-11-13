@@ -44,6 +44,7 @@ typedef struct rtxvr_Quality {
 
 #define RTXVR_QUALITY_VOLUMETRICS 0x1u   /* froxel volumetrics */
 #define RTXVR_QUALITY_FINE_CLOUDS 0x2u   /* the sky's finer cloud sampling */
+#define RTXVR_QUALITY_TRUE_STEREO 0x4u   /* path trace each eye with its own history (needs Ray Reconstruction) */
 
 typedef struct rtxvr_FramePose {
   uint32_t structSize;

@@ -26,6 +26,7 @@
 #include "rtx_types.h"
 #include "rtx_common_object.h"
 #include "rtx_matrix_helpers.h"
+#include "rtx_vr_eye.h"
 
 namespace dxvk {
   class DxvkDevice;
@@ -47,6 +48,13 @@ namespace dxvk {
 
     const RtCamera& getMainCamera() const { return getCamera(CameraType::Main); }
     RtCamera& getMainCamera() { return getCamera(CameraType::Main); }
+
+    // NV-DXVK start: VR true stereo
+    // Each eye's camera stands in for Main while that eye is traced (rtx_vr_eye.h); the centre camera is Main.
+    RtCamera& getEyeCamera(int eye) { return m_eyeCameras[eye]; }
+    const RtCamera& getEyeCamera(int eye) const { return m_eyeCameras[eye]; }
+    RtCamera& getCentreCamera() { return m_cameras[CameraType::Main]; }
+    // NV-DXVK end
 
     CameraType::Enum getLastSetCameraType() const { return m_lastSetCameraType; }
     
@@ -72,7 +80,11 @@ namespace dxvk {
       // still try to retrieve a camera corresponding to a DrawCall object.
       // In that case it will read from the Main camera.
       // This is OK as we never update Unknown camera directly.
-      if (cameraType == CameraType::Unknown) {
+      if (cameraType == CameraType::Unknown || cameraType == CameraType::Main) {
+        // NV-DXVK start: VR true stereo
+        const int eye = vreye::active();
+        if (eye == 0 || eye == 1) { return cameraManager.m_eyeCameras[eye]; }
+        // NV-DXVK end
         return cameraManager.m_cameras[CameraType::Main];
       }
       return cameraManager.m_cameras[cameraType];
@@ -80,6 +92,9 @@ namespace dxvk {
 
   private:
     std::array<RtCamera, CameraType::Count> m_cameras;
+    // NV-DXVK start: VR true stereo
+    std::array<RtCamera, 2> m_eyeCameras;
+    // NV-DXVK end
     CameraType::Enum m_lastSetCameraType = CameraType::Unknown;
     float m_gameMainFov = 0;
     uint32_t m_lastCameraCutFrameId = -1;

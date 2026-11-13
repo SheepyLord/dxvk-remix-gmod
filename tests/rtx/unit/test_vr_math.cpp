@@ -373,8 +373,52 @@ int main() {
     require(!validQuality(bad),"a minimum above the maximum is refused");
     bad=top; bad.pathMaxBounces=17; require(!validQuality(bad),"more bounces than the limit are refused");
     bad=top; bad.pathMinBounces=-1; require(!validQuality(bad),"negative bounces are refused");
-    bad=top; bad.flags|=0x4u; require(!validQuality(bad),"an unknown effect flag is refused");
+    bad=top; bad.flags|=0x8u; require(!validQuality(bad),"an unknown effect flag is refused");
+    bad=top; bad.flags|=RTXVR_QUALITY_TRUE_STEREO; require(validQuality(bad),"true stereo is a step's flag");
+    require(stereoAllowed(true,true),"true stereo with Ray Reconstruction and the physical sky");
+    require(!stereoAllowed(false,true)&&!stereoAllowed(true,false),"no true stereo without Ray Reconstruction or with the rasterized sky");
     bad=top; bad.flags=0; require(validQuality(bad),"the lowest effects are a step");
+  }
+  {
+    // True stereo: an eye's camera from the centre's. A ray through eye pixel (u, v), taken from the eye's own
+    // tangents, must land on (u, v) through the eye's projection, in both handednesses, with cant and offset.
+    using namespace dxvk::vrmath;
+    for (const bool leftHanded : { true, false }) {
+      const double wSign = leftHanded ? 1 : -1;
+      rtxvr_Eye e = eye(0.08, -0.032);
+      e.tanLeft = -1.39f; e.tanRight = 0.96f; e.tanTop = -1.25f; e.tanBottom = 1.20f;
+      const auto p = eyeProjection(e, wSign);
+      double toCentre[3][4]; eyeToCentreView(e, leftHanded, 40, toCentre);
+      for (double u : { 0.0, 0.25, 0.5, 0.9, 1.0 }) for (double v : { 0.0, 0.4, 1.0 }) {
+        // The eye-space direction (OpenVR: -z forward), then the engine's eye view.
+        const double l = e.tanLeft, r = e.tanRight, t = e.tanTop, b = e.tanBottom;
+        const double ex = l + (r - l) * u, ey = -(t + (b - t) * v);
+        const double vx = ex, vy = ey, vz = leftHanded ? 1.0 : -1.0;
+        const double w = wSign * vz;
+        const double ndcX = (p.xScale * vx + p.xOffset * vz) / w, ndcY = (p.yScale * vy + p.yOffset * vz) / w;
+        require(std::abs(ndcX - (2*u - 1)) < 1e-9 && std::abs(ndcY - (1 - 2*v)) < 1e-9, "an eye pixel's ray lands on its pixel");
+        // The same ray from the head: eyeToHead in metres, scaled to world units, then the engine's centre view.
+        const auto head = eyeRay(e, u, v);
+        const double cv[3] = { head.x, head.y, leftHanded ? -head.z : head.z };
+        double fromEye[3];
+        for (int i = 0; i < 3; ++i) { fromEye[i] = toCentre[i][0]*vx + toCentre[i][1]*vy + toCentre[i][2]*vz; }
+        require(std::abs(fromEye[0]-cv[0]) < 1e-6 && std::abs(fromEye[1]-cv[1]) < 1e-6 && std::abs(fromEye[2]-cv[2]) < 1e-6,
+          "the eye's view rotates into the centre view as the warp's rays do");
+      }
+      require(std::abs(toCentre[0][3] - (-0.032 * 40)) < 1e-4, "the eye's offset is in world units");
+      // The optical axis of an off-centre eye is not the middle of its picture.
+      require(std::abs(p.xOffset) > 0.1 && std::abs(p.aspect - (0.96 + 1.39) / (1.20 + 1.25)) < 1e-6, "an off-centre eye keeps its asymmetry");
+      Vec3 f, r, up;
+      eyeFrustumBasis(e, { 0, 0, 1 }, { 1, 0, 0 }, { 0, 1, 0 }, f, r, up);
+      // ndc (-1, +1) is the top left corner: the left and top tangents.
+      const Vec3 corner { f.x - r.x + up.x, f.y - r.y + up.y, f.z - r.z + up.z };
+      require(std::abs(corner.x / corner.z - e.tanLeft) < 1e-6 && std::abs(corner.y / corner.z - (-e.tanTop)) < 1e-6,
+        "the aerial perspective basis spans the eye's own frustum");
+    }
+    const rtxvr_Eye centred = eye(0, 0);
+    const auto symmetric = eyeProjection(centred, 1);
+    require(symmetric.xOffset == 0 && symmetric.yOffset == 0 && symmetric.xScale == 1 && symmetric.yScale == 1,
+      "a centred eye is the symmetric projection");
   }
   std::printf("PASS: %d projection/warp/pose checks\n",checks);
   return 0;

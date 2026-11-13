@@ -164,6 +164,22 @@ namespace dxvk {
     }
 
 
+    // NV-DXVK start: VR true stereo
+    // Each eye's camera follows the centre's once a frame, from the eye's offset and its own off-centre frustum.
+    if (shouldUpdateMainCamera && !isPlaying && !isBrowsing && m_device->getCommon()->metaVr().stereoCameras()) {
+      for (int eye = 0; eye < 2; ++eye) {
+        Matrix4 eyeWorldToView, eyeProjection;
+        float eyeFov = 0, eyeAspect = 0;
+        if (m_device->getCommon()->metaVr().eyeView(eye, worldToView, viewToProjection, decomposeProjectionParams.isLHS,
+                                                     eyeWorldToView, eyeProjection, eyeFov, eyeAspect)) {
+          m_eyeCameras[eye].setCameraType(CameraType::Main);
+          m_eyeCameras[eye].update(frameId, eyeWorldToView, eyeProjection, eyeFov, eyeAspect,
+            decomposeProjectionParams.nearPlane, decomposeProjectionParams.farPlane, decomposeProjectionParams.isLHS);
+        }
+      }
+    }
+    // NV-DXVK end
+
     if (shouldUpdateMainCamera && RtCameraSequence::mode() == RtCameraSequence::Mode::Record) {
       auto& setting = camera.getSetting();
       cameraSequence->addRecord(setting);

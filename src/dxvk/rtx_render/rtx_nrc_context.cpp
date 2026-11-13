@@ -30,6 +30,13 @@
 namespace dxvk {
   static const bool g_useCustomCPUMemoryAllocator = false;
 
+  // NV-DXVK start: VR true stereo
+  // Each eye has its own cache, so contexts can coexist: the library starts with the first and stops with the
+  // last (it refuses a second Initialize, and one context's Shutdown would stop the other's).
+  static std::mutex g_nrcLibraryMutex;
+  static uint32_t g_nrcLibraryUsers = 0;
+  // NV-DXVK end
+
   // Utility
   static void NRCLoggerCallback(const char* message, nrc::LogLevel logLevel) {
     static std::mutex loggerMutex;
@@ -134,7 +141,13 @@ namespace dxvk {
     }
 
     // Shutdown the NRC Library
-    nrc::vulkan::Shutdown();
+    // NV-DXVK start: VR true stereo
+    if (m_holdsLibrary) {
+      std::lock_guard lock(g_nrcLibraryMutex);
+      if (--g_nrcLibraryUsers == 0) { nrc::vulkan::Shutdown(); }
+      m_holdsLibrary = false;
+    }
+    // NV-DXVK end
   }
 
   bool NrcContext::checkIsSupported(const DxvkDevice* device) {
@@ -255,7 +268,14 @@ namespace dxvk {
     globalSettings.depsDirectoryPath = wpath.c_str();
 
     // Initialize the NRC Library
-    nrc::Status status = nrc::vulkan::Initialize(globalSettings);
+    // NV-DXVK start: VR true stereo
+    nrc::Status status = nrc::Status::OK;
+    {
+      std::lock_guard lock(g_nrcLibraryMutex);
+      if (g_nrcLibraryUsers == 0) { status = nrc::vulkan::Initialize(globalSettings); }
+      if (status == nrc::Status::OK && !m_holdsLibrary) { ++g_nrcLibraryUsers; m_holdsLibrary = true; }
+    }
+    // NV-DXVK end
     if (status != nrc::Status::OK) {
       ONCE(Logger::err(str::format("[RTX Neural Radiance Cache] Failed to initialize NRC. Reason: ", getNrcStatusErrorMessage(status))));
       return status;

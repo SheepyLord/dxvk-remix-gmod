@@ -72,7 +72,7 @@ namespace dxvk::vrpolicy {
   constexpr int kTopDlss=1, kTopMinBounces=1, kTopMaxBounces=4;
   constexpr uint32_t kTopFlags=RTXVR_QUALITY_VOLUMETRICS|RTXVR_QUALITY_FINE_CLOUDS;
   constexpr uint32_t kFineCloudSamples=32u, kCoarseCloudSamples=16u;
-  constexpr uint32_t kQualityFlagMask=RTXVR_QUALITY_VOLUMETRICS|RTXVR_QUALITY_FINE_CLOUDS;
+  constexpr uint32_t kQualityFlagMask=RTXVR_QUALITY_VOLUMETRICS|RTXVR_QUALITY_FINE_CLOUDS|RTXVR_QUALITY_TRUE_STEREO;
 
   inline bool validQuality(const rtxvr_Quality& q) {
     return q.structSize==sizeof(q) && q.renderScale==q.renderScale &&
@@ -86,6 +86,12 @@ namespace dxvk::vrpolicy {
     q.structSize=sizeof(q); q.renderScale=renderScale; q.dlssQuality=kTopDlss;
     q.pathMinBounces=kTopMinBounces; q.pathMaxBounces=kTopMaxBounces; q.flags=kTopFlags;
     return q;
+  }
+  // True stereo traces each eye with its own history. Only Ray Reconstruction denoises inside the upscaler, so
+  // only it keeps every per-pixel history in state a second eye can own; the physical sky is direction-based,
+  // while the rasterized sky's matte is a picture of the centre view.
+  inline bool stereoAllowed(bool rayReconstruction, bool physicalSky) {
+    return rayReconstruction && physicalSky;
   }
   inline uint32_t cloudSamples(uint32_t flags) {
     return (flags&RTXVR_QUALITY_FINE_CLOUDS)?kFineCloudSamples:kCoarseCloudSamples;

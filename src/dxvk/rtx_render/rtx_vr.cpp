@@ -17,6 +17,8 @@
 #include "rtx_option_layer.h"
 #include "rtx_global_volumetrics.h"
 #include "rtx_atmosphere.h"
+#include "rtx_vr_eye.h"
+#include "rtx_camera_manager.h"
 #include "rtx_shader_manager.h"
 #include "../dxvk_device.h"
 #include "../dxvk_scoped_annotation.h"
@@ -458,8 +460,92 @@ namespace dxvk {
     return true;
   }
 
+  VkExtent3D RtxVr::renderExtent() const {
+    if (m_stereoFrame && m_eyes[0].image != nullptr) {
+      const auto size=m_eyes[0].image->info().extent;
+      return {size.width,size.height,1};
+    }
+    return {m_frameProjection.width,m_frameProjection.height,1};
+  }
+
+  bool RtxVr::eyeView(int eye,const Matrix4& centreWorldToView,const Matrix4& centreProjection,bool isLHS,
+                      Matrix4& worldToView,Matrix4& projection,float& fov,float& aspect) const {
+    if (eye<0 || eye>1 || !m_ready) { return false; }
+    const auto& e=m_frame.eyes[eye];
+    if (!vrmath::validEye(e) || !(m_frame.worldUnitsPerMetre>0)) { return false; }
+    // The centre view holds the eye's view as [R|t]; the eye's view holds the centre's as [R^T|-R^T t].
+    double toCentre[3][4];
+    vrmath::eyeToCentreView(e,isLHS,m_frame.worldUnitsPerMetre,toCentre);
+    Matrix4 centreToEye;
+    for (int row=0; row<3; ++row) {
+      double translation=0;
+      for (int k=0; k<3; ++k) { translation-=toCentre[k][row]*toCentre[k][3]; }
+      for (int column=0; column<3; ++column) { centreToEye[column][row]=float(toCentre[column][row]); }
+      centreToEye[3][row]=float(translation);
+    }
+    centreToEye[0][3]=0; centreToEye[1][3]=0; centreToEye[2][3]=0; centreToEye[3][3]=1;
+    worldToView=centreToEye*centreWorldToView;
+    // The centre's depth terms stay; the eye's own frustum is off-centre.
+    const auto p=vrmath::eyeProjection(e,centreProjection[2][3]<0 ? -1.0 : 1.0);
+    projection=centreProjection;
+    projection[0][0]=float(p.xScale); projection[1][1]=float(p.yScale);
+    projection[2][0]=float(p.xOffset); projection[2][1]=float(p.yOffset);
+    projection[1][0]=0; projection[0][1]=0;
+    fov=float(p.fovY); aspect=float(p.aspect);
+    return true;
+  }
+
+  bool RtxVr::eyeEdges(int eye,float& left,float& right,float& top,float& bottom) const {
+    if (eye<0 || eye>1 || !m_ready) { return false; }
+    const auto& e=m_frame.eyes[eye];
+    left=e.tanLeft; right=e.tanRight; top=e.tanTop; bottom=e.tanBottom;
+    return true;
+  }
+
+  void RtxVr::updateStereo(RtxContext& ctx) {
+    auto* common=ctx.getCommonObjects();
+    const bool requested=(m_appliedQuality.flags&RTXVR_QUALITY_TRUE_STEREO)!=0;
+    const bool allowed=vrpolicy::stereoAllowed(RtxOptions::isRayReconstructionEnabled() && common->metaDLSS().supportsDLSS(),
+                                               RtxOptions::skyMode()==SkyMode::Numos);
+    if (requested && !allowed && !m_stereoRefusalLogged) {
+      Logger::warn("RTX VR true stereo needs DLSS Ray Reconstruction and the physical sky; one view is warped to both eyes");
+    }
+    m_stereoRefusalLogged=requested && !allowed;
+    const bool mode=requested && allowed;
+    if (mode && !common->hasRightEyeState() &&
+        !vrpolicy::resources([&] { common->createRightEyeState(); },[&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); })) {
+      return;
+    }
+    if (!mode && common->hasRightEyeState()) { ctx.flushCommandList(); common->releaseRightEyeState(); }
+    if (mode!=m_stereoMode) {
+      Logger::info(mode ? "RTX VR true stereo: each eye is path traced with its own history" : "RTX VR true stereo off: one view is warped to both eyes");
+    }
+    m_stereoMode=mode;
+    if (!mode) { m_stereoFrame=false; }
+    std::lock_guard lock(m_requestMutex); m_status.stereoActive=m_stereoFrame ? 1u : 0u;
+  }
+
+  void RtxVr::outputEye(RtxContext& ctx,int eye,const Rc<DxvkImage>& colour) {
+    if (!m_ready || !active() || !m_frameEligible || eye<0 || eye>1 || colour==nullptr) { return; }
+    ScopedGpuProfileZone(&ctx, "VR eye copy");
+    // The eye was traced at its own size, so this is a copy into the image SteamVR receives.
+    vrpolicy::resources([&] { RtxContext::blitImageHelper(&ctx,colour,m_eyes[eye].image,VK_FILTER_NEAREST); },
+      [&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); });
+  }
+
+  void RtxVr::finishStereo(RtxContext& ctx,const Rc<DxvkImage>& game,VkExtent3D traced) {
+    if (!m_ready || !active()) { return; }
+    if (!m_frameEligible) { mirror(ctx,game); return; }
+    ScopedCpuProfileZone();
+    // No warp: the profile's warp interval is empty, and its post-processing interval holds the right eye.
+    timestamp(ctx,vrtiming::Stage::WarpBegin);
+    timestamp(ctx,vrtiming::Stage::WarpDispatchBegin);
+    finish(ctx,game,nullptr,nullptr,traced);
+  }
+
   VkExtent3D RtxVr::beginFrame(RtxContext& ctx,VkExtent3D flat) {
     m_frameEligible=false;
+    m_stereoFrame=false;
     if(m_recordingThread.load(std::memory_order_acquire)) { collectRecordings(); }
     uint64_t generation;
     bool requested;
@@ -474,6 +560,9 @@ namespace dxvk {
       const bool hadResources=m_ready;
       ctx.flushCommandList();
       clearResources(true); m_renderGeneration=generation;
+      if (ctx.getCommonObjects()->hasRightEyeState()) { ctx.getCommonObjects()->releaseRightEyeState(); }
+      m_stereoMode=false;
+      { std::lock_guard lock(m_requestMutex); m_status.stereoActive=0; }
       if (!requested) {
         RtxOptionManager::applyPendingValues(m_device,false);
         if (hadResources && m_flatExtent.width) { ctx.resetScreenResolution(m_flatExtent); }
@@ -485,23 +574,31 @@ namespace dxvk {
     m_flatExtent=flat;
     m_canvasOwner.set(static_cast<DxvkContext*>(&ctx));
     {
+      // True stereo traces each eye whenever the cameras followed both this frame, eligible to submit or not,
+      // so each eye's history advances once a frame.
+      const uint32_t frame=m_device->getCurrentFrameId();
+      const auto& cameras=ctx.getSceneManager().getCameraManager();
+      m_stereoFrame=m_stereoMode && m_ready && cameras.getEyeCamera(0).isValid(frame) && cameras.getEyeCamera(1).isValid(frame);
+    }
+    {
       std::lock_guard lock(m_requestMutex);
       // SDK readiness precedes the add-on's view hooks. Wait for their first camera, and never
       // submit the same pose twice while Lua waits for a queued render or a scene is absent.
       if (!m_active) { return flat; }
       if (m_latestPose<=m_consumedPose ||
           !vrpolicy::cameraReady(m_device->getCurrentFrameId(),generation,m_cameraFrame,m_cameraGeneration)) {
-        return m_ready ? VkExtent3D{m_frameProjection.width,m_frameProjection.height,1} : flat;
+        return m_ready ? renderExtent() : flat;
       }
     }
     bool initialised=true;
     if(!vrpolicy::resources([&] { if(!m_ready) { initialised=initialise(ctx); } },
         [&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); }) || !initialised) { return flat; }
     applyQuality(ctx);
+    updateStereo(ctx);
     if(!m_hasFocus) {
       std::lock_guard calls(m_openVrMutex);
       if(active()&&m_compositor) { m_hasFocus=pace(); }
-      if(!m_hasFocus) { return {m_frameProjection.width,m_frameProjection.height,1}; }
+      if(!m_hasFocus) { return renderExtent(); }
     }
     const auto& camera=ctx.getSceneManager().getCamera();
     const auto origin=camera.getPosition(false); const auto dir=camera.getDirection(false); const auto up=camera.getUp(false);
@@ -514,12 +611,12 @@ namespace dxvk {
       if(selection==vrmath::PoseRing::Selection::Stale) {
         ++m_staleCameras;
         Logger::info(str::format("RTX VR stale camera: pose=",m_framePose.sequence,", consumed=",m_consumedPose,", skipped=",m_staleCameras));
-        return {m_frameProjection.width,m_frameProjection.height,1};
+        return renderExtent();
       }
       const bool poseMatched=selection==vrmath::PoseRing::Selection::Fresh;
       if(!vrpolicy::firstPoseReady(poseMatched,m_consumedPose)) {
         Logger::info("RTX VR skipped initial camera: waiting for the first VR pose match");
-        return {m_frameProjection.width,m_frameProjection.height,1};
+        return renderExtent();
       }
       if(!poseMatched) {
         Logger::warn(str::format("RTX VR unmatched camera: position=",origin.x,",",origin.y,",",origin.z,
@@ -528,7 +625,7 @@ namespace dxvk {
           ", pose position=",m_framePose.cameraOrigin[0],",",m_framePose.cameraOrigin[1],",",m_framePose.cameraOrigin[2],
           ", pose angles=",m_framePose.cameraAngles[0],",",m_framePose.cameraAngles[1],",",m_framePose.cameraAngles[2]));
       }
-      if (m_framePose.sequence<=m_consumedPose) { return {m_frameProjection.width,m_frameProjection.height,1}; }
+      if (m_framePose.sequence<=m_consumedPose) { return renderExtent(); }
       m_frameEligible=true;
       if (poseMatched) { ++m_status.posesMatched; } else { ++m_status.posesUnmatched; }
       m_status.centreWidth=m_frameProjection.width; m_status.centreHeight=m_frameProjection.height;
@@ -540,7 +637,7 @@ namespace dxvk {
       Logger::info(str::format("RTX VR camera: main, cut=",camera.isCameraCut(),", FOV=",camera.getFov(),
         ", pose=",m_framePose.sequence,", matched=",matched,", unmatched=",unmatched));
     }
-    return {m_frameProjection.width,m_frameProjection.height,1};
+    return renderExtent();
   }
 
   double RtxVr::cpuWallMs() {
@@ -678,6 +775,8 @@ namespace dxvk {
 
   void RtxVr::timestamp(RtxContext& ctx,vrtiming::Stage stage) {
     if (!m_ready || !frameActive()) { return; }
+    // True stereo writes each stage once, from the left eye's passes.
+    if (vreye::active()==1) { return; }
     const auto index=static_cast<size_t>(stage);
     if (stage==vrtiming::Stage::FrameBegin) {
       if (m_armTiming) {
@@ -792,6 +891,10 @@ namespace dxvk {
       ctx.dispatchIndirect(sizeof(VkDispatchIndirectCommand));
     }
     }
+    finish(ctx,game,colour,depth->image(),depth->imageInfo().extent);
+  }
+
+  void RtxVr::finish(RtxContext& ctx,const Rc<DxvkImage>& game,const Rc<DxvkImage>& colour,const Rc<DxvkImage>& depth,VkExtent3D traced) {
     timestamp(ctx,vrtiming::Stage::MirrorBegin);
     mirror(ctx,game);
     timestamp(ctx,vrtiming::Stage::CaptureBegin);
@@ -802,11 +905,12 @@ namespace dxvk {
     }
     if (m_frameCaptureWhat) {
       std::error_code error; std::filesystem::create_directories(m_frameCaptureFolder,error);
-      if (m_frameCaptureWhat&RTXVR_CAPTURE_CENTRE) {
+      // True stereo has no centre view to capture.
+      if ((m_frameCaptureWhat&RTXVR_CAPTURE_CENTRE) && colour!=nullptr && depth!=nullptr) {
         captureImage(ctx,colour,m_frameCaptureFolder/L"centre.png");
         captureImage(ctx,m_depthCoverage.image,m_frameCaptureFolder/L"centre_depth_coverage.png",true);
         captureImage(ctx,m_depthFrameMinimum.image,m_frameCaptureFolder/L"frame_minimum_depth.png",true);
-        captureImage(ctx,depth->image(),m_frameCaptureFolder/L"centre_depth.png",true);
+        captureImage(ctx,depth,m_frameCaptureFolder/L"centre_depth.png",true);
       }
       if (m_frameCaptureWhat&RTXVR_CAPTURE_EYES) {
         captureImage(ctx,m_eyes[0].image,m_frameCaptureFolder/L"left.png"); captureImage(ctx,m_eyes[1].image,m_frameCaptureFolder/L"right.png");
@@ -823,7 +927,8 @@ namespace dxvk {
         m_consumedPose=m_framePose.sequence;
         ++m_status.framesRendered;
         if (m_active) { m_status.state=RTXVR_STATE_RUNNING; }
-        m_status.renderWidth=depth->imageInfo().extent.width; m_status.renderHeight=depth->imageInfo().extent.height;
+        m_status.renderWidth=traced.width; m_status.renderHeight=traced.height;
+        m_status.stereoActive=m_stereoFrame ? 1u : 0u;
       }
     }
     if (m_frame.flags&RTXVR_START_RENDER_PACING) {

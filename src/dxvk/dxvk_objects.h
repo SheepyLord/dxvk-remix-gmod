@@ -23,6 +23,7 @@
 
 // NV-DXVK start: On-demand VR output
 #include "rtx_render/rtx_vr.h"
+#include "rtx_render/rtx_vr_eye.h"
 // NV-DXVK end
 #include "dxvk_gpu_event.h"
 #include "dxvk_gpu_query.h"
@@ -111,6 +112,12 @@ namespace dxvk {
 
     // NV-DXVK start: On-demand VR output
     RtxVr& metaVr() { return m_vr.get(); }
+    // VR true stereo: the right eye's view state, its ray-tracing outputs and the passes that keep per-pixel
+    // history. The left eye keeps the default state. Made on the render thread when true stereo starts, and
+    // selected while that thread traces the right eye (rtx_vr_eye.h).
+    bool hasRightEyeState() const { return m_rightEye != nullptr; }
+    void createRightEyeState();
+    void releaseRightEyeState();
     // NV-DXVK end
 
     DxvkMemoryAllocator& memoryManager() {
@@ -190,6 +197,9 @@ namespace dxvk {
     }
 
     DxvkReSTIRGIRayQuery& metaReSTIRGIRayQuery() {
+      // NV-DXVK start: VR true stereo
+      if (rightEye() && m_rightEye->restirgi) { return *m_rightEye->restirgi; }
+      // NV-DXVK end
       return m_restirgiRayQuery.get();
     }
 
@@ -210,10 +220,16 @@ namespace dxvk {
     }
 
     NeuralRadianceCache& metaNeuralRadianceCache() {
+      // NV-DXVK start: VR true stereo
+      if (rightEye() && m_rightEye->nrc) { return *m_rightEye->nrc; }
+      // NV-DXVK end
       return m_neuralRadianceCache.get();
     }
 
     SpatiallyHashedRadianceCache& metaSpatiallyHashedRadianceCache() {
+      // NV-DXVK start: VR true stereo
+      if (rightEye() && m_rightEye->sharc) { return *m_rightEye->sharc; }
+      // NV-DXVK end
       return m_spatiallyHashedRadianceCache.get();
     }
 
@@ -254,6 +270,9 @@ namespace dxvk {
     }
 
     DxvkRayReconstruction& metaRayReconstruction() {
+      // NV-DXVK start: VR true stereo
+      if (rightEye() && m_rightEye->rayReconstruction) { return *m_rightEye->rayReconstruction; }
+      // NV-DXVK end
       return m_rayReconstruction.get();
     }
 
@@ -338,6 +357,9 @@ namespace dxvk {
     }
 
     Resources& getResources() {
+      // NV-DXVK start: VR true stereo
+      if (rightEye() && m_rightEye->resources) { return *m_rightEye->resources; }
+      // NV-DXVK end
       return m_rtResources;
     }
 
@@ -477,5 +499,17 @@ namespace dxvk {
     Lazy<RtxPointInstancerSystem>            m_pointInstancerSystem;
 
     std::atomic<HWND>                       m_lastKnownWindowHandle;
+
+    // NV-DXVK start: VR true stereo
+    struct RightEyeState {
+      std::unique_ptr<Resources> resources;
+      std::unique_ptr<DxvkReSTIRGIRayQuery> restirgi;
+      std::unique_ptr<DxvkRayReconstruction> rayReconstruction;
+      std::unique_ptr<NeuralRadianceCache> nrc;
+      std::unique_ptr<SpatiallyHashedRadianceCache> sharc;
+    };
+    std::unique_ptr<RightEyeState> m_rightEye;
+    bool rightEye() const { return vreye::active() == 1 && m_rightEye != nullptr; }
+    // NV-DXVK end
   };
 }

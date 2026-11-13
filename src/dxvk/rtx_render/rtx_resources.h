@@ -521,7 +521,13 @@ namespace dxvk
                                                const VkSamplerAddressMode addrMode, 
                                                const float additionalMipBias = 0, const bool useAnisotropy = false);
 
-    Tlas& getTLAS(Tlas::Type type) { return m_tlas[type]; }
+    Tlas& getTLAS(Tlas::Type type) { return m_globals ? m_globals->getTLAS(type) : m_tlas[type]; }
+
+    // NV-DXVK start: VR true stereo
+    // The right eye's view state reads the frame's own resources (the TLAS, noise, the white texture, the sky
+    // probe and matte, the atmosphere LUTs) from the default state, which keeps and updates them.
+    void shareGlobalsWith(Resources* owner) { m_globals = owner; }
+    // NV-DXVK end
 
     void createConstantsBuffer();
     void createBlueNoiseTexture(Rc<DxvkContext> ctx);
@@ -580,6 +586,10 @@ namespace dxvk
     Resources& operator=(Resources const&) = delete;
 
     RaytracingOutput m_raytracingOutput;
+
+    // NV-DXVK start: VR true stereo
+    Resources* m_globals = nullptr;
+    // NV-DXVK end
 
     Rc<DxvkBuffer> m_constants;
     Rc<DxvkImage> m_blueNoiseTex;

@@ -26,6 +26,7 @@
 #include "rtx_common_object.h"
 #include "rtx/pass/atmosphere/atmosphere_args.h"
 #include "rtx_option.h"
+#include "rtx_vr_eye.h"
 
 #include <atomic>
 
@@ -77,6 +78,12 @@ public:
   // shape as setCloudShadowCameraPosition: call once per frame before computeLuts, since the const
   // getAtmosphereArgs() runs many times per frame and cannot derive this itself.
   void setAerialPerspectiveCamera(const RtCamera& camera);
+  // NV-DXVK start: VR true stereo
+  // An eye's aerial perspective volume: fitted to its off-centre frustum (tangents of its edges) and baked again,
+  // after the frame's centre update. Writes the eye's basis into `args`.
+  void fitAerialPerspective(RtxContext& ctx, const RtCamera& eyeCamera, float left, float right, float top, float bottom,
+                            AtmosphereArgs& args);
+  // NV-DXVK end
 
   // 2D R16F baked per frame; attenuates sky-view radiance by cloud coverage per hemisphere direction.
   Resources::Resource getCloudSkyTransmittanceLut() const { return m_cloudSkyTransmittanceLut; }
@@ -115,12 +122,12 @@ public:
   // Advance the ping-pong index once per frame. Idempotent within a frame — safe to call from each raygen-bind site.
   void onFrameAdvanceForCloudHistory(uint32_t currentFrameId);
 
-  const Resources::Resource& getCurrentCloudHistory() const { return m_cloudHistory[m_cloudHistorySwap ? 1u : 0u]; }
-  const Resources::Resource& getPreviousCloudHistory() const { return m_cloudHistory[m_cloudHistorySwap ? 0u : 1u]; }
+  const Resources::Resource& getCurrentCloudHistory() const { return m_cloudHistory[cloudSlot()][m_cloudHistorySwap ? 1u : 0u]; }
+  const Resources::Resource& getPreviousCloudHistory() const { return m_cloudHistory[cloudSlot()][m_cloudHistorySwap ? 0u : 1u]; }
 
   // R16_UINT per-pixel last-write frame index; evalSkyRadiance rejects stale history at foreground-occluded pixels.
-  const Resources::Resource& getCurrentCloudHistoryFrameId() const { return m_cloudHistoryFrameId[m_cloudHistorySwap ? 1u : 0u]; }
-  const Resources::Resource& getPreviousCloudHistoryFrameId() const { return m_cloudHistoryFrameId[m_cloudHistorySwap ? 0u : 1u]; }
+  const Resources::Resource& getCurrentCloudHistoryFrameId() const { return m_cloudHistoryFrameId[cloudSlot()][m_cloudHistorySwap ? 1u : 0u]; }
+  const Resources::Resource& getPreviousCloudHistoryFrameId() const { return m_cloudHistoryFrameId[cloudSlot()][m_cloudHistorySwap ? 0u : 1u]; }
 
   AtmosphereArgs getAtmosphereArgs() const;
 
@@ -1365,11 +1372,14 @@ private:
   static std::atomic<bool> s_lightningStrikeRequested;
 
   // Ping-pong cloud history: [swap?1:0] = write target this frame, [swap?0:1] = read source.
-  Resources::Resource m_cloudHistory[2];
+  // NV-DXVK start: VR true stereo: [view][ping-pong]; view 1 is the right eye's, which reprojects its own camera.
+  Resources::Resource m_cloudHistory[2][2];
+  static int cloudSlot() { return vreye::active() == 1 ? 1 : 0; }
+  // NV-DXVK end
   // R16_UINT per-pixel last-write frame index. Without this, the alpha-only disocclusion guard
   // misidentifies stale history at foreground-occluded pixels and produces ~30-frame ghost trails.
-  Resources::Resource m_cloudHistoryFrameId[2];
-  VkExtent3D          m_cloudHistoryExtent = { 0u, 0u, 0u };
+  Resources::Resource m_cloudHistoryFrameId[2][2];
+  VkExtent3D          m_cloudHistoryExtent[2] = { { 0u, 0u, 0u }, { 0u, 0u, 0u } };
   bool                m_cloudHistorySwap = false;
   uint32_t            m_cloudHistoryLastFrameId = UINT32_MAX;
 
