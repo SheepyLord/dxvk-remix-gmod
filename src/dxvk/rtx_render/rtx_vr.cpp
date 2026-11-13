@@ -15,6 +15,8 @@
 #include "rtx_context.h"
 #include "rtx_option_manager.h"
 #include "rtx_option_layer.h"
+#include "rtx_global_volumetrics.h"
+#include "rtx_atmosphere.h"
 #include "rtx_shader_manager.h"
 #include "../dxvk_device.h"
 #include "../dxvk_scoped_annotation.h"
@@ -30,6 +32,7 @@
 namespace dxvk {
   namespace {
     constexpr RtxOptionLayerKey kVrLayer {0xFFFFFFFFu, "! VR session"};
+
     class VrWarpShader : public ManagedShader {
       SHADER_SOURCE(VrWarpShader, VK_SHADER_STAGE_COMPUTE_BIT, vr_warp)
       PUSH_CONSTANTS(VrWarpArgs)
@@ -116,6 +119,8 @@ namespace dxvk {
     std::lock_guard lock(m_requestMutex);
     if (m_active) { return RTXVR_E_ALREADY; }
     m_requested=*info; m_projection=p;m_nearestDepth=nearest; ++m_generation;
+    m_quality=vrpolicy::topQuality(info->renderScale);
+    m_appliedQuality={}; m_qualityGeneration=0; m_renderQualityGeneration=0;
     m_poseTimings.clear(); m_poses.clear(); m_latestPose=0; m_consumedPose=0; m_overlayRequests.clear(); m_captureRequest.clear();
     m_windowSources.clear();m_windowNoMirror=false;
     m_status={}; m_status.structSize=sizeof(m_status); m_status.state=RTXVR_STATE_STARTING;
@@ -153,6 +158,57 @@ namespace dxvk {
     if (!vrmath::centreProjection(eyes,m_requested.eyeWidth,m_requested.eyeHeight,m_requested.renderScale,p,m_nearestDepth)) { return RTXVR_E_ARGUMENT; }
     std::copy(eyes,eyes+2,m_requested.eyes); m_projection=p;
     return RTXVR_OK;
+  }
+
+  int RtxVr::setQuality(const rtxvr_Quality* quality) {
+    if (!quality || !vrpolicy::validQuality(*quality)) { return RTXVR_E_ARGUMENT; }
+    std::lock_guard lock(m_requestMutex);
+    if (!m_active) { return RTXVR_E_NOT_RUNNING; }
+    if (quality->renderScale!=m_requested.renderScale) {
+      // The centre view follows the scale at once, as it does for an IPD change; the eye images
+      // are the render thread's, and applyQuality reallocates them.
+      vrmath::Projection p;
+      if (!vrmath::centreProjection(m_requested.eyes,m_requested.eyeWidth,m_requested.eyeHeight,
+            quality->renderScale,p,m_nearestDepth)) { return RTXVR_E_ARGUMENT; }
+      m_requested.renderScale=quality->renderScale; m_projection=p;
+    }
+    m_quality=*quality; ++m_qualityGeneration;
+    return RTXVR_OK;
+  }
+
+  void RtxVr::applyQuality(RtxContext& ctx) {
+    rtxvr_Quality wanted; uint64_t generation;
+    {
+      std::lock_guard lock(m_requestMutex);
+      if (!m_layer || m_qualityGeneration==m_renderQualityGeneration) { return; }
+      wanted=m_quality; generation=m_qualityGeneration;
+    }
+    RtxOptions::qualityDLSS.setDeferred(static_cast<DLSSProfile>(wanted.dlssQuality),m_layer);
+    RtxOptions::pathMinBounces.setDeferred(static_cast<uint8_t>(wanted.pathMinBounces),m_layer);
+    RtxOptions::pathMaxBounces.setDeferred(static_cast<uint8_t>(wanted.pathMaxBounces),m_layer);
+    RtxGlobalVolumetrics::enable.setDeferred((wanted.flags&RTXVR_QUALITY_VOLUMETRICS)!=0,m_layer);
+    const uint32_t samples=vrpolicy::cloudSamples(wanted.flags);
+    RtxAtmosphere::cloudViewSamples.setDeferred(samples,m_layer);
+    RtxAtmosphere::cloudViewSamplesMax.setDeferred(samples*2u,m_layer);
+    RtxOptionManager::applyPendingValues(m_device,false);
+    const VkExtent3D size {std::max(1u,uint32_t(std::ceil(m_frame.eyeWidth*wanted.renderScale))),
+      std::max(1u,uint32_t(std::ceil(m_frame.eyeHeight*wanted.renderScale))),1};
+    if (m_eyes[0].image==nullptr || m_eyes[0].image->info().extent.width!=size.width ||
+        m_eyes[0].image->info().extent.height!=size.height) {
+      // The eye images are submitted; nothing may still be reading them when they go.
+      ctx.flushCommandList();
+      for (auto& eye:m_eyes) { testAllocation(AllocationTestSite::Eye);eye=makeImage(ctx,size); }
+    }
+    m_appliedQuality=wanted; m_renderQualityGeneration=generation;
+    {
+      std::lock_guard lock(m_requestMutex);
+      m_status.qualityRenderScale=wanted.renderScale; m_status.qualityDlss=wanted.dlssQuality;
+      m_status.qualityMinBounces=wanted.pathMinBounces; m_status.qualityMaxBounces=wanted.pathMaxBounces;
+      m_status.qualityFlags=wanted.flags; ++m_status.qualityChanges;
+    }
+    Logger::info(str::format("RTX VR quality: scale ",wanted.renderScale,", DLSS ",wanted.dlssQuality,
+      ", bounces ",wanted.pathMinBounces,"-",wanted.pathMaxBounces,", flags ",wanted.flags,
+      ", eyes ",size.width,"x",size.height));
   }
 
   int RtxVr::pushPose(const rtxvr_FramePose* pose) {
@@ -373,8 +429,10 @@ namespace dxvk {
     static_assert(int(vrpolicy::Upscaler::Dlss)==int(UpscalerType::DLSS)&&int(vrpolicy::Upscaler::Taau)==int(UpscalerType::TAAU));
     Config preset({{"rtx.dlfg.enable","False"},{"rtx.fsrfg.enable","False"},{"rtx.frameGenerationType","0"},
       {"rtx.upscalerType",std::to_string(int(vrpolicy::upscaler(ctx.getCommonObjects()->metaDLSS().supportsDLSS())))},
-      {"rtx.qualityDLSS","1"},{"rtx.enableRayReconstruction",ctx.getCommonObjects()->metaDLSS().supportsDLSS()?"True":"False"},
-      {"rtx.pathMinBounces","1"},{"rtx.pathMaxBounces","4"},
+      {"rtx.qualityDLSS",std::to_string(m_quality.dlssQuality)},
+      {"rtx.enableRayReconstruction",ctx.getCommonObjects()->metaDLSS().supportsDLSS()?"True":"False"},
+      {"rtx.pathMinBounces",std::to_string(m_quality.pathMinBounces)},
+      {"rtx.pathMaxBounces",std::to_string(m_quality.pathMaxBounces)},
       {"rtx.postfx.enableMotionBlur","False"},{"rtx.postfx.enableChromaticAberration","False"},
       {"rtx.postfx.enableVignette","False"},{"rtx.enablePresentThrottle","False"},
       {"rtx.camera.enableFreeCamera","False"},{"rtx.shakeCamera","False"}});
@@ -387,6 +445,13 @@ namespace dxvk {
       for (auto& q:timer.queries) { q=m_device->createGpuQuery(VK_QUERY_TYPE_TIMESTAMP,0,0); }
     }
     m_frames=0; m_timerIndex=0; m_ready=true;
+    {
+      std::lock_guard lock(m_requestMutex);
+      m_appliedQuality=m_quality; m_renderQualityGeneration=m_qualityGeneration;
+      m_status.qualityRenderScale=m_quality.renderScale; m_status.qualityDlss=m_quality.dlssQuality;
+      m_status.qualityMinBounces=m_quality.pathMinBounces; m_status.qualityMaxBounces=m_quality.pathMaxBounces;
+      m_status.qualityFlags=m_quality.flags;
+    }
     Logger::info(str::format("RTX VR: centre ",m_frameProjection.width,"x",m_frameProjection.height,
       ", eyes ",size.width,"x",size.height,", window unchanged, refresh ",m_frame.refreshHz,
       ", warp search override ",m_warpSearchTaps," (0=pixel spacing)"));
@@ -432,6 +497,7 @@ namespace dxvk {
     bool initialised=true;
     if(!vrpolicy::resources([&] { if(!m_ready) { initialised=initialise(ctx); } },
         [&](const std::string& message) { fail(RTXVR_E_RESOURCES,message); }) || !initialised) { return flat; }
+    applyQuality(ctx);
     if(!m_hasFocus) {
       std::lock_guard calls(m_openVrMutex);
       if(active()&&m_compositor) { m_hasFocus=pace(); }

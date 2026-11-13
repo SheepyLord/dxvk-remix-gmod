@@ -2866,6 +2866,10 @@ extern "C"
     std::lock_guard lock(s_mutex);
     return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().updateEyes(eyes) : RTXVR_E_NO_DEVICE;
   }
+  REMIXAPI int REMIXAPI_CALL rtxvr_SetQuality(const rtxvr_Quality* quality) {
+    std::lock_guard lock(s_mutex);
+    return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().setQuality(quality) : RTXVR_E_NO_DEVICE;
+  }
   REMIXAPI int REMIXAPI_CALL rtxvr_PushFramePose(const rtxvr_FramePose* pose) {
     std::lock_guard lock(s_mutex);
     return s_dxvkDevice ? s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().pushPose(pose) : RTXVR_E_NO_DEVICE;

@@ -38,6 +38,7 @@ namespace dxvk {
     int start(const rtxvr_StartInfo* info);
     void stop();
     int updateEyes(const rtxvr_Eye eyes[2]);
+    int setQuality(const rtxvr_Quality* quality);
     int pushPose(const rtxvr_FramePose* pose);
     int overlaySource(uint64_t handle, uint32_t w, uint32_t h);
     int overlayWindow(uint64_t handle, uint32_t flags);
@@ -48,6 +49,7 @@ namespace dxvk {
     bool projection(Matrix4& matrix, float& fov, float& aspect);
     VkExtent3D beginFrame(RtxContext& ctx, VkExtent3D flat);
     void timestamp(RtxContext& ctx, vrtiming::Stage stage);
+    void applyQuality(RtxContext& ctx);   // render thread: the ladder's step into the session layer
     void recordingBegin(DxvkContext& ctx);
     void recordingEnd(DxvkContext& ctx);
     void noteSubmission(const DxvkCommandList* list);
@@ -100,6 +102,8 @@ namespace dxvk {
     bool m_frameEligible=false;
     uint64_t m_cameraFrame=~uint64_t(0), m_cameraGeneration=0;
     rtxvr_StartInfo m_requested {}, m_frame {};
+    rtxvr_Quality m_quality {}, m_appliedQuality {};
+    uint64_t m_qualityGeneration=0, m_renderQualityGeneration=0;
     vrmath::Projection m_projection {}, m_frameProjection {};
     double m_nearestDepth=vrmath::kNearestEyeDepthMetres,m_frameNearestDepth=vrmath::kNearestEyeDepthMetres;
     vrmath::PoseRing m_poses;

@@ -77,6 +77,7 @@ namespace {
     decltype(&::rtxvr_Start) rtxvr_Start = nullptr;
     decltype(&::rtxvr_Stop) rtxvr_Stop = nullptr;
     decltype(&::rtxvr_UpdateEyes) rtxvr_UpdateEyes = nullptr;
+    decltype(&::rtxvr_SetQuality) rtxvr_SetQuality = nullptr;
     decltype(&::rtxvr_PushFramePose) rtxvr_PushFramePose = nullptr;
     decltype(&::rtxvr_SetOverlaySource) rtxvr_SetOverlaySource = nullptr;
     decltype(&::rtxvr_SetOverlayWindow) rtxvr_SetOverlayWindow = nullptr;
@@ -196,6 +197,7 @@ namespace {
     LOAD_SHIM_EXPORT(rtxvr_Start);
     LOAD_SHIM_EXPORT(rtxvr_Stop);
     LOAD_SHIM_EXPORT(rtxvr_UpdateEyes);
+    LOAD_SHIM_EXPORT(rtxvr_SetQuality);
     LOAD_SHIM_EXPORT(rtxvr_PushFramePose);
     LOAD_SHIM_EXPORT(rtxvr_SetOverlaySource);
     LOAD_SHIM_EXPORT(rtxvr_SetOverlayWindow);
@@ -297,6 +299,7 @@ extern "C" {
   REMIXAPI int REMIXAPI_CALL rtxvr_Start(const rtxvr_StartInfo* info) { return shim().rtxvr_Start ? shim().rtxvr_Start(info) : RTXVR_E_INTERFACE; }
   REMIXAPI void REMIXAPI_CALL rtxvr_Stop(void) { if (shim().rtxvr_Stop) { shim().rtxvr_Stop(); } }
   REMIXAPI int REMIXAPI_CALL rtxvr_UpdateEyes(const rtxvr_Eye eyes[2]) { return shim().rtxvr_UpdateEyes ? shim().rtxvr_UpdateEyes(eyes) : RTXVR_E_INTERFACE; }
+  REMIXAPI int REMIXAPI_CALL rtxvr_SetQuality(const rtxvr_Quality* quality) { return shim().rtxvr_SetQuality ? shim().rtxvr_SetQuality(quality) : RTXVR_E_INTERFACE; }
   REMIXAPI int REMIXAPI_CALL rtxvr_PushFramePose(const rtxvr_FramePose* pose) { return shim().rtxvr_PushFramePose ? shim().rtxvr_PushFramePose(pose) : RTXVR_E_INTERFACE; }
   REMIXAPI int REMIXAPI_CALL rtxvr_SetOverlaySource(uint64_t handle, uint32_t w, uint32_t h) { return shim().rtxvr_SetOverlaySource ? shim().rtxvr_SetOverlaySource(handle,w,h) : RTXVR_E_INTERFACE; }
   REMIXAPI int REMIXAPI_CALL rtxvr_SetOverlayWindow(uint64_t handle,uint32_t flags) { return shim().rtxvr_SetOverlayWindow ? shim().rtxvr_SetOverlayWindow(handle,flags) : RTXVR_E_INTERFACE; }

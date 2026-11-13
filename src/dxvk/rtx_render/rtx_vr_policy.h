@@ -65,4 +65,29 @@ namespace dxvk::vrpolicy {
   };
   enum class Upscaler : int { Dlss=1,Taau=3 };
   inline Upscaler upscaler(bool supported) { return supported?Upscaler::Dlss:Upscaler::Taau; }
+
+  // V6's ladder. V1's fixed preset is the top step, so an unchanged session renders as it did.
+  constexpr float kQualityMinScale=.25f, kQualityMaxScale=1.5f;
+  constexpr int kQualityMaxBounceLimit=16;
+  constexpr int kTopDlss=1, kTopMinBounces=1, kTopMaxBounces=4;
+  constexpr uint32_t kTopFlags=RTXVR_QUALITY_VOLUMETRICS|RTXVR_QUALITY_FINE_CLOUDS;
+  constexpr uint32_t kFineCloudSamples=32u, kCoarseCloudSamples=16u;
+  constexpr uint32_t kQualityFlagMask=RTXVR_QUALITY_VOLUMETRICS|RTXVR_QUALITY_FINE_CLOUDS;
+
+  inline bool validQuality(const rtxvr_Quality& q) {
+    return q.structSize==sizeof(q) && q.renderScale==q.renderScale &&
+           q.renderScale>=kQualityMinScale && q.renderScale<=kQualityMaxScale &&
+           q.dlssQuality>=0 && q.dlssQuality<=3 &&
+           q.pathMinBounces>=0 && q.pathMaxBounces<=kQualityMaxBounceLimit &&
+           q.pathMinBounces<=q.pathMaxBounces && !(q.flags&~kQualityFlagMask);
+  }
+  inline rtxvr_Quality topQuality(float renderScale) {
+    rtxvr_Quality q {};
+    q.structSize=sizeof(q); q.renderScale=renderScale; q.dlssQuality=kTopDlss;
+    q.pathMinBounces=kTopMinBounces; q.pathMaxBounces=kTopMaxBounces; q.flags=kTopFlags;
+    return q;
+  }
+  inline uint32_t cloudSamples(uint32_t flags) {
+    return (flags&RTXVR_QUALITY_FINE_CLOUDS)?kFineCloudSamples:kCoarseCloudSamples;
+  }
 }
