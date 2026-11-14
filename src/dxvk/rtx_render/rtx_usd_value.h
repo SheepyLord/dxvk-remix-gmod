@@ -16,6 +16,7 @@
 // written for a colour is a grey, and a float alpha_test_reference_value is the
 // [0, 1] alpha MDL declares rather than Remix's 0-255 byte.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -28,6 +29,9 @@
 #include "../../lssusd/usd_include_begin.h"
 #include <pxr/base/vt/value.h>
 #include <pxr/base/gf/half.h>
+#include <pxr/base/gf/vec2d.h>
+#include <pxr/base/gf/vec2f.h>
+#include <pxr/base/gf/vec2h.h>
 #include <pxr/base/gf/vec3d.h>
 #include <pxr/base/gf/vec3f.h>
 #include <pxr/base/gf/vec3h.h>
@@ -148,6 +152,30 @@ namespace dxvk::usd_value {
     return true;
   }
 
+  inline bool convert(const pxr::VtValue& value, Vector2& out) {
+    Vector2 v;
+    if (value.IsHolding<pxr::GfVec2f>()) {
+      const pxr::GfVec2f& g = value.UncheckedGet<pxr::GfVec2f>();
+      v = Vector2(g[0], g[1]);
+    } else if (value.IsHolding<pxr::GfVec2d>()) {
+      const pxr::GfVec2d& g = value.UncheckedGet<pxr::GfVec2d>();
+      v = Vector2(float(g[0]), float(g[1]));
+    } else if (value.IsHolding<pxr::GfVec2h>()) {
+      const pxr::GfVec2h& g = value.UncheckedGet<pxr::GfVec2h>();
+      v = Vector2(float(g[0]), float(g[1]));
+    } else {
+      return false;
+    }
+    if (std::isnan(v.x) || std::isnan(v.y)) {
+      return false;
+    }
+    // Only texture transforms read float2 values: an infinite component clamps to their limit.
+    v.x = std::clamp(v.x, -std::numeric_limits<float>::max(), std::numeric_limits<float>::max());
+    v.y = std::clamp(v.y, -std::numeric_limits<float>::max(), std::numeric_limits<float>::max());
+    out = v;
+    return true;
+  }
+
   // Enums with kMinValue/kMaxValue (BlendType, AlphaTestType), authored as any integer.
   template<typename E, std::enable_if_t<std::is_enum_v<E>, int> = 0>
   inline bool convert(const pxr::VtValue& value, E& out) {
@@ -162,6 +190,25 @@ namespace dxvk::usd_value {
   // Per-attribute entry point for material constants.
   template<typename T>
   inline bool convertAttribute(const char* /*usdAttr*/, const pxr::VtValue& value, T& out) {
+    return convert(value, out);
+  }
+
+  // Upstream's texture transform constants (texture_scroll_rate and the others) clamp an infinite value to their
+  // limit, as the material's setters do, instead of ignoring it. Other float constants refuse it.
+  inline bool convertAttribute(const char* usdAttr, const pxr::VtValue& value, float& out) {
+    if (std::strncmp(usdAttr, "texture_", 8) == 0) {
+      // toReal refuses infinities, so read the authored real here.
+      double d = 0.0;
+      if (value.IsHolding<float>()) {
+        d = value.UncheckedGet<float>();
+      } else if (value.IsHolding<double>()) {
+        d = value.UncheckedGet<double>();
+      }
+      if (std::isinf(d)) {
+        out = d > 0.0 ? std::numeric_limits<float>::max() : -std::numeric_limits<float>::max();
+        return true;
+      }
+    }
     return convert(value, out);
   }
 

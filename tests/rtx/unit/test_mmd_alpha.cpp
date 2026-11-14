@@ -91,7 +91,7 @@ int main() {
   surface.alphaState = tested;
   std::array<unsigned char, kSurfaceGPUSize> bytes{};
   size_t offset = 0;
-  surface.writeGPUData(bytes.data(), offset);
+  surface.writeGPUData(bytes.data(), offset, 0, 0);
   uint32_t packed;
   std::memcpy(&packed, bytes.data() + 54 * sizeof(uint32_t), sizeof(packed));
   require(offset == kSurfaceGPUSize && ((packed >> 16) & 1) && ((packed >> 19) & 0xfff) == 1024,

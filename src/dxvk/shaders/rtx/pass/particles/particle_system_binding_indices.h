@@ -47,16 +47,24 @@ struct GpuParticle {
   // once they have all fallen out of view. Long lifetimes are exactly what the
   // weather precipitation system uses for slow-falling snow (~20 s to cover the
   // spawn volume at 1.1 m/s), and USD-authored systems can hit this too.
-  // Promoted to a full float by absorbing the two pad halves; struct stays 48
-  // bytes (static_assert in rtx_particle_system.cpp) and the field is 4-byte
-  // aligned at offset 44.
+  // Promoted to a full float by absorbing the two pad halves; the field is
+  // 4-byte aligned at offset 44.
   float timeToLive;
+
+  // Upstream keeps the emitter's object picking value in the two pad halves the
+  // float timeToLive took, so here it follows timeToLive and the particle grows
+  // from 48 to 64 bytes (static_assert in rtx_particle_system.cpp).
+  uint emitterObjectPickingValue;
+  uint pad1;
+  uint pad2;
+  uint pad3;
 
   // Float +inf bit pattern. Doubles as the whole-buffer clear word: every
   // 32-bit word of a cleared particle reads as inf/NaN garbage, which is fine
   // because the only field consulted while dead is timeToLive (the word at
   // offset 44, which reads exactly +inf = dead).
   const static uint kDeadTimeToLiveSentinel = 0x7F800000;
+  const static uint16_t kRejectedSpawnRotationSentinel = 0x7E00;
 
 #ifdef __cplusplus
   // This ensures that `timeToLive` is initialized with the correct value.
@@ -85,8 +93,18 @@ struct GpuParticle {
     return timeToLive == asfloat(kDeadTimeToLiveSentinel);
   }
 
+  // Rejected slots retain their normal age for conservative ring retirement.
+  [mutating]
+  void rejectSpawn() {
+    rotation = reinterpret<half>(kRejectedSpawnRotationSentinel);
+  }
+
+  bool isSpawnRejected() {
+    return reinterpret<uint16_t>(rotation) == kRejectedSpawnRotationSentinel;
+  }
+
   bool isSleeping() {
-    return timeToLive <= 0;
+    return timeToLive <= 0 || isSpawnRejected();
   }
 
   float16_t initialTimeToLive(GpuParticleSystem system) {
@@ -134,6 +152,7 @@ struct ParticleVertex {
 #define PARTICLE_SYSTEM_BINDING_PREV_PRIMARY_SCREEN_SPACE_MOTION_INPUT 54
 #define PARTICLE_SYSTEM_BINDING_PARTICLES_BUFFER_INPUT                 55
 #define PARTICLE_SYSTEM_BINDING_ANIMATION_DATA_INPUT                   56
+#define PARTICLE_SYSTEM_BINDING_SPAWN_DISTRIBUTION_INPUT               57
 
 #define PARTICLE_SYSTEM_BINDING_PARTICLES_BUFFER_INPUT_OUTPUT  60
 #define PARTICLE_SYSTEM_BINDING_VERTEX_BUFFER_OUTPUT           61
@@ -142,6 +161,9 @@ struct ParticleVertex {
 // kernel (rays traced / shelter kills / landing hits), read back for the
 // Precipitation dev panel. See RtxParticleSystemManager::simulate.
 #define PARTICLE_SYSTEM_BINDING_SPAWN_TRACE_STATS_OUTPUT       63
+// Upstream numbers these 63 and 64. The fork's spawn trace statistics hold 63.
+#define PARTICLE_SYSTEM_BINDING_SPAWN_DISTRIBUTION_OUTPUT      64
+#define PARTICLE_SYSTEM_BINDING_OBJECT_PICKING_OUTPUT          65
 
 #define PARTICLE_SYSTEM_MIN_BINDING                           PARTICLE_SYSTEM_BINDING_CONSTANTS
 

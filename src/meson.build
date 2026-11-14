@@ -1,8 +1,9 @@
+subdir('tracy')
+subdir('util')
+# The USD schema plugins need MSVC (usd-plugins/meson.build).
 if dxvk_is_msvc
   subdir('usd-plugins')
 endif
-subdir('tracy')
-subdir('util')
 subdir('spirv')
 subdir('vulkan')
 subdir('lssusd')

@@ -25,6 +25,7 @@
 #include "../dxvk_image.h"
 #include "../dxvk_sampler.h"
 #include "rtx_types.h"
+#include "rtx_option.h"
 #include "vulkan/vulkan_core.h"
 #include "rtx_utils.h"
 #include "rtx/pass/raytrace_args.h"
@@ -76,6 +77,15 @@ namespace dxvk
 
   struct Resources : public CommonDeviceObject {
     class AliasedResource;
+
+    RTX_OPTION("rtx", bool, enableRawAovOutputs, false,
+               "Allocate per-pixel RGBA32F raw AOV textures for world position, texcoords, and geometric normal.");
+    RTX_OPTION("rtx", bool, enableCoverageAov, false,
+               "Allocate a per-pixel R32_SFLOAT coverage AOV for compositing and ML.");
+
+    void setAovRequests(uint32_t raw, bool coverage);
+    bool rawAovEnabled(uint32_t aov) const { return enableRawAovOutputs() || (m_rawAovRequests & aov) != 0; }
+    bool coverageAovEnabled() const { return enableCoverageAov() || m_coverageAovRequested; }
 
     struct Resource {
       Rc<DxvkImage> image = nullptr;
@@ -335,6 +345,13 @@ namespace dxvk
       AliasedResource m_primaryDisocclusionMaskForRR;
       Resource m_primaryObjectPicking;
 
+      // Unaliased AOV textures survive until the post-render copies.
+      Resource m_primaryWorldPositionRaw;   // VK_FORMAT_R32G32B32A32_SFLOAT: xyz world hit + w=1
+      Resource m_primaryTexcoordsRaw;       // VK_FORMAT_R32G32B32A32_SFLOAT: uv.xy + 0,1
+      Resource m_primaryNormalF32;          // VK_FORMAT_R32G32B32A32_SFLOAT: geometric normal
+
+      Resource m_primaryCoverage;          // VK_FORMAT_R32_SFLOAT: composite matte
+
       Resource m_secondaryAttenuation;
       Resource m_secondaryWorldShadingNormal;
       AliasedResource m_secondaryPerceptualRoughness;
@@ -362,6 +379,7 @@ namespace dxvk
       // Holds each pixel's compacted index counted from its tile's base.
       // Holds kInvalidCompactedIndex for a pixel that has no slot.
       Resource m_sparseRenderingCompactedPixelIndices;
+      Resource m_sparseRenderingPreviousCompactedPixelIndices;
       // Holds one texel per 256x128 compaction tile.
       // x is the number of active pixels in the tile.
       // y is the compacted index of the tile's first active pixel.
@@ -369,6 +387,11 @@ namespace dxvk
       // whether it is active and where its GBuffer is stored, without a per-pixel lookup.
       // y also lets CompactedPixelIndices count from the tile's start, which keeps that table at 16 bits per pixel.
       Resource m_sparseRenderingTileActiveCounts;
+      Resource m_sparseRenderingPreviousTileActiveCounts;
+
+      // Stores each 8x4 block's global active-list base and retained-pixel Morton mask.
+      Resource m_sparseRenderingBlockRankOffsets;
+      Resource m_sparseRenderingPreviousBlockRankOffsets;
 
       // The first buffer holds the coordinate of every active pixel, indexed by its global compacted index.
       // The second holds the number of active pixels.
@@ -506,6 +529,12 @@ namespace dxvk
                                const VkSamplerAddressMode addressModeW,
                                const VkClearColorValue borderColor = VkClearColorValue(),
                                const float mipBias = 0, const bool useAnisotropy = false);
+    Rc<DxvkSampler> getSampler(const VkFilter magFilter, const VkFilter minFilter, const VkSamplerMipmapMode mipFilter,
+                               const VkSamplerAddressMode addressModeU,
+                               const VkSamplerAddressMode addressModeV,
+                               const VkSamplerAddressMode addressModeW,
+                               const VkClearColorValue borderColor = VkClearColorValue(),
+                               const float mipBias = 0, const bool useAnisotropy = false);
     Rc<DxvkSampler> getSampler(const VkFilter filter, const VkSamplerMipmapMode mipFilter, 
                                const VkSamplerAddressMode addrMode, 
                                const float mipBias = 0, const bool useAnisotropy = false);
@@ -584,6 +613,11 @@ namespace dxvk
   private:
     Resources(Resources const&) = delete;
     Resources& operator=(Resources const&) = delete;
+
+    void updateOptionalAovResources(Rc<DxvkContext>& ctx);
+
+    uint32_t m_rawAovRequests = 0;
+    bool m_coverageAovRequested = false;
 
     RaytracingOutput m_raytracingOutput;
 

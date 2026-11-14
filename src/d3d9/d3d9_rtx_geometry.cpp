@@ -457,7 +457,8 @@ namespace dxvk {
       && m_parent->GetDXVKDevice()->getCommon()->getResources()
         .getRaytracingOutput().m_primaryObjectPicking.isValid();
 
-    return m_pGeometryWorkers->Schedule([vertexRegions, indexBufferRef = indexBufferRef.ptr(),
+    auto& geometryWorkers = getGeometryWorkers();
+    return geometryWorkers.Schedule([vertexRegions, indexBufferRef = indexBufferRef.ptr(),
                                  pIndexData, indexStride, indexDataSize, indexCount,
                                  maxIndexValue, vertexShaderHash, geometryDescriptorHash,
                                  vertexLayoutHash, topology = geoData.topology,
@@ -510,7 +511,8 @@ namespace dxvk {
     auto vertexBuffer = geoData.positionBuffer.buffer().ptr();
     vertexBuffer->incRef();
 
-    return m_pGeometryWorkers->Schedule([pVertexData, vertexCount, vertexStride, vertexBuffer]()->AxisAlignedBoundingBox {
+    auto& geometryWorkers = getGeometryWorkers();
+    return geometryWorkers.Schedule([pVertexData, vertexCount, vertexStride, vertexBuffer]()->AxisAlignedBoundingBox {
       ScopedCpuProfileZone();
 
 #if defined(_M_ARM64) || defined(_M_ARM64EC)

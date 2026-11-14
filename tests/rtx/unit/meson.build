@@ -31,8 +31,44 @@ endforeach
 test_env.append('PATH', join_paths(usd_lib_path, 'lib'))
 test_env.append('PATH', join_paths(usd_lib_path, 'bin'))
 test_env.append('PATH', nrc_dll_path)
+test_env.append('PATH', nrd_lib_path)
 
 tests = []
+
+# Compile the production Slang projection helper to CPU code for numerical regression tests.
+render_target_motion_cpu = custom_target('render_target_motion_cpu',
+  input : 'test_render_target_motion.slang',
+  output : 'render_target_motion_cpu.cpp',
+  depend_files : files('../../../src/dxvk/shaders/rtx/utility/render_target_motion.slangh'),
+  command : [slang_compiler, '@INPUT@', '-I', shader_directory,
+    '-target', 'cpp', '-entry', 'testRenderTargetMotion', '-Wno-30081', '-o', '@OUTPUT@'])
+exe = executable('test_render_target_motion', files('test_render_target_motion.cpp'), render_target_motion_cpu,
+  win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
+test('test_render_target_motion', exe, env : test_env)
+tests += exe
+
+render_target_motion_integration_cpu = custom_target('render_target_motion_integration_cpu',
+  input : 'test_render_target_motion_integration.slang',
+  output : 'render_target_motion_integration_cpu.cpp',
+  depend_files : files(
+    '../../../src/dxvk/shaders/rtx/utility/render_target_motion.slangh',
+    '../../../src/dxvk/shaders/rtx/utility/virtual_hit_projection.slangh',
+    '../../../src/dxvk/shaders/rtx/utility/packing.slangh',
+    '../../../src/dxvk/shaders/rtx/utility/packing_helpers.h',
+    '../../../src/dxvk/shaders/rtx/utility/shader_types.h',
+    '../../../src/dxvk/shaders/rtx/utility/math.slangh',
+    '../../../src/dxvk/shaders/rtx/concept/camera/camera.slangh',
+    '../../../src/dxvk/shaders/rtx/algorithm/render_target_motion_output.slangh',
+    '../../../src/dxvk/shaders/rtx/algorithm/rtxdi/rtxdi_temporal_history.slangh'),
+  command : [slang_compiler, '@INPUT@', '-I', shader_directory,
+    '-target', 'cpp', '-entry', 'testRenderTargetMotionIntegration', '-Wno-30081', '-o', '@OUTPUT@'])
+# The pinned Slang CPU prelude omits U16_min; unsigned promotion preserves min for 16-bit operands.
+exe = executable('test_render_target_motion_integration', files('test_render_target_motion_integration.cpp'), render_target_motion_integration_cpu,
+  cpp_args : ['-DU16_min=U32_min'],
+  win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
+test('test_render_target_motion_integration', exe, env : test_env)
+tests += exe
+
 exe = executable('fastop_minmax',  files('test_fastop_minmax.cpp'),  dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('fastop_minmax', exe, env: test_env)
 tests += exe
@@ -79,6 +115,22 @@ exe = executable('test_spatial_map',  files('test_spatial_map.cpp'), include_dir
 test('test_spatial_map', exe, env: test_env)
 tests += exe
 
+exe = executable('test_retained_buffer_table',  files('test_retained_buffer_table.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_retained_buffer_table', exe, env: test_env)
+tests += exe
+
+exe = executable('test_pending_slot_queues',  files('test_pending_slot_queues.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_pending_slot_queues', exe, env: test_env)
+tests += exe
+
+exe = executable('test_capture_termination_guard',  files('test_capture_termination_guard.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_capture_termination_guard', exe, env: test_env)
+tests += exe
+
+exe = executable('test_bindless_buffer_mirror',  files('test_bindless_buffer_mirror.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_bindless_buffer_mirror', exe, env: test_env)
+tests += exe
+
 exe = executable('test_documentation',  files('test_documentation.cpp'), include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_documentation', exe, env: test_env, priority : -50, args: d3d9_dll.full_path())
 tests += exe
@@ -89,6 +141,41 @@ tests += exe
 
 exe = executable('test_remix_categories', files('test_remix_categories.cpp'), dependencies : usd_dep, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_remix_categories', exe, env: test_env, priority : -50, args: [ d3d9_dll.full_path(), remix_categories_plugin.full_path() ], depends: [ d3d9_dll, remix_categories_plugin ])
+tests += exe
+
+exe = executable('test_particle_drag', files('test_particle_drag.cpp'), include_directories : test_include_path, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_particle_drag', exe, env: test_env)
+tests += exe
+
+exe = executable('test_particle_spawn_distribution', files('test_particle_spawn_distribution.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_particle_spawn_distribution', exe, env: test_env)
+tests += exe
+
+if get_option('particle_distribution_gpu_tests')
+  particle_gpu_shaders = []
+  foreach shader : [
+    join_paths(shader_directory, 'rtx/pass/particles/particle_system_build_spawn_distribution.comp.slang'),
+    join_paths(meson.current_source_dir(), 'particle_spawn_distribution_sample.comp.slang'),
+  ]
+    particle_gpu_shaders += custom_target(fs.name(shader),
+      input: shader,
+      output: fs.stem(shader) + '.spv',
+      depfile: fs.stem(shader) + '.d',
+      command: [slang_compiler, '-entry', 'main', '-target', 'spirv', '-zero-initialize',
+        '-emit-spirv-directly', '-D__SLANG__', '-matrix-layout-column-major', '-Wno-30081', '-fvk-use-scalar-layout',
+        '-I', shader_directory, '-I', rtxdi_include_path_string, '-I', rtxcr_include_path_string,
+        '-I', submodules_include_path_string, '-I', volumetrics_include_path_string,
+        '-depfile', '@DEPFILE@', '@INPUT@', '-o', '@OUTPUT@'])
+  endforeach
+  exe = executable('test_particle_spawn_distribution_gpu', files('test_particle_spawn_distribution_gpu.cpp'),
+    include_directories: test_include_path, dependencies: lib_vulkan, win_subsystem: 'console',
+    override_options: ['cpp_std=' + dxvk_cpp_std])
+  test('test_particle_spawn_distribution_gpu', exe, args: particle_gpu_shaders, env: test_env, timeout: 120)
+  tests += [exe] + particle_gpu_shaders
+endif
+
+exe = executable('test_particle_screen_size', files('test_particle_screen_size.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_particle_screen_size', exe, env: test_env)
 tests += exe
 
 exe = executable('test_particle_system_schema', files('test_particle_system_schema.cpp'), dependencies : usd_dep, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
@@ -108,6 +195,11 @@ tests += exe
 exe = executable('test_transform_components',  files('test_transform_components.cpp'), 
   include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ dxvk_lib ] , win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_transform_components', exe, env: test_env)
+tests += exe
+
+exe = executable('test_rtx_feature_options', files('test_rtx_feature_options.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_rtx_feature_options', exe, env: test_env)
 tests += exe
 
 exe = executable('test_rtx_option',  files('test_rtx_option.cpp'), 
@@ -139,9 +231,29 @@ exe = executable('test_gpu_profile', files('test_gpu_profile.cpp'),
 test('test_gpu_profile', exe, env: test_env)
 tests += exe
 
+exe = executable('test_alpha_blend_dissolve', files('test_alpha_blend_dissolve.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_alpha_blend_dissolve', exe, env: test_env)
+tests += exe
+
+exe = executable('test_texture_factor_fade', files('test_texture_factor_fade.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_texture_factor_fade', exe, env: test_env)
+tests += exe
+
 exe = executable('test_gpu_overrides', files('test_gpu_overrides.cpp'),
   include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_gpu_overrides', exe, env: test_env)
+tests += exe
+
+exe = executable('test_texture_transform', files('test_texture_transform.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_texture_transform', exe, env: test_env)
+tests += exe
+
+exe = executable('test_remix_api_version', files('test_remix_api_version.cpp'),
+  include_directories : [ test_include_path, remix_api_include_path ], dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_remix_api_version', exe, env: test_env)
 tests += exe
 
 if dxvk_is_x64 and get_option('remix_with_shim')
@@ -231,5 +343,45 @@ exe = executable('test_moon_daylight', files('test_moon_daylight.cpp'),
   win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_moon_daylight', exe)
 tests += exe
+
+# NV-DXVK start: Raytraced camera material packing coverage.
+exe = executable('test_attenuation', files('test_attenuation.cpp'),
+  include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
+test('test_attenuation', exe, env: test_env)
+
+tests += exe
+
+exe = executable('test_camera_material', files('test_camera_material.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with : [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
+test('test_camera_material', exe, env: test_env)
+tests += exe
+# NV-DXVK end
+
+# NV-DXVK start: Optional Vulkan execution of camera transport shader helpers.
+if get_option('camera_gpu_tests')
+  test('camera_resource_identity_gpu', exe, args : ['--gpu-resource-identity'],
+    env : test_env, suite : 'gpu', timeout : 120)
+  test('camera_transport_gpu', python_interpreter,
+    args : files('test_camera_transport_gpu.py'),
+    suite : 'gpu', timeout : 120)
+endif
+# NV-DXVK end
+
+exe = executable('test_particle_system_lookup', files('test_particle_system_lookup.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_particle_system_lookup', exe, env: test_env)
+tests += exe
+
+exe = executable('test_particle_object_picking', files('test_particle_object_picking.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_particle_object_picking', exe, env: test_env)
+tests += exe
+
+if fs.is_file('../../../nv-private/hdremix/particlePicking.h')
+  exe = executable('test_material_particle_picking', files('test_material_particle_picking.cpp'),
+    include_directories : [ test_include_path, include_directories('../../../src/lssusd') ], dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+  test('test_material_particle_picking', exe, env: test_env)
+  tests += exe
+endif
 
 alias_target('unit_tests', tests)

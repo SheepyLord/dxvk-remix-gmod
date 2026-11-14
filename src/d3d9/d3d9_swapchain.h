@@ -39,6 +39,10 @@
 #include "../dxvk/rtx_render/rtx_options.h"
 // NV-DXVK end
 
+// NV-DXVK start: Queue rendering-output copies for the external presenter.
+#include <functional>
+#include <mutex>
+// NV-DXVK end
 #include <vector>
 
 namespace dxvk {
@@ -228,6 +232,10 @@ namespace dxvk {
     
     void SubmitPresent(const vk::PresenterSync& Sync, uint32_t FrameId, uint32_t imageIndex);
 
+    // NV-DXVK start: DLFG integration
+    void SubmitSkippedFrame();
+    // NV-DXVK end
+
     void SynchronizePresent();
 
     // NV-DXVK start: input-queue liveness ping
@@ -311,6 +319,13 @@ namespace dxvk {
     Rc<RtxSemaphore> m_frameEndSemaphore;
     Rc<RtxSemaphore> m_frameResumeSemaphore;
 
+// NV-DXVK start: execute external rendering-output copies in Present
+    std::mutex m_presentTaskMutex;
+    std::vector<std::function<void(DxvkContext*)>> m_presentTasks;
+
+    void runPresentTasks();
+// NV-DXVK end
+
   protected:
     int NumFrontBuffers() override { return 0; };
 
@@ -334,6 +349,9 @@ namespace dxvk {
             DWORD    dwFlags) override;
 
 // NV-DXVK start: external API
+    void queuePresentTask(std::function<void(DxvkContext*)> task);
+    void clearPresentTasks();
+
     VkImage GetVkImage(uint32_t Index) const {
       D3D9DeviceLock lock = m_parent->LockDevice();
       if (Index < m_backBuffers.size()) {

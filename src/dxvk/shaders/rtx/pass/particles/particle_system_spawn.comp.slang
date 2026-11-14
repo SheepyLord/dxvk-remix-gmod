@@ -31,12 +31,16 @@
 #include "rtx/utility/gbuffer_helpers.slangh"
 #include "rtx/utility/debug_view_helpers.slangh"
 #include "rtx/concept/camera/camera.slangh"
+#include "rtx/pass/particles/particle_spawn_distribution.h"
     
 layout(binding = PARTICLE_SYSTEM_BINDING_SPAWN_CONTEXT_PARTICLE_MAPPING_INPUT)
 StructuredBuffer<uint16_t> SpawnContextParticleMapping;
 
 layout(binding = PARTICLE_SYSTEM_BINDING_SPAWN_CONTEXTS_INPUT)
 StructuredBuffer<GpuSpawnContext> SpawnContexts;
+
+layout(binding = PARTICLE_SYSTEM_BINDING_SPAWN_DISTRIBUTION_INPUT)
+StructuredBuffer<float> SpawnDistribution;
 
 // Outputs
 
@@ -85,6 +89,8 @@ struct SpawnSample
   float4 uvMinMax;
   float4 color;
   float  randSeed;
+  // Set when the emitter offers no triangle to spawn on (upstream's rejected spawn).
+  bool   rejected;
 };
 
 SpawnSample sampleSpawnPoint(const GpuSpawnContext spawnCtx, const GpuParticleSystem particleSystem, uint seedBase)
@@ -98,10 +104,20 @@ SpawnSample sampleSpawnPoint(const GpuSpawnContext spawnCtx, const GpuParticleSy
 
   uint randomSeed = seedBase;
 
-  float3 random01 = float3(randomFloat(uint2(randomSeed++, particleCb.frameIdx)), randomFloat(uint2(randomSeed++, particleCb.frameIdx)), randomFloat(uint2(randomSeed++, particleCb.frameIdx)));
-  float3 randomBary = saturate(random01 / dot(random01, 1..xxx));
-  
-  uint triIdx = randomFloat(uint2(randomSeed++, particleCb.frameIdx)) * spawnCtx.numTriangles;
+  const float u = randomFloat(uint2(randomSeed++, particleCb.frameIdx));
+  const float v = randomFloat(uint2(randomSeed++, particleCb.frameIdx));
+  const float3 randomBary = particleTriangleBarycentrics(u, v);
+
+  const float triangleSample = randomFloat(uint2(randomSeed++, particleCb.frameIdx));
+  const uint triIdx = particleSystem.desc.spawnDistribution == ParticleSpawnDistribution::BySurfaceArea
+    ? sampleParticleTriangle(SpawnDistribution, 0, spawnCtx.numTriangles, triangleSample)
+    : (spawnCtx.numTriangles > 0 ? min(uint(triangleSample * spawnCtx.numTriangles), spawnCtx.numTriangles - 1) : kInvalidParticleTriangle);
+  if (triIdx == kInvalidParticleTriangle) {
+    SpawnSample rejected = (SpawnSample)0;
+    rejected.rejected = true;
+    rejected.randSeed = triangleSample;
+    return rejected;
+  }
   
   for (uint i=0 ; i<3 ; i++)
   {
@@ -180,6 +196,7 @@ SpawnSample sampleSpawnPoint(const GpuSpawnContext spawnCtx, const GpuParticleSy
   result.uvMinMax = uvMinMax;
   result.color = color;
   result.randSeed = randSeed;
+  result.rejected = false;
   return result;
 }
 
@@ -190,12 +207,26 @@ SpawnSample sampleSpawnPoint(const GpuSpawnContext spawnCtx, const GpuParticleSy
 // particle, and only in fully-enclosed spaces where that upper bound is hit.
 static const uint kShelterRelocationAttempts = 8;
 
+// A spawn slot whose emitter offers no triangle to spawn on.
+GpuParticle rejectedSpawn(const GpuParticleSystem particleSystem, float seed)
+{
+  GpuParticle newParticle = (GpuParticle)0;
+  // Rejected slots retain their normal age so the conservative ring cannot skip older live particles.
+  newParticle.reset(particleSystem, float3(0.0f), float3(0.0f), float4(0.0f), float4(0.0f), seed);
+  newParticle.rejectSpawn();
+  return newParticle;
+}
+
 // Generate a new particle in-place with random properties
 GpuParticle respawn(uint particleIdx, uint spawnCtxIdx, const GpuParticleSystem particleSystem)
 {
   const GpuSpawnContext spawnCtx = SpawnContexts[spawnCtxIdx];
 
   SpawnSample candidate = sampleSpawnPoint(spawnCtx, particleSystem, particleIdx);
+  if (candidate.rejected)
+  {
+    return rejectedSpawn(particleSystem, candidate.randSeed);
+  }
 
   // Occlusion traces (fork - 2026-07-25). Ask the actual scene geometry
   // whether this particle should exist at all, and if so, where it should die.
@@ -296,6 +327,10 @@ GpuParticle respawn(uint particleIdx, uint spawnCtxIdx, const GpuParticleSystem 
         // identical position.
         candidate = sampleSpawnPoint(spawnCtx, particleSystem,
                                   particleIdx + attempt * particleSystem.desc.maxNumParticles);
+        if (candidate.rejected)
+        {
+          return rejectedSpawn(particleSystem, candidate.randSeed);
+        }
       }
 
       const float speed = length(candidate.initialVelocity);
@@ -333,8 +368,9 @@ GpuParticle respawn(uint particleIdx, uint spawnCtxIdx, const GpuParticleSystem 
 
   // Spawn the particle from the accepted candidate (or from the last sheltered
   // candidate, which is about to be killed and never rendered).
-  GpuParticle newParticle;
+  GpuParticle newParticle = (GpuParticle)0;
   newParticle.reset(particleSystem, candidate.spawnPosition, candidate.initialVelocity, candidate.uvMinMax, candidate.color, candidate.randSeed);
+  newParticle.emitterObjectPickingValue = spawnCtx.emitterObjectPickingValue;
 
   if (traceOcclusion)
   {
@@ -391,10 +427,11 @@ void main(uint2 threadIdx : SV_DispatchThreadID)
   }
   
   const uint particleIdx = (threadIdx.x + particleSystem.spawnParticleOffset) % particleSystem.desc.maxNumParticles;
-  const uint spawnCtxIdx = SpawnContextParticleMapping[threadIdx.x];
+  const uint spawnCtxIdx = SpawnContextParticleMapping[threadIdx.x + particleCb.spawnContextMapOffset];
   const bool shouldRespawn = Particles[particleIdx].isDead() || Particles[particleIdx].isSleeping();
   if (shouldRespawn)
   {
-    Particles[particleIdx] = respawn(particleIdx, spawnCtxIdx, particleSystem);
+    const GpuParticle particle = respawn(particleIdx, spawnCtxIdx, particleSystem);
+    Particles[particleIdx] = particle;
   }
 }

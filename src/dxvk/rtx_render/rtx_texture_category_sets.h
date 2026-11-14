@@ -31,7 +31,7 @@ namespace dxvk {
              &ignoreTextures, &ignoreLights, &antiCullingTextures, &motionBlurMaskOutTextures,
              &opacityMicromapIgnoreTextures, &ignoreAlphaOnTextures, &hideInstanceTextures, &particleTextures,
              &beamTextures, &decalTextures, &dynamicDecalTextures, &singleOffsetDecalTextures, &nonOffsetDecalTextures,
-             &animatedWaterTextures, &playerModelTextures, &playerModelBodyTextures, &terrainTextures, &skyBoxTextures,
+             &animatedWaterTextures, &sludgeTextures, &playerModelTextures, &playerModelBodyTextures, &terrainTextures, &skyBoxTextures,
              &particleEmitterTextures, &hairCardTextures, &allowBakedLightingTextures, &lightmapTextures,
              &smoothNormalsTextures, &raytracedRenderTargetTextures, &ignoredOutlineTextures,
              &importedModelSmoothNormalTextures, &mmdAlphaTextures, &mmdAlphaTexturesForSession,
@@ -58,6 +58,7 @@ namespace dxvk {
     RtxOptionHashSetCopy singleOffsetDecalTextures { RtxOptions::singleOffsetDecalTexturesObject() };
     RtxOptionHashSetCopy nonOffsetDecalTextures { RtxOptions::nonOffsetDecalTexturesObject() };
     RtxOptionHashSetCopy animatedWaterTextures { RtxOptions::animatedWaterTexturesObject() };
+    RtxOptionHashSetCopy sludgeTextures { RtxOptions::sludgeTexturesObject() };
     RtxOptionHashSetCopy playerModelTextures { RtxOptions::playerModelTexturesObject() };
     RtxOptionHashSetCopy playerModelBodyTextures { RtxOptions::playerModelBodyTexturesObject() };
     RtxOptionHashSetCopy terrainTextures { RtxOptions::terrainTexturesObject() };

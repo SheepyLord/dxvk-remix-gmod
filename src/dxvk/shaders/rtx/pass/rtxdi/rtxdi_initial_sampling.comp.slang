@@ -22,10 +22,8 @@
 
 //!variant rtxdi_initial_sampling.comp
 //!>       RTXDI_NO_PORTALS=0
-
 //!variant rtxdi_initial_sampling_no_portals.comp
 //!>       RTXDI_NO_PORTALS=1
-
 //!end-variants
 
 #define USE_32BIT_RAY_DIRECTION 1
@@ -48,23 +46,37 @@
 #include "rtx/concept/light/light.slangh"
 #include "rtx/algorithm/resolve.slangh"
 #include "rtx/algorithm/rtxdi/rtxdi.slangh"
+#include "rtx/pass/rtxdi/rtxdi_best_light.slangh"
 #include "rtx/pass/sparse_rendering/compact_active_pixels.slangh"
 
 [shader("compute")]
 [numthreads(COMPACT_ACTIVE_PIXELS_CONSUMER_GROUP_SIZE_X, COMPACT_ACTIVE_PIXELS_CONSUMER_GROUP_SIZE_Y, 1)]
 void main(uint2 dispatchThreadId : SV_DispatchThreadID, uint3 groupId : SV_GroupID, uint groupIndex : SV_GroupIndex)
 {
-  uint2 threadIndex;
+  int2 pixelCoordinate;
   uvec2 compactedCoordinate;
-  if (!loadCompactedCoordinate(dispatchThreadId, groupId.x, groupIndex, ActivePixelCount,
-                              cb.camera.resolution, cb.sparseRenderingArgs, threadIndex, compactedCoordinate))
+  uint launchIndex;
+  RAB_Surface surface;
+  if (!RAB_LoadLaunchSurface(dispatchThreadId, groupId.x, groupIndex, pixelCoordinate, compactedCoordinate, launchIndex, surface))
   {
     return;
   }
 
-  int2 pixelCoordinate = int2(loadLaunchPixelCoordinate(threadIndex, ActivePixelCoords, cb.sparseRenderingArgs));
+  // The host allocates the guide and runs spatial selection under the same condition.
+  if (cb.sparseRenderingArgs.mode != SparseRenderingMode::Off && cb.enableRtxdiSpatialReuse)
+  {
+    uint4 guide = uint4(0u, 0u, 0u, asuint(surface.hitDistance));
+    if (RAB_IsSurfaceValid(surface))
+    {
+      const uint3 normalBits = asuint(RAB_GetSurfaceNormal(surface));
+      guide.xy = normalBits.xy;
 
-  RAB_Surface surface = RAB_GetGBufferSurface(pixelCoordinate, false, int2(compactedCoordinate));
+      // Reserve two low mantissa bits of normal Z for portal space.
+      guide.z = (normalBits.z & ~3u) | uint(surface.portalSpace);
+    }
+    // See RAB_GetSpatialCandidateSurface for the layout.
+    SelectionGuide[launchIndex] = guide;
+  }
   if (!RAB_IsSurfaceValid(surface))
   {
     return;
@@ -75,23 +87,9 @@ void main(uint2 dispatchThreadId : SV_DispatchThreadID, uint3 groupId : SV_Group
   vec2 screenSpaceMotion = PrimaryScreenSpaceMotionVector[pixelCoordinate];
   ivec2 prevPixelCenter = pixelCoordinate + ivec2(screenSpaceMotion.xy);
 
-  uint16_t previousBestLightIndex = RTXDI_INVALID_LIGHT_INDEX;
-  uint8_t previousBestLightPortalIdx = RTXDI_INVALID_PORTAL_INDEX;
-  if (all(prevPixelCenter >= 0) && all(prevPixelCenter < cb.camera.resolution) && cb.enableRtxdiBestLightSampling)
-  {
-    uint2 previousBestLight = RtxdiBestLights[prevPixelCenter / RTXDI_GRAD_FACTOR];
-
-    // Map the previous light index to the current frame, make sure the portal still exists if that light was a cross-portal one
-#if RTXDI_NO_PORTALS
-    if (previousBestLight.x != RTXDI_INVALID_LIGHT_INDEX && previousBestLight.y == RTXDI_INVALID_PORTAL_INDEX)
-#else
-    if (previousBestLight.x != RTXDI_INVALID_LIGHT_INDEX && (previousBestLight.y == RTXDI_INVALID_PORTAL_INDEX || previousBestLight.y < cb.numActiveRayPortals))
-#endif
-    {
-      previousBestLightIndex = RAB_TranslateLightIndex(previousBestLight.x, /* currentToPrevious = */ false);
-      previousBestLightPortalIdx = previousBestLight.y;
-    }
-  }
+  uint16_t previousBestLightIndex;
+  uint8_t previousBestLightPortalIdx;
+  loadPreviousBestLight(rng, prevPixelCenter, previousBestLightIndex, previousBestLightPortalIdx);
 
   RTXDI_Reservoir state = RTXDI_EmptyReservoir();
   if (cb.lightCount != 0)
@@ -111,9 +109,9 @@ void main(uint2 dispatchThreadId : SV_DispatchThreadID, uint3 groupId : SV_Group
     }
 #endif
 
-    // Note: I have NO IDEA why this works, but it's necessary to get unbiased results with best light sampling.
+    // Random lights and best light are two non-overlapping techniques, don't normalize over their combination
     state.M = 1;
   }
 
-  RAB_StoreReservoir(state, pixelCoordinate, RTXDI_GetTemporalOutputPage());
+  RAB_StoreReservoir(state, pixelCoordinate, RTXDI_GetTemporalOutputPage(), launchIndex);
 }

@@ -194,6 +194,8 @@ namespace remix {
     Result< void >                    DestroyMesh(remixapi_MeshHandle handle);
     Result< void >                    SetupCamera(const remixapi_CameraInfo& info);
     Result< void >                    SetCameraMediumMaterial(remixapi_MaterialHandle medium);
+    Result< void >                    SetWaterSim(const remixapi_WaterSimInfo& info);
+    Result< void >                    AddWaterDisturbance(const remixapi_WaterDisturbanceInfo& info);
     Result< void >                    DrawInstance(const remixapi_InstanceInfo& info);
     Result< remixapi_LightHandle >    CreateLight(const remixapi_LightInfo& info);
     Result< remixapi_LightHandle >    CreateLightBatched(const remixapi_LightInfo& info);
@@ -251,7 +253,7 @@ namespace remix {
         return status;
       }
 
-      static_assert(sizeof(remixapi_Interface) == 328,
+      static_assert(sizeof(remixapi_Interface) == 344,
                     "Change version, update C++ wrapper when adding new functions");
 
       remix::Interface interfaceInCpp = {};
@@ -398,7 +400,13 @@ namespace remix {
       dlssControlMaskIntensity = 1.0f;
       dlssControlMaskToneStrength = 0.3f;
       dlssControlMaskStructuralStrength = 0.7f;
-      STATIC_ASSERT_SIZEOF(remixapi_MaterialInfoOpaqueEXT, 128);
+      textureScrollRate = 0.f;
+      textureScrollAngle = 0.f;
+      textureScale_hasvalue = false;
+      textureScale_value = { 1.f, 1.f };
+      textureOffset = { 0.f, 0.f };
+      textureRotation = 0.f;
+      STATIC_ASSERT_SIZEOF(remixapi_MaterialInfoOpaqueEXT, 160);
     }
 
     MaterialInfoOpaqueEXT(const MaterialInfoOpaqueEXT& other)
@@ -462,7 +470,7 @@ namespace remix {
       roughnessTexture = cpp_roughnessTexture.c_str();
       metallicTexture = cpp_metallicTexture.c_str();
       heightTexture = cpp_heightTexture.c_str();
-      STATIC_ASSERT_SIZEOF(remixapi_MaterialInfoOpaqueEXT, 128);
+      STATIC_ASSERT_SIZEOF(remixapi_MaterialInfoOpaqueEXT, 160);
     }
 
     std::filesystem::path cpp_roughnessTexture {};
@@ -574,7 +582,13 @@ namespace remix {
       thinWallThickness_hasvalue = false;
       thinWallThickness_value = 0.001f;
       useDiffuseLayer = false;
-      STATIC_ASSERT_SIZEOF(remixapi_MaterialInfoTranslucentEXT, 56);
+      textureScrollRate = 0.f;
+      textureScrollAngle = 0.f;
+      textureScale_hasvalue = false;
+      textureScale_value = { 1.f, 1.f };
+      textureOffset = { 0.f, 0.f };
+      textureRotation = 0.f;
+      STATIC_ASSERT_SIZEOF(remixapi_MaterialInfoTranslucentEXT, 88);
     }
 
     MaterialInfoTranslucentEXT(const MaterialInfoTranslucentEXT& other)
@@ -617,7 +631,7 @@ namespace remix {
   private:
     void cpp_fixPointers() {
       transmittanceTexture = cpp_transmittanceTexture.c_str();
-      STATIC_ASSERT_SIZEOF(remixapi_MaterialInfoTranslucentEXT, 56);
+      STATIC_ASSERT_SIZEOF(remixapi_MaterialInfoTranslucentEXT, 88);
     }
 
     std::filesystem::path cpp_transmittanceTexture {};
@@ -823,6 +837,40 @@ namespace remix {
     return m_CInterface.SetCameraMediumMaterial(&info);
   }
 
+  struct WaterSimInfo : remixapi_WaterSimInfo {
+    WaterSimInfo() {
+      sType = REMIXAPI_STRUCT_TYPE_WATER_SIM_INFO;
+      pNext = nullptr;
+      clearAllDisturbances = false;
+      STATIC_ASSERT_SIZEOF(remixapi_WaterSimInfo, 24);
+    }
+  };
+
+  inline Result< void > Interface::SetWaterSim(const remixapi_WaterSimInfo& info) {
+    if (!m_CInterface.SetWaterSim) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    return m_CInterface.SetWaterSim(&info);
+  }
+
+  struct WaterDisturbanceInfo : remixapi_WaterDisturbanceInfo {
+    WaterDisturbanceInfo() {
+      sType = REMIXAPI_STRUCT_TYPE_WATER_DISTURBANCE_INFO;
+      pNext = nullptr;
+      position = { 0.f, 0.f, 0.f };
+      radius = 0.f;
+      strength = 0.f;
+      STATIC_ASSERT_SIZEOF(remixapi_WaterDisturbanceInfo, 40);
+    }
+  };
+
+  inline Result< void > Interface::AddWaterDisturbance(const remixapi_WaterDisturbanceInfo& info) {
+    if (!m_CInterface.AddWaterDisturbance) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    return m_CInterface.AddWaterDisturbance(&info);
+  }
+
 
 
   struct InstanceInfoBoneTransformsEXT : remixapi_InstanceInfoBoneTransformsEXT {
@@ -871,6 +919,15 @@ namespace remix {
     }
   };
 
+  struct InstanceInfoParticleObjectPickingEXT : remixapi_InstanceInfoParticleObjectPickingEXT {
+    InstanceInfoParticleObjectPickingEXT() {
+      sType = REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_OBJECT_PICKING_EXT;
+      pNext = nullptr;
+      objectPickingValue = 0;
+      STATIC_ASSERT_SIZEOF(remixapi_InstanceInfoParticleObjectPickingEXT, 24);
+    }
+  };
+
   struct InstanceInfoParticleSystemEXT : remixapi_InstanceInfoParticleSystemEXT {
     InstanceInfoParticleSystemEXT() {
       sType = REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SYSTEM_EXT;
@@ -914,6 +971,24 @@ namespace remix {
       spriteSheetMode = 0;
       collisionMode = 0;
       randomFlipAxis = 0;
+    }
+  };
+
+  struct InstanceInfoParticleSpawnDistributionEXT : remixapi_InstanceInfoParticleSpawnDistributionEXT {
+    InstanceInfoParticleSpawnDistributionEXT() {
+      sType = REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SPAWN_DISTRIBUTION_EXT;
+      pNext = nullptr;
+      spawnDistribution = REMIXAPI_PARTICLE_SPAWN_DISTRIBUTION_BY_TRIANGLE;
+    }
+  };
+
+  struct InstanceInfoParticleScreenSizeEXT : remixapi_InstanceInfoParticleScreenSizeEXT {
+    InstanceInfoParticleScreenSizeEXT() {
+      sType = REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SCREEN_SIZE_EXT;
+      pNext = nullptr;
+      minScreenSize = 0.f;
+      maxScreenSize = 0.f;
+      screenSizeCoverage = 1.f;
     }
   };
 

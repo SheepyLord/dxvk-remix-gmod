@@ -71,8 +71,12 @@
 // fields appended to remixapi_MaterialInfoOpaqueEXT. Like upstream, the runtime
 // reads them only from clients at 0.1000.1 or newer, so 0.1000.0 clients keep
 // working.
+// PATCH 2 merges upstream dxvk-remix main of 2026-11-14 (API 0.6.11):
+// SetWaterSim and AddWaterDisturbance are appended after the fork's functions,
+// and upstream's new struct types and the sludge category bit follow the fork's
+// own. A 0.1000.0 or 0.1000.1 client is written only the interface it knows.
 #define REMIXAPI_VERSION_MINOR 1000
-#define REMIXAPI_VERSION_PATCH 1
+#define REMIXAPI_VERSION_PATCH 2
 
 
 // External
@@ -147,9 +151,16 @@ extern "C" {
     REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SYSTEM_EXT    = 26,
     REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_GPU_INSTANCING_EXT     = 27,
     REMIXAPI_STRUCT_TYPE_CAMERA_MEDIUM_INFO                   = 28,
+    // Upstream 0.6.6 to 0.6.11 number these 28 to 32. Here they follow the fork's types.
+    REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_OBJECT_PICKING_EXT = 29,
+    REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SPAWN_DISTRIBUTION_EXT = 30,
+    REMIXAPI_STRUCT_TYPE_WATER_SIM_INFO                       = 31,
+    REMIXAPI_STRUCT_TYPE_WATER_DISTURBANCE_INFO               = 32,
+    REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SCREEN_SIZE_EXT = 33,
     // NOTE: if adding a new struct, register it in 'rtx_remix_specialization.inl'
     //       and only extend this enum by appending, never adjust the order of these 
     //       as that will break backwards compatibility.
+    //       Also, add ',' after the last entry so future diff-s won't touch unrelated lines
   } remixapi_StructType;
 
   typedef enum remixapi_ErrorCode {
@@ -273,6 +284,13 @@ extern "C" {
     float               dlssControlMaskIntensity;
     float               dlssControlMaskToneStrength;
     float               dlssControlMaskStructuralStrength;
+
+    float               textureScrollRate;
+    float               textureScrollAngle;
+    remixapi_Bool       textureScale_hasvalue;
+    remixapi_Float2D    textureScale_value;
+    remixapi_Float2D    textureOffset;
+    float               textureRotation;
   } remixapi_MaterialInfoOpaqueEXT;
 
   // Valid only if remixapi_MaterialInfo contains remixapi_MaterialInfoOpaqueEXT in pNext chain
@@ -303,6 +321,13 @@ extern "C" {
     remixapi_Bool       thinWallThickness_hasvalue;
     float               thinWallThickness_value;
     remixapi_Bool       useDiffuseLayer;
+
+    float               textureScrollRate;
+    float               textureScrollAngle;
+    remixapi_Bool       textureScale_hasvalue;
+    remixapi_Float2D    textureScale_value;
+    remixapi_Float2D    textureOffset;
+    float               textureRotation;
   } remixapi_MaterialInfoTranslucentEXT;
 
   typedef struct remixapi_MaterialInfoPortalEXT {
@@ -448,6 +473,32 @@ extern "C" {
 
 
 
+  // GPU water simulation with parallax-rendered waves on water-tagged surfaces. See rtx.waterSim.* options
+  typedef struct remixapi_WaterSimInfo {
+    remixapi_StructType       sType;
+    void*                     pNext;
+    remixapi_Bool             clearAllDisturbances; // Reset the water simulation plane to flat and drop all disturbance requests
+  } remixapi_WaterSimInfo;
+
+  // Set the game state for the water simulation. Call on state changes (e.g. on a level load start).
+  typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_SetWaterSim)(
+    const remixapi_WaterSimInfo* info);
+
+  // A round dent pressed into the simulated water plane; spreads out as waves.
+  typedef struct remixapi_WaterDisturbanceInfo {
+    remixapi_StructType       sType;
+    void*                     pNext;
+    remixapi_Float3D          position;
+    float                     radius;   // Radius of the dent in game units
+    float                     strength; // Depth of the dent in game units, a negative depth raises the surface
+  } remixapi_WaterDisturbanceInfo;
+
+  // Queues a disturbance for the water simulation plane.
+  typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_AddWaterDisturbance)(
+    const remixapi_WaterDisturbanceInfo* info);
+
+
+
 #define REMIXAPI_INSTANCE_INFO_MAX_BONES_COUNT 256
 
   typedef struct remixapi_InstanceInfoBoneTransformsEXT {
@@ -489,11 +540,20 @@ extern "C" {
     uint32_t                       objectPickingValue;
   } remixapi_InstanceInfoObjectPickingEXT;
 
-  // Bit values match upstream NVIDIA dxvk-remix exactly. These are a published
+  typedef struct remixapi_InstanceInfoParticleObjectPickingEXT {
+    remixapi_StructType            sType;
+    void*                         pNext;
+    // Overrides picking for generated particles without changing their emitter mesh's picking value.
+    // When absent, generated particles use remixapi_InstanceInfoObjectPickingEXT::objectPickingValue.
+    uint32_t                      objectPickingValue;
+  } remixapi_InstanceInfoParticleObjectPickingEXT;
+
+  // Bit values up to VIEW_MODEL match upstream NVIDIA dxvk-remix exactly. These are a published
   // ABI contract — do NOT reorder or reassign. (An earlier fork build shifted
   // IGNORE_ALPHA_CHANNEL to bit 8 to mirror the internal InstanceCategories
   // order; that was reverted because the C<->internal mapping is by-name in
   // toRtCategories(), so the bit values are free to match upstream and must.)
+  // The fork's LEGACY_EMISSIVE holds bit 27, so upstream's SLUDGE (bit 27 there) is bit 28 here.
   typedef enum remixapi_InstanceCategoryBit {
     REMIXAPI_INSTANCE_CATEGORY_BIT_WORLD_UI                  = 1 << 0,
     REMIXAPI_INSTANCE_CATEGORY_BIT_WORLD_MATTE               = 1 << 1,
@@ -524,6 +584,7 @@ extern "C" {
     REMIXAPI_INSTANCE_CATEGORY_BIT_HAIR_CARDS                = 1 << 25,
     REMIXAPI_INSTANCE_CATEGORY_BIT_VIEW_MODEL                = 1 << 26,
     REMIXAPI_INSTANCE_CATEGORY_BIT_LEGACY_EMISSIVE           = 1 << 27,
+    REMIXAPI_INSTANCE_CATEGORY_BIT_SLUDGE                    = 1 << 28,
   } remixapi_InstanceCategoryBit;
 
   typedef uint32_t remixapi_InstanceCategoryFlags;
@@ -594,6 +655,27 @@ extern "C" {
     uint8_t             collisionMode;
     uint8_t             randomFlipAxis;
   } remixapi_InstanceInfoParticleSystemEXT;
+
+  typedef enum remixapi_ParticleSpawnDistribution {
+    REMIXAPI_PARTICLE_SPAWN_DISTRIBUTION_BY_TRIANGLE = 0,
+    REMIXAPI_PARTICLE_SPAWN_DISTRIBUTION_BY_SURFACE_AREA = 1,
+  } remixapi_ParticleSpawnDistribution;
+
+  // Extends InstanceInfo alongside its particle system extension.
+  // Omitting this extension preserves equal probability per emitter triangle.
+  typedef struct remixapi_InstanceInfoParticleSpawnDistributionEXT {
+    remixapi_StructType sType;
+    void* pNext;
+    remixapi_ParticleSpawnDistribution spawnDistribution;
+  } remixapi_InstanceInfoParticleSpawnDistributionEXT;
+  // Bounds are in internal render-resolution pixels, before upscaling.
+  typedef struct remixapi_InstanceInfoParticleScreenSizeEXT {
+    remixapi_StructType sType;
+    void* pNext;
+    float minScreenSize;
+    float maxScreenSize;
+    float screenSizeCoverage;
+  } remixapi_InstanceInfoParticleScreenSizeEXT;
 
   typedef struct remixapi_InstanceInfoGpuInstancingEXT {
     remixapi_StructType       sType;
@@ -918,6 +1000,12 @@ extern "C" {
     REMIXAPI_DXVK_COPY_RENDERING_OUTPUT_TYPE_NORMALS = 2,
     REMIXAPI_DXVK_COPY_RENDERING_OUTPUT_TYPE_OBJECT_PICKING = 3,
     REMIXAPI_DXVK_COPY_RENDERING_OUTPUT_TYPE_GUI = 4,
+    // RGBA32F raw AOVs, allocated on Hydra request or with rtx.enableRawAovOutputs.
+    REMIXAPI_DXVK_COPY_RENDERING_OUTPUT_TYPE_WORLD_POSITION_RAW = 5,
+    REMIXAPI_DXVK_COPY_RENDERING_OUTPUT_TYPE_TEXCOORDS_RAW      = 6,
+    REMIXAPI_DXVK_COPY_RENDERING_OUTPUT_TYPE_NORMAL_F32         = 7,
+    // R32_SFLOAT coverage, allocated on Hydra request or with rtx.enableCoverageAov.
+    REMIXAPI_DXVK_COPY_RENDERING_OUTPUT_TYPE_COVERAGE           = 8,
   } remixapi_dxvk_CopyRenderingOutputType;
 
   typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_dxvk_CopyRenderingOutput)(
@@ -1055,8 +1143,9 @@ extern "C" {
   typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_GetVramStats)(
     remixapi_VramStats* out_stats);
 
-  // NOTE: If adding a new function, append it at the END of the struct.
-  //       Reordering or inserting in the middle breaks backwards compatibility.
+  // NOTE: If adding a new function, append at the end of the struct and bump REMIXAPI_VERSION_PATCH.
+  //       Never insert, reorder, remove or reuse a slot: a client only knows the prefix of the struct
+  //       that existed at its own version, and the runtime writes only that prefix.
   typedef struct remixapi_Interface {
     PFN_remixapi_Shutdown           Shutdown;
     PFN_remixapi_CreateMaterial     CreateMaterial;
@@ -1115,8 +1204,14 @@ extern "C" {
     PFN_remixapi_GetVramStats               GetVramStats;
     PFN_remixapi_RequestTextureVramFree     RequestTextureVramFree;
     PFN_remixapi_GetGameValue               GetGameValue;
+
+    // 0.1000.2: upstream 0.6.11's water simulation, after the fork's functions.
+    PFN_remixapi_SetWaterSim             SetWaterSim;
+    PFN_remixapi_AddWaterDisturbance     AddWaterDisturbance;
   } remixapi_Interface;
 
+  // NOTE: Zero-initialize out_result before the call. A runtime older than this header writes
+  //       only the functions it knows, so the newer ones stay null only if they start null.
   REMIXAPI remixapi_ErrorCode REMIXAPI_CALL remixapi_InitializeLibrary(
     const remixapi_InitializeLibraryInfo* info,
     remixapi_Interface*                   out_result);

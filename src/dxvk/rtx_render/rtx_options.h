@@ -317,6 +317,9 @@ namespace dxvk {
                   "Textures on draw calls to be treated as \"animated water\".\n"
                   "Objects with this flag applied will animate their normals to fake a basic water effect based on the layered water material parameters, and only when rtx.opaqueMaterial.layeredWaterNormalEnable is set to true.\n"
                   "Should typically be used on static water planes that the original application may have relied on shaders to animate water on.");
+    RTX_OPTION("rtx", fast_unordered_set, sludgeTextures, {},
+                  "Sludge textures: opaque until the water simulation clears them into water where disturbed (rtx.waterSim.sludge.enable).\n"
+                  "Needs geometry beneath the layer; without it, the holes show empty space.");
     RTX_OPTION("rtx", fast_unordered_set, allowBakedLightingTextures, {},
                   "Textures for which to allow two types of baked lighting, Texture Factors and Vertex Color.\n\n"
                   "By default, all textures have their baked lighting ignored to ensure proper ray-traced lighting. Only textures explicitly listed here will preserve their original baked lighting effects.\n\n"
@@ -508,6 +511,7 @@ namespace dxvk {
       RTX_OPTION("rtx.displacement", bool, enableReSTIRGI, true, "Whether ReSTIR GI accounts for displacement mapping");
       RTX_OPTION("rtx.displacement", bool, enableIndirectHit, false, "Whether indirect ray hits account for displacement mapping (Enabling this is expensive.  Without it, non-perfect reflections of displaced objects will not show displacement.)");
       RTX_OPTION("rtx.displacement", bool, enablePSR, false, "Enable PSR (perfect reflections) for materials with displacement.  Rays that have been perfectly reflected off a POM surface will not collide correctly with other parts of that same surface.");
+      RTX_OPTION("rtx.displacement", bool, silhouettesBehindTranslucency, true, "POM surfaces seen through water or other thick translucency get their POM silhouette instead of the low poly one.");
       RTX_OPTION("rtx.displacement", float, displacementFactor, 1.0f, "Scaling factor for all displacement maps");
       RTX_OPTION("rtx.displacement", float, displacementInFactor, 1.0f, "Scale factor for inwards displacement");
       RTX_OPTION("rtx.displacement", float, displacementOutFactor, 1.0f, "Scale factor for outwards displacement");
@@ -522,6 +526,7 @@ namespace dxvk {
     RTX_OPTION_FLAG("rtx", bool, minimizeBlasMerging, false, RtxOptionFlags::NoSave, "Minimize BLAS merging to the minimum possible, this option tries to give all meshes their own BLAS.  This is generally not desirable forperformance, but can be a useful debugging tool.");
 
     RTX_OPTION_ENV("rtx", bool, enableAlwaysCalculateAABB, false, "RTX_ALWAYS_CALCULATE_AABB", "Calculate an Axis Aligned Bounding Box for every draw call.\n This may improve instance tracking across frames for skinned and vertex shaded calls.");
+    RTX_OPTION("rtx", bool, assumeWorldSpaceSkinnedBones, false, "Treat skinned draw calls as having WORLD-SPACE bone matrices (world placement baked into the bones), as produced by a fixed-function indexed-blend skinning path. When enabled: (1) objectToWorld for skinned draws collapses to identity instead of being reconstructed from the last-set camera, and (2) the draw-call cache pairs same-mesh instances across frames by a representative bone's world position instead of the bind-pose centroid (which is identical for every instance under identity objectToWorld, so the default tiebreaker cannot disambiguate a crowd of same-type meshes). Leave off for games that upload object-space bones.");
 
     // Camera
     struct FreeCam{
@@ -1011,6 +1016,12 @@ namespace dxvk {
                "When an object is added to the cutout textures list it will have a cutout alpha mode forced on it, using this value for the alpha test.\n"
                "This is meant to improve the look of some legacy mode materials using low-resolution textures and alpha blending instead of alpha cutout as this can cause blurry halos around edges due to the difficulty of handling this sort of blending in Remix.\n"
                "Such objects are generally better handled with actual replacement assets using fully opaque geometry replacements or alpha cutout with higher resolution textures, so this should only be relied on until proper replacements can be authored.");
+    RTX_OPTION("rtx", bool, enableAlphaBlendDissolve, false,
+               "Renders draw calls that fade by the texture factor alpha as opaque stochastic cutouts instead of alpha blending. Eyes dissolve by their vertex alpha.");
+    RTX_OPTION("rtx", AlphaBlendDissolvePattern, alphaBlendDissolvePattern, AlphaBlendDissolvePattern::BlueNoise,
+               "How rtx.enableAlphaBlendDissolve picks the pixels it keeps.\n"
+               "0 = BlueNoise: blue noise.\n"
+               "1 = AlbedoAlpha: pixels whose albedo alpha is at most the fade, for authored dissolve ramps.");
     RTX_OPTION("rtx", float, wboitEnergyLossCompensation, 4.f, "Multiplier for the coverage term in the weighted blended OIT imlementation - allows for some configuration to recover energy loss from the technique.  This is non physical, be careful overtuning ");
     RTX_OPTION("rtx", float, wboitDepthWeightTuning, 2.f, "Allows for tuning the weighted blended OIT depth weight - which can be used to fine tune blending for various circumstances.  This control has a side effect, larger numbers here can adversely affect brightness of emissive blended materials.");
     RTX_OPTION("rtx", bool, wboitEnabled, true, "Enables the new rendering mode for handling alpha blended objects.  Changing this will trigger a shader recompile.  The new mode improves rendering accuracy, especially in cases where there are many layers of transparent things being rendered.");
@@ -1361,20 +1372,28 @@ namespace dxvk {
                       "Enable shader code for eye drawing (eyeball normals, iris blending).");
       RTX_OPTION("rtx.eye", bool, assumeViewTexgenModeAsEye, true,
                  "Used to detect eyes and its vectors, by assuming that a draw call with D3DTSS_TCI_CAMERASPACEPOSITION and specific texture transform is an eye draw call.");
-      RTX_OPTION("rtx.eye", float, eyeballSphereOffset, 0.18F,
+      RTX_OPTION("rtx.eye", float, eyeballSphereOffset, 0.5F,
                  "Radius of the sphere used to calculate eye normals on the whites, in world units. "
                  "The larger the value, the more pronounced the ambient shadowing is on an eyeball, to better ground the eyes on a face.");
-      RTX_OPTION("rtx.eye", float, corneaSphereOffset, 0.1F,
+      RTX_OPTION("rtx.eye", float, corneaSphereOffset, 0.4F,
                  "Radius of the sphere used to calculate eye normals on the cornea, in world units. "
                  "Larger values make the eye cornea appear more spherical.");
       RTX_OPTION("rtx.eye", float, eyeWhitesAlbedoScale, 0.5F, "Brightness multiplier for the eye whites.");
+      RTX_OPTION_ARGS("rtx.eye", float, roughness, 0.F,
+                      "Perceptual roughness of the eye surface; 0 is a mirror that reflects the scene but not analytic lights.",
+                      args.minValue = 0.F, args.maxValue = 1.F);
       RTX_OPTION("rtx.eye", float, irisRadius, 0.165F,
                  "Size of an iris in the iris texture. "
                  "If the iris texture is sampled outside of this radius, it's assumed that that area is a transition to the eye whites, "
                  "so iris depth gradually goes to 0.");
-      RTX_OPTION("rtx.eye", float, irisDepth, 0.06F,
-                 "How deep should the iris (colored part of an eye) be placed behind the cornea (eye lens). "
-                 "The larger the value the more distortion there is, because of the lens.");
+      RTX_OPTION_ARGS("rtx.eye", float, irisDepthScale, 1.F,
+                      "Scale of the iris' depth under the cornea, relative to a real eye's (3.78 mm under the cornea's apex). "
+                      "Larger values make the iris shift more with the view; 0 puts it at the cornea's apex.",
+                      args.minValue = 0.F);
+      RTX_OPTION_ARGS("rtx.eye", float, limbalRingScale, 1.F,
+                      "Strength of the limbal ring, the darker edge of the iris, which darkens and widens when an eye is seen at an angle. "
+                      "0 disables it.",
+                      args.minValue = 0.F, args.maxValue = 1.F);
       RTX_OPTION("rtx.eye", float, sourceIrisSizeAdjustment, 0.5F,
                  "Source Engine r_eyesize equivalent for tagged Source eye draws. "
                  "Positive values enlarge the projected iris without changing eyeball geometry.");

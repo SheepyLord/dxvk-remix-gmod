@@ -30,6 +30,7 @@
 #include "rtx_instance_manager.h"
 #include "rtx_model_layers.h"
 #include "rtx_mmd_alpha.h"
+#include "rtx_alpha_blend_dissolve.h"
 #include "rtx_camera_manager.h"
 #include "rtx_options.h"
 #include "rtx_materials.h"
@@ -37,6 +38,7 @@
 #include "rtx_terrain_baker.h"
 
 #include "../d3d9/d3d9_state.h"
+#include "../../util/util_global_time.h"
 #include "rtx_matrix_helpers.h"
 #include "dxvk_scoped_annotation.h"
 
@@ -152,6 +154,13 @@ namespace dxvk {
       break;
     }
 
+    // A dissolving surface is cut per pixel, so every hit must reach its material, including candidates on visibility rays.
+    // The geometry flags alone cannot guarantee this: a BLAS built while the surface was fully opaque, or shared with other
+    // instances, keeps VK_GEOMETRY_OPAQUE_BIT_KHR until its geometry is rebuilt.
+    if (surface.alphaBlendDissolve != AlphaBlendDissolve::None) {
+      flags |= VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR;
+    }
+
     return flags;
   }
 
@@ -193,7 +202,7 @@ namespace dxvk {
   namespace {
     template<int RtInstanceSize> struct CheckRtInstanceSize {
       // The second line of the build error should contain the new size of RtInstance in the template argument, i.e. `dxvk::CheckRtInstanceSize<newSize>`
-      static_assert(RtInstanceSize == 784, "RtInstance size has changed.  Fix the copy constructor above this message, then update the expected size.");
+      static_assert(RtInstanceSize == 800, "RtInstance size has changed. Fix the copy constructor above this message, then update the expected size.");
     };
     CheckRtInstanceSize<sizeof(RtInstance)> _rtInstanceSizeTest;
   }
@@ -212,6 +221,8 @@ namespace dxvk {
     surface.positionBufferIndex = geo.positionBufferIndex;
     surface.positionOffset      = geo.positionBuffer.offsetFromSlice();
     surface.positionStride      = geo.positionBuffer.stride();
+    surface.particlePickingBufferIndex = static_cast<uint16_t>(geo.particlePickingBufferIndex);
+    surface.particlePickingPrimitivesPerParticle = geo.particlePickingPrimitivesPerParticle;
     surface.normalBufferIndex   = geo.normalBufferIndex;
     surface.normalOffset        = geo.normalBuffer.offsetFromSlice();
     surface.normalStride        = geo.normalBuffer.stride();
@@ -732,7 +743,8 @@ namespace dxvk {
     return currentInstance;
   }
 
-  RtSurface::AlphaState InstanceManager::calculateAlphaState(const DrawCallState& drawCall, const MaterialData& materialData) {
+  RtSurface::AlphaState InstanceManager::calculateAlphaState(const DrawCallState& drawCall, const MaterialData& materialData,
+                                                             AlphaBlendDissolve alphaBlendDissolve) {
     RtSurface::AlphaState out{};
 
     // Handle Alpha State for non-Opaque materials
@@ -920,6 +932,13 @@ namespace dxvk {
       blendEnabled = false;
     }
 
+    // Dissolved draw calls are alpha tested against blue noise instead of blended or fully opaque.
+    const bool isDissolved = alphaBlendDissolve != AlphaBlendDissolve::None;
+
+    if (isDissolved) {
+      blendEnabled = false;
+    }
+
     if (blendEnabled) {
       out.blendType = blendType;
       out.invertedBlend = invertedBlend;
@@ -942,7 +961,7 @@ namespace dxvk {
     // Note: Fully opaque surfaces can only be signaled when no blending or alpha testing is done as well as no translucency material wise is used.
     // This is important for signaling when to not use the opacity channel in materials when it is not being used for anything.
 
-    out.isFullyOpaque = !blendEnabled && out.alphaTestType == AlphaTestType::kAlways; // use the blend/test type from the output, rather than legacy for this so replacements can override
+    out.isFullyOpaque = !isDissolved && !blendEnabled && out.alphaTestType == AlphaTestType::kAlways; // use the blend/test type from the output, rather than legacy for this so replacements can override
     out.isBlendingDisabled = !blendEnabled;
 
     applyMmdAlphaState(out, drawCall.testCategoryFlags(InstanceCategories::MmdAlpha),
@@ -1066,8 +1085,6 @@ namespace dxvk {
                                        const BlasEntry& blas,
                                        const DrawCallState& drawCall,
                                        const MaterialData* materialData) {
-    MaterialData patchedMaterialData;
-
     const CategoryFlags previousCategoryFlags = currentInstance.m_categoryFlags;
     const uint8_t previousInstanceMask = currentInstance.m_vkInstance.mask;
     const uint32_t previousCustomIndexFlags = currentInstance.m_vkInstance.instanceCustomIndex & ~uint32_t(CUSTOM_INDEX_SURFACE_MASK);
@@ -1111,7 +1128,12 @@ namespace dxvk {
        // Don't overwrite transform from when the instance was seen with the main camera
        !currentInstance.isCameraRegistered(CameraType::Main));
 
-    const RtSurface::AlphaState alphaState = calculateAlphaState(drawCall, *materialData);
+    const AlphaBlendDissolve alphaBlendDissolve = RtxOptions::enableAlphaBlendDissolve()
+      ? calculateAlphaBlendDissolve(drawCall, drawCall.isEye(), *materialData)
+      : AlphaBlendDissolve::None;
+    const RtSurface::AlphaState alphaState = calculateAlphaState(drawCall, *materialData, alphaBlendDissolve);
+    // The patched material must remain alive until preserveInstance invokes material binding callbacks.
+    std::optional<MaterialData> patchedMaterialData;
     bool hasTransformChanged = false;
     bool hasPreviousPositions = false;
 
@@ -1122,6 +1144,18 @@ namespace dxvk {
     
     // Updates done only once a frame unless overriden due to an explicit state
     if (isFirstUpdateThisFrame || overridePreviousCameraUpdate) {
+      // Read here because the camera override path also assigns the texture transform,
+      // and the patched material copy below is out of scope by then.
+      Vector2 textureScrollSpeed(0.f);
+      Vector2 textureScale(1.f);
+      Vector2 textureOffset(0.f);
+      float textureRotation = 0.f;
+
+      // Animated water and camera-space-normal texgen use only the captured mapping.
+      if (drawCall.getTransformData().texgenMode != TexGenMode::ViewNormals &&
+          !currentInstance.testCategoryFlags(InstanceCategories::AnimatedWater)) {
+        materialData->getTextureTransformData(textureScrollSpeed, textureScale, textureOffset, textureRotation);
+      }
 
       if (isFirstUpdateThisFrame) {
         currentInstance.m_materialType = materialData->getType();
@@ -1156,9 +1190,7 @@ namespace dxvk {
         currentInstance.surface.tFactor = drawCall.getMaterialData().tFactor;
         currentInstance.surface.alphaState = alphaState;
         currentInstance.surface.isAnimatedWater = currentInstance.testCategoryFlags(InstanceCategories::AnimatedWater);
-        // Surface::isDecalCategory (fork — 2026-06-18) removed 2026-06-19 with the
-        // cloud-shadow zenith gate that consumed it; the cloud shadow now folds
-        // onto the sun term in the NEE and needs no per-surface geometry test.
+        currentInstance.surface.isSludge = currentInstance.testCategoryFlags(InstanceCategories::Sludge);
         currentInstance.surface.associatedGeometryHash = drawCall.getHash(RtxOptions::geometryAssetHashRule());
         currentInstance.surface.isTextureFactorBlend = drawCall.getMaterialData().isTextureFactorBlend;
         currentInstance.surface.isVertexColorBakedLighting = drawCall.getMaterialData().isVertexColorBakedLighting;
@@ -1167,11 +1199,13 @@ namespace dxvk {
         // Note: Skip the spritesheet adjustment logic in the surface interaction when using Ray Portal materials as this logic
         // is done later in the Surface Material Interaction (and doing it in both places will just double up the animation).
         currentInstance.surface.skipSurfaceInteractionSpritesheetAdjustment = (currentInstance.m_materialType == MaterialDataType::RayPortal);
+        currentInstance.surface.alphaBlendDissolve = alphaBlendDissolve;
 
         currentInstance.surface.blendModeState = drawCall.getMaterialData().blendMode;
 
         materialData->getSpriteSheetData(currentInstance.surface.spriteSheetRows, currentInstance.surface.spriteSheetCols, currentInstance.surface.spriteSheetFPS);
-        currentInstance.m_isAnimated = currentInstance.surface.spriteSheetFPS != 0;
+        currentInstance.surface.textureScrollSpeed = textureScrollSpeed;
+        currentInstance.m_isAnimated = currentInstance.surface.spriteSheetFPS != 0 || currentInstance.surface.textureScrollSpeed != Vector2(0.f);
         currentInstance.surface.objectPickingValue = drawCall.drawCallID;
 
         if (materialData->getType() == MaterialDataType::Opaque)
@@ -1186,18 +1220,19 @@ namespace dxvk {
             drawCall.suppressLegacyEmissiveOutput ||
             opaqueMaterialData.getEmissiveColorTexture().isValid();
 
-          if (currentInstance.m_isWorldSpaceUI) {
+          // Camera materials retain authored emission independently of legacy alpha blending.
+          if (!drawCall.isUsingRaytracedRenderTarget && currentInstance.m_isWorldSpaceUI) {
             // Here we need to do deep copy and patch the material
-            patchedMaterialData = *materialData;
-            materialData = &patchedMaterialData;
+            patchedMaterialData.emplace(*materialData);
+            materialData = &*patchedMaterialData;
             // For worldspace UI, we want to show the UI (unlit) in the world.  So configure the blend mode if blending is used accordingly.
-            patchedMaterialData.getOpaqueMaterialData().setEnableEmission(true);
-            patchedMaterialData.getOpaqueMaterialData().setEmissiveIntensity(2.0f);
-            patchedMaterialData.getOpaqueMaterialData().setEmissiveColorTexture(patchedMaterialData.getOpaqueMaterialData().getAlbedoOpacityTexture());
-          } else if (currentInstance.m_isLegacyEmissive && useLegacyAlphaState && !suppressLegacyEmissiveOutput) {
+            patchedMaterialData->getOpaqueMaterialData().setEnableEmission(true);
+            patchedMaterialData->getOpaqueMaterialData().setEmissiveIntensity(2.0f);
+            patchedMaterialData->getOpaqueMaterialData().setEmissiveColorTexture(patchedMaterialData->getOpaqueMaterialData().getAlbedoOpacityTexture());
+          } else if (!drawCall.isUsingRaytracedRenderTarget && currentInstance.m_isLegacyEmissive && useLegacyAlphaState && !suppressLegacyEmissiveOutput) {
             // Here we need to do a deep copy before applying per-instance emissive overrides.
-            patchedMaterialData = *materialData;
-            materialData = &patchedMaterialData;
+            patchedMaterialData.emplace(*materialData);
+            materialData = &*patchedMaterialData;
 
             // Replaced materials that opt out of legacy alpha state and enhancements
             // with authored emission maps are blocked by the branch condition.
@@ -1221,7 +1256,7 @@ namespace dxvk {
               emissiveColorTint = colorIt->second;
             }
 
-            patchedMaterialData.getOpaqueMaterialData().setEmissiveColorTint(emissiveColorTint);
+            patchedMaterialData->getOpaqueMaterialData().setEmissiveColorTint(emissiveColorTint);
 
             // Check for per-texture alpha invert setting
             bool alphaInvert = false;
@@ -1232,7 +1267,7 @@ namespace dxvk {
             const auto forceAlbedoSet = RtxOptions::parseLegacyEmissiveForceAlbedo(RtxOptions::legacyEmissiveForceAlbedoString());
             const bool forceAlbedo = forceAlbedoSet.find(textureHash) != forceAlbedoSet.end();
 
-            const auto& albedoTexture = patchedMaterialData.getOpaqueMaterialData().getAlbedoOpacityTexture();
+            const auto& albedoTexture = patchedMaterialData->getOpaqueMaterialData().getAlbedoOpacityTexture();
             if (albedoTexture.isValid() && albedoTexture.getImageView() && albedoTexture.getImageView()->info().format != VK_FORMAT_UNDEFINED) {
               const VkFormat format = albedoTexture.getImageView()->info().format;
               const bool hasAlpha = (format == VK_FORMAT_R8G8B8A8_UNORM ||
@@ -1248,37 +1283,37 @@ namespace dxvk {
 
               if (hasAlpha) {
                 // Alpha channel available - use it as the emissive mask
-                patchedMaterialData.getOpaqueMaterialData().setEnableEmission(true);
-                patchedMaterialData.getOpaqueMaterialData().setEmissiveIntensity(emissiveIntensity);
-                patchedMaterialData.getOpaqueMaterialData().setEmissiveColorTexture(albedoTexture);
-                patchedMaterialData.getOpaqueMaterialData().setEmissiveAlphaMask(true);
-                patchedMaterialData.getOpaqueMaterialData().setEmissiveAlphaInvert(alphaInvert);
+                patchedMaterialData->getOpaqueMaterialData().setEnableEmission(true);
+                patchedMaterialData->getOpaqueMaterialData().setEmissiveIntensity(emissiveIntensity);
+                patchedMaterialData->getOpaqueMaterialData().setEmissiveColorTexture(albedoTexture);
+                patchedMaterialData->getOpaqueMaterialData().setEmissiveAlphaMask(true);
+                patchedMaterialData->getOpaqueMaterialData().setEmissiveAlphaInvert(alphaInvert);
               } else if (forceAlbedo) {
                 // No alpha channel, but user explicitly forced albedo-based emission
-                patchedMaterialData.getOpaqueMaterialData().setEnableEmission(true);
-                patchedMaterialData.getOpaqueMaterialData().setEmissiveIntensity(emissiveIntensity);
-                patchedMaterialData.getOpaqueMaterialData().setEmissiveColorTexture(albedoTexture);
-                patchedMaterialData.getOpaqueMaterialData().setEmissiveAlphaMask(false);
-                patchedMaterialData.getOpaqueMaterialData().setEmissiveAlphaInvert(false);
+                patchedMaterialData->getOpaqueMaterialData().setEnableEmission(true);
+                patchedMaterialData->getOpaqueMaterialData().setEmissiveIntensity(emissiveIntensity);
+                patchedMaterialData->getOpaqueMaterialData().setEmissiveColorTexture(albedoTexture);
+                patchedMaterialData->getOpaqueMaterialData().setEmissiveAlphaMask(false);
+                patchedMaterialData->getOpaqueMaterialData().setEmissiveAlphaInvert(false);
               }
               // else: no alpha and no force override - emission blocked (default off)
             } else if (forceAlbedo) {
               // Texture ref invalid but force is enabled - fall back to albedo
-              patchedMaterialData.getOpaqueMaterialData().setEnableEmission(true);
-              patchedMaterialData.getOpaqueMaterialData().setEmissiveIntensity(emissiveIntensity);
-              patchedMaterialData.getOpaqueMaterialData().setEmissiveColorTexture(patchedMaterialData.getOpaqueMaterialData().getAlbedoOpacityTexture());
-              patchedMaterialData.getOpaqueMaterialData().setEmissiveAlphaMask(false);
-              patchedMaterialData.getOpaqueMaterialData().setEmissiveAlphaInvert(false);
+              patchedMaterialData->getOpaqueMaterialData().setEnableEmission(true);
+              patchedMaterialData->getOpaqueMaterialData().setEmissiveIntensity(emissiveIntensity);
+              patchedMaterialData->getOpaqueMaterialData().setEmissiveColorTexture(patchedMaterialData->getOpaqueMaterialData().getAlbedoOpacityTexture());
+              patchedMaterialData->getOpaqueMaterialData().setEmissiveAlphaMask(false);
+              patchedMaterialData->getOpaqueMaterialData().setEmissiveAlphaInvert(false);
             }
             // else: invalid texture with no force override - emission blocked (default off)
-          } else if (currentInstance.surface.alphaState.emissiveBlend && RtxOptions::enableEmissiveBlendEmissiveOverride() && useLegacyAlphaState) {
+          } else if (!drawCall.isUsingRaytracedRenderTarget && currentInstance.surface.alphaState.emissiveBlend && RtxOptions::enableEmissiveBlendEmissiveOverride() && useLegacyAlphaState) {
             // Here we need to do deep copy and patch the material
-            patchedMaterialData = *materialData;
-            materialData = &patchedMaterialData;
+            patchedMaterialData.emplace(*materialData);
+            materialData = &*patchedMaterialData;
             // If the user has decided to override the legacy alpha state, assume they know what they are doing and allow for explicit emission controls.
-            patchedMaterialData.getOpaqueMaterialData().setEnableEmission(true);
-            patchedMaterialData.getOpaqueMaterialData().setEmissiveIntensity(RtxOptions::emissiveBlendOverrideEmissiveIntensity());
-            patchedMaterialData.getOpaqueMaterialData().setEmissiveColorTexture(patchedMaterialData.getOpaqueMaterialData().getAlbedoOpacityTexture());
+            patchedMaterialData->getOpaqueMaterialData().setEnableEmission(true);
+            patchedMaterialData->getOpaqueMaterialData().setEmissiveIntensity(RtxOptions::emissiveBlendOverrideEmissiveIntensity());
+            patchedMaterialData->getOpaqueMaterialData().setEmissiveColorTexture(patchedMaterialData->getOpaqueMaterialData().getAlbedoOpacityTexture());
           }
 
           currentInstance.m_isSubsurface = materialData->getOpaqueMaterialData().getSubsurfaceDiffusionProfile();
@@ -1291,9 +1326,9 @@ namespace dxvk {
           if (thinWalledSet.find(textureHash) != thinWalledSet.end()) {
             // Material data is cache-owned and const in the current upstream path,
             // so apply the per-instance override to a deep copy.
-            patchedMaterialData = *materialData;
-            materialData = &patchedMaterialData;
-            auto& translucentMaterialData = patchedMaterialData.getTranslucentMaterialData();
+            patchedMaterialData.emplace(*materialData);
+            materialData = &*patchedMaterialData;
+            auto& translucentMaterialData = patchedMaterialData->getTranslucentMaterialData();
             translucentMaterialData.setEnableThinWalled(true);
 
             const auto thicknessMap = RtxOptions::parseThinWallThicknessOverrides(RtxOptions::thinWallThicknessOverridesString());
@@ -1463,7 +1498,8 @@ namespace dxvk {
           currentInstance.m_blasDirty = true;
         }
 
-        currentInstance.surface.textureTransform = drawCall.getTransformData().textureTransform;
+        currentInstance.surface.textureTransform = composeTextureTransform(drawCall.getTransformData().textureTransform,
+                                                                           textureScale, textureOffset, textureRotation);
 
         currentInstance.surface.isStatic = !(hasTransformChanged || hasPreviousPositions) || currentInstance.m_materialType == MaterialDataType::RayPortal;
 
@@ -1757,6 +1793,24 @@ namespace dxvk {
       // If matrices are not convoluted, don't modify the vertex data: just set the transforms directly
       if (isOrdinary(corrected) && isOrdinary(prevCorrected)) {
         viewModelInstance->teleport(corrected, prevCorrected);
+
+        if (auto& eyeParams = viewModelInstance->surface.eyeParams) {
+          // Eye UVs are world-space plane projections, so move their origin with the geometry
+          // and transform U/V by the inverse transpose, without normalizing away iris scale.
+          // Reuse (C * M)^-T from teleport: (C * M)^-T * M^T = C^-T.
+          const Matrix3 eyeBasisCorrection = viewModelInstance->surface.normalObjectToWorld
+                                          * transpose(Matrix3(reference.getTransform()));
+          const Vector4d eyeOrigin(Vector3d(eyeParams->eyeballOrigin), 1.0);
+          eyeParams->eyeballOrigin = Vector3((perspectiveCorrection * eyeOrigin).xyz());
+          eyeParams->eyeRightU = eyeBasisCorrection * eyeParams->eyeRightU;
+          eyeParams->eyeUpV = eyeBasisCorrection * eyeParams->eyeUpV;
+          eyeParams->eyeViewModelMode = 1;
+          if (!m_hasViewModelEyeCorrection) {
+            m_eyeShadingToWorld[0] = Matrix3(perspectiveCorrection);
+            m_eyeWorldToShading[0] = transpose(eyeBasisCorrection);
+            m_hasViewModelEyeCorrection = true;
+          }
+        }
       } else {
         ONCE(Logger::info("[RTX-Compatibility-Info] Unexpected values in the perspective-corrected transform of a view model. Fallback to geometry modification"));
         // Only need to run this on BVH op (maybe this could be moved to geometry processing?)
@@ -1781,6 +1835,7 @@ namespace dxvk {
                                                  const CameraManager& cameraManager,
                                                  const RayPortalManager& rayPortalManager) {
     ScopedGpuProfileZone(ctx, "ViewModel");
+    m_hasViewModelEyeCorrection = false;
 
     auto cleanupAllPersistentViewModelInstances = [this]() {
       for (auto& [ref, inst] : m_persistentViewModelInstances) {
@@ -2275,6 +2330,12 @@ namespace dxvk {
     
     const uint32_t frameId = m_device->getCurrentFrameId();
 
+    if (m_hasViewModelEyeCorrection) {
+      const Matrix3 portalRotation(closestPortalInfo.portalToOpposingPortalDirection);
+      m_eyeShadingToWorld[1] = portalRotation * m_eyeShadingToWorld[0];
+      m_eyeWorldToShading[1] = m_eyeWorldToShading[0] * transpose(portalRotation);
+    }
+
     // Create or update virtual instances for view model instances that are close to portals
     std::unordered_set<RtInstance*> activeVirtualViewModelReferences;
     for (RtInstance* referenceInstance : viewModelReferenceInstances) {
@@ -2305,6 +2366,9 @@ namespace dxvk {
       // Update virtual instance transforms given the reference and the portal transform
       {
         virtualInstance->teleportWithHistory(closestPortalInfo.portalToOpposingPortalDirection);
+        if (virtualInstance->surface.eyeParams && virtualInstance->surface.eyeParams->eyeViewModelMode != 0) {
+          virtualInstance->surface.eyeParams->eyeViewModelMode = 2;
+        }
       }
     }
 
@@ -2392,7 +2456,11 @@ namespace dxvk {
     if (!bufferData.indexData || !bufferData.positionData || !bufferData.texcoordData)
       return;
 
-    const bool hasNonIdentityTextureTransform = instance.surface.textureTransform != Matrix4();
+    // The texcoords leave out the scroll offset, so that the opacity micromap hash stays stable
+    // the same way it does for spritesheet animation. The offset is only added to the shaded UVs.
+    const Matrix4& textureTransform = instance.surface.textureTransform;
+    const bool hasNonIdentityTextureTransform = textureTransform != Matrix4();
+    const Vector2 textureScrollOffset = instance.surface.getTextureScrollOffset(GlobalTime::get().absoluteTimeUs());
     bool bSuccess = true;
     bool areAllBillboardsValidIntersectionCandidates = true;
     uint32_t billboardCount = 0;
@@ -2433,8 +2501,9 @@ namespace dxvk {
 
         texcoords[idx] = bufferData.getTexCoord(currentIndex);
 
-        if (hasNonIdentityTextureTransform)
-          texcoords[idx] = (instance.surface.textureTransform * Vector4(texcoords[idx].x, texcoords[idx].y, 0.f, 1.f)).xy();
+        if (hasNonIdentityTextureTransform) {
+          texcoords[idx] = transformTexcoord(textureTransform, texcoords[idx]);
+        }
 
         if (bufferData.vertexColorData)
           vertexOpacities8bit[idx] = bufferData.getVertexColor(indices[idx]) >> 24;
@@ -2482,7 +2551,7 @@ namespace dxvk {
 
       const Vector2 xVectorUV { texcoords[2] - texcoords[1] };
       const Vector2 yVectorUV { texcoords[1] - texcoords[0] };
-      const Vector2 centerUV { (texcoords[2] + texcoords[0]) * 0.5f };
+      const Vector2 centerUV { (texcoords[2] + texcoords[0]) * 0.5f + textureScrollOffset };
 
       // Fill in data for the quad's last/4th vertex
       texcoords[3] = bufferData.getTexCoord(indices[5]);
@@ -2550,6 +2619,9 @@ namespace dxvk {
     if (!bufferData.indexData || !bufferData.positionData || !bufferData.texcoordData)
       return;
 
+    const Matrix4 textureTransform = instance.surface.getTextureTransform(GlobalTime::get().absoluteTimeUs());
+    const bool hasNonIdentityTextureTransform = textureTransform != Matrix4();
+
     // Extract the beams from the triangle strip.
     // Start by loading the first 2 indices.
     uint16_t indices[4];
@@ -2578,6 +2650,9 @@ namespace dxvk {
       for (int i = 0; i < 4; ++i) {
         positions[i] = bufferData.getPosition(indices[i]);
         texcoords[i] = bufferData.getTexCoord(indices[i]);
+        if (hasNonIdentityTextureTransform) {
+          texcoords[i] = transformTexcoord(textureTransform, texcoords[i]);
+        }
       }
 
       // Load one vertex color - assuming that the entire beam uses the same color

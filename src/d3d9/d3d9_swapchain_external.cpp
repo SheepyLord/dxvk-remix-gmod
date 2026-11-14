@@ -19,6 +19,8 @@
 * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 * DEALINGS IN THE SOFTWARE.
 */
+#include <algorithm>
+
 #include "d3d9_swapchain.h"
 #include "d3d9_surface.h"
 #include "d3d9_monitor.h"
@@ -37,20 +39,50 @@ namespace dxvk {
         D3DPRESENT_PARAMETERS* pPresentParams,
   const D3DDISPLAYMODEEX* pFullscreenDisplayMode)
     : D3D9SwapChainEx(pDevice, pPresentParams, pFullscreenDisplayMode) {
+    constexpr uint32_t kDescriptorFrameLatency = D3D9DeviceEx::MaxFrameLatency - 1;
+    m_frameLatencyCap = m_frameLatencyCap
+      ? std::min(m_frameLatencyCap, kDescriptorFrameLatency)
+      : kDescriptorFrameLatency;
     m_frameEndSemaphore = RtxSemaphore::createBinary(pDevice->GetDXVKDevice().ptr(), "ExternalPresenter::frameEnd");
     m_frameResumeSemaphore = RtxSemaphore::createBinary(pDevice->GetDXVKDevice().ptr(), "ExternalPresenter::frameResume");
   }
 
 
+  void D3D9SwapchainExternal::queuePresentTask(std::function<void(DxvkContext*)> task) {
+    std::lock_guard lock { m_presentTaskMutex };
+    m_presentTasks.push_back(std::move(task));
+  }
+
+
+  void D3D9SwapchainExternal::clearPresentTasks() {
+    std::lock_guard lock { m_presentTaskMutex };
+    m_presentTasks.clear();
+  }
+
+
+  void D3D9SwapchainExternal::runPresentTasks() {
+    std::vector<std::function<void(DxvkContext*)>> tasks;
+    {
+      std::lock_guard lock { m_presentTaskMutex };
+      tasks.swap(m_presentTasks);
+    }
+
+    for (auto& task : tasks) {
+      task(m_context.ptr());
+    }
+  }
+
+
   HRESULT STDMETHODCALLTYPE D3D9SwapchainExternal::Present(const RECT*, const RECT*, HWND hDestWindowOverride, const RGNDATA*,  DWORD) {
+    ++m_frameId;
+    SyncFrameLatency();
+
     if (hDestWindowOverride != nullptr) {
       m_window = hDestWindowOverride;
     }
 
     // Update window handle with other systems
     m_context->getCommonObjects()->setWindowHandle(m_window);
-
-    auto srcImage = m_context->getCommonObjects()->getResources().getRaytracingOutput().m_finalOutput.resource(dxvk::Resources::AccessType::ReadWrite).image;
 
     auto targetImage = m_backBuffers[0]->GetCommonTexture()->GetImage();
     auto swapImageView = m_backBuffers[0]->GetImageView(false);
@@ -59,8 +91,14 @@ namespace dxvk {
 
     m_parent->m_rtx.EndFrame(targetImage);
 
-    m_parent->EmitCs([this, cTargetImage = targetImage, cSrcImage = srcImage](DxvkContext* ctx) {
-      dxvk::RtxContext::blitImageHelper(ctx, cSrcImage, cTargetImage, VkFilter::VK_FILTER_NEAREST);
+    m_parent->EmitCs([cTargetImage = targetImage](DxvkContext* ctx) {
+      const auto& finalOutput =
+        ctx->getCommonObjects()->getResources().getRaytracingOutput().m_finalOutput;
+
+      if (!finalOutput.empty()) {
+        const auto srcImage = finalOutput.resource(Resources::AccessType::ReadWrite).image;
+        RtxContext::blitImageHelper(ctx, srcImage, cTargetImage, VK_FILTER_NEAREST);
+      }
     });
 
     m_parent->Flush();
@@ -87,6 +125,9 @@ namespace dxvk {
 
     m_parent->m_rtx.OnPresent(targetImage);
 
+// Run capture copies before signaling frame completion.
+    runPresentTasks();
+
     m_context->changeImageLayout(targetImage, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     m_context->emitMemoryBarrier(VK_DEPENDENCY_DEVICE_GROUP_BIT,
                                  VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
@@ -96,6 +137,7 @@ namespace dxvk {
 
     // signal to external that rendering is done
     m_context->getCommandList()->addSignalSemaphore(m_frameEndSemaphore->handle(), 1);
+    m_context->signal(m_frameLatencySignal, m_frameId);
     m_device->submitCommandList(m_context->endRecording(), VK_NULL_HANDLE, VK_NULL_HANDLE);
 
     m_parent->GetDXVKDevice()->incrementPresentCount();

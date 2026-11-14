@@ -22,10 +22,8 @@
 
 //!variant rtxdi_temporal_reuse.comp
 //!>       RTXDI_NO_PORTALS=0
-
 //!variant rtxdi_temporal_reuse_no_portals.comp
 //!>       RTXDI_NO_PORTALS=1
-
 //!end-variants
 
 #define USE_32BIT_RAY_DIRECTION 1
@@ -49,61 +47,50 @@
 #include "rtx/concept/light/light.slangh"
 #include "rtx/algorithm/resolve.slangh"
 #include "rtx/algorithm/rtxdi/rtxdi.slangh"
+#include "rtx/pass/rtxdi/rtxdi_best_light.slangh"
 #include "rtx/pass/sparse_rendering/compact_active_pixels.slangh"
+#include "rtx/algorithm/rtxdi/rtxdi_temporal_history.slangh"
 
 [shader("compute")]
 [numthreads(COMPACT_ACTIVE_PIXELS_CONSUMER_GROUP_SIZE_X, COMPACT_ACTIVE_PIXELS_CONSUMER_GROUP_SIZE_Y, 1)]
 void main(uint2 dispatchThreadId : SV_DispatchThreadID, uint3 groupId : SV_GroupID, uint groupIndex : SV_GroupIndex)
 {
-  uint2 threadIndex;
+  int2 pixelCoordinate;
   uvec2 compactedCoordinate;
-  if (!loadCompactedCoordinate(dispatchThreadId, groupId.x, groupIndex, ActivePixelCount,
-                              cb.camera.resolution, cb.sparseRenderingArgs, threadIndex, compactedCoordinate))
+  uint launchIndex;
+  RAB_Surface surface;
+  if (!RAB_LoadLaunchSurface(dispatchThreadId, groupId.x, groupIndex, pixelCoordinate, compactedCoordinate, launchIndex, surface))
   {
     return;
   }
 
-  int2 pixelCoordinate = int2(loadLaunchPixelCoordinate(threadIndex, ActivePixelCoords, cb.sparseRenderingArgs));
-
-  RAB_Surface surface = RAB_GetGBufferSurface(pixelCoordinate, false, int2(compactedCoordinate));
   if (!RAB_IsSurfaceValid(surface))
   {
     return;
   }
   
-  RAB_RandomSamplerState rng = RAB_InitRandomSampler(pixelCoordinate, cb.frameIdx, 2);
-
   vec2 screenSpaceMotion = PrimaryScreenSpaceMotionVector[pixelCoordinate];
   ivec2 prevPixelCenter = pixelCoordinate + ivec2(screenSpaceMotion.xy);
 
-  uint16_t previousBestLightIndex = RTXDI_INVALID_LIGHT_INDEX;
-  uint8_t previousBestLightPortalIdx = RTXDI_INVALID_PORTAL_INDEX;
-  if (all(prevPixelCenter >= 0) && all(prevPixelCenter < cb.camera.resolution) && cb.enableRtxdiBestLightSampling)
-  {
-    uint2 previousBestLight = RtxdiBestLights[prevPixelCenter / RTXDI_GRAD_FACTOR];
+#if !RTXDI_TEMPORAL_SELECTION_PASS
+  RAB_RandomSamplerState rng = RAB_InitRandomSampler(pixelCoordinate, cb.frameIdx, 2);
+  uint16_t previousBestLightIndex;
+  uint8_t previousBestLightPortalIdx;
+  loadPreviousBestLight(rng, prevPixelCenter, previousBestLightIndex, previousBestLightPortalIdx);
 
-    // Map the previous light index to the current frame, make sure the portal still exists if that light was a cross-portal one
-#if RTXDI_NO_PORTALS
-    if (previousBestLight.x != RTXDI_INVALID_LIGHT_INDEX && previousBestLight.y == RTXDI_INVALID_PORTAL_INDEX)
-#else
-    if (previousBestLight.x != RTXDI_INVALID_LIGHT_INDEX && (previousBestLight.y == RTXDI_INVALID_PORTAL_INDEX || previousBestLight.y < cb.numActiveRayPortals))
-#endif
-    {
-      previousBestLightIndex = RAB_TranslateLightIndex(previousBestLight.x, /* currentToPrevious = */ false);
-      previousBestLightPortalIdx = previousBestLight.y;
-    }
-  }
-
-
-  RTXDI_Reservoir state = RAB_LoadReservoir(pixelCoordinate, RTXDI_GetTemporalOutputPage());
+  RTXDI_Reservoir state = RAB_LoadReservoirAtIndex(pixelCoordinate, RTXDI_GetTemporalOutputPage(), launchIndex);
   if (cb.lightCount != 0)
   {
     RTXDI_SkipRandomLightsRng(rng);
     RTXDI_SkipSingleLightRng(rng, previousBestLightIndex);
     RAB_SkipRandoms(rng, 1);
   }
+#endif
 
-  const float3 virtualMotionVector = PrimaryVirtualMotionVector[compactedCoordinate].xyz;
+  const float4 virtualMotion = PrimaryVirtualMotionVector[compactedCoordinate];
+  const float3 virtualMotionVector = virtualMotion.xyz;
+  // RT-camera motion stores whether the remote object is stationary separately from image motion.
+  surface.hasStaticObjectMotion = virtualMotion.w > 0.0f;
   const float3 prevVirtualWorldPosition = surface.virtualWorldPosition + virtualMotionVector;
 
   float viewDirectionDotGeometryNormal = abs(dot(surface.minimalRayInteraction.viewDirection, surface.minimalSurfaceInteraction.geometryNormal));
@@ -131,30 +118,27 @@ void main(uint2 dispatchThreadId : SV_DispatchThreadID, uint3 groupId : SV_Group
 #endif
   tparams.uniformRandomNumber = cb.uniformRandomNumber;
 
+#if RTXDI_TEMPORAL_SELECTION_PASS
+  RAB_RandomSamplerState rng = RAB_InitRandomSampler(pixelCoordinate, cb.frameIdx, 8);
+  float16_t3 previousNormal;
+  const int2 selectedPixel = RTXDI_SelectActiveTemporalNeighbor(
+    surface, rng, tparams,
+    cb.sparseRenderingArgs.rtxdiSparseNeighborSearch, previousNormal);
+  const uint cacheIndex = launchIndex;
+  const uint cacheStride = cb.sparseRenderingArgs.compactedStorageCapacity;
+  NeighborCache[cacheIndex] = selectedPixel.x >= 0 ? pack32(u16vec2(selectedPixel)) : ~0u;
+  NeighborCache[cacheIndex + 1 * cacheStride] = asuint(float(previousNormal.x));
+  NeighborCache[cacheIndex + 2 * cacheStride] = asuint(float(previousNormal.y));
+  NeighborCache[cacheIndex + 3 * cacheStride] = asuint(float(previousNormal.z));
+#else
+  g_rtxdiTemporalNeighborCacheIndex = launchIndex;
   int2 temporalSamplePixelPos;
   bool isGBufferSimilar;
-  RTXDI_TemporalResampling(state, pixelCoordinate, surface, rng, tparams, temporalSamplePixelPos, isGBufferSimilar);
+  rtxdiTemporalResamplingWithHistoryValidity(virtualMotion.w >= 0.0f, state, pixelCoordinate, surface, rng, tparams, temporalSamplePixelPos, isGBufferSimilar);
 
-  float currentReprojectionConfidence = 0;
-  if (isGBufferSimilar)
-  {
-    currentReprojectionConfidence = ReprojectionConfidence[temporalSamplePixelPos];
-  }
+  rtxdiStoreTemporalReprojection(virtualMotion.w >= 0.0f, pixelCoordinate, temporalSamplePixelPos,
+    isGBufferSimilar, cb.rtxdiGradientResourcesAllocated);
 
-  currentReprojectionConfidence = min(currentReprojectionConfidence + 1.f / kReprojectionConfidenceHistoryLength, 1.f);
-  ReprojectionConfidence[pixelCoordinate] = currentReprojectionConfidence;
-
-  // Remember which pixel the temporal reservoir belongs to, if it comes from a valid reprojection.
-  // Needed for the gradients pass.
-  if (cb.rtxdiGradientResourcesAllocated)
-  {
-    if (!isGBufferSimilar)
-    {
-      temporalSamplePixelPos = -1;
-    }
-
-    TemporalPosition[pixelCoordinate] = pack32(u16vec2(temporalSamplePixelPos));
-  }
-
-  RAB_StoreReservoir(state, pixelCoordinate, RTXDI_GetTemporalOutputPage());
+  RAB_StoreReservoir(state, pixelCoordinate, RTXDI_GetTemporalOutputPage(), launchIndex);
+#endif
 }

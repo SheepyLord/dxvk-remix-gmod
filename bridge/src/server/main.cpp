@@ -35,6 +35,7 @@
 #include "util_hack_d3d_debug.h"
 #include "util_messagechannel.h"
 #include "util_modulecommand.h"
+#include "util_perfcounters.h"
 #include "util_process.h"
 #include "util_remixapi.h"
 #include "util_seh.h"
@@ -51,6 +52,7 @@
 #include "../client/client_options.h"
 
 #include "../tracy/tracy.hpp"
+#include <algorithm>
 #include <iostream>
 #include <d3d9.h>
 #include <assert.h>
@@ -74,10 +76,13 @@ using namespace remixapi::util;
     } \
   } 
 
+// Without a response the game cannot see a failed create, so the failure is counted instead.
 #define SEND_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE(hresult, uid) { \
     if (GlobalOptions::getSendCreateFunctionServerResponses() || GlobalOptions::getSendAllServerResponses()) { \
       ServerMessage c(Commands::Bridge_Response, uid); \
       c.send_data(hresult); \
+    } else if (FAILED(hresult)) { \
+      bridge_util::perf::noteAsyncCreateFailure((uint16_t) rpcHeader.command, (long) (hresult)); \
     } \
   } 
 
@@ -141,6 +146,13 @@ struct SentryShutdownOnExit {
 };
 
 bool gOverwriteConditionAlreadyActive = false;
+
+// Surfaces locked by the first part of an upload whose last part has not arrived yet (IDirect3DSurface9_UnlockRect).
+struct PendingSurfaceLock {
+  IDirect3DSurface9* pSurface;
+  D3DLOCKED_RECT lockedRect;
+};
+std::unordered_map<uint32_t, PendingSurfaceLock> gPendingSurfaceLocks;
 
 // Mapping between client and server pointer addresses
 std::unordered_map<uint32_t, IDirect3DDevice9*> gpD3DDevices;
@@ -301,6 +313,8 @@ void ProcessDeviceCommandQueue() {
 #endif
 
     const Header rpcHeader = DeviceBridge::pop_front();
+    const int64_t perfStart = bridge_util::perf::enabled() ? bridge_util::perf::now() : 0;
+    const size_t perfDataStart = DeviceBridge::get_data_pos();
 
 #ifdef _DEBUG
     // If data batching is enabled and the data offset on the comamnd is different from
@@ -324,6 +338,8 @@ void ProcessDeviceCommandQueue() {
         Logger::info("Device Processing: " + toString(rpcHeader.command) + " UID: " + std::to_string(currentUID));
       }
 #endif
+      // A Bridge_StatePacket runs this once per record with the packet's device handle and UID.
+      const auto dispatch = [&](const Header& rpcHeader, const uint32_t currentUID) {
       // The mother of all switch statements - every call in the D3D9 interface is mapped here...
       switch (rpcHeader.command) {
       case IDirect3D9Ex_CreateDeviceEx:
@@ -522,6 +538,7 @@ void ProcessDeviceCommandQueue() {
         GET_RES(pD3DDevice, gpD3DDevices);
         safeDestroy(pD3DDevice, pD3DDeviceHandle);
         gpD3DDevices.erase(pD3DDeviceHandle);
+        ServerMessage { Commands::Bridge_Ack, currentUID };
         break;
       }
       case IDirect3DDevice9Ex_TestCooperativeLevel:
@@ -734,6 +751,7 @@ void ProcessDeviceCommandQueue() {
           Logger::trace("Present semaphore released successfully.");
 #endif
         }
+        DeviceBridge::perfOnFrame();
         break;
       }
       case IDirect3DDevice9Ex_GetBackBuffer:
@@ -1119,7 +1137,16 @@ void ProcessDeviceCommandQueue() {
       case IDirect3DDevice9Ex_GetTransform:
         break;
       case IDirect3DDevice9Ex_MultiplyTransform:
+      {
+        GET_RES(pD3DDevice, gpD3DDevices);
+        PULL(D3DTRANSFORMSTATETYPE, State);
+        D3DMATRIX* pMatrix = nullptr;
+        PULL_DATA(sizeof(D3DMATRIX), pMatrix);
+        const auto hresult = pD3DDevice->MultiplyTransform(State, pMatrix);
+        assert(SUCCEEDED(hresult));
+        SEND_OPTIONAL_SERVER_RESPONSE(hresult, currentUID);
         break;
+      }
       case IDirect3DDevice9Ex_SetViewport:
       {
         GET_RES(pD3DDevice, gpD3DDevices);
@@ -1784,6 +1811,7 @@ void ProcessDeviceCommandQueue() {
           Logger::trace("Present semaphore released successfully.");
 #endif
         }
+        DeviceBridge::perfOnFrame();
         break;
       }
       case IDirect3DSwapChain9_GetFrontBufferData:
@@ -2395,28 +2423,38 @@ void ProcessDeviceCommandQueue() {
         PULL_U(OffsetToLock);
         PULL_U(SizeToLock);
         PULL_D(Flags);
-        const auto& pVertexBuffer = (IDirect3DVertexBuffer9*) gpD3DResources[pHandle];
+        const auto pVertexBuffer = (IDirect3DVertexBuffer9*) gpD3DResources[pHandle];
 
-        // Now lock the buffer so we can copy the data into it
-        void* pbData = nullptr;
-        auto hresult = pVertexBuffer->Lock(IN OffsetToLock, IN SizeToLock, IN & pbData, IN Flags);
-        assert(S_OK == hresult);
-
-        // Copy the data over
+        // The data is read from the queue even when the upload is skipped below.
         void* data = nullptr;
         if (Commands::IsDataReserved(rpcHeader.flags)) {
           PULL_D(DataOffset);
           data = DeviceBridge::Bridge::getReaderChannel().get_data_ptr() + DataOffset;
         } else if (Commands::IsDataInSharedHeap(rpcHeader.flags)) {
           PULL_U(allocId);
-          data = SharedHeap::getBuf(allocId) + OffsetToLock;
+          data = SharedHeap::getBuf(allocId);
         } else {
           const auto size = DeviceBridge::get_data(&data);
           assert(SizeToLock == size);
         }
-        memcpy(pbData, data, SizeToLock);
-        hresult = pVertexBuffer->Unlock();
-        assert(SUCCEEDED(hresult));
+
+        // The buffer is null when its create failed without a response.
+        if (pVertexBuffer == nullptr) {
+          break;
+        }
+
+        // Now lock the buffer so we can copy the data into it
+        void* pbData = nullptr;
+        auto hresult = pVertexBuffer->Lock(IN OffsetToLock, IN SizeToLock, IN & pbData, IN Flags);
+        assert(S_OK == hresult);
+        if (SUCCEEDED(hresult) && pbData != nullptr) {
+          memcpy(pbData, data, SizeToLock);
+          hresult = pVertexBuffer->Unlock();
+          assert(SUCCEEDED(hresult));
+          if (bridge_util::perf::enabled()) {
+            bridge_util::perf::noteUpload(SizeToLock);
+          }
+        }
 
         break;
       }
@@ -2481,28 +2519,38 @@ void ProcessDeviceCommandQueue() {
         PULL_U(OffsetToLock);
         PULL_U(SizeToLock);
         PULL_D(Flags);
-        const auto& pIndexBuffer = (IDirect3DIndexBuffer9*) gpD3DResources[pHandle];
+        const auto pIndexBuffer = (IDirect3DIndexBuffer9*) gpD3DResources[pHandle];
 
-        // Now lock the buffer so we can copy the data into it
-        void* pbData = nullptr;
-        auto hresult = pIndexBuffer->Lock(IN OffsetToLock, IN SizeToLock, IN & pbData, IN Flags);
-        assert(S_OK == hresult);
-
-        // Copy the data over
+        // The data is read from the queue even when the upload is skipped below.
         void* data = nullptr;
         if (Commands::IsDataReserved(rpcHeader.flags)) {
           PULL_D(DataOffset);
           data = DeviceBridge::Bridge::getReaderChannel().get_data_ptr() + DataOffset;
         } else if (Commands::IsDataInSharedHeap(rpcHeader.flags)) {
           PULL_U(allocId);
-          data = SharedHeap::getBuf(allocId) + OffsetToLock;
+          data = SharedHeap::getBuf(allocId);
         } else {
           const auto size = DeviceBridge::get_data(&data);
           assert(SizeToLock == size);
         }
-        memcpy(pbData, data, SizeToLock);
-        hresult = pIndexBuffer->Unlock();
-        assert(SUCCEEDED(hresult));
+
+        // The buffer is null when its create failed without a response.
+        if (pIndexBuffer == nullptr) {
+          break;
+        }
+
+        // Now lock the buffer so we can copy the data into it
+        void* pbData = nullptr;
+        auto hresult = pIndexBuffer->Lock(IN OffsetToLock, IN SizeToLock, IN & pbData, IN Flags);
+        assert(S_OK == hresult);
+        if (SUCCEEDED(hresult) && pbData != nullptr) {
+          memcpy(pbData, data, SizeToLock);
+          hresult = pIndexBuffer->Unlock();
+          assert(SUCCEEDED(hresult));
+          if (bridge_util::perf::enabled()) {
+            bridge_util::perf::noteUpload(SizeToLock);
+          }
+        }
         break;
       }
       case IDirect3DIndexBuffer9_GetDesc:
@@ -2579,38 +2627,97 @@ void ProcessDeviceCommandQueue() {
         PULL_OBJ(RECT, pRect);
         PULL_D(Flags);
         const auto pSurface = (IDirect3DSurface9*) gpD3DResources[pHandle];
-        // Now lock the rect so we can copy the data into it
-        D3DLOCKED_RECT lockedRect;
-        auto hresult = pSurface->LockRect(OUT & lockedRect, IN pRect, IN Flags);
-        assert(S_OK == hresult);
-        // Copy the data over
         const uint32_t width = pRect->right - pRect->left;
         const uint32_t height = pRect->bottom - pRect->top;
         PULL_D(dFormat);
         PULL_D(IncomingPitch);
         const D3DFORMAT format = (D3DFORMAT) dFormat;
         const size_t rowSize = bridge_util::calcRowSize(width, format);
-        void* pData = nullptr;
-        // If we're using the shared heap, then pData will be pointing
-        // to the equivalent of a fully allocated pitch line. If we're
-        // using the data queue then we've only allocated just enough 
-        // space as the requested rect would fill. 
-        const bool useSharedHeap = Commands::IsDataInSharedHeap(rpcHeader.flags);
-        if (useSharedHeap) {
-          PULL_U(allocId);
-          const size_t byteOffset = bridge_util::calcImageByteOffset(IncomingPitch, *pRect, format);
-          pData = SharedHeap::getBuf(allocId) + byteOffset;
-        } else {
-          size_t pulledSize = DeviceBridge::get_data(&pData);
-          const size_t numRows = bridge_util::calcStride(height, format);
-          assert(pulledSize == numRows * IncomingPitch);
-        }
-        FOR_EACH_RECT_ROW(lockedRect, height, format,
-          memcpy(ptr, (PBYTE) pData + y * IncomingPitch, rowSize);
-        )
-        hresult = pSurface->UnlockRect();
-        assert(SUCCEEDED(hresult));
+        // An empty rect has no rows in the data queue.
+        const uint32_t numRows = rowSize != 0 ? bridge_util::calcStride(height, format) : 0;
 
+        // Shared-heap snapshots contain packed rows of the locked rectangle.
+        if (Commands::IsDataInSharedHeap(rpcHeader.flags)) {
+          PULL_U(allocId);
+          const uint8_t* const pHeapData = SharedHeap::getBuf(allocId);
+          // The surface is null when its create failed without a response.
+          if (pSurface == nullptr) {
+            break;
+          }
+          D3DLOCKED_RECT lockedRect;
+          auto hresult = pSurface->LockRect(OUT & lockedRect, IN pRect, IN Flags);
+          assert(S_OK == hresult);
+          if (SUCCEEDED(hresult)) {
+            FOR_EACH_RECT_ROW(lockedRect, height, format,
+              memcpy(ptr, pHeapData + y * IncomingPitch, IncomingPitch);
+            )
+            hresult = pSurface->UnlockRect();
+            assert(SUCCEEDED(hresult));
+            if (bridge_util::perf::enabled()) {
+              bridge_util::perf::noteUpload(uint64_t(rowSize) * numRows);
+            }
+          }
+          break;
+        }
+
+        // Without it, the rows travel in one or more parts (util_uploadparts.h). Each part names its rows and carries
+        // them as blobs of whole rows, IncomingPitch bytes apart. The surface stays locked from the first part to the
+        // last one. A surface whose create failed has no server object, and its rows are read and dropped.
+        PULL_U(firstRow);
+        PULL_U(partRows);
+        if (firstRow == 0) {
+          if (const auto stale = gPendingSurfaceLocks.find(pHandle); stale != gPendingSurfaceLocks.end()) {
+            Logger::warn(format_string("IDirect3DSurface9_UnlockRect: surface 0x%x starts a new upload before the last one "
+                                       "ended.", (uint32_t) pHandle));
+            if (stale->second.pSurface == pSurface) {
+              pSurface->UnlockRect();
+            }
+            gPendingSurfaceLocks.erase(stale);
+          }
+          if (pSurface != nullptr) {
+            D3DLOCKED_RECT lockedRect;
+            const auto hresult = pSurface->LockRect(OUT & lockedRect, IN pRect, IN Flags);
+            assert(S_OK == hresult);
+            if (SUCCEEDED(hresult)) {
+              gPendingSurfaceLocks[pHandle] = { pSurface, lockedRect };
+            }
+          }
+        }
+        const auto pending = gPendingSurfaceLocks.find(pHandle);
+        const bool locked = pending != gPendingSurfaceLocks.end() && pending->second.pSurface == pSurface;
+
+        uint32_t row = firstRow;
+        const uint32_t endRow = firstRow + partRows;
+        while (row < endRow) {
+          void* pChunk = nullptr;
+          const size_t chunkSize = DeviceBridge::get_data(&pChunk);
+          const uint32_t chunkRows = IncomingPitch != 0 ? (uint32_t) (chunkSize / IncomingPitch) : 0;
+          if (pChunk == nullptr || chunkRows == 0 || chunkRows > endRow - row || chunkSize % IncomingPitch != 0) {
+            Logger::err(format_string("IDirect3DSurface9_UnlockRect: a blob of %zu bytes does not hold whole rows of %u bytes "
+                                      "for the %u of %u rows still expected in this part.",
+                                      chunkSize, (uint32_t) IncomingPitch, endRow - row, partRows));
+            break;
+          }
+          if (locked) {
+            const D3DLOCKED_RECT& lockedRect = pending->second.lockedRect;
+            for (uint32_t r = 0; r < chunkRows && row + r < numRows; ++r) {
+              memcpy((PBYTE) lockedRect.pBits + size_t(row + r) * lockedRect.Pitch,
+                     (const uint8_t*) pChunk + size_t(r) * IncomingPitch, rowSize);
+            }
+          }
+          row += chunkRows;
+        }
+
+        if (endRow >= numRows && pending != gPendingSurfaceLocks.end()) {
+          if (locked) {
+            const auto hresult = pSurface->UnlockRect();
+            assert(SUCCEEDED(hresult));
+            if (bridge_util::perf::enabled()) {
+              bridge_util::perf::noteUpload(uint64_t(rowSize) * numRows);
+            }
+          }
+          gPendingSurfaceLocks.erase(pending);
+        }
         break;
       }
       case IDirect3DSurface9_GetDC:
@@ -2730,8 +2837,8 @@ void ProcessDeviceCommandQueue() {
       {
         GET_HND(pHandle);
         PULL(DWORD, dwIssueFlags);
-        const auto &pQuery = gpD3DQuery[pHandle];
-        const auto hresult = pQuery->Issue(dwIssueFlags);
+        const auto pQuery = gpD3DQuery[pHandle];
+        const HRESULT hresult = (pQuery != nullptr) ? pQuery->Issue(dwIssueFlags) : D3DERR_INVALIDCALL;
         SEND_OPTIONAL_SERVER_RESPONSE(hresult, currentUID);
         break;
       }
@@ -2740,12 +2847,28 @@ void ProcessDeviceCommandQueue() {
         GET_HND(pHandle);
         PULL(DWORD, dwSize);
         PULL(DWORD, dwGetDataFlags);
-        const auto& pQuery = gpD3DQuery[pHandle];
-        void* pData = NULL;
-        if (dwSize > 0) {
-          pData = new char[dwSize];
+        const auto pQuery = gpD3DQuery[pHandle];
+        std::vector<uint8_t> data(dwSize);
+        void* pData = dwSize > 0 ? data.data() : nullptr;
+        const HRESULT hresult = (pQuery != nullptr) ? pQuery->GetData(pData, dwSize, dwGetDataFlags) : D3DERR_INVALIDCALL;
+
+        if (Commands::IsAsyncResult(rpcHeader.flags)) {
+          // The sequence number is published after the result.
+          PULL_U(slotIndex);
+          PULL_U(requestSeq);
+          auto* pQueryBlock = bridge_util::QueryResults::block();
+          if (pQueryBlock != nullptr && slotIndex < bridge_util::QuerySharedBlock::kMaxSlots) {
+            bridge_util::QueryResultSlot& slot = pQueryBlock->slots[slotIndex];
+            const uint32_t size = std::min<uint32_t>(dwSize, bridge_util::QueryResultSlot::kMaxDataSize);
+            slot.hresult = (int32_t) hresult;
+            slot.size = size;
+            if (hresult == S_OK && size > 0) {
+              memcpy(slot.data, pData, size);
+            }
+            slot.answeredSeq.store(requestSeq, std::memory_order_release);
+          }
+          break;
         }
-        const auto hresult = pQuery->GetData(pData, dwSize, dwGetDataFlags);
 
         ServerMessage c(Commands::Bridge_Response, currentUID);
         c.send_data(hresult);
@@ -2754,10 +2877,6 @@ void ProcessDeviceCommandQueue() {
             memcpy(blobPacketPtr, pData, dwSize);
             c.end_data_blob();
           }
-        }
-      
-        if (dwSize > 0) {
-          delete[]pData;
         }
         break;
       }
@@ -2955,9 +3074,12 @@ void ProcessDeviceCommandQueue() {
         // supported at a time
         struct InstanceExtensions {
           serialize::InstanceInfoObjectPicking objectPicking;
+          serialize::InstanceInfoParticleObjectPicking particlePicking;
           serialize::InstanceInfoBlend blend;
           serialize::InstanceInfoTransforms boneXforms;
           serialize::InstanceInfoParticleSystem particleSystem;
+          serialize::InstanceInfoParticleSpawnDistribution particleSpawnDistribution;
+          serialize::InstanceInfoParticleScreenSize particleScreenSize;
         } exts;
         memset(&exts, 0, sizeof(InstanceExtensions));
 
@@ -2988,6 +3110,14 @@ void ProcessDeviceCommandQueue() {
               pInfoProto = &getInfoProto(exts.objectPicking);
               break;
             }
+            case REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_OBJECT_PICKING_EXT:
+            {
+              assert(!exts.particlePicking.pNext);
+              deserializeFromQueue(exts.particlePicking);
+              pInfoProto->pNext = &(exts.particlePicking);
+              pInfoProto = &getInfoProto(exts.particlePicking);
+              break;
+            }
             case REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_BLEND_EXT:
             {
               assert(!exts.blend.pNext);
@@ -3010,6 +3140,22 @@ void ProcessDeviceCommandQueue() {
               deserializeFromQueue(exts.particleSystem);
               pInfoProto->pNext = &(exts.particleSystem);
               pInfoProto = &getInfoProto(exts.particleSystem);
+              break;
+            }
+            case REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SPAWN_DISTRIBUTION_EXT:
+            {
+              assert(!exts.particleSpawnDistribution.pNext);
+              deserializeFromQueue(exts.particleSpawnDistribution);
+              pInfoProto->pNext = &exts.particleSpawnDistribution;
+              pInfoProto = &getInfoProto(exts.particleSpawnDistribution);
+              break;
+            }
+            case REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SCREEN_SIZE_EXT:
+            {
+              assert(!exts.particleScreenSize.pNext);
+              deserializeFromQueue(exts.particleScreenSize);
+              pInfoProto->pNext = &exts.particleScreenSize;
+              pInfoProto = &getInfoProto(exts.particleScreenSize);
               break;
             }
             default:
@@ -3168,6 +3314,32 @@ void ProcessDeviceCommandQueue() {
         break;
       }
 
+      case RemixApi_SetWaterSim:
+      {
+        remixapi_WaterSimInfo info = {};
+        info.sType = REMIXAPI_STRUCT_TYPE_WATER_SIM_INFO;
+        DeviceBridge::copy_data(info.clearAllDisturbances);
+        if (remixapi::g_remix.SetWaterSim) {
+          remixapi::g_remix.SetWaterSim(&info);
+        }
+        break;
+      }
+
+      case RemixApi_AddWaterDisturbance:
+      {
+        remixapi_WaterDisturbanceInfo info = {};
+        info.sType = REMIXAPI_STRUCT_TYPE_WATER_DISTURBANCE_INFO;
+        DeviceBridge::copy_data(info.position.x);
+        DeviceBridge::copy_data(info.position.y);
+        DeviceBridge::copy_data(info.position.z);
+        DeviceBridge::copy_data(info.radius);
+        DeviceBridge::copy_data(info.strength);
+        if (remixapi::g_remix.AddWaterDisturbance) {
+          remixapi::g_remix.AddWaterDisturbance(&info);
+        }
+        break;
+      }
+
       case RemixApi_CreateD3D9:
       {
         Logger::err("[RemixApi_CreateD3D9] Not yet supported. Device used by Remix API defaults to "
@@ -3264,6 +3436,27 @@ void ProcessDeviceCommandQueue() {
       default:
         break;
       }
+      };
+
+      if (rpcHeader.command == Bridge_StatePacket) {
+        while (gbBridgeRunning && DeviceBridge::get_data_pos() != rpcHeader.dataOffset) {
+          PULL_U(recordCommand);
+          const auto command = (Commands::D3D9Command) recordCommand;
+          if (!Commands::IsBatchableState(command)) {
+            // A record that cannot be decoded leaves every later read out of step.
+            Logger::err(format_string("[Bridge] A state packet holds the non-state command %u (%s). Stopping the bridge.",
+                                      (unsigned) recordCommand, Commands::toString(command).c_str()));
+            gbBridgeRunning = false;
+            break;
+          }
+          if (bridge_util::perf::enabled()) {
+            bridge_util::perf::noteRecord((uint16_t) command);
+          }
+          dispatch(Header { command, 0, rpcHeader.dataOffset, rpcHeader.pHandle }, (uint32_t) currentUID);
+        }
+      } else {
+        dispatch(rpcHeader, (uint32_t) currentUID);
+      }
     }
 
     // Ensure the data position between client and server is in sync after processing the command
@@ -3271,23 +3464,35 @@ void ProcessDeviceCommandQueue() {
       Logger::warn("Data not in sync");
     }
     assert(CHECK_DATA_OFFSET);
-    *DeviceBridge::getReaderChannel().serverDataPos = DeviceBridge::get_data_pos();
-    // Check if overwrite condition was met
-    if (*DeviceBridge::getReaderChannel().clientDataExpectedPos != -1) {
-      if (!gOverwriteConditionAlreadyActive) {
-        gOverwriteConditionAlreadyActive = true;
-        Logger::warn("Data Queue overwrite condition triggered");
-      }
-      // Check if server needs to complete a loop and the position was read
-      if (*DeviceBridge::getReaderChannel().serverDataPos > *DeviceBridge::getReaderChannel().clientDataExpectedPos && !(*DeviceBridge::getReaderChannel().serverResetPosRequired)) {
+    // Publish how far the data ring has been consumed and wake a client waiting to reuse that space (syncDataQueue)
+    const int64_t readPos = (int64_t) DeviceBridge::get_data_abs_pos();
+    DeviceBridge::getReaderChannel().serverDataPos->store(readPos, std::memory_order_seq_cst);
+    const int64_t clientWaitsFor = DeviceBridge::getReaderChannel().clientDataExpectedPos->load(std::memory_order_seq_cst);
+    if (clientWaitsFor != -1) {
+      if (readPos < clientWaitsFor) {
+        if (!gOverwriteConditionAlreadyActive) {
+          gOverwriteConditionAlreadyActive = true;
+          Logger::warn(format_string("Data Queue overwrite condition triggered: the client waits for word %lld, the server is at word %lld",
+                                     (long long) clientWaitsFor, (long long) readPos));
+        }
+      } else {
         DeviceBridge::getReaderChannel().dataSemaphore->release(1);
-        *DeviceBridge::getReaderChannel().clientDataExpectedPos = -1;
-        gOverwriteConditionAlreadyActive = false;
-        Logger::info("DataQueue overwrite condition resolved");
+        if (gOverwriteConditionAlreadyActive) {
+          gOverwriteConditionAlreadyActive = false;
+          Logger::info("DataQueue overwrite condition resolved");
+        }
       }
     }
 
     const auto count = DeviceBridge::end_read_data();
+
+    if (perfStart != 0) {
+      const size_t perfDataEnd = DeviceBridge::get_data_pos();
+      const size_t perfDataWords = perfDataEnd >= perfDataStart
+        ? perfDataEnd - perfDataStart
+        : perfDataEnd + DeviceBridge::getReaderChannel().data->get_total_size() - perfDataStart;
+      bridge_util::perf::noteCommand((uint16_t) rpcHeader.command, (uint32_t) perfDataWords, bridge_util::perf::now() - perfStart);
+    }
 
 #ifdef ENABLE_DATA_BATCHING_TRACE
     Logger::trace(format_string("Finished batch data read with %d data items.", count));
@@ -3578,7 +3783,11 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
   Logger::warn("Running in x86 mode! Are you sure this is what you want? RTX will not work this way, please run the 64-bit server instead!");
 #endif
 
-  BRIDGE_ASSERT_LOG((argCount >= 2), "Command line argument count received to launch server is not as expected");
+  if (argList == nullptr || argCount < 2) {
+    Logger::err("Server was invoked without the required GUID and version arguments. Unable to establish bridge, exiting...");
+    LocalFree(argList);
+    return 1;
+  }
   if (gUniqueIdentifier.setGuid(&argList[0])) {
     Logger::info("Launched server with GUID " + gUniqueIdentifier.toString());
   } else {
@@ -3593,6 +3802,17 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
   }
   LocalFree(argList);
 
+  // Windows gives the highest QoS to the process that owns the foreground window, which is the game, not this server.
+  // The server's threads then run at a lower QoS, often on efficiency cores, while the game's frames wait on them.
+  // Opting out of execution speed throttling gives this process HighQoS.
+  PROCESS_POWER_THROTTLING_STATE powerThrottling = {};
+  powerThrottling.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+  powerThrottling.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+  powerThrottling.StateMask = 0;
+  if (!SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &powerThrottling, sizeof(powerThrottling))) {
+    Logger::warn(format_string("Could not opt out of power throttling, error %u", GetLastError()));
+  }
+
   initModuleBridge();
   initDeviceBridge();
 
@@ -3600,7 +3820,8 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
     SharedHeap::init();
   }
 
-  gpPresent = new NamedSemaphore("Present", GlobalOptions::getPresentSemaphoreMaxFrames(), GlobalOptions::getPresentSemaphoreMaxFrames());
+  // The counts match the client's in d3d9_lss.cpp, which usually creates the semaphore first.
+  gpPresent = NamedSemaphore::createPresent(GlobalOptions::getPresentSemaphoreMaxFrames());
 
   // Initialize our shared client command queue as a Reader.
   // (1) Wait for connection for client.
@@ -3658,6 +3879,9 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
   // Pulling default data sent from client to have the data queue in sync
   {
     PULL_U(uid);
+    // Both sides must agree on which calls are answered, so the client's policy wins.
+    PULL_U(clientResponsePolicy);
+    GlobalOptions::applyResponsePolicyFlags(clientResponsePolicy);
   }
   // (5) Ready to listen for incoming commands
   Logger::info("Handshake completed! Now waiting for incoming commands...");

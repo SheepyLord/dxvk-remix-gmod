@@ -60,6 +60,18 @@ struct GpuSpawnContext {
   uint16_t spawnMeshColorsIdx;
   uint16_t spawnMeshIndexIdx;
   uint16_t spawnMeshTexcoordsIdx;
+  uint emitterObjectPickingValue;
+  uint pad0;
+  uint pad1;
+  uint pad2;
+};
+
+struct ParticleSpawnDistributionConstants {
+  GpuSpawnContext spawnContext;
+  uint pass; // Measure areas, choose a common exponent, build prefixes, finalize block prefixes.
+  uint pad0;
+  uint pad1;
+  uint pad2;
 };
 
 // GPU-compatible particle system description - this struct is uploaded to the GPU
@@ -120,6 +132,12 @@ struct GpuParticleSystemDesc {
   // strongly curved trajectories (high turbulence / drag) are only approximate.
   // For straight-falling precipitation it is exact.
   uint8_t traceSpawnOcclusion : 1;
+  uint8_t spawnDistribution : 1;
+
+  float minScreenSize;
+  float maxScreenSize;
+  float screenSizeCoverage;
+  uint screenSizePad;
 
 // Note: Spatial fields (collisionThickness, attractorRadius, gravityForce,
   // initialVelocityFromNormal, attractorForce, turbulenceForce, turbulenceFrequency)
@@ -180,6 +198,10 @@ struct RtxParticleSystemDesc : GpuParticleSystemDesc {
     restrictVelocityY = 0;
     restrictVelocityZ = 0;
     traceSpawnOcclusion = 0;
+    spawnDistribution = ParticleSpawnDistribution::ByTriangle;
+    minScreenSize = 0.f;
+    maxScreenSize = 0.f;
+    screenSizeCoverage = 1.f;
   }
 
   XXH64_hash_t calcHash() const {
@@ -221,7 +243,7 @@ struct GpuParticleSystem {
   uint simulateParticleCount = 0;
   uint particleHeadOffset = 0;
   uint particleCount = 0;
-  uint pad = 0;
+  uint enableObjectPicking = 0;
 
 #ifndef __cplusplus
   float16_t varyTimeToLive(float rand) {
@@ -242,6 +264,7 @@ struct ParticleSystemConstants {
   mat4 viewToWorld;
 
   mat4 prevWorldToProjection;
+  mat4 worldToProjection;
 
   vec3 upDirection;
   float deltaTimeSecs;
@@ -261,4 +284,9 @@ struct ParticleSystemConstants {
   // exist at all on the first frames of a scene, and tracing an unbuilt AS is
   // undefined. traceSpawnOcclusion is skipped entirely while this is 0.
   uint sceneTlasValid;
+
+  uint spawnContextMapOffset;
+  uint pad1;
+  uint pad2;
+  uint pad3;
 };

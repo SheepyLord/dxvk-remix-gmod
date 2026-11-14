@@ -22,6 +22,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <variant>
 
@@ -102,14 +103,83 @@ struct RtEyeParams {
   // NOTE: vectors can be unnormalized, and that scale denotes an iris size
   Vector3 eyeRightU = Vector3{ 1, 0, 0 };
   Vector3 eyeUpV = Vector3{ 0, 1, 0 };
+  // 0: ordinary world-space eye; 1: corrected viewmodel; 2: its portal-space clone.
+  uint32_t eyeViewModelMode = 0;
 };
+
+// Returns (cos, sin) of an angle in degrees.
+// Multiples of 90 degrees give exact 0 and +-1 components, so axis-aligned scrolling leaves the other axis still.
+inline Vector2 calcScrollDirection(float angleDegrees) {
+  const long quadrant = std::lround(angleDegrees / 90.f);
+  const float remainderRadians = (angleDegrees - static_cast<float>(quadrant) * 90.f) * (kPi / 180.f);
+  const float cosine = std::cos(remainderRadians);
+  const float sine = std::sin(remainderRadians);
+  switch (quadrant & 3) {
+  case 0:
+    return Vector2(cosine, sine);
+  case 1:
+    return Vector2(-sine, cosine);
+  case 2:
+    return Vector2(-cosine, -sine);
+  default:
+    return Vector2(sine, -cosine);
+  }
+}
+
+// Returns T(offset) * R(rotation) * S(scale) * capturedTransform, with the rotation in degrees.
+inline Matrix4 composeTextureTransform(const Matrix4& capturedTransform, const Vector2& scale, const Vector2& offset, float rotation) {
+  Matrix4 transform = capturedTransform;
+  if (scale == Vector2(1.f) && rotation == 0.f && offset == Vector2(0.f)) {
+    return transform;
+  }
+
+  for (auto& column : transform.data) {
+    column.xy() = column.xy() * scale;
+  }
+
+  if (rotation != 0.f) {
+    const Vector2 direction = calcScrollDirection(rotation);
+    for (auto& column : transform.data) {
+      const Vector2 uv = column.xy();
+      column.xy() = Vector2(direction.x * uv.x - direction.y * uv.y, direction.y * uv.x + direction.x * uv.y);
+    }
+  }
+
+  transform.data[3].xy() += offset;
+  return transform;
+}
+
+// Matches the triangle and OMM-baking shaders' padding of loaded 2D texture coordinates.
+inline Vector2 transformTexcoord(const Matrix4& transform, const Vector2& texcoord) {
+  return (transform * Vector4(texcoord.x, texcoord.y, 1.f, 1.f)).xy();
+}
 
 struct RtSurface {
   RtSurface() {
   }
 
-  void writeGPUData(unsigned char* data, std::size_t& offset,
-      size_t surfaceIndex = SIZE_MAX,
+  // Returns the scroll offset in UV units, wrapped to [-1, 1] with a period of 2.
+  // A period of 2 is seamless for both Repeat and Mirrored_Repeat, and wrapping around 0 keeps tiny offsets tiny.
+  // The offset is computed in double precision, so it stays smooth however large the time gets.
+  Vector2 getTextureScrollOffset(uint64_t timeUs) const {
+    if (textureScrollSpeed == Vector2(0.f)) {
+      return Vector2(0.f);
+    }
+    const double timeSeconds = static_cast<double>(timeUs) * 1e-6;
+    const double scrollU = static_cast<double>(textureScrollSpeed.x) * timeSeconds;
+    const double scrollV = static_cast<double>(textureScrollSpeed.y) * timeSeconds;
+    return Vector2(static_cast<float>(scrollU - 2.0 * std::round(scrollU * 0.5)),
+                   static_cast<float>(scrollV - 2.0 * std::round(scrollV * 0.5)));
+  }
+
+  // Adds the wrapped scroll offset to textureTransform.
+  Matrix4 getTextureTransform(uint64_t timeUs) const {
+    Matrix4 transform = textureTransform;
+    transform.data[3].xy() += getTextureScrollOffset(timeUs);
+    return transform;
+  }
+
+  void writeGPUData(unsigned char* data, std::size_t& offset, size_t surfaceIndex, uint64_t timeUs,
       uint32_t gpuMaterialIndex = MATERIAL_INDEX_INVALID) const {
     [[maybe_unused]] const std::size_t oldOffset = offset;
 
@@ -127,8 +197,10 @@ struct RtSurface {
     uint16_t flags0 = 0;
     flags0 |= normalFormat == VK_FORMAT_R32_UINT ? 1 : 0;
     flags0 |= isVertexColorBakedLighting ? (1 << 1) : 0;
-    // flags0 bit 2 freed 2026-06-19 (was isDecalCategory for the removed
-    // cloud-shadow zenith gate). Spare again.
+    const bool hasParticleObjectPickingValues = particlePickingBufferIndex != kSurfaceInvalidBufferIndex;
+    flags0 |= hasParticleObjectPickingValues ? (1 << 2) : 0;
+    // The texture flags' bits 19-30 hold the MMD alpha cutoff, so the alpha blend dissolve mode lives here.
+    flags0 |= static_cast<uint16_t>((static_cast<uint32_t>(alphaBlendDissolve) & alphaBlendDissolveMask) << alphaBlendDissolveShift);
     // NOTE: Spare flags bits here
 
     writeGPUHelper(data, offset, flags0);
@@ -145,7 +217,11 @@ struct RtSurface {
     writeGPUHelper(data, offset, normalOffset);
     writeGPUHelper(data, offset, texcoordOffset);
     writeGPUHelper(data, offset, color0Offset);
-    writeGPUHelper(data, offset, objectPickingValue);
+    assert(!hasParticleObjectPickingValues || particlePickingPrimitivesPerParticle > 0);
+    const uint32_t pickingData = hasParticleObjectPickingValues
+      ? uint32_t(particlePickingBufferIndex) | (uint32_t(particlePickingPrimitivesPerParticle) << 16)
+      : objectPickingValue;
+    writeGPUHelper(data, offset, pickingData);
 
     writeGPUHelperExplicit<1>(data, offset, positionStride);
     writeGPUHelperExplicit<1>(data, offset, normalStride);
@@ -182,6 +258,7 @@ struct RtSurface {
     flags1 |= isMotionBlurMaskOut ?           (1 << 28) : 0;
     flags1 |= skipSurfaceInteractionSpritesheetAdjustment ? (1 << 29) : 0;
     flags1 |= isPreservePath ?                (1u << 30) : 0;
+    flags1 |= isSludge ?                      (1u << 31) : 0;
 
     writeGPUHelper(data, offset, flags1);
 
@@ -241,21 +318,22 @@ struct RtSurface {
       writeGPUHelper(data, offset, eyeParams->eyeRightU[0]);
       writeGPUHelper(data, offset, eyeParams->eyeRightU[1]);
       writeGPUHelper(data, offset, eyeParams->eyeRightU[2]);
-      writeGPUHelper(data, offset, uint32_t{});
+      writeGPUHelper(data, offset, eyeParams->eyeViewModelMode);
       writeGPUHelper(data, offset, eyeParams->eyeUpV[0]);
       writeGPUHelper(data, offset, eyeParams->eyeUpV[1]);
       writeGPUHelper(data, offset, eyeParams->eyeUpV[2]);
       writeGPUHelper(data, offset, uint32_t{});
     } else {
+      const Matrix4 composedTextureTransform = getTextureTransform(timeUs);
       // Note: Only 2 rows of texture transform written for now due to limit of 2 element restriction.
-      writeGPUHelper(data, offset, textureTransform.data[0].x);
-      writeGPUHelper(data, offset, textureTransform.data[1].x);
-      writeGPUHelper(data, offset, textureTransform.data[2].x);
-      writeGPUHelper(data, offset, textureTransform.data[3].x);
-      writeGPUHelper(data, offset, textureTransform.data[0].y);
-      writeGPUHelper(data, offset, textureTransform.data[1].y);
-      writeGPUHelper(data, offset, textureTransform.data[2].y);
-      writeGPUHelper(data, offset, textureTransform.data[3].y);
+      writeGPUHelper(data, offset, composedTextureTransform.data[0].x);
+      writeGPUHelper(data, offset, composedTextureTransform.data[1].x);
+      writeGPUHelper(data, offset, composedTextureTransform.data[2].x);
+      writeGPUHelper(data, offset, composedTextureTransform.data[3].x);
+      writeGPUHelper(data, offset, composedTextureTransform.data[0].y);
+      writeGPUHelper(data, offset, composedTextureTransform.data[1].y);
+      writeGPUHelper(data, offset, composedTextureTransform.data[2].y);
+      writeGPUHelper(data, offset, composedTextureTransform.data[3].y);
     }
 
     std::uint32_t textureSpritesheetData = 0;
@@ -340,6 +418,9 @@ struct RtSurface {
 
   uint32_t surfaceMaterialIndex = kSurfaceInvalidSurfaceMaterialIndex;
 
+  uint16_t particlePickingBufferIndex = kSurfaceInvalidBufferIndex;
+  uint16_t particlePickingPrimitivesPerParticle = 0;
+
   bool isEmissive = false;
   bool isMatte = false;
   bool isStatic = false;
@@ -347,6 +428,7 @@ struct RtSurface {
   bool isPreservePath = false;
   bool hasMaterialChanged = false;
   bool isAnimatedWater = false;
+  bool isSludge = false; // Sludge floats and opens as water where disturbed (see rtx.sludgeTextures)
   bool isClipPlaneEnabled = false;
   bool isTextureFactorBlend = false;
   bool isVertexColorBakedLighting = true;
@@ -356,6 +438,7 @@ struct RtSurface {
   bool skipSurfaceInteractionSpritesheetAdjustment = false;
   // EyeRefract stores cornea noise rather than an iris mask in iris alpha.
   bool eyeUseRadialIrisMask = false;
+  AlphaBlendDissolve alphaBlendDissolve = AlphaBlendDissolve::None;
 
   RtTextureArgSource textureColorArg1Source = RtTextureArgSource::Texture;
   RtTextureArgSource textureColorArg2Source = RtTextureArgSource::None;
@@ -377,6 +460,8 @@ struct RtSurface {
         && texcoordOffset == surface.texcoordOffset
         && color0BufferIndex == surface.color0BufferIndex
         && color0Offset == surface.color0Offset
+        && particlePickingBufferIndex == surface.particlePickingBufferIndex
+        && particlePickingPrimitivesPerParticle == surface.particlePickingPrimitivesPerParticle
         && firstIndex == surface.firstIndex;
   }
 
@@ -420,6 +505,7 @@ struct RtSurface {
       "  isPreservePath: ", isPreservePath, "\n",
       "  hasMaterialChanged: ", hasMaterialChanged, "\n",
       "  isAnimatedWater: ", isAnimatedWater, "\n",
+      "  isSludge: ", isSludge, "\n",
       "  isClipPlaneEnabled: ", isClipPlaneEnabled, "\n",
       "  isTextureFactorBlend: ", isTextureFactorBlend, "\n",
       "  isMotionBlurMaskOut: ", isMotionBlurMaskOut, "\n",
@@ -456,7 +542,12 @@ struct RtSurface {
       "  spriteSheetRows: ", static_cast<int>(spriteSheetRows), "\n",
       "  spriteSheetCols: ", static_cast<int>(spriteSheetCols), "\n",
       "  spriteSheetFPS: ", static_cast<int>(spriteSheetFPS)));
-    
+
+    // Print texture transform info
+    Logger::warn("=== Texture Transform Info ===");
+    Logger::warn(str::format(
+      "  textureScrollSpeed: ", textureScrollSpeed));
+
     // Print instance info
     Logger::warn("=== Instance Info ===");
     Logger::warn(str::format(
@@ -490,12 +581,14 @@ struct RtSurface {
   Matrix4 objectToWorld;
   Matrix4 prevObjectToWorld;
   Matrix3 normalObjectToWorld;
+  // The captured texture transform with the material's scale, rotation and static offset applied.
   Matrix4 textureTransform;
   Vector4 clipPlane;
 
   uint8_t spriteSheetRows = 1;
   uint8_t spriteSheetCols = 1;
   uint8_t spriteSheetFPS = 0;
+  Vector2 textureScrollSpeed = Vector2(0.f, 0.f);
 
   XXH64_hash_t associatedGeometryHash; // NOTE: This is used for the debug view
   uint32_t objectPickingValue = 0; // NOTE: a value to fill GBUFFER_BINDING_PRIMARY_OBJECT_PICKING_OUTPUT
@@ -596,7 +689,8 @@ struct RtOpaqueSurfaceMaterial {
     uint32_t secondaryTextureIndex = 0,
     bool albedoTextureIsSrgb = false, bool emissiveTextureIsSrgb = false,
     bool skyLitParticle = false,
-    float emissiveAdaptiveIntensity = 0.f
+    float emissiveAdaptiveIntensity = 0.f,
+    bool albedoOpacityIsRenderTarget = false
   ) :
     m_albedoOpacityTextureIndex{ albedoOpacityTextureIndex }, m_secondaryTextureIndex{secondaryTextureIndex}, m_normalTextureIndex{ normalTextureIndex },
     m_tangentTextureIndex { tangentTextureIndex }, m_heightTextureIndex { heightTextureIndex }, m_roughnessTextureIndex{ roughnessTextureIndex },
@@ -609,7 +703,7 @@ struct RtOpaqueSurfaceMaterial {
     m_emissiveColorTint{ emissiveColorTint }, m_ignoreAlphaChannel { ignoreAlphaChannel }, m_enableThinFilm { enableThinFilm }, m_alphaIsThinFilmThickness { alphaIsThinFilmThickness },
     m_thinFilmThicknessConstant { thinFilmThicknessConstant }, m_samplerIndex{ samplerIndex }, m_displaceIn{ displaceIn },
     m_displaceOut{ displaceOut },
-    m_enableDlssControlMask{ enableDlssControlMask },
+    m_enableDlssControlMask{ enableDlssControlMask }, m_albedoOpacityIsRenderTarget(albedoOpacityIsRenderTarget),
     m_dlssControlMaskIntensity{ dlssControlMaskIntensity },
     m_dlssControlMaskToneStrength{ dlssControlMaskToneStrength },
     m_dlssControlMaskStructuralStrength{ dlssControlMaskStructuralStrength },
@@ -648,6 +742,12 @@ struct RtOpaqueSurfaceMaterial {
 
     if (m_isRaytracedRenderTarget) {
       flags |= OPAQUE_SURFACE_MATERIAL_FLAG_IS_RAYTRACED_RENDER_TARGET;
+      if (m_albedoOpacityIsRenderTarget) {
+        flags |= OPAQUE_SURFACE_MATERIAL_FLAG_ALBEDO_IS_RENDER_TARGET;
+      }
+      if (m_enableEmission) {
+        flags |= OPAQUE_SURFACE_MATERIAL_FLAG_ENABLE_RENDER_TARGET_EMISSION;
+      }
     }
 
     if (m_isHairCard) {
@@ -899,6 +999,7 @@ private:
       uint32_t albedoTextureIsSrgb;       // NOTE: uint32_t to avoid padding
       uint32_t emissiveTextureIsSrgb;     // NOTE: uint32_t to avoid padding
       uint32_t skyLitParticle;            // NOTE: uint32_t to avoid padding
+      uint32_t albedoOpacityIsRenderTarget;
       // NOTE: There must be NO padding between members, as the struct is used for hashing
     };
     HashStruct hashData = HashStruct{
@@ -936,6 +1037,7 @@ private:
       m_albedoTextureIsSrgb,
       m_emissiveTextureIsSrgb,
       m_skyLitParticle,
+      m_albedoOpacityIsRenderTarget,
     };
     m_cachedHash = hashStructByMemory<HashStruct,
       &HashStruct::albedoOpacityTextureIndex,
@@ -971,7 +1073,8 @@ private:
       &HashStruct::secondaryTextureIndex,
       &HashStruct::albedoTextureIsSrgb,
       &HashStruct::emissiveTextureIsSrgb,
-      &HashStruct::skyLitParticle>(hashData);
+      &HashStruct::skyLitParticle,
+      &HashStruct::albedoOpacityIsRenderTarget>(hashData);
   }
 
   void updateCachedData() {
@@ -1024,6 +1127,7 @@ private:
   // How far outwards a height_texture value of 1 maps to.
   float m_displaceOut;
   bool m_enableDlssControlMask;
+  bool m_albedoOpacityIsRenderTarget;
   float m_dlssControlMaskIntensity;
   float m_dlssControlMaskToneStrength;
   float m_dlssControlMaskStructuralStrength;
@@ -1867,6 +1971,17 @@ enum class MaterialDataType {
   Invalid
 };
 
+// How a fixed-function draw call fades its alpha by the texture factor, see getTextureFactorFade.
+// Only rtx.enableAlphaBlendDissolve uses it, as the game's fade.
+enum class TextureFactorFade : uint8_t {
+  None = 0,
+  // The first stage selects the texture factor alpha as the alpha: opacity = tFactor alpha.
+  Select = 1,
+  // The first stage selects the texture alpha and the second multiplies it by the texture factor alpha:
+  // opacity = texture alpha * tFactor alpha.
+  ModulateTexture = 2
+};
+
 // Note: For use with "Legacy" D3D9 material information
 struct LegacyMaterialData {
   static OpaqueMaterialData createDefault();
@@ -1974,6 +2089,8 @@ struct LegacyMaterialData {
   uint32_t tFactor = 0xffffffff;  // Value for D3DRS_TEXTUREFACTOR, default value of is opaque white
   D3DMATERIAL9 d3dMaterial = {};
   bool isTextureFactorBlend = false;
+  // Set when the game fades the alpha by the texture factor in one of the stage setups of TextureFactorFade.
+  TextureFactorFade textureFactorFade = TextureFactorFade::None;
   bool isVertexColorBakedLighting = true;
 
   void setHashOverride(XXH64_hash_t hash) {
@@ -2114,6 +2231,43 @@ struct MaterialData {
     }
   }
   
+  // Returns UV offset velocity in UV units per second from the signed rate and angle in degrees.
+  // 0 degrees points along +U, and 90 degrees points along +V.
+  // Visible texture features move opposite the offset.
+  // Scale, static offset, and rotation in degrees are returned unchanged and do not affect the velocity.
+  void getTextureTransformData(Vector2& scrollSpeed, Vector2& textureScale, Vector2& textureOffset, float& textureRotation) const {
+    float rate = 0.f;
+    float angle = 0.f;
+    textureScale = Vector2(1.f);
+    textureOffset = Vector2(0.f);
+    textureRotation = 0.f;
+
+    switch (getType()) {
+    case MaterialDataType::Opaque:
+      rate = getOpaqueMaterialData().getTextureScrollRate();
+      angle = getOpaqueMaterialData().getTextureScrollAngle();
+      textureScale = getOpaqueMaterialData().getTextureScale();
+      textureOffset = getOpaqueMaterialData().getTextureOffset();
+      textureRotation = getOpaqueMaterialData().getTextureRotation();
+      break;
+    case MaterialDataType::Translucent:
+      rate = getTranslucentMaterialData().getTextureScrollRate();
+      angle = getTranslucentMaterialData().getTextureScrollAngle();
+      textureScale = getTranslucentMaterialData().getTextureScale();
+      textureOffset = getTranslucentMaterialData().getTextureOffset();
+      textureRotation = getTranslucentMaterialData().getTextureRotation();
+      break;
+    case MaterialDataType::RayPortal:
+      break;
+    case MaterialDataType::Count:
+    case MaterialDataType::Invalid:
+      assert(0);
+      break;
+    }
+
+    scrollSpeed = rate == 0.f ? Vector2(0.f) : rate * calcScrollDirection(angle);
+  }
+
   void setSpriteSheetData(uint8_t spriteSheetRows, uint8_t spriteSheetCols, uint8_t spriteSheetFPS) {
     switch (getType()) {
     case MaterialDataType::Opaque:
@@ -2137,6 +2291,28 @@ struct MaterialData {
     case MaterialDataType::Count:
     case MaterialDataType::Invalid:
       assert(0);
+      break;
+    }
+  }
+
+  // Resets scale, offset, rotation and scrolling to their identity defaults.
+  void resetTextureTransform() {
+    const auto reset = [](auto& data) {
+      data.setTextureScrollRate(0.f);
+      data.setTextureScrollAngle(0.f);
+      data.setTextureScale(Vector2(1.f));
+      data.setTextureOffset(Vector2(0.f));
+      data.setTextureRotation(0.f);
+    };
+
+    switch (getType()) {
+    case MaterialDataType::Opaque:
+      reset(getOpaqueMaterialData());
+      break;
+    case MaterialDataType::Translucent:
+      reset(getTranslucentMaterialData());
+      break;
+    default:
       break;
     }
   }

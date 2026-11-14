@@ -48,15 +48,11 @@
 #include "dxvk_device.h"
 #include "rtx_render/graph/rtx_graph_gui.h"
 #include "rtx_render/rtx_utils.h"
-#include "rtx_render/rtx_shader_manager.h"
 #include "rtx_render/rtx_camera.h"
 #include "rtx_render/rtx_context.h"
-#include "rtx_render/rtx_hash_collision_detection.h"
-#include "rtx_render/rtx_gpu_overrides.h"
 #include "rtx_render/rtx_options.h"
 #include "rtx_render/rtx_terrain_baker.h"
 #include "rtx_render/rtx_neural_radiance_cache.h"
-#include "rtx_render/rtx_nsight_capture.h"
 #include "rtx_render/rtx_ray_reconstruction.h"
 #include "rtx_render/rtx_xess.h"
 #include "rtx_render/rtx_fork_hooks.h"
@@ -81,10 +77,8 @@
 #include "dxvk_imgui_capture.h"
 #include "rtx_render/rtx_option_layer_gui.h"
 #include "rtx_render/rtx_mod_usd.h"
-#include "rtx_render/rtx_option_manager.h"
 #include "dxvk_scoped_annotation.h"
 #include "../../d3d9/d3d9_rtx.h"
-#include "dxvk_memory_tracker.h"
 #include "rtx_render/rtx_particle_system.h"
 #include "rtx_render/rtx_point_instancer_system.h"
 #include "rtx_render/rtx_overlay_window.h"
@@ -206,6 +200,7 @@ namespace dxvk {
     {"decaltextures", "Decal Texture (optional)", &RtxOptions::decalTexturesObject()},
     {"terraintextures", "Terrain Texture", &RtxOptions::terrainTexturesObject()},
     {"watertextures", "Water Texture (optional)", &RtxOptions::animatedWaterTexturesObject()},
+    {"sludgetextures", "Sludge Texture (optional)", &RtxOptions::sludgeTexturesObject()},
     {"antiCullingTextures", "Anti-Culling Texture (optional)", &RtxOptions::antiCullingTexturesObject()},
     {"motionBlurMaskOutTextures", "Motion Blur Mask-Out Textures (optional)", &RtxOptions::motionBlurMaskOutTexturesObject()},
     {"playermodeltextures", "Player Model Texture (optional)", &RtxOptions::playerModelTexturesObject()},
@@ -242,17 +237,6 @@ namespace dxvk {
         {RenderPassIntegrateIndirectRaytraceMode::RayQuery, "RayQuery (CS)"},
         {RenderPassIntegrateIndirectRaytraceMode::RayQueryRayGen, "RayQuery (RGS)"},
         {RenderPassIntegrateIndirectRaytraceMode::TraceRay, "TraceRay (RGS)"}
-    } }
-  };
-
-  RemixGui::ComboWithKey<CameraAnimationMode> cameraAnimationModeCombo {
-    "Camera Animation Mode",
-    RemixGui::ComboWithKey<CameraAnimationMode>::ComboEntries { {
-        {CameraAnimationMode::CameraShake_LeftRight, "CameraShake Left-Right"},
-        {CameraAnimationMode::CameraShake_FrontBack, "CameraShake Front-Back"},
-        {CameraAnimationMode::CameraShake_Yaw, "CameraShake Yaw"},
-        {CameraAnimationMode::CameraShake_Pitch, "CameraShake Pitch"},
-        {CameraAnimationMode::YawRotation, "Camera Yaw Rotation"}
     } }
   };
 
@@ -297,6 +281,13 @@ namespace dxvk {
       {SkyAutoDetectMode::None, "Off"},
       {SkyAutoDetectMode::CameraPosition, "By Camera Position"},
       {SkyAutoDetectMode::CameraPositionAndDepthFlags, "By Camera Position and Depth Flags"}
+  } });
+
+  static auto alphaBlendDissolvePatternCombo = RemixGui::ComboWithKey<AlphaBlendDissolvePattern>(
+    "Dissolve Pattern",
+    RemixGui::ComboWithKey<AlphaBlendDissolvePattern>::ComboEntries{ {
+      {AlphaBlendDissolvePattern::BlueNoise, "Blue Noise"},
+      {AlphaBlendDissolvePattern::AlbedoAlpha, "Albedo Alpha Ramp"}
   } });
 
   static auto upscalerNoDLSSCombo = RemixGui::ComboWithKey<UpscalerType>(
@@ -433,102 +424,6 @@ namespace dxvk {
     } }
   };
 
-#ifdef REMIX_DEVELOPMENT
-  RemixGui::ComboWithKey<dxvk::RtxFramePassStage>::ComboEntries aliasingPassComboEntries = { {
-      { RtxFramePassStage::FrameBegin, "FrameBegin" },
-      { RtxFramePassStage::Volumetrics, "Volumetrics" },
-      { RtxFramePassStage::SparseRendering, "SparseRendering" },
-      { RtxFramePassStage::VolumeIntegrateRestirInitial, "VolumeIntegrateRestirInitial" },
-      { RtxFramePassStage::VolumeIntegrateRestirVisible, "VolumeIntegrateRestirVisible" },
-      { RtxFramePassStage::VolumeIntegrateRestirTemporal, "VolumeIntegrateRestirTemporal" },
-      { RtxFramePassStage::VolumeIntegrateRestirSpatialResampling, "VolumeIntegrateRestirSpatialResampling" },
-      { RtxFramePassStage::VolumeIntegrateRaytracing, "VolumeIntegrateRaytracing" },
-      { RtxFramePassStage::GBufferPrimaryRays, "GBufferPrimaryRays" },
-      { RtxFramePassStage::PSR, "PSR" },
-      { RtxFramePassStage::RTXDI_InitialTemporalReuse, "RTXDI_InitialTemporalReuse" },
-      { RtxFramePassStage::RTXDI_SpatialReuse, "RTXDI_SpatialReuse" },
-      { RtxFramePassStage::NEE_Cache, "NEE_Cache" },
-      { RtxFramePassStage::DirectIntegration, "DirectIntegration" },
-      { RtxFramePassStage::RTXDI_ComputeGradients, "RTXDI_ComputeGradients" },
-      { RtxFramePassStage::IndirectIntegration, "IndirectIntegration" },
-      { RtxFramePassStage::NEE_Integration, "NEE_Integration" },
-      { RtxFramePassStage::NRC, "NRC" },
-      { RtxFramePassStage::RTXDI_FilterGradients, "RTXDI_FilterGradients" },
-      { RtxFramePassStage::RTXDI_ComputeConfidence, "RTXDI_ComputeConfidence" },
-      { RtxFramePassStage::ReSTIR_GI_TemporalReuse, "ReSTIR_GI_TemporalReuse" },
-      { RtxFramePassStage::ReSTIR_GI_SpatialReuse, "ReSTIR_GI_SpatialReuse" },
-      { RtxFramePassStage::ReSTIR_GI_FinalShading, "ReSTIR_GI_FinalShading" },
-      { RtxFramePassStage::Demodulate, "Demodulate" },
-      { RtxFramePassStage::NRD, "NRD" },
-      { RtxFramePassStage::CompositionAlphaBlend, "CompositionAlphaBlend" },
-      { RtxFramePassStage::Composition, "Composition" },
-      { RtxFramePassStage::DLSS, "DLSS" },
-      { RtxFramePassStage::DLSSRR, "DLSSRR" },
-      { RtxFramePassStage::DLSSNR, "DLSSNR" },
-      { RtxFramePassStage::NIS, "NIS" },
-      { RtxFramePassStage::XeSS, "XeSS" },
-      { RtxFramePassStage::FSR, "FSR" },
-      { RtxFramePassStage::TAA, "TAA" },
-      { RtxFramePassStage::DustParticles, "DustParticles" },
-      { RtxFramePassStage::Bloom, "Bloom" },
-      { RtxFramePassStage::PostFX, "PostFX" },
-      { RtxFramePassStage::AutoExposure_Histogram, "AutoExposure_Histogram" },
-      { RtxFramePassStage::AutoExposure_Exposure, "AutoExposure_Exposure" },
-      { RtxFramePassStage::ToneMapping, "ToneMapping" },
-      { RtxFramePassStage::FrameEnd, "FrameEnd" },
-  } };
-
-  static auto aliasingBeginPassCombo = RemixGui::ComboWithKey<dxvk::RtxFramePassStage>(
-    "Aliasing Begin Pass", RemixGui::ComboWithKey<dxvk::RtxFramePassStage>::ComboEntries{ aliasingPassComboEntries });
-
-  static auto aliasingEndPassCombo = RemixGui::ComboWithKey<dxvk::RtxFramePassStage>(
-    "Aliasing End Pass", RemixGui::ComboWithKey<dxvk::RtxFramePassStage>::ComboEntries { aliasingPassComboEntries });
-
-  static auto aliasingExtentCombo = RemixGui::ComboWithKey<RtxTextureExtentType>(
-    "Aliasing Extent Type",
-    { {
-      { RtxTextureExtentType::DownScaledExtent, "DownScaledExtent" },
-      { RtxTextureExtentType::TargetExtent, "TargetExtent" },
-      { RtxTextureExtentType::Custom, "Custom" },
-  } } );
-
-  static auto aliasingFormatCombo = RemixGui::ComboWithKey<RtxTextureFormatCompatibilityCategory>(
-     "Aliasing Format",
-     { {
-      { RtxTextureFormatCompatibilityCategory::Color_Format_8_Bits, "8 Bits Color Texture" },
-      { RtxTextureFormatCompatibilityCategory::Color_Format_16_Bits, "16 Bits Color Texture" },
-      { RtxTextureFormatCompatibilityCategory::Color_Format_32_Bits, "32 Bits Color Texture" },
-      { RtxTextureFormatCompatibilityCategory::Color_Format_64_Bits, "64 Bits Color Texture" },
-      { RtxTextureFormatCompatibilityCategory::Color_Format_128_Bits, "128 Bits Color Texture" },
-      { RtxTextureFormatCompatibilityCategory::Color_Format_256_Bits, "256 Bits Color Texture" },
-      // All other formats
-      { RtxTextureFormatCompatibilityCategory::InvalidFormatCompatibilityCategory, "Not Listed Format" },
-     } }
-  );
-
-  static auto aliasingImageTypeCombo = RemixGui::ComboWithKey<VkImageType>(
-     "Aliasing Image Type",
-     { {
-      { VK_IMAGE_TYPE_1D, "VK_IMAGE_TYPE_1D" },
-      { VK_IMAGE_TYPE_2D, "VK_IMAGE_TYPE_2D" },
-      { VK_IMAGE_TYPE_3D, "VK_IMAGE_TYPE_3D" },
-     } }
-  );
-
-  static auto aliasingImageViewTypeCombo = RemixGui::ComboWithKey<VkImageViewType>(
-     "Aliasing Image View Type",
-     { {
-      { VK_IMAGE_VIEW_TYPE_1D, "VK_IMAGE_VIEW_TYPE_1D" },
-      { VK_IMAGE_VIEW_TYPE_1D_ARRAY, "VK_IMAGE_VIEW_TYPE_1D_ARRAY" },
-      { VK_IMAGE_VIEW_TYPE_2D, "VK_IMAGE_VIEW_TYPE_2D" },
-      { VK_IMAGE_VIEW_TYPE_2D_ARRAY, "VK_IMAGE_VIEW_TYPE_2D_ARRAY" },
-      { VK_IMAGE_VIEW_TYPE_3D, "VK_IMAGE_VIEW_TYPE_3D" },
-      { VK_IMAGE_VIEW_TYPE_CUBE, "VK_IMAGE_VIEW_TYPE_CUBE" },
-      { VK_IMAGE_VIEW_TYPE_CUBE_ARRAY, "VK_IMAGE_VIEW_TYPE_CUBE_ARRAY" },
-     } }
-  );
-#endif
-
   enum class TerrainMode {
     None,
     TerrainBaker,
@@ -542,14 +437,6 @@ namespace dxvk {
       {    TerrainMode::AsDecals, "Terrain-as-Decals"},
   });
 
-  static auto themeCombo = RemixGui::ComboWithKey<ImGUI::Theme>(
-    "Mode##theme",
-    {
-      {ImGUI::Theme::Toolkit,  "Default Theme"},
-      {ImGUI::Theme::Legacy,   "Legacy Theme"},
-      {ImGUI::Theme::Nvidia,   "NVIDIA Theme"},
-  });
-
   // Styles 
   constexpr ImGuiSliderFlags sliderFlags = ImGuiSliderFlags_AlwaysClamp;
   constexpr ImGuiTreeNodeFlags collapsingHeaderClosedFlags = ImGuiTreeNodeFlags_CollapsingHeader;
@@ -558,7 +445,7 @@ namespace dxvk {
   constexpr ImGuiWindowFlags popupWindowFlags = ImGuiWindowFlags_NoSavedSettings;
 
   RemixGui::ComboWithKey<UpscalerType>& getUpscalerCombo(DxvkDLSS& dlss, DxvkRayReconstruction& rayReconstruction) {
-    if (dlss.supportsDLSS()) {
+    if (!dlss.isSupportChecked() || dlss.supportsDLSS()) {
       return upscalerDLSSCombo;
     } else {
       // Drop DLSS item if unsupported.
@@ -1534,565 +1421,6 @@ namespace dxvk {
     }
   }
 
-  void ImGUI::showDevelopmentSettings(const Rc<DxvkContext>& ctx) {
-    ImGui::PushItemWidth((largeUiMode() ? m_largeWindowWidgetWidth : m_regularWindowWidgetWidth) + 50.0f);
-    if (ImGui::Button("Take Screenshot")) {
-      RtxContext::triggerScreenshot();
-    }
-
-    RemixGui::SetTooltipToLastWidgetOnHover("Screenshot will be dumped to, '<exe-dir>/Screenshots'");
-
-    ImGui::SameLine(200.f);
-    RemixGui::Checkbox("Include G-Buffer", &RtxOptions::captureDebugImageObject());
-
-    RemixGui::Separator();
-
-    if (RemixGui::CollapsingHeader("Nsight Graphics Capture", collapsingHeaderClosedFlags)) {
-      ImGui::Indent();
-
-#if DXVK_ENABLE_NSIGHT_GRAPHICS_CAPTURE
-      RemixGui::Checkbox("Enable Nsight Graphics Capture On Launch", &NsightGraphicsCapture::graphicsCaptureEnabledObject());
-      RemixGui::InputText("Nsight Graphics Install Path", &NsightGraphicsCapture::graphicsCaptureInstallPathObject());
-      RemixGui::InputText("Capture Output Directory", &NsightGraphicsCapture::graphicsCaptureOutputDirObject());
-      RemixGui::InputText("Capture Output File", &NsightGraphicsCapture::graphicsCaptureOutputFileObject());
-
-      RemixGui::DragInt("Capture Frames", &NsightGraphicsCapture::graphicsCaptureFramesToCaptureObject(), 1.0f,
-                        NsightGraphicsCapture::kMinFramesToCapture, NsightGraphicsCapture::kMaxFramesToCapture, "%d",
-                        ImGuiSliderFlags_AlwaysClamp);
-      RemixGui::Checkbox("Show Nsight HUD", &NsightGraphicsCapture::graphicsCaptureShowHudObject());
-
-      ImGui::TextWrapped("Status: %s", NsightGraphicsCapture::statusText().c_str());
-      ImGui::TextWrapped("Last Result: %s", NsightGraphicsCapture::lastResultText().c_str());
-
-      ImGui::BeginDisabled(!NsightGraphicsCapture::isAvailable());
-      if (ImGui::Button("Trigger Nsight Graphics Capture")) {
-        NsightGraphicsCapture::requestGraphicsCapture(NsightGraphicsCapture::graphicsCaptureFramesToCapture());
-      }
-      ImGui::EndDisabled();
-#else
-      ImGui::TextWrapped("Nsight Graphics capture requires an x64 or ARM64EC build. See the build instructions in README.md.");
-#endif
-
-      ImGui::Unindent();
-    }
-
-    RemixGui::Separator();
-        
-#ifdef REMIX_DEVELOPMENT
-    { // Recompile Shaders button and its status information (Only available for Development Remix builds)
-      const auto& shaderManager{ ShaderManager::getInstance() };
-      const auto shaderReloadPhase{ shaderManager->getShaderReloadPhase() };
-      const auto lastShaderReloadStatus{ shaderManager->getLastShaderReloadStatus() };
-
-      // Note: Only allow the Recompile Shaders button to function if a shader recompile is not currently in progress (be
-      // it one manually initiated by the user, or something automatic from the live shader edit mode).
-      ImGui::BeginDisabled(shaderReloadPhase != ShaderManager::ShaderReloadPhase::Idle);
-
-      if (ImGui::Button("Recompile Shaders")) {
-        shaderManager->requestReloadShaders();
-      }
-
-      ImGui::EndDisabled();
-
-      ImGui::SameLine(200.f);
-      RemixGui::Checkbox("Live shader edit mode", &RtxOptions::Shader::useLiveEditModeObject());
-
-      const char* shaderReloadPhaseText;
-      const char* lastShaderReloadStatusText;
-      ImVec4 shaderReloadPhaseTextColor;
-      ImVec4 lastShaderReloadStatusTextColor;
-
-      switch (shaderReloadPhase) {
-      default: assert(false); [[fallthrough]];
-      case ShaderManager::ShaderReloadPhase::Idle:
-        shaderReloadPhaseText = "Idle";
-        shaderReloadPhaseTextColor = ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
-        break;
-      case ShaderManager::ShaderReloadPhase::SPIRVRecompilation:
-        shaderReloadPhaseText = "Working (SPIR-V Recompilation)";
-        shaderReloadPhaseTextColor = ImVec4(0.73f, 0.87f, 0.54f, 1.0f);
-        break;
-      case ShaderManager::ShaderReloadPhase::ShaderRecreation:
-        shaderReloadPhaseText = "Working (Shader Recreation)";
-        shaderReloadPhaseTextColor = ImVec4(0.73f, 0.87f, 0.54f, 1.0f);
-        break;
-      }
-
-      switch (lastShaderReloadStatus) {
-      default: assert(false); [[fallthrough]];
-      case ShaderManager::ShaderReloadStatus::Unknown:
-        lastShaderReloadStatusText = "N/A";
-        lastShaderReloadStatusTextColor = ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
-        break;
-      case ShaderManager::ShaderReloadStatus::Failure:
-        lastShaderReloadStatusText = "Failure";
-        lastShaderReloadStatusTextColor = ImVec4(0.83f, 0.32f, 0.32f, 1.0f);
-        break;
-      case ShaderManager::ShaderReloadStatus::Success:
-        lastShaderReloadStatusText = "Success";
-        lastShaderReloadStatusTextColor = ImVec4(0.44f, 0.81f, 0.42f, 1.0f);
-        break;
-      }
-
-      ImGui::TextUnformatted("Shader Reload Phase:");
-      ImGui::SameLine();
-      ImGui::PushStyleColor(ImGuiCol_Text, shaderReloadPhaseTextColor);
-      ImGui::TextUnformatted(shaderReloadPhaseText);
-      ImGui::PopStyleColor();
-
-      ImGui::TextUnformatted("Last Shader Reload Status:");
-      ImGui::SameLine();
-      ImGui::PushStyleColor(ImGuiCol_Text, lastShaderReloadStatusTextColor);
-      ImGui::TextUnformatted(lastShaderReloadStatusText);
-      ImGui::PopStyleColor();
-    }
-
-    ImGui::Separator();
-
-    { // Crash Hotkey Feature - arms both CPU crash (deliberate crash) and GPU crash (dialog + Sentry) hotkeys
-      const bool isArmed = RtxOptions::enableCrashHotkey();
-      
-      // Use warning color when armed to make it visually distinct
-      if (isArmed) {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.3f, 0.3f, 1.0f));
-      }
-      
-      const bool changed = RemixGui::Checkbox("Arm Crash Hotkey", &RtxOptions::enableCrashHotkeyObject());
-      
-      if (isArmed) {
-        ImGui::PopStyleColor();
-      }
-      
-      const auto crashHotkeyStr = buildKeyBindDescriptorStringForDisplay(RtxOptions::crashHotkey());
-      const auto gpuCrashHotkeyStr = buildKeyBindDescriptorStringForDisplay(RtxOptions::gpuCrashHotkey());
-      RemixGui::SetTooltipToLastWidgetOnHover(
-        str::format("When armed: ", crashHotkeyStr, " = deliberate CPU crash; ", gpuCrashHotkeyStr, " = deliberate GPU crash.\n"
-        "A red warning indicator will appear on screen while armed.").c_str());
-      
-      // Log state changes for crash dump analysis
-      if (changed) {
-        const bool nowArmed = RtxOptions::enableCrashHotkey();
-        if (nowArmed) {
-          Logger::warn(str::format("Crash hotkeys ARMED - ", crashHotkeyStr, " = CPU crash, ", gpuCrashHotkeyStr, " = GPU crash"));
-        } else {
-          Logger::warn("Crash hotkeys disarmed");
-        }
-      }
-    }
-    
-    RemixGui::Separator();
-#endif
-
-
-    showVsyncOptions(false);
-
-    // Render GUI for memory profiler here
-    GpuMemoryTracker::renderGui();
-
-    if (RemixGui::CollapsingHeader("Camera", collapsingHeaderFlags)) {
-      ImGui::Indent();
-
-      RtCamera::showImguiSettings();
-
-      {
-        ImGui::PushID("CameraInfos");
-        auto& cameraManager = ctx->getCommonObjects()->getSceneManager().getCameraManager();
-        if (RemixGui::CollapsingHeader("Types", collapsingHeaderClosedFlags)) {
-          ImGui::Indent();
-          constexpr static std::pair<CameraType::Enum, const char*> cameras[] = {
-            { CameraType::Main,             "Main" },
-            { CameraType::ViewModel,        "ViewModel" },
-            { CameraType::Portal0,          "Portal0" },
-            { CameraType::Portal1,          "Portal1" },
-            { CameraType::Sky,              "Sky" },
-            { CameraType::RenderToTexture,  "RenderToTexture" },
-          };
-          // C++20: should be static_assert with std::ranges::find_if
-          assert(
-            std::find_if(
-              std::begin(cameras),
-              std::end(cameras),
-              [](const auto& p) { return p.first == CameraType::Unknown; })
-            == std::end(cameras));
-          static_assert(std::size(cameras) == CameraType::Count - 1);
-
-          static auto printCamera = [](const char* name, const RtCamera* c) {
-            if (RemixGui::CollapsingHeader(name, collapsingHeaderFlags)) {
-              ImGui::Indent();
-              if (c) {
-                ImGui::Text("Position: %.2f %.2f %.2f", c->getPosition().x, c->getPosition().y, c->getPosition().z);
-                ImGui::Text("Direction: %.2f %.2f %.2f", c->getDirection().x, c->getDirection().y, c->getDirection().z);
-                ImGui::Text("Vertical FOV: %.1f", c->getFov() * kRadiansToDegrees);
-                ImGui::Text("Near / Far plane: %.1f / %.1f", c->getNearPlane(), c->getFarPlane());
-                ImGui::Text("Projection Handedness: %s", c->isLHS() ? "Left-handed" : "Right-handed");
-                ImGui::Text("Overall Handedness: %s", c->isLHS() ^ isMirrorTransform(c->getViewToWorld(false))   ? "Left-handed" : "Right-handed");
-              } else {
-                ImGui::Text("Position: -");
-                ImGui::Text("Direction: -");
-                ImGui::Text("Vertical FOV: -");
-                ImGui::Text("Near / Far plane: -");
-                ImGui::Text("-");
-                ImGui::Text("-");
-              }
-              ImGui::Unindent();
-            }
-          };
-
-          for (const auto& [type, name] : cameras) {
-            printCamera(name, cameraManager.isCameraValid(type) ? &cameraManager.getCamera(type) : nullptr);
-          }
-          ImGui::Unindent();
-        }
-        ImGui::PopID();
-      }
-
-      if (RemixGui::CollapsingHeader("Camera Animation", collapsingHeaderClosedFlags)) {
-        RemixGui::Checkbox("Animate Camera", &RtxOptions::shakeCameraObject());
-        cameraAnimationModeCombo.getKey(&RtxOptions::cameraAnimationModeObject());
-        RemixGui::DragFloat("Animation Amplitude", &RtxOptions::cameraAnimationAmplitudeObject(), 0.1f, 0.f, 1000.f, "%.2f", sliderFlags);
-        RemixGui::DragInt("Shake Period", &RtxOptions::cameraShakePeriodObject(), 0.1f, 1, 100, "%d", sliderFlags);
-      }
-
-      if (RemixGui::CollapsingHeader("Advanced", collapsingHeaderClosedFlags)) {
-
-        RemixGui::Checkbox("Portals: Camera History Correction", &RtxOptions::rayPortalCameraHistoryCorrectionObject());
-        RemixGui::Checkbox("Portals: Camera In-Between Portals Correction", &RtxOptions::rayPortalCameraInBetweenPortalsCorrectionObject());
-
-        if (RtxOptions::rayPortalCameraInBetweenPortalsCorrection()) {
-          ImGui::Indent();
-
-          RemixGui::DragFloat("Portals: Camera In-Between Portals Correction Threshold", &RtxOptions::rayPortalCameraInBetweenPortalsCorrectionThresholdObject(), 0.01f, 0.0f, FLT_MAX, "%.3f", sliderFlags);
-
-          ImGui::Unindent();
-        }
-
-        RemixGui::Checkbox("Skip Objects Rendered with Unknown Camera", &RtxOptions::skipObjectsWithUnknownCameraObject());
-
-        RemixGui::Checkbox("Override Near Plane (if less than original)", &RtxOptions::enableNearPlaneOverrideObject());
-        ImGui::BeginDisabled(!RtxOptions::enableNearPlaneOverride());
-        RemixGui::DragFloat("Desired Near Plane Distance", &RtxOptions::nearPlaneOverrideObject(), 0.01f, 0.0001f, FLT_MAX, "%.3f");
-        ImGui::EndDisabled();
-      }
-      ImGui::Unindent();
-    }
-
-    if (RemixGui::CollapsingHeader("Camera Sequence", collapsingHeaderClosedFlags)) {
-      ImGui::Indent();
-      RtCameraSequence::getInstance()->showImguiSettings();
-      ImGui::Unindent();
-    }
-
-    if (RemixGui::CollapsingHeader("Developer Options", collapsingHeaderFlags)) {
-      ImGui::Indent();
-      RemixGui::Checkbox("Enable Preserve Path", &RtxOptions::enablePreservePathObject());
-      RemixGui::Checkbox("Enable Instance Debugging", &RtxOptions::enableInstanceDebuggingToolsObject());
-      RemixGui::Checkbox("Disable Draw Calls Post RTX Injection", &RtxOptions::skipDrawCallsPostRTXInjectionObject());
-      RemixGui::Checkbox("Break into Debugger On Press of Key 'B'", &RtxOptions::enableBreakIntoDebuggerOnPressingBObject());
-      RemixGui::Checkbox("Block Input to Game in UI", &RtxOptions::blockInputToGameInUIObject());
-      RemixGui::Checkbox("Force Camera Jitter", &RtxOptions::forceCameraJitterObject());
-      RemixGui::Checkbox("Force Static Scene Motion Vectors", &RtxOptions::forceStaticSceneMotionVectorsObject());
-      RemixGui::DragInt("Camera Jitter Sequence Length", &RtxOptions::cameraJitterSequenceLengthObject());
-      
-      RemixGui::DragIntRange2("Draw Call Range Filter", &RtxOptions::drawCallRangeObject(), 1.f, 0, INT32_MAX, nullptr, nullptr, ImGuiSliderFlags_AlwaysClamp);
-      RemixGui::InputInt("Instance Index Start", &RtxOptions::instanceOverrideInstanceIdxObject());
-      RemixGui::InputInt("Instance Index Range", &RtxOptions::instanceOverrideInstanceIdxRangeObject());
-      RemixGui::DragFloat3("Instance World Offset", &RtxOptions::instanceOverrideWorldOffsetObject(), 0.1f, -100.f, 100.f, "%.3f", sliderFlags);
-      RemixGui::Checkbox("Instance - Print Hash", &RtxOptions::instanceOverrideSelectedInstancePrintMaterialHashObject());
-
-      ImGui::Unindent();
-      RemixGui::Checkbox("Throttle presents", &RtxOptions::enablePresentThrottleObject());
-      if (RtxOptions::enablePresentThrottle()) {
-        ImGui::Indent();
-        RemixGui::SliderInt("Present delay", &RtxOptions::presentThrottleDelayObject(), 1, 1000, "%d ms", sliderFlags);
-        ImGui::Unindent();
-      }
-      RemixGui::Checkbox("Hash Collision Detection", &HashCollisionDetectionOptions::enableObject());
-      RemixGui::Checkbox("Validate CPU index data", &RtxOptions::validateCPUIndexDataObject());
-
-#ifdef REMIX_DEVELOPMENT
-      if (RemixGui::CollapsingHeader("Resource Aliasing Query", collapsingHeaderClosedFlags)) {
-        ImGui::Indent();
-        aliasingBeginPassCombo.getKey(&RtxOptions::Aliasing::beginPassObject());
-        aliasingEndPassCombo.getKey(&RtxOptions::Aliasing::endPassObject());
-        aliasingFormatCombo.getKey(&RtxOptions::Aliasing::formatCategoryObject());
-        aliasingExtentCombo.getKey(&RtxOptions::Aliasing::extentTypeObject());
-        const auto aliasingExtentType = RtxOptions::Aliasing::extentType();
-        if (aliasingExtentType == RtxTextureExtentType::Custom) {
-          RemixGui::DragInt("Aliasing Width", &RtxOptions::Aliasing::widthObject());
-          RemixGui::DragInt("Aliasing Height", &RtxOptions::Aliasing::heightObject());
-        }
-        if (RtxOptions::Aliasing::imageType() == VkImageType::VK_IMAGE_TYPE_3D)
-        {
-          RemixGui::DragInt("Aliasing Depth", &RtxOptions::Aliasing::depthObject());
-        }
-        RemixGui::DragInt("Aliasing Layer", &RtxOptions::Aliasing::layerObject());
-        aliasingImageTypeCombo.getKey(&RtxOptions::Aliasing::imageTypeObject());
-        aliasingImageViewTypeCombo.getKey(&RtxOptions::Aliasing::imageViewTypeObject());
-
-        if (IMGUI_ADD_TOOLTIP(ImGui::Button("Check aliasing for a new resource"),
-          "Make sure to check the resources can be aliased under all major settings. For example, DLSS-RR or NRD, NRC or ReSTIR-GI.")) {
-          Resources::s_queryAliasing = true;
-        } else {
-          Resources::s_queryAliasing = false;
-        }
-        std::string resourceAliasingQueryText = "Resource Aliasing Query Result: (";
-        if (RtxOptions::enableRayReconstruction()) {
-          resourceAliasingQueryText += "DLSS-RR, ";
-        } else {
-          resourceAliasingQueryText += "NRD, ";
-        }
-        if (RtxOptions::integrateIndirectMode() == IntegrateIndirectMode::NeuralRadianceCache) {
-          resourceAliasingQueryText += "NRC)";
-        } else if (RtxOptions::integrateIndirectMode() == IntegrateIndirectMode::ReSTIRGI) {
-          resourceAliasingQueryText += "ReSTIR-GI)";
-        } else {
-          resourceAliasingQueryText += "ImportanceSampled)";
-        }
-
-        ImGui::Text(resourceAliasingQueryText.c_str());
-        ImGui::Text("%s", Resources::s_resourceAliasingQueryText.c_str());
-
-        if (IMGUI_ADD_TOOLTIP(ImGui::Button("Check aliasing for current resources"), "Make sure the resources are being active when checking for aliasing.")) {
-          Resources::s_startAliasingAnalyzer = true;
-        } else {
-          Resources::s_startAliasingAnalyzer = false;
-        }
-        auto& str = Resources::s_aliasingAnalyzerResultText;
-        ImGui::Text("Available Aliasing:\n%s", Resources::s_aliasingAnalyzerResultText.c_str());
-        ImGui::Unindent();
-      }
-#endif
-    }
-
-    if (IMGUI_ADD_TOOLTIP(RemixGui::CollapsingHeader("Option Layers"), "View what options are present in each layer, and alter the blend strength and threshold for them.")) {
-      ImGui::Indent();
-      static char optionLayerFilter[256] = "";
-      // Filter for option layer contents
-      IMGUI_ADD_TOOLTIP(ImGui::InputText("RtxOption Display Filter", optionLayerFilter, IM_ARRAYSIZE(optionLayerFilter)), 
-          "Filter options displayed in the Contents sections. Only options containing this text will be shown.");
-
-          RemixGui::Checkbox("Pause Graph Execution", &GraphManager::pauseGraphUpdatesObject());
-      if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip(
-          "Many graphs set `enable`, `blendStrength`, and `blendThreshold` every frame.\n"
-          "Pausing the graph execution will allow controlling these values without interference.");
-      }
-
-        // Pre-compute lowercased filter once for efficiency
-      std::string filterLower = optionLayerFilter;
-      std::transform(filterLower.begin(), filterLower.end(), filterLower.begin(), ::tolower);
-
-      uint32_t optionLayerCounter = 1;
-      // The render thread's graph acquires and releases layers; nothing below takes the layer mutex.
-      std::lock_guard<std::mutex> layerLock(RtxOptionManager::getLayerMutex());
-      for (auto& [layerKey, optionLayerPtr] : RtxOptionManager::getLayerRegistry()) {
-        RtxOptionLayer& optionLayer = *optionLayerPtr;
-
-        const bool isDefaultLayer = layerKey == kRtxOptionLayerDefaultKey;
-        const bool isUserLayer = layerKey == kRtxOptionLayerUserKey;
-        const bool isQualityLayer = layerKey == kRtxOptionLayerQualityKey;
-        const bool isDxvkLayer = layerKey == kRtxOptionLayerDxvkConfKey;
-        const bool isRtxConfLayer = layerKey == kRtxOptionLayerRtxConfKey;
-        const bool hasSaveableConfig = optionLayer.hasSaveableConfigFile() && !isDxvkLayer;
-        const bool hasUnsaved = hasSaveableConfig && optionLayer.hasUnsavedChanges();
-
-        // Skip layers with no values (empty layers), unless they have a saveable config
-        // Dynamic layers with saveable configs should still be shown even when empty/disabled
-        if (!optionLayer.hasValues() && !hasSaveableConfig) {
-          continue;
-        }
-        
-        // Determine display name - system layers have proper names,
-        // dynamically loaded layers have file paths as names which need shortening
-        std::string displayName = optionLayer.getName();
-        
-        // Add config file indicator for layers with associated config files
-        if (isRtxConfLayer) {
-          displayName += " (rtx.conf)";
-        } else if (isUserLayer) {
-          displayName += " (user.conf)";
-        } else if (isDxvkLayer) {
-          displayName += " (dxvk.conf)";
-        }
-        
-        // For non-system layers, shorten long file paths for display
-        if (displayName.length() > 40) {
-          // Try to extract just the file name from the path
-          const std::string modsMarker = (std::filesystem::path("rtx-remix") / "mods" / "").string();
-          size_t modsPos = displayName.find(modsMarker);
-          if (modsPos != std::string::npos) {
-            displayName = displayName.substr(modsPos + modsMarker.length());
-          } else {
-            // Just take the last portion of the path
-            size_t lastSep = displayName.find_last_of("/\\");
-            if (lastSep != std::string::npos) {
-              displayName = displayName.substr(lastSep + 1);
-            }
-          }
-        }
-        
-        // Build header text and styling
-        std::string unsavedIndicator = hasUnsaved ? " *" : "";
-        const std::string optionLayerText = std::to_string(optionLayerCounter++) + ". " + displayName + unsavedIndicator + "###" + displayName;
-        
-        // Determine if layer is active (only applies to layers with blend controls)
-        bool pendingEnabled = optionLayer.getPendingEnabled();
-        float pendingStrength = optionLayer.getPendingBlendStrength();
-        float pendingThreshold = optionLayer.getPendingBlendThreshold();
-        const bool isLayerActive = !hasSaveableConfig || (pendingEnabled && pendingStrength > pendingThreshold);
-        
-        // Apply header styling
-        bool pushedStyle = false;
-        if (!isLayerActive) {
-          ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-          pushedStyle = true;
-        } else if (hasUnsaved) {
-          ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.8f, 0.2f, 1.0f));
-          pushedStyle = true;
-        }
-        
-        // Build tooltip
-        std::string tooltipText;
-        if (isQualityLayer) {
-          tooltipText = "Quality preset settings (highest priority). Empty when Graphics Preset is Custom.";
-        } else if (isUserLayer) {
-          tooltipText = "A User's local graphics settings.  Overrides all other layers except Quality Presets.";
-        } else if (isDefaultLayer) {
-          tooltipText = "Default values for each option, as defined in RtxOptions.md.";
-        } else {
-          tooltipText = optionLayer.getName();
-        }
-        if (!optionLayer.getFilePath().empty() && optionLayer.getFilePath() != optionLayer.getName()) {
-          tooltipText += "\nFile: " + optionLayer.getFilePath();
-        }
-        if (hasUnsaved) {
-          tooltipText += "\n[Has unsaved changes]";
-        }
-        
-        bool headerOpen = IMGUI_ADD_TOOLTIP(RemixGui::CollapsingHeader(optionLayerText.c_str(), collapsingHeaderClosedFlags), tooltipText.c_str());
-        
-        if (pushedStyle) {
-          ImGui::PopStyleColor();
-        }
-        
-        if (headerOpen) {
-          ImGui::Indent();
-          
-          // Priority display
-          if (isQualityLayer) {
-            ImGui::Text("Priority: MAX");
-            if (ImGui::IsItemHovered()) {
-              ImGui::SetTooltip("Highest possible priority - quality preset settings control these options when preset is not Custom.\nThis layer is empty when Graphics Preset is set to Custom.");
-            }
-          } else if (isUserLayer) {
-            ImGui::Text("Priority: MAX - 1");
-            if (ImGui::IsItemHovered()) {
-              ImGui::SetTooltip("Second highest priority - user settings that override all layers except Quality Presets.\nWhen Graphics Preset is Custom, this becomes the effective highest priority layer.");
-            }
-          } else if (isDefaultLayer) {
-            ImGui::Text("Priority: 0");
-            if (ImGui::IsItemHovered()) {
-              ImGui::SetTooltip("Lowest possible priority - every other layer will be applied on top of this layer.");
-            }
-          } else {
-            ImGui::Text("Priority: %u", optionLayer.getLayerKey().priority);
-            if (ImGui::IsItemHovered()) {
-              ImGui::SetTooltip(
-                "Layers are applied starting with the lowest priority layer, ending with the highest.\n"
-                "Each layer overrides the values written before it.\n"
-                "If a layer's blendWeight is not 1 and the option is a float or Vector type,\n"
-                "then the values will be calculated as LERP(previousValue, layerValue, blendWeight).");
-            }
-          }
-          
-          // Enable/blend controls only for saveable config layers (Remix Config, User, dynamically loaded mods)
-          if (hasSaveableConfig && !isUserLayer) {
-            const std::string optionLayerEnabledText = "Enabled###Enabled_" + displayName;
-            const std::string optionLayerStrengthText = " Strength###Strength_" + displayName;
-            const std::string optionLayerThresholdText = " Threshold###Threshold_" + displayName;
-            
-            if (IMGUI_ADD_TOOLTIP(ImGui::Checkbox(optionLayerEnabledText.c_str(), &pendingEnabled), "Check to enable the option layer. Uncheck to disable it.")) {
-              optionLayer.requestEnabled(pendingEnabled);
-            }
-
-            if (IMGUI_ADD_TOOLTIP(ImGui::SliderFloat(optionLayerStrengthText.c_str(), &pendingStrength, 0.0f, 1.0f),
-                                  "Adjusts the blending strength of this option layer (0 = off, 1 = full effect).")) {
-              optionLayer.requestBlendStrength(pendingStrength);
-            }
-
-            if (IMGUI_ADD_TOOLTIP(ImGui::SliderFloat(optionLayerThresholdText.c_str(), &pendingThreshold, 0.0f, 1.0f),
-                                  "Sets the blending strength threshold for this option layer.")) {
-              optionLayer.requestBlendThreshold(pendingThreshold);
-            }
-          }
-          
-          // Action buttons only for saveable config layers
-          if (hasSaveableConfig) {
-            OptionLayerUI::renderLayerButtons(optionLayerPtr.get(), displayName.c_str());
-          }
-          
-          // Contents section
-          const std::string optionLayerContentsText = "Contents###Contents_" + displayName;
-          if (RemixGui::CollapsingHeader(optionLayerContentsText.c_str(), collapsingHeaderClosedFlags)) {
-            ImGui::Indent();
-            OptionLayerUI::displayContents(optionLayer, filterLower);
-            ImGui::Unindent();
-          }
-          
-          ImGui::Unindent();
-        }
-      }
-
-      ImGui::Unindent();
-    }
-
-    if (RemixGui::CollapsingHeader("UI Options")) {
-      ImGui::Indent();
-
-      if (m_pendingUIOptionsScroll) {
-        ImGui::SetScrollHereY(0.0f);
-        m_pendingUIOptionsScroll = false;
-      }
-
-      {
-        if (RemixGui::Checkbox("Compact UI", &compactGuiObject())) {
-          // Scroll to UI Options on the next frame
-          m_pendingUIOptionsScroll = true;
-        }
-      }
-
-      RemixGui::Checkbox("Always Developer Menu", &RtxOptions::defaultToAdvancedUIObject());
-
-      if (RemixGui::SliderFloat("Background Alpha", &backgroundAlphaObject(), 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp)) {
-        adjustStyleBackgroundAlpha(backgroundAlpha());
-      }
-
-      
-      if (RemixGui::Checkbox("Use Large UI", &largeUiModeObject())) {
-        m_pendingUIOptionsScroll = true;
-      }
-
-      {
-        constexpr float indent = 60.0f;
-        ImGui::PushID("gui theme");
-        ImGui::Dummy(ImVec2(0, 2));
-        ImGui::Text("GUI Theme:");
-        ImGui::PushItemWidth(ImGui::GetContentRegionMax().x - indent);
-
-        if (themeCombo.getKey(&themeGuiObject())) {
-          m_pendingUIOptionsScroll = true;
-        }
-
-        ImGui::PopItemWidth();
-        ImGui::PopID();
-      }
-
-      ImGui::Unindent();
-    }
-
-    ImGui::PopItemWidth();
-  }
-
   namespace {
     Vector2i tovec2i(const ImVec2& v) {
       return Vector2i { static_cast<int>(v.x), static_cast<int>(v.y) };
@@ -2688,7 +2016,10 @@ namespace dxvk {
 
       // Register the tex ID ImGUI wants every frame: the backend drops it on its next frame, so a
       // texture the game destroyed (and ReleaseTexture removed from this map) is not kept alive by it.
-      texImgui.texID = ImGui_ImplDxvk::AddTexture(nullptr, texImgui.imageView);
+      // Nearest magnification keeps small textures legible, and linear minification keeps large textures smooth.
+      const Rc<DxvkSampler> thumbnailSampler = common->getResources().getSampler(VK_FILTER_NEAREST, VK_FILTER_LINEAR, VK_SAMPLER_MIPMAP_MODE_NEAREST,
+        VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+      texImgui.texID = ImGui_ImplDxvk::AddTexture(thumbnailSampler, texImgui.imageView);
 
       if (texImgui.texID == VK_NULL_HANDLE) {
         ONCE(Logger::err("Failed to allocate ImGUI handle for texture, likely because we're trying to render more textures than VkDescriptorPoolCreateInfo::maxSets.  As such, we will truncate the texture list to show only what we can."));
@@ -3339,6 +2670,7 @@ namespace dxvk {
         RemixGui::Checkbox("Pre-Transformed Vertices Is UI", &D3D9Rtx::preTransformedVerticesIsUIObject());
         RemixGui::Checkbox("Allow Cubemaps", &D3D9Rtx::allowCubemapsObject());
         RemixGui::Checkbox("Always Calculate AABB (For Instance Matching)", &RtxOptions::enableAlwaysCalculateAABBObject());
+        RemixGui::Checkbox("Assume World-Space Skinned Bones", &RtxOptions::assumeWorldSpaceSkinnedBonesObject());
         RemixGui::Checkbox("Skip Sky Fog Values", &RtxOptions::fogIgnoreSkyObject());
         RemixGui::Checkbox("Recompute Texture Hash On Write", &RtxOptions::recomputeTextureHashOnWriteObject());
         ImGui::Unindent();
@@ -3426,10 +2758,12 @@ namespace dxvk {
         ImGui::BeginDisabled(!RtxOptions::Eye::enable());
         RemixGui::Checkbox("Detect texture-generation draw call as Eye", &RtxOptions::Eye::assumeViewTexgenModeAsEyeObject());
         RemixGui::DragFloat("Eye Whites Albedo Scale", &RtxOptions::Eye::eyeWhitesAlbedoScaleObject(), 0.01F);
+        RemixGui::DragFloat("Roughness", &RtxOptions::Eye::roughnessObject(), 0.01F, 0.F, 1.F);
         RemixGui::DragFloat("Normals: Eyeball Offset", &RtxOptions::Eye::eyeballSphereOffsetObject(), 0.001F);
         RemixGui::DragFloat("Normals: Cornea Offset", &RtxOptions::Eye::corneaSphereOffsetObject(), 0.001F);
         RemixGui::DragFloat("Iris Radius", &RtxOptions::Eye::irisRadiusObject(), 0.001F);
-        RemixGui::DragFloat("Iris Depth", &RtxOptions::Eye::irisDepthObject(), 0.001F);
+        RemixGui::DragFloat("Iris Depth Scale", &RtxOptions::Eye::irisDepthScaleObject(), 0.01F);
+        RemixGui::DragFloat("Limbal Ring Scale", &RtxOptions::Eye::limbalRingScaleObject(), 0.01F, 0.F, 1.F);
         RemixGui::DragFloat("Source Iris Size Adjustment", &RtxOptions::Eye::sourceIrisSizeAdjustmentObject(), 0.01F);
         ImGui::EndDisabled();
         ImGui::Unindent();
@@ -4015,232 +3349,6 @@ namespace dxvk {
     ImGui::End();
   }
 
-  namespace {
-    struct GpuOverrideChoice {
-      const char* label;
-      const char* value;  // nullptr: no override
-    };
-
-    constexpr GpuOverrideChoice kGraphicsPresetChoices[] = {
-      { "-", nullptr }, { "Ultra", "Ultra" }, { "High", "High" }, { "Medium", "Medium" }, { "Low", "Low" },
-    };
-    constexpr GpuOverrideChoice kDlssModeChoices[] = {
-      { "-", nullptr }, { "Ultra Performance", "UltraPerformance" }, { "Performance", "Performance" },
-      { "Balanced", "Balanced" }, { "Quality", "Quality" }, { "Full Resolution", "FullResolution" },
-    };
-    constexpr GpuOverrideChoice kRayReconstructionChoices[] = {
-      { "-", nullptr }, { "On", "True" }, { "Off", "False" },
-    };
-
-    struct GpuOverrideColumn {
-      const char* header;
-      const char* prefix;
-      const GpuOverrideChoice* choices;
-      size_t choiceCount;
-    };
-
-    const GpuOverrideColumn kGpuOverrideColumns[] = {
-      { "Graphics Preset", GpuOverrides::kGraphicsPresetPrefix, kGraphicsPresetChoices, std::size(kGraphicsPresetChoices) },
-      { "DLSS Mode", GpuOverrides::kDlssModePrefix, kDlssModeChoices, std::size(kDlssModeChoices) },
-      { "Ray Reconstruction", GpuOverrides::kRayReconstructionPrefix, kRayReconstructionChoices, std::size(kRayReconstructionChoices) },
-    };
-
-    bool equalsIgnoreCase(const std::string& a, const char* b) {
-      return a.size() == strlen(b) &&
-             std::equal(a.begin(), a.end(), b, [](char x, char y) {
-               return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
-             });
-    }
-
-    // Edits apply at the end of the frame; show them until the resolved value catches up or they expire.
-    struct PendingGpuOverrideEdit {
-      std::optional<std::string> value;
-      int frame;
-    };
-    constexpr int kPendingGpuOverrideFrames = 10;
-  }
-
-  void ImGUI::showGpuOverrides(const Rc<DxvkContext>& ctx) {
-    if (!RemixGui::CollapsingHeader("Per-GPU Overrides", collapsingHeaderClosedFlags)) {
-      return;
-    }
-
-    static std::set<std::string> s_draftGpuIds;
-    static std::map<std::string, PendingGpuOverrideEdit> s_pendingEdits;
-    static uint64_t s_rtxConfGeneration = 0;
-
-    const RtxOptionLayer* rtxConfLayer = RtxOptionLayer::getRtxConfLayer();
-    // Edits queued before a reload or clear of rtx.conf are dropped, so stop showing them.
-    const uint64_t rtxConfGeneration = rtxConfLayer ? rtxConfLayer->getGeneration() : 0;
-    if (rtxConfGeneration != s_rtxConfGeneration) {
-      s_pendingEdits.clear();
-      s_rtxConfGeneration = rtxConfGeneration;
-    }
-
-    ImGui::Indent();
-
-    const VkPhysicalDeviceProperties& deviceProperties = ctx->getDevice()->adapter()->devicePropertiesExt().core.properties;
-    const std::string currentGpuId = GpuOverrides::formatGpuId(deviceProperties.vendorID, deviceProperties.deviceID);
-
-    ImGui::TextWrapped(
-      "Per-GPU defaults saved to the Remix Config layer (rtx.conf). Changes apply the next time the graphics preset is applied, "
-      "such as at startup, when the preset changes, or when deleting user settings resets the preset to Auto.");
-    ImGui::Text("Current GPU: %s (%s)", deviceProperties.deviceName, currentGpuId.c_str());
-
-    // GPU ID -> whether each column has a value in some layer, including layers below their blend threshold.
-    std::map<std::string, std::array<bool, std::size(kGpuOverrideColumns)>> rows;
-    // Key -> config text of rtx.conf entries that failed to parse; they have no value but can be replaced or removed here.
-    std::map<std::string, std::string> rejectedValues;
-    for (size_t column = 0; column < std::size(kGpuOverrideColumns); ++column) {
-      const std::string prefix = kGpuOverrideColumns[column].prefix;
-      for (const DynamicOptionEntry& entry : RtxOptionManager::enumerateDynamicOptions(prefix, true)) {
-        rows[entry.suffix][column] = true;
-      }
-      if (rtxConfLayer) {
-        for (auto& [key, text] : rtxConfLayer->getRejectedEntries(prefix)) {
-          rows[key.substr(prefix.size())];
-          rejectedValues[key] = std::move(text);
-        }
-      }
-    }
-    for (auto it = s_draftGpuIds.begin(); it != s_draftGpuIds.end();) {
-      if (rows.count(*it)) {
-        it = s_draftGpuIds.erase(it);
-      } else {
-        rows[*it];
-        ++it;
-      }
-    }
-
-    ImGui::BeginDisabled(rows.count(currentGpuId) > 0);
-    if (ImGui::Button("Add Current GPU")) {
-      s_draftGpuIds.insert(currentGpuId);
-    }
-    ImGui::EndDisabled();
-
-    const int frame = ImGui::GetFrameCount();
-    auto requestEdit = [&](const std::string& key, const char* value) {
-      RtxOptionLayerTarget target(RtxOptionEditTarget::User);
-      const DynamicOptionResult result = value ? RtxOptionManager::setDynamicValue(key, value) : RtxOptionManager::clearDynamicValue(key);
-      if (result == DynamicOptionResult::Success) {
-        s_pendingEdits[key] = { value ? std::optional<std::string>(value) : std::nullopt, frame };
-      }
-    };
-
-    if (rows.empty()) {
-      ImGui::TextDisabled("No per-GPU overrides configured.");
-    } else if (ImGui::BeginTable("GpuOverrides", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
-      ImGui::TableSetupColumn("GPU");
-      for (const GpuOverrideColumn& column : kGpuOverrideColumns) {
-        ImGui::TableSetupColumn(column.header);
-      }
-      ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
-      ImGui::TableHeadersRow();
-
-      for (const auto& [gpuId, hasValue] : rows) {
-        ImGui::PushID(gpuId.c_str());
-        ImGui::TableNextRow();
-
-        ImGui::TableSetColumnIndex(0);
-        if (GpuOverrides::isCanonicalGpuId(gpuId)) {
-          ImGui::TextUnformatted(gpuId.c_str());
-        } else {
-          ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", gpuId.c_str());
-          RemixGui::SetTooltipToLastWidgetOnHover("Not a GPU ID in the form VVVV_DDDD (uppercase hexadecimal); this entry never matches.");
-        }
-        if (gpuId == currentGpuId) {
-          ImGui::SameLine();
-          ImGui::TextDisabled("(current)");
-        }
-
-        for (size_t column = 0; column < std::size(kGpuOverrideColumns); ++column) {
-          const GpuOverrideColumn& columnInfo = kGpuOverrideColumns[column];
-          const std::string key = columnInfo.prefix + gpuId;
-          std::optional<std::string> value = GpuOverrides::findActiveValue(key);
-          bool inactive = hasValue[column] && !value;
-          const auto rejected = rejectedValues.find(key);
-          bool invalid = rejected != rejectedValues.end();
-
-          auto pending = s_pendingEdits.find(key);
-          if (pending != s_pendingEdits.end()) {
-            const bool caughtUp = !invalid && pending->second.value.has_value() == value.has_value() &&
-                                  (!value || equalsIgnoreCase(*value, pending->second.value->c_str()));
-            if (caughtUp || frame - pending->second.frame > kPendingGpuOverrideFrames) {
-              s_pendingEdits.erase(pending);
-            } else {
-              value = pending->second.value;
-              inactive = false;
-              invalid = false;
-            }
-          }
-
-          int selected = value ? -1 : 0;
-          for (size_t i = 1; value && i < columnInfo.choiceCount; ++i) {
-            if (equalsIgnoreCase(*value, columnInfo.choices[i].value)) {
-              selected = static_cast<int>(i);
-            }
-          }
-
-          ImGui::TableSetColumnIndex(static_cast<int>(column + 1));
-          ImGui::SetNextItemWidth(-FLT_MIN);
-          const bool unrecognized = selected < 0;
-          const bool flagged = invalid || inactive || unrecognized;
-          if (flagged) {
-            const bool disabledStyle = inactive && !invalid;
-            ImGui::PushStyleColor(ImGuiCol_Text, disabledStyle ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled) : ImVec4(1.0f, 0.35f, 0.35f, 1.0f));
-          }
-          const std::string comboId = std::string("##") + columnInfo.header;
-          const char* preview = invalid ? rejected->second.c_str()
-                              : inactive ? "inactive"
-                              : unrecognized ? value->c_str()
-                              : columnInfo.choices[selected].label;
-          const bool open = ImGui::BeginCombo(comboId.c_str(), preview);
-          if (flagged) {
-            ImGui::PopStyleColor();
-            if (invalid) {
-              const std::string tooltip = value
-                ? str::format("Invalid value in rtx.conf; it is ignored. In effect from another layer: ", *value, ".")
-                : std::string("Invalid value in rtx.conf; it is ignored and no override is in effect.");
-              RemixGui::SetTooltipToLastWidgetOnHover(tooltip.c_str());
-            } else {
-              RemixGui::SetTooltipToLastWidgetOnHover(inactive ? "Only set in layers below their blend threshold; no override is in effect."
-                                                               : "Unrecognized value; this override is ignored.");
-            }
-          }
-          if (open) {
-            for (size_t i = 0; i < columnInfo.choiceCount; ++i) {
-              if (ImGui::Selectable(columnInfo.choices[i].label, static_cast<int>(i) == selected)) {
-                requestEdit(key, columnInfo.choices[i].value);
-              }
-            }
-            ImGui::EndCombo();
-          }
-
-          // Edits go to rtx.conf; a stronger layer such as user.conf keeps its value.
-          if (const RtxOptionImpl* option = RtxOptionImpl::getOptionByFullName(key)) {
-            if (const RtxOptionLayer* blockingLayer = option->getBlockingLayer(RtxOptionLayer::getRtxConfLayer())) {
-              ImGui::TextDisabled("Set in %s", blockingLayer->getName().c_str());
-            }
-          }
-        }
-
-        ImGui::TableSetColumnIndex(static_cast<int>(std::size(kGpuOverrideColumns) + 1));
-        if (ImGui::SmallButton("Remove")) {
-          for (const GpuOverrideColumn& column : kGpuOverrideColumns) {
-            requestEdit(column.prefix + gpuId, nullptr);
-          }
-          s_draftGpuIds.erase(gpuId);
-        }
-
-        ImGui::PopID();
-      }
-
-      ImGui::EndTable();
-    }
-
-    ImGui::Unindent();
-  }
-
   void ImGUI::showRenderingSettings(const Rc<DxvkContext>& ctx) {
     ImGui::PushItemWidth(largeUiMode() ? m_largeWindowWidgetWidth : m_regularWindowWidgetWidth);
     auto common = ctx->getCommonObjects();
@@ -4297,7 +3405,7 @@ namespace dxvk {
 
       RtxOptions::updatePresetFromUpscaler();
 
-      if (RtxOptions::upscalerType() == UpscalerType::DLSS && !ctx->getCommonObjects()->metaDLSS().supportsDLSS()) {
+      if (dlss.isSupportChecked() && RtxOptions::upscalerType() == UpscalerType::DLSS && !dlss.supportsDLSS()) {
         RtxOptions::upscalerType.setDeferred(UpscalerType::TAAU);
       }
 
@@ -4700,6 +3808,8 @@ namespace dxvk {
 
       RemixGui::Checkbox("Render Alpha Blended", &RtxOptions::enableAlphaBlendObject());
       RemixGui::Checkbox("Render Alpha Tested", &RtxOptions::enableAlphaTestObject());
+      RemixGui::Checkbox("Dissolve Alpha Blended (Opaque Stochastic Cutout)", &RtxOptions::enableAlphaBlendDissolveObject());
+      alphaBlendDissolvePatternCombo.getKey(&RtxOptions::alphaBlendDissolvePatternObject());
       RemixGui::Separator();
 
       RemixGui::Checkbox("Emissive Blend Translation", &RtxOptions::enableEmissiveBlendModeTranslationObject());
@@ -5023,10 +4133,17 @@ namespace dxvk {
       RemixGui::Checkbox("Enable NEE Cache", &RtxOptions::Displacement::enableNEECacheObject());
       RemixGui::Checkbox("Enable ReSTIR_GI", &RtxOptions::Displacement::enableReSTIRGIObject());
       RemixGui::Checkbox("Enable PSR", &RtxOptions::Displacement::enablePSRObject());
+      RemixGui::Checkbox("Silhouettes Behind Translucency", &RtxOptions::Displacement::silhouettesBehindTranslucencyObject());
       RemixGui::DragFloat("Global Displacement Factor", &RtxOptions::Displacement::displacementFactorObject(), 0.01f, 0.0f, 20.0f);
       RemixGui::DragFloat("Displacement In Factor", &RtxOptions::Displacement::displacementInFactorObject(), 0.01f, 0.0f, 20.0f);
       RemixGui::DragFloat("Displacement Out Factor", &RtxOptions::Displacement::displacementOutFactorObject(), 0.01f, 0.0f, 20.0f);
       RemixGui::DragInt("Max Iterations", &RtxOptions::Displacement::maxIterationsObject(), 1.f, 1, 256, "%d", sliderFlags);
+      ImGui::Unindent();
+    }
+
+    if (RemixGui::CollapsingHeader("Water Simulation [Experimental]", collapsingHeaderClosedFlags)) {
+      ImGui::Indent();
+      common->metaWaterSim().showImguiSettings();
       ImGui::Unindent();
     }
 

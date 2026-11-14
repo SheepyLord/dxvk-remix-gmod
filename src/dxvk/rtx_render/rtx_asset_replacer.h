@@ -32,6 +32,7 @@
 #include "rtx_mod_manager.h"
 #include "rtx_utils.h"
 #include "rtx_lights_data.h"
+#include "rtx_geometry_asset.h"
 
 namespace dxvk {
   class DxvkContext;
@@ -62,6 +63,9 @@ namespace dxvk {
 
   struct MeshReplacement {
     RasterGeometry data;
+
+    Rc<GeometryDataAsset> asset;
+    uint64_t completionSyncpoint = 0;
   };
 
   constexpr uint32_t kInvalidPointInstanceIndex = std::numeric_limits<uint32_t>::max();
@@ -430,6 +434,12 @@ namespace dxvk {
             doomed.push_back(std::move(it->second));
           }
           m_graphTopologies.insert_or_assign(hash, std::move(topo));
+        }
+
+        // Secret metadata is only produced by unfiltered mesh walks.
+        // Filtered hot-reloads skip the secret pass and must preserve the live list.
+        if (changes.fullMeshRebuild || !src.m_secretReplacements.empty()) {
+          m_secretReplacements = std::move(src.m_secretReplacements);
         }
 
         for (const auto hash : changes.dirtyMatHashes) {

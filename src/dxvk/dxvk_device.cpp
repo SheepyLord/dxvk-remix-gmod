@@ -631,6 +631,14 @@ namespace dxvk {
   }
   // NV-DXVK end
 
+  RtxDustParticles& DxvkObjects::metaDustParticles() {
+    return m_dustParticles.get(m_device);
+  }
+
+  RtxWaterSim& DxvkObjects::metaWaterSim() {
+    return m_waterSim.get(m_device);
+  }
+
   void DxvkObjects::onDestroy() {
     // NV-DXVK start: Retire VR before common query/image allocators are destroyed
     metaVr().onDestroy();
