@@ -61,11 +61,14 @@ namespace dxvk {
   
   VkPipeline DxvkComputePipeline::getPipelineHandle(
     const DxvkComputePipelineStateInfo& state) {
-    DxvkComputePipelineInstance* instance = nullptr;
+    // NV-DXVK start: Read the pipeline handle while holding the lock
+    // (as upstream dxvk-remix c1a891bf85 does for graphics pipelines: compilePipeline's emplace_back on a
+    // state-cache worker can reallocate m_pipelines as soon as the lock is released)
+    VkPipeline pipeline = VK_NULL_HANDLE;
 
     { std::lock_guard<sync::Spinlock> lock(m_mutex);
 
-      instance = this->findInstance(state);
+      DxvkComputePipelineInstance* instance = this->findInstance(state);
 
       if (instance)
         return instance->pipeline();
@@ -73,9 +76,11 @@ namespace dxvk {
       // If no pipeline instance exists with the given state
       // vector, create a new one and add it to the list.
       instance = this->createInstance(state);
+      if (instance)
+        pipeline = instance->pipeline();
     }
     
-    if (!instance)
+    if (!pipeline)
       return VK_NULL_HANDLE;
 
     // Note: Only write pipelines with actual spec constant state to the cache as
@@ -85,7 +90,8 @@ namespace dxvk {
       this->writePipelineStateToCache(state);
     }
 
-    return instance->pipeline();
+    return pipeline;
+    // NV-DXVK end
   }
 
 
