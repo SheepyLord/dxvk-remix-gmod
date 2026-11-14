@@ -226,13 +226,33 @@ namespace dxvk {
 
     // Place latency ping marker when requested
 
+    // NV-DXVK start (the GMod native loader's ADR 0216): no sent message is dispatched inside Present
+    // Any PeekMessage call dispatches the messages other threads and processes have sent to this thread's windows
+    // before it looks at the queue, whatever its filter and its PM_QS_* flags (measured on Windows 11: PM_REMOVE |
+    // PM_QS_POSTMESSAGE dispatches them too). This runs inside Present, mid-frame, where the application's window
+    // procedure must not run: Source games broadcast WM_COPYDATA to every window when one creates its D3D9 device,
+    // and the receiving engine releases and reacquires all its resources in it. So the queue is peeked only while it
+    // holds a posted message (the PCL stats ping is a thread message, posted by PCLStatsPingThreadProc) and no sent
+    // one, which GetQueueStatus reports without dispatching anything. A sent message waits for the application's own
+    // message loop, and the ping for the next frame. PM_QS_POSTMESSAGE keeps the peek to posted messages (no input
+    // is processed inside Present); the ping is still retrieved with it.
+    const auto sentMessagePending = []() {
+      return (HIWORD(::GetQueueStatus(QS_SENDMESSAGE)) & QS_SENDMESSAGE) != 0;
+    };
+
+    if ((HIWORD(::GetQueueStatus(QS_ALLPOSTMESSAGE)) & QS_ALLPOSTMESSAGE) == 0) {
+      return;
+    }
+    // NV-DXVK end
+
     MSG msg;
     // Note: A HWND of -1 indicates that PeekMessage should only peek messages on the current thread.
     const HWND kCurrentThreadId = reinterpret_cast<HWND>(-1);
     bool sendPclPing = false;
 
     // Note: This peek will remove messages from the queue so it should be allowed to go over all of them rather than breaking early.
-    while (PeekMessage(&msg, kCurrentThreadId, g_PCLStatsWindowMessage, g_PCLStatsWindowMessage, PM_REMOVE)) {
+    while (!sentMessagePending() &&
+           PeekMessage(&msg, kCurrentThreadId, g_PCLStatsWindowMessage, g_PCLStatsWindowMessage, PM_REMOVE | PM_QS_POSTMESSAGE)) {
       // Note: PeekMessage even with wMsgFilterMin and wMsgFilterMax set can still return messages outside this range, specifically WM_QUIT,
       // so a check here is required.
       if (PCLSTATS_IS_PING_MSG_ID(msg.message)) {
