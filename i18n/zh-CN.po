@@ -387,7 +387,7 @@ msgstr "DLSS 模式"
 msgid "Ultra Performance"
 msgstr "超级性能"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4028 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1451 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
+#: src/dxvk/imgui/dxvk_imgui.cpp:327 src/dxvk/imgui/dxvk_imgui.cpp:352 src/dxvk/imgui/dxvk_imgui.cpp:4028 src/dxvk/imgui/rtx_user_menu.cpp:72 src/dxvk/imgui/rtx_user_menu.cpp:83 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1456 src/dxvk/rtx_render/rtx_fork_upscaler_ui.cpp:57
 msgid "Performance"
 msgstr "性能"
 
@@ -1403,7 +1403,7 @@ msgstr "动画幅度"
 msgid "Shake Period"
 msgstr "晃动周期"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:1756 src/dxvk/imgui/dxvk_imgui.cpp:3393 src/dxvk/imgui/dxvk_imgui.cpp:4920 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:862 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
+#: src/dxvk/imgui/dxvk_imgui.cpp:1756 src/dxvk/imgui/dxvk_imgui.cpp:3393 src/dxvk/imgui/dxvk_imgui.cpp:4920 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:867 src/dxvk/rtx_render/rtx_sparse_rendering.cpp:687
 msgid "Advanced"
 msgstr "高级"
 
@@ -2795,7 +2795,7 @@ msgstr "着色器执行重排序"
 msgid "Enable In Integrate Indirect Pass"
 msgstr "在间接积分阶段中启用"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4497 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1174
+#: src/dxvk/imgui/dxvk_imgui.cpp:4497 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1179
 msgid "Lighting"
 msgstr "光照"
 
@@ -3026,7 +3026,7 @@ msgstr "粒子柔和度"
 msgid "Weighted Blended OIT"
 msgstr "加权混合 OIT"
 
-#: src/dxvk/imgui/dxvk_imgui.cpp:4714 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:752 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:648 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
+#: src/dxvk/imgui/dxvk_imgui.cpp:4714 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:757 src/dxvk/rtx_render/rtx_dust_particles.cpp:86 src/dxvk/rtx_render/rtx_opacity_micromap_manager.cpp:648 src/dxvk/rtx_render/rtx_particle_system.cpp:197 src/dxvk/rtx_render/rtx_particle_system.cpp:205 src/dxvk/rtx_render/graph/rtx_graph_gui.cpp:41
 msgid "Enable"
 msgstr "启用"
 
@@ -3629,7 +3629,7 @@ msgstr "法线"
 msgid "Texcoord"
 msgstr "纹理坐标"
 
-#: src/dxvk/imgui/dxvk_imgui_capture.cpp:122 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:158 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1067
+#: src/dxvk/imgui/dxvk_imgui_capture.cpp:122 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:158 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1072
 msgid "Color"
 msgstr "颜色"
 
@@ -4118,17 +4118,17 @@ msgstr ""
 "因此，为尽量减少精度问题，默认累积模式设为 fp32。"
 
 #. option rtx.atmosphere.sunSize
-#: src/dxvk/rtx_render/rtx_atmosphere.h:153
+#: src/dxvk/rtx_render/rtx_atmosphere.h:160
 msgid "Size of sun disc in degrees."
 msgstr "太阳圆盘的大小（单位：度）。"
 
 #. option rtx.atmosphere.aerialPerspective
-#: src/dxvk/rtx_render/rtx_atmosphere.h:154
+#: src/dxvk/rtx_render/rtx_atmosphere.h:161
 msgid "Apply the atmosphere's in-scatter and extinction to scene geometry through a camera-fitted froxel volume (Hillaire EGSR 2020, Section 5.4). This is what gives distant buildings and terrain their haze and desaturation - the strongest distance cue an outdoor scene has. Without it, everything past the global volumetrics froxel range renders at full saturation and contrast. Where global volumetrics are enabled the march starts past that grid's range, so the two hand off instead of double counting."
 msgstr "通过与摄像机贴合的 froxel 体积（Hillaire EGSR 2020，第 5.4 节）将大气的内散射和消光应用于场景几何体。远处的建筑和地形正是因此才呈现出雾霭感和较低的饱和度——这是户外场景中最强的距离线索。若不启用，超出全局体积效果 froxel 范围的一切都会以完全的饱和度和对比度渲染。启用全局体积效果时，步进从该网格范围之外开始，因此两者会相互衔接，而不会重复计算。"
 
 #. option rtx.atmosphere.aerialPerspectiveDepthRangeMeters
-#: src/dxvk/rtx_render/rtx_atmosphere.h:160
+#: src/dxvk/rtx_render/rtx_atmosphere.h:167
 msgid ""
 "Far bound in meters of the aerial perspective volume's depth axis. The 32 slices are distributed exponentially from the global volumetrics handoff out to here, so each carries the same relative depth resolution rather than the same absolute depth - the near slices stay metres apart while the far ones stretch to kilometres. Surfaces beyond this bound receive the last slice's haze.\n"
 "32 km is the value from Hillaire EGSR 2020 Section 5.4, sized for a 3 km world map. Because the distribution is relative, raising it costs near-field accuracy only logarithmically."
@@ -4137,7 +4137,7 @@ msgstr ""
 "32 km 是 Hillaire EGSR 2020 第 5.4 节中的值，适用于 3 km 的世界地图。由于分布是相对的，增大此值对近场精度的影响仅呈对数增长。"
 
 #. option rtx.atmosphere.aerialPerspectiveNearFadeStartMeters
-#: src/dxvk/rtx_render/rtx_atmosphere.h:168
+#: src/dxvk/rtx_render/rtx_atmosphere.h:175
 msgid ""
 "Distance in meters below which aerial perspective is not applied to a surface at all.\n"
 "This is the aerial perspective's fogStart, and it exists for the reason D3D9 fog has one. The volume's integration begins at the global volumetrics handoff - rtx.volumetrics.froxelMaxDistanceMeters, 20 m by default - which is the right bound for the physics but far too near to be the bound on what the volume may paint. Scene shadowing of the column is resolved on a 32x32 screen grid, so a surface just past the handoff reads a column blended from neighbours up to ~60 px away; where those look past it into sunlit air, the forward-scatter lobe lands on it as a halo bleeding through walls and terrain. Holding the volume off until it has real distance to integrate removes that whole class of artifact and costs almost nothing physically - clear-air extinction over the first few hundred metres is negligible.\n"
@@ -4148,12 +4148,12 @@ msgstr ""
 "如果光晕仍会出现在室内几何体上，请增大此值；如果近场雾霭明显缺失，请减小此值。"
 
 #. option rtx.atmosphere.aerialPerspectiveNearFadeEndMeters
-#: src/dxvk/rtx_render/rtx_atmosphere.h:181
+#: src/dxvk/rtx_render/rtx_atmosphere.h:188
 msgid "Distance in meters at which aerial perspective reaches full strength. Across [aerialPerspectiveNearFadeStartMeters, this] it ramps in smoothly, so a receding floor or road shows no band where the volume takes over. A value at or below the start distance makes the transition a hard step."
 msgstr "空气透视达到完全强度时的距离（单位：米）。在 [aerialPerspectiveNearFadeStartMeters, 此值] 区间内平滑过渡，因此向远处延伸的地面或道路不会在体积接管处出现条带。若此值小于或等于起始距离，过渡将变为硬切换。"
 
 #. option rtx.atmosphere.aerialPerspectiveLutResolution
-#: src/dxvk/rtx_render/rtx_atmosphere.h:187
+#: src/dxvk/rtx_render/rtx_atmosphere.h:194
 msgid ""
 "Screen-space resolution of the aerial perspective volume, on both axes.\n"
 "This axis resolves how the haze varies with view DIRECTION. Most of that is smooth, but the Mie aureole around the sun is not, and undersampling it shows as coarse banding in the haze near the sun. At 32 one texel covers roughly 60x34 px at 1080p. Cost is quadratic in this value and is arithmetic only - the bake traces no rays unless aerialPerspectiveSceneShadow is on."
@@ -4162,7 +4162,7 @@ msgstr ""
 "此轴决定雾霭随视线“方向”如何变化。大部分变化是平滑的，但太阳周围的米氏日晕并非如此，采样不足会在太阳附近的雾霭中表现为粗糙的色带。值为 32 时，在 1080p 下一个纹素大约覆盖 60x34 px。开销与此值成平方关系，且仅为算术运算——除非开启 aerialPerspectiveSceneShadow，否则烘焙不会追踪任何光线。"
 
 #. option rtx.atmosphere.aerialPerspectiveLutDepthSlices
-#: src/dxvk/rtx_render/rtx_atmosphere.h:194
+#: src/dxvk/rtx_render/rtx_atmosphere.h:201
 msgid ""
 "Depth slices in the aerial perspective volume.\n"
 "Kept separate from aerialPerspectiveLutResolution because this axis resolves how the haze varies with DISTANCE, and the exponential slice distribution already gives every slice the same relative depth resolution - so it needs far less than the screen axes do. Cost is linear in this value."
@@ -4171,7 +4171,7 @@ msgstr ""
 "与 aerialPerspectiveLutResolution 分开设置，因为此轴决定雾霭随“距离”如何变化，而指数切片分布已使每个切片具有相同的相对深度分辨率——因此所需的数量远少于屏幕轴。开销与此值成线性关系。"
 
 #. option rtx.atmosphere.aerialPerspectiveSceneShadow
-#: src/dxvk/rtx_render/rtx_atmosphere.h:200
+#: src/dxvk/rtx_render/rtx_atmosphere.h:207
 msgid ""
 "Trace the scene for sun occlusion of the air column the aerial perspective volume integrates.\n"
 "The volume covers the air BETWEEN the camera and a surface. Untraced, it treats that air as fully sunlit even when the surface is precisely what is hiding the sun - and since the forward-scatter lobe peaks in exactly that direction, the result is a bright halo bleeding through walls and terrain wherever the sun sits behind them. One opaque shadow ray per march step removes it, and because the visibility is averaged over the column rather than decided once, a doorway reads correctly: the indoor part of the column is shadowed while the part past the threshold is not.\n"
@@ -4186,7 +4186,7 @@ msgstr ""
 "开销约为在 aerialPerspectiveSceneShadowRangeMeters 范围内每个 froxel 步长一条阴影光线。"
 
 #. option rtx.atmosphere.aerialPerspectiveSceneShadowDebug
-#: src/dxvk/rtx_render/rtx_atmosphere.h:219
+#: src/dxvk/rtx_render/rtx_atmosphere.h:226
 msgid ""
 "Diagnostic for aerialPerspectiveSceneShadow. Every way that feature can silently fail - the constant not reaching the bake, the TLAS descriptor never binding, the rays missing the geometry - looks identical on screen, so these modes take them apart one build at a time.\n"
 "0 = off (production).\n"
@@ -4199,12 +4199,12 @@ msgstr ""
 "2 = 追踪后反转结果。光晕必须“仅”在光线找到几何体的位置保留。如果整个屏幕保持均匀照亮，则说明光线没有命中任何物体。"
 
 #. option rtx.atmosphere.aerialPerspectiveSceneShadowRangeMeters
-#: src/dxvk/rtx_render/rtx_atmosphere.h:229
+#: src/dxvk/rtx_render/rtx_atmosphere.h:236
 msgid "How far from the camera, in meters, scene geometry is allowed to shadow the aerial perspective column. Samples past this trace nothing and are treated as sunlit, which is what the air above the rooftops actually is - and a ray launched from kilometres out would only pay for a bounds test it always loses. Raise it if a scene has occluders far larger than a kilometre (a mountain ridge, a megastructure) casting into the volume; lower it to spend fewer rays."
 msgstr "距摄像机多远（单位：米）以内的场景几何体可以为空气透视空气柱投射阴影。超出此距离的采样不进行追踪，并视为受阳光照射，这正是屋顶上方空气的实际情况——而从数千米外发射的光线只会白白付出一次必然失败的边界测试开销。如果场景中有远大于一千米的遮挡物（山脊、巨型建筑）向体积内投射阴影，请增大此值；减小此值可减少光线数量。"
 
 #. option rtx.atmosphere.aerialPerspectiveMieAnisotropyMax
-#: src/dxvk/rtx_render/rtx_atmosphere.h:236
+#: src/dxvk/rtx_render/rtx_atmosphere.h:243
 msgid ""
 "Upper bound on the Mie anisotropy the aerial perspective volume may use. The sky is not affected, and values at or above mieAnisotropy do nothing.\n"
 "A strongly forward-scattering lobe is at its brightest looking straight into the sun, which is also where the air in front of a surface is most likely to be sitting in that surface's own shadow. aerialPerspectiveSceneShadow is what removes the resulting halo; this cap is the second line of defence for the column past aerialPerspectiveSceneShadowRangeMeters, where nothing is traced. 0.8 is the Mie anisotropy of Hillaire EGSR 2020 Table 1. Raise it toward mieAnisotropy for a stronger sunward haze wash on distant geometry."
@@ -4213,27 +4213,27 @@ msgstr ""
 "强前向散射波瓣在直视太阳时最亮，而此时表面前方的空气也最有可能正处于该表面自身的阴影中。消除由此产生的光晕靠的是 aerialPerspectiveSceneShadow；此上限则是针对 aerialPerspectiveSceneShadowRangeMeters 以外、不进行任何追踪的空气柱的第二道防线。0.8 是 Hillaire EGSR 2020 表 1 中的米氏各向异性值。将其向 mieAnisotropy 调高，可使远处几何体上朝向太阳方向的雾霭更强。"
 
 #. option rtx.atmosphere.sunShadowSoftnessDeg
-#: src/dxvk/rtx_render/rtx_atmosphere.h:246
+#: src/dxvk/rtx_render/rtx_atmosphere.h:253
 msgid "Decoupled sun shadow softness, as the distant light's angular half-angle in degrees. 0 = physical (use sunSize / 2, so shadow softness tracks the visible disc). When > 0 it overrides the sun light's half-angle WITHOUT changing the visible sun disc — larger = softer penumbra, for artistic soft shadows under a small sun."
 msgstr "独立的太阳阴影柔和度，以远距离光源的半角（单位：度）表示。0 = 物理值（使用 sunSize / 2，使阴影柔和度与可见的太阳圆盘一致）。值 > 0 时，会覆盖太阳光源的半角，但“不会”改变可见的太阳圆盘——值越大，半影越柔和，可用于在较小的太阳下获得艺术化的柔和阴影。"
 
 #. option rtx.atmosphere.sunIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:251
+#: src/dxvk/rtx_render/rtx_atmosphere.h:258
 msgid "Strength of Sun."
 msgstr "太阳的强度。"
 
 #. option rtx.atmosphere.sunElevation
-#: src/dxvk/rtx_render/rtx_atmosphere.h:252
+#: src/dxvk/rtx_render/rtx_atmosphere.h:259
 msgid "Sun elevation in degrees. Game-drivable per-frame; persists when saved unless overridden by a runtime push."
 msgstr "太阳高度角（单位：度）。可由游戏逐帧驱动；保存后会保留，除非被运行时推送的值覆盖。"
 
 #. option rtx.atmosphere.sunRotation
-#: src/dxvk/rtx_render/rtx_atmosphere.h:254
+#: src/dxvk/rtx_render/rtx_atmosphere.h:261
 msgid "Sun rotation in degrees. Game-drivable per-frame; persists when saved unless overridden by a runtime push."
 msgstr "太阳旋转角（单位：度）。可由游戏逐帧驱动；保存后会保留，除非被运行时推送的值覆盖。"
 
 #. option rtx.atmosphere.flipUpAxis
-#: src/dxvk/rtx_render/rtx_atmosphere.h:257
+#: src/dxvk/rtx_render/rtx_atmosphere.h:264
 msgid ""
 "Negate the world's up axis when converting into the atmosphere's internal Y-up frame. Some games have an up axis pointing the opposite way to what Remix assumes, which renders the sky exactly upside down - bright zenith beneath you, dark ground half overhead - because elevation is taken as asin(up).\n"
 "Note this is NOT the fix for a sky that looks rotated 90 degrees or sideways; that is rtx.zUp not matching the game's convention. Check that first: with a mid-elevation sun and the time cycle off, a zenith that sits off to one side is a zUp problem, a zenith under your feet is this one.\n"
@@ -4244,572 +4244,577 @@ msgstr ""
 "启用此选项还会“反转”太阳在天空中运行的方向。方位角不变，但反转向上方向后，从新的天顶看去的旋转方向也会反转。sunRotation 和 northOffsetDegrees 只能移动弧线的位置，无法撤销这一点，因此如果太阳最终在应升起的地方落下，这属于预期行为，需要重新放置弧线，而不是对其进行偏移。"
 
 #. option rtx.atmosphere.timeCycleEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:274
+#: src/dxvk/rtx_render/rtx_atmosphere.h:281
 msgid "Drive the sun from a Remix-side clock instead of the sunElevation / sunRotation options. Intended for games that have no day/night cycle of their own to push through the API. While enabled this OWNS the sun direction and both of those options (and any API push to them) are ignored."
 msgstr "使用 Remix 端的时钟驱动太阳，而不是使用 sunElevation / sunRotation 选项。适用于自身没有可通过 API 推送的昼夜循环的游戏。启用期间，太阳方向“完全”由此控制，上述两个选项（以及通过 API 对它们的任何推送）都将被忽略。"
 
 #. option rtx.atmosphere.timeOfDayHours
-#: src/dxvk/rtx_render/rtx_atmosphere.h:278
+#: src/dxvk/rtx_render/rtx_atmosphere.h:285
 msgid "Time of day in hours [0, 24). 12 = solar noon, 6 ~ sunrise, 18 ~ sunset at an equinox. When the cycle is running this is the START time - editing it re-seeds the running clock. When the cycle is off it is still used to place the sun, so it doubles as a manual time-of-day control."
 msgstr "一天中的时间，单位为小时 [0, 24)。12 = 太阳正午；在春分/秋分时，6 ~ 日出，18 ~ 日落。循环运行时，此值为“起始”时间——编辑它会重新设定正在运行的时钟。循环关闭时，仍会用它来放置太阳，因此它也可用作手动的时间控制。"
 
 #. option rtx.atmosphere.dayLengthMinutes
-#: src/dxvk/rtx_render/rtx_atmosphere.h:283
+#: src/dxvk/rtx_render/rtx_atmosphere.h:290
 msgid "Real-world minutes for one full 24-hour cycle. 24 gives a minute per in-game hour; raise for a slower day. Only used while timeCycleEnable is set."
 msgstr "完成一个完整 24 小时循环所需的现实时间（分钟）。设为 24 表示游戏中每小时对应现实中 1 分钟；增大此值可使一天过得更慢。仅在设置了 timeCycleEnable 时使用。"
 
 #. option rtx.atmosphere.latitudeDegrees
-#: src/dxvk/rtx_render/rtx_atmosphere.h:287
+#: src/dxvk/rtx_render/rtx_atmosphere.h:294
 msgid "Observer latitude in degrees, positive north. Sets how high the sun climbs and how tilted its arc is: 0 (equator) sends it near-vertically overhead, high latitudes keep it low and give long shallow sunrises and sunsets."
 msgstr "观察者所在纬度（单位：度），北纬为正。决定太阳升得多高以及其运行弧线的倾斜程度：0（赤道）时太阳几乎垂直经过头顶，高纬度时太阳始终较低，日出和日落漫长而平缓。"
 
 #. option rtx.atmosphere.dayOfYear
-#: src/dxvk/rtx_render/rtx_atmosphere.h:292
+#: src/dxvk/rtx_render/rtx_atmosphere.h:299
 msgid "Day of year [1, 365], which sets the solar declination and therefore the season. 80 is the March equinox (sun rises due east, sets due west, 12-hour day), 172 the June solstice, 355 the December solstice. At latitude 0 the season barely matters; near the poles it is the difference between midnight sun and polar night."
 msgstr "一年中的第几天 [1, 365]，决定太阳赤纬，从而决定季节。80 为三月春分（太阳正东升起、正西落下，白昼 12 小时），172 为六月夏至，355 为十二月冬至。在纬度 0 处，季节几乎没有影响；在极地附近，则决定了是极昼还是极夜。"
 
 #. option rtx.atmosphere.northOffsetDegrees
-#: src/dxvk/rtx_render/rtx_atmosphere.h:298
+#: src/dxvk/rtx_render/rtx_atmosphere.h:305
 msgid "Rotates the whole solar arc so the model's north lines up with the game world's north. Adjust until sunrise comes from the direction the game world treats as east."
 msgstr "旋转整条太阳运行弧线，使模型的北方与游戏世界的北方对齐。请调整至日出方向与游戏世界中视为东方的方向一致。"
 
 #. option rtx.atmosphere.airDensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:303
+#: src/dxvk/rtx_render/rtx_atmosphere.h:310
 msgid "Density of air molecules multiplier (1.0 = clear sky)."
 msgstr "空气分子密度倍数（1.0 = 晴朗天空）。"
 
 #. option rtx.atmosphere.aerosolDensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:304
+#: src/dxvk/rtx_render/rtx_atmosphere.h:311
 msgid "Density of aerosols/dust multiplier (1.0 = typical)."
 msgstr "气溶胶/尘埃密度倍数（1.0 = 典型值）。"
 
 #. option rtx.atmosphere.aerosolAbsorption
-#: src/dxvk/rtx_render/rtx_atmosphere.h:305
+#: src/dxvk/rtx_render/rtx_atmosphere.h:312
 msgid "Scale on mieAbsorption [0..4], with aerosolDensity: how much of the light the aerosol meets it absorbs rather than scatters. 1 = as mieAbsorption sets it; low values make a bright, milky haze (water and sulfate haze scatter nine tenths of it), high ones a dark, smoky one. The weathers set it."
 msgstr "作用于 mieAbsorption 的倍率 [0..4]，与 aerosolDensity 共同决定气溶胶遇到的光有多少被吸收而非散射。1 = mieAbsorption 设定的吸收量；较低值会形成明亮、乳白色的雾霭（水滴和硫酸盐形成的雾霭会散射其中十分之九的光），较高值会形成暗淡、烟雾状的雾霭。各类天气会设置此值。"
 
 #. option rtx.atmosphere.ozoneDensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:309
+#: src/dxvk/rtx_render/rtx_atmosphere.h:316
 msgid "Density of ozone layer multiplier (1.0 = typical)."
 msgstr "臭氧层密度倍数（1.0 = 典型值）。"
 
 #. option rtx.atmosphere.planetRadius
-#: src/dxvk/rtx_render/rtx_atmosphere.h:310
+#: src/dxvk/rtx_render/rtx_atmosphere.h:317
 msgid "Planet radius in kilometers."
 msgstr "行星半径（单位：千米）。"
 
 #. option rtx.atmosphere.atmosphereThickness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:311
+#: src/dxvk/rtx_render/rtx_atmosphere.h:318
 msgid "Atmosphere thickness in kilometers."
 msgstr "大气层厚度（单位：千米）。"
 
 #. option rtx.atmosphere.mieAnisotropy
-#: src/dxvk/rtx_render/rtx_atmosphere.h:312
+#: src/dxvk/rtx_render/rtx_atmosphere.h:319
 msgid "Mie phase function anisotropy (g parameter, -1 to 1)."
 msgstr "米氏相位函数各向异性（g 参数，-1 到 1）。"
 
 #. option rtx.atmosphere.rayleighScattering
-#: src/dxvk/rtx_render/rtx_atmosphere.h:314
+#: src/dxvk/rtx_render/rtx_atmosphere.h:321
 msgid "Base Rayleigh scattering coefficients (km^-1)."
 msgstr "基础瑞利散射系数 (km^-1)。"
 
 #. option rtx.atmosphere.mieScattering
-#: src/dxvk/rtx_render/rtx_atmosphere.h:315
+#: src/dxvk/rtx_render/rtx_atmosphere.h:322
 msgid "Base Mie scattering coefficients (km^-1)."
 msgstr "基础米氏散射系数 (km^-1)。"
 
 #. option rtx.atmosphere.mieAbsorption
-#: src/dxvk/rtx_render/rtx_atmosphere.h:316
+#: src/dxvk/rtx_render/rtx_atmosphere.h:323
 msgid "Base Mie absorption coefficients (km^-1). Aerosols absorb roughly as much as they scatter on Earth, so leaving this at zero puts aerosol extinction at about half its physical value — haze then brightens as it thickens instead of also darkening. Raising this relative to mieScattering darkens the haze, and making it chromatic tints it: this is the control that makes dust brown-and-dim or smoke grey-and-dark rather than simply denser. Scaled by aerosolDensity alongside mieScattering."
 msgstr "基础米氏吸收系数 (km^-1)。在地球上，气溶胶的吸收量与散射量大致相当，因此将此值保持为零会使气溶胶消光仅为其物理值的一半左右——雾霭变浓时会变亮，而不会同时变暗。相对于 mieScattering 增大此值会使雾霭变暗，而使其带有色彩则会为雾霭染色：正是这个控制项让尘埃呈现昏暗的棕色、让烟雾呈现深灰色，而不只是变得更浓。与 mieScattering 一样受 aerosolDensity 缩放。"
 
 #. option rtx.atmosphere.ozoneAbsorption
-#: src/dxvk/rtx_render/rtx_atmosphere.h:326
+#: src/dxvk/rtx_render/rtx_atmosphere.h:333
 msgid "Base Ozone absorption coefficients (km^-1)."
 msgstr "基础臭氧吸收系数 (km^-1)。"
 
 #. option rtx.atmosphere.ozoneLayerAltitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:327
+#: src/dxvk/rtx_render/rtx_atmosphere.h:334
 msgid "Altitude of the ozone tent profile's peak in kilometers."
 msgstr "臭氧帐篷形分布峰值所在的高度（单位：千米）。"
 
 #. option rtx.atmosphere.ozoneLayerWidth
-#: src/dxvk/rtx_render/rtx_atmosphere.h:328
+#: src/dxvk/rtx_render/rtx_atmosphere.h:335
 msgid "Half-width of the ozone tent profile in kilometers, and therefore the vertical ozone column. The paper uses a 30 km wide tent, so 15."
 msgstr "臭氧帐篷形分布的半宽（单位：千米），从而决定垂直臭氧柱。论文使用 30 km 宽的帐篷形分布，因此为 15。"
 
 #. option rtx.atmosphere.sunIlluminance
-#: src/dxvk/rtx_render/rtx_atmosphere.h:329
+#: src/dxvk/rtx_render/rtx_atmosphere.h:336
 msgid "Base Sun illuminance color/intensity."
 msgstr "基础太阳照度颜色/强度。"
 
 #. option rtx.atmosphere.multiScatterPhysicalStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:330
+#: src/dxvk/rtx_render/rtx_atmosphere.h:337
 msgid "Blend between the analytical multiscatter fit (0) and the physical Hillaire multiscattering LUT (1). Default 1.0 = physical: the LUT is the correct directional, transmittance-aware hemisphere integration and gives a believable zenith->horizon gradient with warm horizon tones. 0 = the legacy analytical inline fit, which is a flat isotropic blue-biased fill that flattens the gradient and desaturates the warm horizon (kept only for A/B). Intermediate values blend."
 msgstr "在解析多重散射拟合 (0) 与物理的 Hillaire 多重散射 LUT (1) 之间混合。默认 1.0 = 物理：LUT 是正确的、考虑方向和透射率的半球积分，能产生可信的天顶->地平线渐变以及温暖的地平线色调。0 = 旧版内联解析拟合，它是一种平坦、各向同性、偏蓝的填充，会使渐变变平并降低温暖地平线的饱和度（仅保留用于 A/B 对比）。中间值则进行混合。"
 
 #. option rtx.atmosphere.multiScatterStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:331
+#: src/dxvk/rtx_render/rtx_atmosphere.h:338
 msgid "Artistic global scale on the atmosphere's multiscattering 'fill' term. The physical two-term model adds a broadband (pale-blue) multiscatter term that desaturates warm sunset color. Lower this (e.g. 0.3-0.6) to let warm single-scatter dominate for a punchier sunset; 1.0 = physical. Feeds the sky-view LUT, so clouds inherit it."
 msgstr "对大气多重散射“填充”项的艺术化全局缩放。物理的双项模型会加入一个宽频（淡蓝色）多重散射项，降低温暖日落色彩的饱和度。降低此值（例如 0.3-0.6）可让温暖的单次散射占主导，使日落更鲜明；1.0 = 物理值。此值会输入天空视图 LUT，因此云也会继承它。"
 
 #. option rtx.atmosphere.sunsetSaturation
-#: src/dxvk/rtx_render/rtx_atmosphere.h:332
+#: src/dxvk/rtx_render/rtx_atmosphere.h:339
 msgid "Artistic saturation adjustment applied to sky radiance, ramped in as the sun approaches the horizon (midday sky is untouched). 1.0 = no change (default — the physical multiscatter path now produces correct horizon color at the source, so the former 0.5 desaturation band-aid is retired); <1 desaturates the near-horizon sky toward neutral; >1 amplifies the warm horizon hues. Feeds the sky-view LUT, so clouds inherit it."
 msgstr "应用于天空辐射度的艺术化饱和度调整，随太阳接近地平线逐渐生效（正午天空不受影响）。1.0 = 不变（默认——物理多重散射路径现已能从源头产生正确的地平线颜色，因此以前作为权宜之计的 0.5 去饱和已弃用）；<1 会使近地平线天空的饱和度向中性降低；>1 会增强温暖的地平线色调。此值会输入天空视图 LUT，因此云也会继承它。"
 
 #. option rtx.atmosphere.skyIndirectRadianceScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:334
+#: src/dxvk/rtx_render/rtx_atmosphere.h:341
 msgid "Artistic multiplier for sky radiance gathered by diffuse indirect bounces only. 1.0 = physical (default). Raise it to brighten diffuse sky fill (the distant-light sun has a much higher radiance than the sky, so indirect lighting reads dull). Applies only to genuine diffuse sky gather; sky seen via reflection, refraction, alpha-cutout, or the primary view stays at physical brightness so reflections match the visible sky."
 msgstr "仅作用于漫反射间接反弹所收集的天空辐射度的艺术化倍数。1.0 = 物理值（默认）。增大此值可提亮漫反射天空补光（作为远距离光源的太阳辐射度远高于天空，因此间接光照看起来较暗淡）。仅适用于真正的漫反射天空收集；通过反射、折射、Alpha 镂空或主视图看到的天空保持物理亮度，使反射与可见天空一致。"
 
 #. option rtx.atmosphere.starBrightness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:343
+#: src/dxvk/rtx_render/rtx_atmosphere.h:350
 msgid "Overall brightness multiplier for stars. Game-drivable per-frame (plugins can fade stars in/out around sunset/sunrise); persists when saved unless overridden by a runtime push."
 msgstr "星星的整体亮度倍数。可由游戏逐帧驱动（插件可在日落/日出前后淡入/淡出星星）；保存后会保留，除非被运行时推送的值覆盖。"
 
 #. option rtx.atmosphere.starDensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:345
+#: src/dxvk/rtx_render/rtx_atmosphere.h:352
 msgid "Star density on a linear-feel slider: 0 = no stars, 1 = maximum stars. Internally maps via pow(starDensity, 4) * 0.05 to a per-cell visible-star fraction, so the useful range (~0.1% to 5% of cells) spans the whole slider instead of compressing into the top 1% (the prior behavior, which made 0.98/0.99/1.0 the only viable settings). 0.5 = ~0.3% stars, 0.7 = ~1.2%, 1.0 = ~5%."
 msgstr "以手感呈线性的滑块表示的星星密度：0 = 无星星，1 = 最多星星。内部通过 pow(starDensity, 4) * 0.05 映射为每个单元格的可见星星比例，因此有用的范围（约 0.1% 至 5% 的单元格）会分布在整个滑块上，而不是压缩在最顶端的 1% 内（以前的行为，导致只有 0.98/0.99/1.0 是可用的设置）。0.5 = ~0.3% 的星星，0.7 = ~1.2%，1.0 = ~5%。"
 
 #. option rtx.atmosphere.starTwinkleSpeed
-#: src/dxvk/rtx_render/rtx_atmosphere.h:351
+#: src/dxvk/rtx_render/rtx_atmosphere.h:358
 msgid "Speed of star twinkling animation (0 = no twinkle)."
 msgstr "星星闪烁动画的速度（0 = 不闪烁）。"
 
 #. option rtx.atmosphere.nightSkyBrightness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:359
+#: src/dxvk/rtx_render/rtx_atmosphere.h:366
 msgid "Ambient night-sky brightness from airglow and zodiacal light."
 msgstr "来自气辉和黄道光的夜空环境亮度。"
 
 #. option rtx.atmosphere.nightSkyColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:361
+#: src/dxvk/rtx_render/rtx_atmosphere.h:368
 msgid "Base color tint of the night-sky airglow."
 msgstr "夜空气辉的基础染色。"
 
 #. option rtx.atmosphere.milkyWayEnabled
-#: src/dxvk/rtx_render/rtx_atmosphere.h:363
+#: src/dxvk/rtx_render/rtx_atmosphere.h:370
 msgid "Master toggle for the galactic-band Milky Way effects: increased star density inside the band, and the diffuse background dust glow. When disabled, the star field is uniformly distributed at the base density across the whole sky. Off by default -- stylized opt-in for users who want the band aesthetic."
 msgstr "银河带效果的总开关：银河带内的星星密度增加，以及漫射的背景尘埃辉光。禁用时，星空以基础密度均匀分布在整个天空中。默认关闭——这是一种风格化效果，供想要银河带美感的用户选择启用。"
 
 #. option rtx.atmosphere.milkyWayDensityBoost
-#: src/dxvk/rtx_render/rtx_atmosphere.h:368
+#: src/dxvk/rtx_render/rtx_atmosphere.h:375
 msgid "Density threshold reduction inside the galactic band. Higher = more (and dimmer) stars visible only in the band region, producing the dense-band look."
 msgstr "银河带内的密度阈值降低量。值越高，仅在银河带区域内可见的星星越多（也越暗），形成密集的带状外观。"
 
 #. option rtx.atmosphere.milkyWayBackgroundBrightness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:371
+#: src/dxvk/rtx_render/rtx_atmosphere.h:378
 msgid "Diffuse background glow brightness for the Milky Way band -- represents unresolved stars + dust haze. 0 disables the glow. Default 0.05 gives a subtle ambient."
 msgstr "银河带漫射背景辉光的亮度——代表无法分辨的恒星 + 尘埃雾霭。0 表示禁用辉光。默认值 0.05 可提供微妙的环境光。"
 
 #. option rtx.atmosphere.milkyWayBackgroundColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:374
+#: src/dxvk/rtx_render/rtx_atmosphere.h:381
 msgid "Outer-edge tint for the Milky Way glow (the cool blue periphery away from the galactic center, where young stars dominate). Default cool blue (0.5, 0.55, 0.75)."
 msgstr "银河辉光的外缘染色（远离银河中心、以年轻恒星为主的冷蓝色外围）。默认为冷蓝色 (0.5, 0.55, 0.75)。"
 
 #. option rtx.atmosphere.milkyWayCoreColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:377
+#: src/dxvk/rtx_render/rtx_atmosphere.h:384
 msgid "Bright core tint for the Milky Way glow (warm yellow-cream toward the galactic center where stellar density peaks). Default warm cream (1.0, 0.85, 0.55)."
 msgstr "银河辉光的明亮核心染色（朝向恒星密度最高的银河中心的暖黄奶油色）。默认为暖奶油色 (1.0, 0.85, 0.55)。"
 
 #. option rtx.atmosphere.milkyWayDustAmount
-#: src/dxvk/rtx_render/rtx_atmosphere.h:383
+#: src/dxvk/rtx_render/rtx_atmosphere.h:390
 msgid "How strongly dust-lane patches darken the Milky Way glow. 0 = no dust (smooth uniform band), 1 = full dust contrast. Default 0.6."
 msgstr "尘埃带斑块使银河辉光变暗的程度。0 = 无尘埃（平滑均匀的光带），1 = 完全尘埃对比度。默认值 0.6。"
 
 #. option rtx.atmosphere.starPsfSharpness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:387
+#: src/dxvk/rtx_render/rtx_atmosphere.h:394
 msgid "PSF Gaussian exponent for procedural stars. Controls the per-star spread in cube-grid-cell space (gridScale=400 -> 13.5 arcmin/cell). Lower = wider softer stars; higher = sharper pinpoints. At 1080p/90 deg FOV, k=20 yields ~1-pixel-FWHM (anti-aliased), k=800 yields ~0.08-pixel-FWHM (severe sub-pixel flicker on camera motion). 8-30 is the useful range for typical render resolutions; reduce starBrightness if widening the PSF makes stars too bright overall."
 msgstr "程序化星星的 PSF 高斯指数。控制每颗星星在立方体网格单元空间中的扩散范围（gridScale=400 -> 13.5 角分/单元）。值越低，星星越宽越柔和；值越高，星点越锐利。在 1080p/90 度 FOV 下，k=20 产生约 1 像素的 FWHM（抗锯齿），k=800 产生约 0.08 像素的 FWHM（摄像机移动时出现严重的亚像素闪烁）。对于典型的渲染分辨率，8-30 是有用的范围；如果加宽 PSF 使星星整体过亮，请降低 starBrightness。"
 
 #. option rtx.atmosphere.starCloudExtinctionPower
-#: src/dxvk/rtx_render/rtx_atmosphere.h:395
+#: src/dxvk/rtx_render/rtx_atmosphere.h:402
 msgid "Power exponent applied to cloud view-transmittance when extincting stars. Stars are HDR point sources; standard alpha compositing (T^1) leaves bright pinpoints visible through cumulus cores. Raising to 2.5 makes stars die as T^2.5, well below cloud body brightness at typical T<0.1 cores while leaving clear sky (T=1) unaffected. Lower = stars survive thicker clouds; 1.0 = no extra extinction (pure standard composite)."
 msgstr "消光星星时应用于云层视线透射率的幂指数。星星是 HDR 点光源；标准 Alpha 合成 (T^1) 会让明亮的星点透过积云核心仍然可见。提高到 2.5 会使星星按 T^2.5 衰减，在典型的 T<0.1 云核处远低于云体亮度，而晴朗天空 (T=1) 不受影响。值越低，星星越能透过更厚的云层；1.0 = 无额外消光（纯标准合成）。"
 
 #. option rtx.atmosphere.starAmbientCouplingStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:402
+#: src/dxvk/rtx_render/rtx_atmosphere.h:409
 msgid "Coupling strength of starlight/airglow into the cloud-march nightLight term (O(1) knob; the sub-0.01 night-radiance scale is folded into the internal kStarCloudCoupling constant in the shader). Adds a faint per-ray ambient based on (nightSkyColor * starBrightness * this) so cloud bodies lift slightly under starry skies. Default 0.25 = user-tested night level; higher brightens, 0 disables the coupling. This is the largest uniform night cloud term, so lower it first if night clouds glow."
 msgstr "星光/气辉耦合到云层步进 nightLight 项中的强度（O(1) 量级的调节项；低于 0.01 的夜间辐射度缩放已并入着色器内部的 kStarCloudCoupling 常量）。基于 (nightSkyColor * starBrightness * 此值) 为每条光线添加微弱的环境光，使云体在星空下略微提亮。默认值 0.25 = 经用户测试的夜间亮度；值越高越亮，0 表示禁用耦合。这是最大的均匀夜间云层项，因此如果夜间云层发光，请首先降低此值。"
 
 #. option rtx.atmosphere.moonNeeStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:454
+#: src/dxvk/rtx_render/rtx_atmosphere.h:461
 msgid "World-side master multiplier on direct moon lighting (surface NEE + clouds + future volumetric). 0 = moon does not light the world; 1 = default physical-baseline magnitude; >1 = brighten across all world-side paths simultaneously. Per-path fine-tuning available via surfaceMoonBrightness / cloudMoonBrightness / haloMoonBrightness."
 msgstr "世界端直接月光照明的总倍数（表面 NEE + 云层 + 未来的体积效果）。0 = 月亮不照亮世界；1 = 默认的物理基准量级；>1 = 同时提亮世界端的所有路径。可通过 surfaceMoonBrightness / cloudMoonBrightness / haloMoonBrightness 对各路径进行微调。"
 
 #. option rtx.atmosphere.moonAtmosphericCouplingStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:459
+#: src/dxvk/rtx_render/rtx_atmosphere.h:466
 msgid "Sky-side multiplier on the moon's contribution to atmospheric scattering. 0 = no blue-dome around the moon (sky stays pure black); 1 = default physical-baseline; >1 = exaggerated for stylized scenes."
 msgstr "天空端月亮对大气散射贡献的倍数。0 = 月亮周围没有蓝色穹顶（天空保持纯黑）；1 = 默认物理基准；>1 = 夸张效果，适用于风格化场景。"
 
 #. option rtx.atmosphere.surfaceMoonBrightness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:469
+#: src/dxvk/rtx_render/rtx_atmosphere.h:476
 msgid "Per-path stylistic multiplier on surface NEE (ground moonlight). Default 50.0 = user-tested baseline for visible ground under FNV tonemapper at m.brightness=1.0; 1.0 = physically-pure (very dim under typical tonemappers); raise for brighter ground."
 msgstr "表面 NEE（地面月光）的单路径风格化倍数。默认值 50.0 = 在 FNV 色调映射器、m.brightness=1.0 下使地面可见的用户测试基准；1.0 = 纯物理值（在典型色调映射器下非常暗）；增大可使地面更亮。"
 
 #. option rtx.atmosphere.cloudMoonBrightness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:474
+#: src/dxvk/rtx_render/rtx_atmosphere.h:481
 msgid "Per-path stylistic multiplier on cloud-moon directional lighting + ambient airglow. Default 0.2 = user-tested baseline for cloud silver-lining under FNV tonemapper at m.brightness=1.0; 1.0 = physically-pure; 0 = no moon-cloud illumination. Higher values produce a stronger silver-lining peak on the cloud directly in front of the moon."
 msgstr "云层月光定向光照 + 环境气辉的单路径风格化倍数。默认值 0.2 = 在 FNV 色调映射器、m.brightness=1.0 下产生云层银边的用户测试基准；1.0 = 纯物理值；0 = 月亮不照亮云层。值越高，月亮正前方云层上的银边峰值越强。"
 
 #. option rtx.atmosphere.haloMoonBrightness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:480
+#: src/dxvk/rtx_render/rtx_atmosphere.h:487
 msgid "Per-path stylistic multiplier on disk halo Gaussian glow. Default 15.0 = user-tested baseline for visible halo glow under FNV tonemapper at m.brightness=1.0; 1.0 = physically-pure; 0 = no halo."
 msgstr "月盘光晕高斯辉光的单路径风格化倍数。默认值 15.0 = 在 FNV 色调映射器、m.brightness=1.0 下使光晕辉光可见的用户测试基准；1.0 = 纯物理值；0 = 无光晕。"
 
+#. option rtx.atmosphere.daytimeMoonBrightness
+#: src/dxvk/rtx_render/rtx_atmosphere.h:493
+msgid "Brightness of the moons in the day sky, as a multiple of the real Moon's [0..4]. While the sun is up a moon's light is added to the sky in front of it, so the blue shows through its dark side, and it follows the real Moon's phases: a full moon about as bright as the blue sky, a quarter a pale disc, a crescent faint in the sun's glare. As the sun sinks to 5 degrees below the horizon the moon hands over to the night's, which is drawn brighter at its partial phases. 0 = no moon by day."
+msgstr "白天天空中月亮的亮度，以真实月亮亮度的倍数表示 [0..4]。太阳在地平线以上时，月光叠加在它前方的天空上，因此蓝天会从月亮的暗面透出来，亮度也遵循真实月亮的月相：满月大约与蓝天一样亮，上弦或下弦月是一个淡淡的圆盘，蛾眉月在太阳的强光中若隐若现。太阳下沉到地平线以下 5 度的过程中，月亮逐渐过渡到夜晚的样子，夜晚的月亮在非满月时画得更亮。0 = 白天不显示月亮。"
+
 #. option rtx.atmosphere.moonCloudAnisotropy
-#: src/dxvk/rtx_render/rtx_atmosphere.h:492
+#: src/dxvk/rtx_render/rtx_atmosphere.h:509
 msgid "Henyey-Greenstein anisotropy for cloud-moon forward scatter. Higher = sharper silver-lining peak (concentrated on cloud directly in front of moon); lower = softer falloff. Default 0.85."
 msgstr "云层月光前向散射的 Henyey-Greenstein 各向异性。值越高，银边峰值越锐利（集中在月亮正前方的云层上）；值越低，衰减越柔和。默认值 0.85。"
 
 #. option rtx.atmosphere.moonSilverLiningIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:506
+#: src/dxvk/rtx_render/rtx_atmosphere.h:523
 msgid "Master multiplier on the combined cloud-moon silver-lining contribution (Lambert diffuse + HG phase). Composes with moonCloudDiffuseGain/PhaseGain for ratio tuning."
 msgstr "云层月光银边总贡献（Lambert 漫反射 + HG 相位）的总倍数。与 moonCloudDiffuseGain/PhaseGain 组合使用以调整比例。"
 
 #. option rtx.atmosphere.moonHaloGlowStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:510
+#: src/dxvk/rtx_render/rtx_atmosphere.h:527
 msgid "Master multiplier on the combined moon halo + ambient airglow contribution. Composes with moonHaloMagnitude / moonAmbientAirglow for ratio tuning."
 msgstr "月亮光晕 + 环境气辉总贡献的总倍数。与 moonHaloMagnitude / moonAmbientAirglow 组合使用以调整比例。"
 
 #. option rtx.atmosphere.sunDiskEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:576
+#: src/dxvk/rtx_render/rtx_atmosphere.h:593
 msgid "Draw the sun's disc in the sky the camera sees: Sun Size across, darker at its edge, and reddened and dimmed by the air toward the horizon. Clouds cover it by their transmittance. Reflections and indirect light keep getting the sun from its light, so it never counts twice."
 msgstr "在摄像机看到的天空中绘制太阳圆盘：直径由“太阳大小”决定，边缘较暗，靠近地平线时会因大气而变红、变暗。云层按透射率遮挡圆盘。反射和间接光仍从太阳光源获取太阳光，因此不会重复计算太阳。"
 
 #. option rtx.atmosphere.sunDiskBrightness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:580
+#: src/dxvk/rtx_render/rtx_atmosphere.h:597
 msgid "Scale on the sun disc's brightness [0..4]. At 1 its centre is held to 48 times the sun's illuminance: physically far brighter, already pure white on screen."
 msgstr "此选项设置太阳圆盘亮度的缩放倍数 [0..4]。设为 1 时，圆盘中心保持为太阳照度的 48 倍：实际太阳圆盘远比此值明亮，但屏幕上已经是纯白。"
 
 #. option rtx.atmosphere.sunDiskLimbDarkening
-#: src/dxvk/rtx_render/rtx_atmosphere.h:583
+#: src/dxvk/rtx_render/rtx_atmosphere.h:600
 msgid "How much darker the sun disc's edge is than its centre [0..1]: u of I(mu) = 1 - u (1 - mu). 0.6 is the Sun's in visible light."
 msgstr "此选项设置太阳圆盘边缘相对中心的变暗程度 [0..1]：I(mu) = 1 - u (1 - mu) 中的 u。太阳在可见光下的值为 0.6。"
 
 #. option rtx.atmosphere.cirrusCoverage
-#: src/dxvk/rtx_render/rtx_atmosphere.h:586
+#: src/dxvk/rtx_render/rtx_atmosphere.h:603
 msgid "How much of the sky the high clouds cover [0..1]: cirrus, cirrostratus and cirrocumulus, a thin layer of ice at the high cloud height. 0 = none. The weathers set it."
 msgstr "此选项设置高云覆盖天空的比例 [0..1]：卷云、卷层云和卷积云，是位于高云高度的一层薄冰晶云。0 = 无。由天气预设设置。"
 
 #. option rtx.atmosphere.cirrusAltitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:589
+#: src/dxvk/rtx_render/rtx_atmosphere.h:606
 msgid "Height of the high cloud layer in km [2..20]. Cirrus forms at about 6 to 12 km."
 msgstr "此选项设置高云层高度，单位 km [2..20]。卷云约在 6 至 12 km 形成。"
 
 #. option rtx.atmosphere.cirrusFibrous
-#: src/dxvk/rtx_render/rtx_atmosphere.h:591
+#: src/dxvk/rtx_render/rtx_atmosphere.h:608
 msgid "Share of fibrous cirrus in the high layer [0..1]: thin streaks drawn out by the wind."
 msgstr "此选项设置高云层中纤维状卷云的比例 [0..1]：被风拉长的细条纹。"
 
 #. option rtx.atmosphere.cirrusSheet
-#: src/dxvk/rtx_render/rtx_atmosphere.h:593
+#: src/dxvk/rtx_render/rtx_atmosphere.h:610
 msgid "Share of cirrostratus in the high layer [0..1]: an even veil that rings the sun and moon with the 22 degree halo."
 msgstr "此选项设置高云层中卷层云的比例 [0..1]：均匀的薄幕，会在太阳和月亮周围形成 22°晕。"
 
 #. option rtx.atmosphere.cirrusDappled
-#: src/dxvk/rtx_render/rtx_atmosphere.h:596
+#: src/dxvk/rtx_render/rtx_atmosphere.h:613
 msgid "Share of cirrocumulus in the high layer [0..1]: small grains in rows."
 msgstr "此选项设置高云层中卷积云的比例 [0..1]：成行的小颗粒。"
 
 #. option rtx.atmosphere.cirrusOpticalDepth
-#: src/dxvk/rtx_render/rtx_atmosphere.h:598
+#: src/dxvk/rtx_render/rtx_atmosphere.h:615
 msgid "Optical depth of the high layer's densest parts [0..5]. Cirrus is thin: below 1 the sun shines through it."
 msgstr "此选项设置高云层最密集部分的光学厚度 [0..5]。卷云很薄：低于 1 时，阳光可以透过。"
 
 #. option rtx.atmosphere.cirrusHaloStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:601
+#: src/dxvk/rtx_render/rtx_atmosphere.h:618
 msgid "Strength of the 22 degree halo of a cirrostratus veil [0..2]. 0 = no halo."
 msgstr "此选项设置卷层云薄幕形成的 22°晕的强度 [0..2]。0 = 无晕。"
 
 #. option rtx.atmosphere.cirrusArcStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:603
+#: src/dxvk/rtx_render/rtx_atmosphere.h:620
 msgid "Strength of the halos of level-falling plate crystals in the high clouds [0..2]: the sun dogs at the sun's height 22 degrees and more to either side, and the circumzenithal arc 46 degrees above a sun lower than 32 degrees. The moon gets them too. 0 = none."
 msgstr "高云中水平下落的板状冰晶所形成的光晕强度 [0..2]：幻日出现在与太阳同高、左右两侧距太阳 22 度或更远处；环天顶弧出现在太阳高度低于 32 度时，其上方 46 度处。月亮也会产生这些现象。0 = 无。"
 
 #. option rtx.atmosphere.cirrusScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:607
+#: src/dxvk/rtx_render/rtx_atmosphere.h:624
 msgid "Size of the high clouds' features [0.25..4]. At 1 the streaks are some km long and a few hundred m wide."
 msgstr "此选项设置高云纹理的尺寸 [0.25..4]。设为 1 时，条纹长数 km、宽数百 m。"
 
 #. option rtx.atmosphere.cirrusBrightness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:610
+#: src/dxvk/rtx_render/rtx_atmosphere.h:627
 msgid "Scale on the light the high clouds scatter [0..2]."
 msgstr "此选项设置高云散射光的缩放倍数 [0..2]。"
 
 #. option rtx.atmosphere.cloudEnabled
-#: src/dxvk/rtx_render/rtx_atmosphere.h:613
+#: src/dxvk/rtx_render/rtx_atmosphere.h:630
 msgid "Enable procedural cloud rendering."
 msgstr "启用程序化云渲染。"
 
 #. option rtx.atmosphere.cloudDensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:614
+#: src/dxvk/rtx_render/rtx_atmosphere.h:631
 msgid "Cloud opacity/density multiplier."
 msgstr "云的不透明度/密度倍数。"
 
 #. option rtx.atmosphere.cloudAltitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:615
+#: src/dxvk/rtx_render/rtx_atmosphere.h:632
 msgid "Cloud layer altitude in kilometers."
 msgstr "云层高度（单位：千米）。"
 
 #. option rtx.atmosphere.cloudColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:616
+#: src/dxvk/rtx_render/rtx_atmosphere.h:633
 msgid "Base cloud color (albedo)."
 msgstr "云的基础颜色（反照率）。"
 
 #. option rtx.atmosphere.cloudWindSpeed
-#: src/dxvk/rtx_render/rtx_atmosphere.h:617
+#: src/dxvk/rtx_render/rtx_atmosphere.h:634
 msgid "Cloud drift speed in km/s. Clouds scroll with this velocity."
 msgstr "云的漂移速度 (km/s)。云会以此速度滚动。"
 
 #. option rtx.atmosphere.cloudWindDirection
-#: src/dxvk/rtx_render/rtx_atmosphere.h:618
+#: src/dxvk/rtx_render/rtx_atmosphere.h:635
 msgid "Cloud wind direction in degrees (0 = +X, 90 = +Z)."
 msgstr "云的风向（单位：度；0 = +X，90 = +Z）。"
 
 #. option rtx.atmosphere.cloudEvolutionSpeed
-#: src/dxvk/rtx_render/rtx_atmosphere.h:619
+#: src/dxvk/rtx_render/rtx_atmosphere.h:636
 msgid "Cloud field-evolution (morph) speed in km/s. Slowly scrolls the base 3D noise sample position through the volume — dominated by a vertical scroll through the decorrelated, tile-wrapping Y axis — so cloud formations form and dissolve in place instead of translating rigidly with the wind. Decorrelated from wind, so it also breaks the wind tile-repeat. 0 = field frozen (legacy rigid behavior)."
 msgstr "云场演变（变形）速度 (km/s)。使基础 3D 噪声采样位置在体积中缓慢滚动——主要是沿去相关、平铺环绕的 Y 轴垂直滚动——从而使云团原地形成和消散，而不是随风整体平移。由于与风去相关，它也能打破风造成的平铺重复。0 = 云场冻结（旧版刚性行为）。"
 
 #. option rtx.atmosphere.cloudShadowStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:634
+#: src/dxvk/rtx_render/rtx_atmosphere.h:651
 msgid "How strongly overcast clouds dim ground and atmosphere lighting [0..1]. 1.0 = full physical voxel-grid shadow contribution from cloudVoxelShadowsEnable; 0 = shadows fully muted (voxel grid still runs but its output is mixed away)."
 msgstr "阴天云层使地面和大气光照变暗的程度 [0..1]。1.0 = 来自 cloudVoxelShadowsEnable 的完整物理体素网格阴影贡献；0 = 完全关闭阴影（体素网格仍会运行，但其输出会被混合掉）。"
 
 #. option rtx.atmosphere.cloudThickness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:640
+#: src/dxvk/rtx_render/rtx_atmosphere.h:657
 msgid "Vertical depth of the cloud slab in km."
 msgstr "云层板的垂直厚度 (km)。"
 
 #. option rtx.atmosphere.cloudMsScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:665
+#: src/dxvk/rtx_render/rtx_atmosphere.h:682
 msgid "Multi-scatter strength multiplier on the Nubis Cubed sigma_ms term [0..2]. 1.0 = paper baseline. sigma_ms is an EXTINCTION on the body lobe (exp(-sigma_ms * D_sun)), so higher = darker shadowed bulk / more shading contrast, lower = brighter, flatter body fill. (Doc fixed 2026-07-14; the old text had the direction inverted.)"
 msgstr "Nubis Cubed sigma_ms 项的多重散射强度倍数 [0..2]。1.0 = 论文基准。sigma_ms 是作用于云体波瓣的“消光”(exp(-sigma_ms * D_sun))，因此值越高，处于阴影中的云体越暗、明暗对比越强；值越低，云体填充越亮、越平。（文档已于 2026-07-14 修正；旧文本把方向写反了。）"
 
 #. option rtx.atmosphere.cloudTypeMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:672
+#: src/dxvk/rtx_render/rtx_atmosphere.h:689
 msgid "Mean cloud type across the sky [0,1]: 0=stratus, 0.5=stratocumulus, 1=cumulus."
 msgstr "整个天空的平均云类型 [0,1]：0=层云，0.5=层积云，1=积云。"
 
 #. option rtx.atmosphere.cloudTypeSpread
-#: src/dxvk/rtx_render/rtx_atmosphere.h:674
+#: src/dxvk/rtx_render/rtx_atmosphere.h:691
 msgid "Spatial variation amplitude for cloud type [0,1]. 0=uniform, 1=full range across the sky."
 msgstr "云类型的空间变化幅度 [0,1]。0=均匀，1=在整个天空中取完整范围。"
 
 #. option rtx.atmosphere.cloudTypeNoiseScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:676
+#: src/dxvk/rtx_render/rtx_atmosphere.h:693
 msgid "Region size frequency for type noise. Numerically smaller = larger spatial features. Capped at 0.0034 in the UI because faster variation puts visible 2D-noise cell structure at sub-cumulus scales (regular grid of cumulus blobs)."
 msgstr "类型噪声的区域大小频率。数值越小，空间特征越大。界面中上限为 0.0034，因为变化更快时会在小于积云的尺度上出现可见的 2D 噪声单元结构（规则排列的积云团）。"
 
 #. option rtx.atmosphere.cloudCoverageMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:680
+#: src/dxvk/rtx_render/rtx_atmosphere.h:697
 msgid "Mean cloud coverage across the sky [0,1]: 0=clear, 1=overcast."
 msgstr "整个天空的平均云量 [0,1]：0=晴朗，1=阴天。"
 
 #. option rtx.atmosphere.cloudCoverageSpread
-#: src/dxvk/rtx_render/rtx_atmosphere.h:682
+#: src/dxvk/rtx_render/rtx_atmosphere.h:699
 msgid "Spatial variation amplitude for coverage [0,1]. 0=uniform, 1=full range."
 msgstr "云量的空间变化幅度 [0,1]。0=均匀，1=完整范围。"
 
 #. option rtx.atmosphere.cloudCoverageNoiseScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:684
+#: src/dxvk/rtx_render/rtx_atmosphere.h:701
 msgid "Region size frequency for coverage noise. Independent from type noise scale."
 msgstr "云量噪声的区域大小频率。与类型噪声缩放相互独立。"
 
 #. option rtx.atmosphere.cloudCellSizeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:700
+#: src/dxvk/rtx_render/rtx_atmosphere.h:717
 msgid "Average cloud-cluster footprint in km [0.5..6] for the placement map bake. Smaller = many small clouds; larger = fewer, broader banks. Re-bakes the placement map live on change (the effective value snaps so an integer number of clusters fits the noise tile)."
 msgstr "放置图烘焙所用的平均云团占地尺寸 (km) [0.5..6]。值越小，小块云越多；值越大，云带越少越宽。更改后会实时重新烘焙放置图（实际值会对齐，使噪声图块中正好容纳整数个云团）。"
 
 #. option rtx.atmosphere.nvdfNominalCoverage
-#: src/dxvk/rtx_render/rtx_atmosphere.h:723
+#: src/dxvk/rtx_render/rtx_atmosphere.h:740
 msgid "Coverage the cloud-body SDF (NVDF) bakes at [0 or 0.25..2]. 0 = auto: track the live weather coverage quantized to 0.25 steps (re-bakes amortized each time the drift crosses a step). Nonzero pins the bake nominal; the weathers set it, and above 1 every column is present: a closed deck for overcast, rain and fog."
 msgstr "此选项设置云体 SDF (NVDF) 烘焙时使用的云量 [0 or 0.25..2]。0 = 自动：按 0.25 的步长量化并跟踪实时天气云量（每次偏差跨过一个步长时，都会分摊进行重新烘焙）。非零值固定烘焙的标称云量；天气预设会设置此值。高于 1 时，每个云柱都存在：形成供阴天、下雨和起雾使用的连续云层。"
 
 #. option rtx.atmosphere.nvdfProfileDepthKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:729
+#: src/dxvk/rtx_render/rtx_atmosphere.h:746
 msgid "Nubis3: depth into the cloud body (km) over which the dimensional profile ramps 0 -> 1 [0.1..3]. Small = dense hard-shelled clouds; large = soft translucent-edged bodies. Applies live."
 msgstr "Nubis3：维度剖面从 0 -> 1 过渡所跨越的云体内部深度 (km) [0.1..3]。值小 = 致密、外壳坚硬的云；值大 = 边缘柔和半透明的云体。实时生效。"
 
 #. option rtx.atmosphere.nubis3ErosionStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:740
+#: src/dxvk/rtx_render/rtx_atmosphere.h:757
 msgid "Nubis3: scale on the wispy/billowy noise composite that erodes the dimensional profile [0..2]. 0 = smooth un-eroded bodies (pure SDF blobs); 1 = paper-faithful erosion; higher = ragged heavily-carved clouds. Applies live."
 msgstr "Nubis3：侵蚀维度剖面的丝缕状/团簇状噪声组合的缩放 [0..2]。0 = 平滑、未侵蚀的云体（纯 SDF 团块）；1 = 忠实于论文的侵蚀；更高 = 参差不齐、被大量雕刻的云。实时生效。"
 
 #. option rtx.atmosphere.nvdfBodyErosionStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:750
+#: src/dxvk/rtx_render/rtx_atmosphere.h:767
 msgid "Nubis3: strength of the 3D noise carve applied to the cloud BODIES in the NVDF occupancy bake [0..1.5]. The carve shifts the placement waterline per voxel, baking concavity (overhangs, notches, lumps) into the otherwise-convex column bodies — the anti-blobby body lever. 0 = smooth convex bodies. Changing it re-bakes the SDF (amortized, ~6 frames)."
 msgstr "Nubis3：在 NVDF 占用烘焙中应用于云“体”的 3D 噪声雕刻强度 [0..1.5]。雕刻会逐体素移动放置水位线，将凹陷（悬垂、缺口、凸块）烘焙进原本凸起的柱状云体——这是避免云体呈团块状的调节项。0 = 平滑的凸形云体。更改此值会重新烘焙 SDF（分摊进行，约 6 帧）。"
 
 #. option rtx.atmosphere.nubis3ShapeVarietyKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:763
+#: src/dxvk/rtx_render/rtx_atmosphere.h:780
 msgid "Nubis3: mid-frequency SHAPE displacement amplitude in km [0..1.5] (the GT7 mid-band role). Pushes/pulls the body iso-surface by up to half this at ~2.4 km wavelengths — lobes, notches and full splits that turn round singular blobs into varied cloud clusters. Whole-body reshaping, not edge detail; coverage-neutral on average. 0 = off. Applies live, no rebake."
 msgstr "Nubis3：中频“形状”置换幅度 (km) [0..1.5]（相当于 GT7 中频段的作用）。以约 2.4 km 的波长将云体等值面推/拉最多此值的一半——形成凸瓣、缺口乃至完全分裂，把圆而单一的团块变成形态各异的云簇。这是对整个云体的重塑，而非边缘细节；平均而言不影响云量。0 = 关闭。实时生效，无需重新烘焙。"
 
 #. option rtx.atmosphere.cloudLightingLodThreshold
-#: src/dxvk/rtx_render/rtx_atmosphere.h:771
+#: src/dxvk/rtx_render/rtx_atmosphere.h:788
 msgid "Nubis3: contribution-weighted lighting LOD [0..0.25]. A march sample's contribution weight is view transmittance x aerial haze x its own opacity — exactly the factor its color is multiplied by in the composite. Samples below this threshold skip the expensive near-field live sun refinement (two full density-sampler calls, ~9 of ~16 texture taps per dense sample) and the moon shadow march, falling back to the D_sun grid and unshadowed moonlight — the same fallbacks the existing thin-sample density gates already use, so this only coarsens lighting that was designed to degrade that way and never removes cloud material. Targets deep-in-cloud and distance-dimmed samples, which pay full price while contributing almost nothing to the pixel. Raise until edges or crevice contrast visibly soften, then back off. 0 = disabled (every sample fully refined). Applies live."
 msgstr "Nubis3：按贡献加权的光照 LOD [0..0.25]。步进采样的贡献权重为视线透射率 x 空气雾霭 x 其自身不透明度——正是合成时其颜色所乘的系数。低于此阈值的采样会跳过开销较大的近场实时太阳精细计算（两次完整的密度采样器调用，约占每个致密采样约 16 次纹理读取中的 9 次）以及月光阴影步进，转而回退到 D_sun 网格和无阴影月光——这与现有的稀薄采样密度门限所使用的回退方式相同，因此只会降低本就设计为可以这样降级的光照精度，绝不会移除云的物质。针对的是位于云深处和因距离而变暗的采样，它们付出全部开销，却几乎不为像素提供贡献。请逐渐增大此值，直到边缘或缝隙对比度明显变柔和，然后再调回一些。0 = 禁用（所有采样都完整精细计算）。实时生效。"
 
 #. option rtx.atmosphere.nubis3EdgeErosion
-#: src/dxvk/rtx_render/rtx_atmosphere.h:795
+#: src/dxvk/rtx_render/rtx_atmosphere.h:812
 msgid "Nubis3: edge wisp cut [0..3]. Extra erosion shaped by the wispy noise channel, concentrated at the silhouette and fading by mid-shell — cuts trailing wisp shapes out of cloud edges while billowy cores keep rounded cauliflower edges. 0 = uniform erosion only. Applies live."
 msgstr "Nubis3：边缘丝缕切割 [0..3]。由丝缕噪声通道塑造的额外侵蚀，集中在轮廓处，并在外壳中部逐渐减弱——从云的边缘切出拖尾的丝缕形状，而团簇状的核心则保持圆润的花椰菜状边缘。0 = 仅均匀侵蚀。实时生效。"
 
 #. option rtx.atmosphere.cloudViewStepKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:826
+#: src/dxvk/rtx_render/rtx_atmosphere.h:843
 msgid "Distance between cloud samples along each view ray, in km [0.1..1]. Fixes the horizontal banding near the horizon (sightlines there cross 50+ km of cloud layer, which the legacy fixed 32-sample march could not resolve). PERFORMANCE: cost scales with samples per ray — overhead views are unchanged, horizon-heavy views can cost up to cloudViewSamplesMax/32 times more cloud time (2x at defaults). Raise the spacing or lower the cap to trade quality for speed; 0 = legacy fixed count (banding returns). Applies live."
 msgstr "沿每条视线的云采样间距 (km) [0.1..1]。可修复地平线附近的水平条带（那里的视线会穿过 50 km 以上的云层，旧版固定 32 次采样的步进无法解析）。性能：开销随每条光线的采样数增长——俯视视角不受影响，以地平线为主的视角最多可使云的耗时增加到 cloudViewSamplesMax/32 倍（默认设置下为 2 倍）。增大间距或降低上限可牺牲质量换取速度；0 = 旧版固定次数（条带会重新出现）。实时生效。"
 
 #. option rtx.atmosphere.cloudViewSamplesMax
-#: src/dxvk/rtx_render/rtx_atmosphere.h:837
+#: src/dxvk/rtx_render/rtx_atmosphere.h:854
 msgid "Hard cap on cloud samples per ray [32..256] — the performance governor for cloudViewStepKm. 64 resolves the default spacing out to ~6 km of cloud span; lower costs less but lets some banding back in at the far horizon. 32 = legacy cost ceiling. Applies live."
 msgstr "每条光线云采样数的硬上限 [32..256]——这是 cloudViewStepKm 的性能调节器。64 可在默认间距下解析约 6 km 的云层跨度；更低的值开销更小，但会让远处地平线重新出现一些条带。32 = 旧版开销上限。实时生效。"
 
 #. option rtx.atmosphere.cloudUndersideLightSigma
-#: src/dxvk/rtx_render/rtx_atmosphere.h:843
+#: src/dxvk/rtx_render/rtx_atmosphere.h:860
 msgid "Extinction of the light filtering down through each cloud, per km of overlying water [0..0.5]. Drives the analytic per-column underside light field: brightness varies continuously with the water above every point (dark cores, bright thin spots, smooth gradients) instead of one flat-lit sheet. Higher = darker, more dramatic undersides; 0 = underside darkening off (flat-lit base). Overall strength and the sun-elevation fade are set by Bottom Darkening. Applies live."
 msgstr "穿过每片云向下透射的光线的消光量，以上方每千米水量计 [0..0.5]。驱动解析的逐柱底面光场：亮度随每个点上方的水量连续变化（暗的核心、亮的稀薄处、平滑的渐变），而不是一整片均匀照亮的平面。值越高，底面越暗、越有戏剧性；0 = 关闭底面变暗（底部均匀照亮）。整体强度和随太阳高度的淡化由“底部变暗”设置。实时生效。"
 
 #. option rtx.atmosphere.cloudDetailStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:854
+#: src/dxvk/rtx_render/rtx_atmosphere.h:871
 msgid "Edge detail strength [0..1]. Grows high-frequency cauliflower billows OUTWARD from cloud EDGES while leaving dense cores solid. 0 = off (smooth legacy silhouettes). Note: the added billows thicken the silhouette band slightly, so high values read as marginally higher coverage."
 msgstr "此选项设置边缘细节强度 [0..1]。从云层边缘向外生成高频花椰菜状的小云团，同时保持密集核心完整。0 = 关闭（旧版平滑轮廓）。注意：新增的小云团会使轮廓带略微变厚，因此较高的值看起来会让云量略有增加。"
 
 #. option rtx.atmosphere.cloudMicroAoStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:867
+#: src/dxvk/rtx_render/rtx_atmosphere.h:884
 msgid "Billow-scale shading from the edge-detail field [0..1]: grown cauliflower knuckles brighten, carved crevices darken, so the edge detail reads inside the cloud body instead of only at the silhouette. Applies to ambient + multi-scatter body light; silver linings are exempt. 0 = off (legacy smooth shading)."
 msgstr "来自边缘细节场的团簇尺度着色 [0..1]：生长出的花椰菜状凸起变亮，雕刻出的缝隙变暗，使边缘细节在云体内部也能体现，而不仅在轮廓处。作用于环境光 + 多重散射云体光照；银边不受影响。0 = 关闭（旧版平滑着色）。"
 
 #. option rtx.atmosphere.lightningEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:886
+#: src/dxvk/rtx_render/rtx_atmosphere.h:903
 msgid "Lightning master switch. With this on, lightning is driven entirely by lightningStrikesPerMinute (default 0 = no strikes) - the weather presets raise the rate for storm archetypes. Turn this off to mute lightning everywhere, including storm presets and the Test Strike button."
 msgstr "闪电总开关。开启后，闪电完全由 lightningStrikesPerMinute 驱动（默认 0 = 无闪电）——天气预设会为风暴类型提高频率。关闭此项可在所有地方屏蔽闪电，包括风暴预设和“测试闪电”按钮。"
 
 #. option rtx.atmosphere.lightningStrikesPerMinute
-#: src/dxvk/rtx_render/rtx_atmosphere.h:892
+#: src/dxvk/rtx_render/rtx_atmosphere.h:909
 msgid "Mean lightning strike rate per minute [0..60]. Inter-strike gaps are randomized (Poisson-like) so strikes cluster and lull naturally. 0 = no automatic strikes (Test Strike still works). Driven by the weather-preset system when a preset is active (thunderstorm 12/min, rainstorm 4/min)."
 msgstr "每分钟的平均闪电次数 [0..60]。闪电间隔是随机的（类似泊松分布），因此闪电会自然地密集出现或暂歇。0 = 无自动闪电（“测试闪电”仍然有效）。启用预设时由天气预设系统驱动（雷暴 12 次/分钟，暴雨 4 次/分钟）。"
 
 #. option rtx.atmosphere.lightningFlashIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:898
+#: src/dxvk/rtx_render/rtx_atmosphere.h:915
 msgid "Radiance scale of the in-cloud flash glow. Higher = the deck lights up brighter and the glow reaches further through the cloud. Tune against your sky brightness; the flash competes with direct sunlight, so night storms need far less."
 msgstr "云内闪光辉光的辐射度缩放。值越高，云层被照得越亮，辉光在云中传播得越远。请根据天空亮度调整；闪光会与直射阳光相互竞争，因此夜间风暴所需的值要小得多。"
 
 #. option rtx.atmosphere.lightningSceneLightIntensity
-#: src/dxvk/rtx_render/rtx_atmosphere.h:903
+#: src/dxvk/rtx_render/rtx_atmosphere.h:920
 msgid "Radiance of the transient sphere light that flashes the SCENE at the strike position (independent of the in-cloud glow's intensity). 0 = cloud-only lightning (no ground flash)."
 msgstr "在闪电位置照亮“场景”的瞬时球形光源的辐射度（与云内辉光的强度无关）。0 = 仅云内闪电（无地面闪光）。"
 
 #. option rtx.atmosphere.lightningRangeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:908
+#: src/dxvk/rtx_render/rtx_atmosphere.h:925
 msgid "Maximum strike distance from the camera in km [1.5..30]. Strikes distribute uniformly by area between 1 km and this range."
 msgstr "闪电距摄像机的最大距离 (km) [1.5..30]。闪电在 1 km 到此范围之间按面积均匀分布。"
 
 #. option rtx.atmosphere.lightningColor
-#: src/dxvk/rtx_render/rtx_atmosphere.h:912
+#: src/dxvk/rtx_render/rtx_atmosphere.h:929
 msgid "Lightning flash color (linear RGB), shared by the in-cloud glow and the scene flash. Default is a cool blue-white."
 msgstr "闪电闪光颜色（线性 RGB），由云内辉光和场景闪光共用。默认为冷蓝白色。"
 
 #. option rtx.atmosphere.cloudBottomDarkening
-#: src/dxvk/rtx_render/rtx_atmosphere.h:926
+#: src/dxvk/rtx_render/rtx_atmosphere.h:943
 msgid "Strength of the cloud-underside darkening [0..1]. Scales the analytic per-column light field (shaped by Underside Shading) applied to the multi-scatter and ambient terms; the direct sun beam (silver lining) is unaffected. The darkening is strongest with the sun overhead and fades out toward the horizon, where the low sun rakes under the deck and lights the bases (sunset glow). 0 = off (uniformly lit undersides)."
 msgstr "云底变暗的强度 [0..1]。缩放应用于多重散射和环境光项的解析逐柱光场（由“底面着色”塑造）；直射阳光光束（银边）不受影响。太阳位于头顶时变暗效果最强，并向地平线方向逐渐减弱——此时低角度的太阳从云层下方掠过，照亮云底（日落辉光）。0 = 关闭（云底均匀照亮）。"
 
 #. option rtx.atmosphere.cloudSkyAmbientFill
-#: src/dxvk/rtx_render/rtx_atmosphere.h:934
+#: src/dxvk/rtx_render/rtx_atmosphere.h:951
 msgid "How strongly cloud undersides pick up the open sky around them [0..1]. Adds a sky-dome fill - the overhead sky color, bypassing the bottom-darkening since that skylight reaches the base from below/around rather than through the cloud. Lifts gloomy undersides under a bright daytime sky and tints them with the actual sky color; naturally fades at sunset (the overhead sky is dim then). Higher = brighter, more sky-colored bases; 0 = off (legacy, undersides ignore the open sky). Applies live."
 msgstr "云底从周围开阔天空获取光照的程度 [0..1]。添加天穹补光——即头顶天空的颜色，并绕过底部变暗，因为这部分天光是从下方/周围到达云底，而不是穿过云层。在明亮的白天天空下提亮阴沉的云底，并以实际天空颜色为其染色；日落时自然减弱（此时头顶天空较暗）。值越高，云底越亮、越接近天空颜色；0 = 关闭（旧版，云底忽略开阔天空）。实时生效。"
 
 #. option rtx.atmosphere.cloudAmbientShadowStrength
-#: src/dxvk/rtx_render/rtx_atmosphere.h:943
+#: src/dxvk/rtx_render/rtx_atmosphere.h:960
 msgid "Dramatic shading [0..1]: how much the sky-ambient fill is attenuated by sun-shadow depth inside the cloud. The ambient term otherwise refloods sun-shadowed bulk with bright daytime sky light, flattening the cloud; with this, shaded cores fall toward dark grey while sunlit faces and silver linings keep their full ambient - the high-contrast puffy-cumulus read. The sky-dome underside fill (Sky Ambient Fill) is exempt so midday bases keep their open-sky floor. 0 = off (legacy flat ambient). Applies live."
 msgstr "戏剧化着色 [0..1]：云内太阳阴影深度对天空环境补光的衰减程度。否则环境光项会用明亮的白天天光重新填满处于太阳阴影中的云体，使云看起来扁平；启用后，处于阴影中的核心会趋向深灰色，而受阳光照射的面和银边保留完整的环境光——呈现高对比度的蓬松积云效果。天穹对云底的补光（“天空环境补光”）不受影响，因此正午的云底仍保有来自开阔天空的基础亮度。0 = 关闭（旧版平坦环境光）。实时生效。"
 
 #. option rtx.atmosphere.cloudAerialHazePerKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:964
+#: src/dxvk/rtx_render/rtx_atmosphere.h:981
 msgid "Per-km haze extinction applied to cloud RADIANCE (effect A of the aerial-perspective path). Dims distant cloud samples toward atmospheric color so they read as 'softer / duller with distance.' Visual softness control - does NOT prevent the horizon white wall by itself. 0 = no haze. Default 0.05."
 msgstr "应用于云“辐射度”的每千米雾霭消光（空气透视路径的效果 A）。使远处的云采样向大气颜色变暗，让云看起来“随距离变得更柔和/更暗淡”。这是视觉柔和度控制——仅靠它“无法”消除地平线处的白墙。0 = 无雾霭。默认值 0.05。"
 
 #. option rtx.atmosphere.cloudAerialFadePerKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:970
+#: src/dxvk/rtx_render/rtx_atmosphere.h:987
 msgid "Per-km fade extinction applied to cloud ALPHA accumulation (effect B of the aerial-perspective path). Distant samples stop piling up extinction so horizon-grazing rays don't form a solid white wall. Does NOT affect cloud appearance close to camera. 0 = no fade (legacy white-wall behavior). Default 0.05."
 msgstr "应用于云“Alpha”累积的每千米淡出消光（空气透视路径的效果 B）。远处的采样不再累积消光，使掠过地平线的光线不会形成一堵实心白墙。“不会”影响靠近摄像机的云的外观。0 = 无淡出（旧版白墙行为）。默认值 0.05。"
 
 #. option rtx.atmosphere.cloudPhaseG1
-#: src/dxvk/rtx_render/rtx_atmosphere.h:977
+#: src/dxvk/rtx_render/rtx_atmosphere.h:994
 msgid "Primary HG asymmetry; strong forward-scatter, drives silver lining at backlit edges."
 msgstr "主 HG 不对称参数；强前向散射，形成逆光边缘的银边。"
 
 #. option rtx.atmosphere.cloudRenderResolutionScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1010
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1027
 msgid "Resolution scale of the cloud render target relative to the internal (DLSS-input) resolution [0.25..1]. 0.5 = quarter the pixels (~4x cheaper cloud march); 1.0 = native (legacy, bit-exact). Applies on the next frame; live-tunable."
 msgstr "云渲染目标相对于内部（DLSS 输入）分辨率的缩放比例 [0.25..1]。0.5 = 像素数为四分之一（云步进开销约为原来的 1/4）；1.0 = 原生（旧版，逐位一致）。下一帧生效；可实时调整。"
 
 #. option rtx.atmosphere.cloudHistoryWeight
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1015
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1032
 msgid "EMA history weight of the cloud temporal smoother [0..0.98]. Higher = smoother/softer clouds that respond slowly; lower = crisper, faster-responding clouds with more visible per-frame jitter. 0 disables the temporal blend entirely (raw jittered march). 0.92 = the previous hardcoded value. Applies live."
 msgstr "云时域平滑器的 EMA 历史权重 [0..0.98]。值越高，云越平滑柔和，但响应较慢；值越低，云越清晰、响应越快，但每帧抖动更明显。0 表示完全禁用时域混合（原始的抖动步进）。0.92 = 以前硬编码的值。实时生效。"
 
 #. option rtx.atmosphere.cloudSecondaryLutEnable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1022
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1039
 msgid "Supply clouds to secondary rays (indirect bounces, PSR, reflections) from a small per-frame baked dome LUT instead of a per-ray cloud march. Large performance win on cloudy skies, and reflected/indirect clouds match the primary Nubis look. Disable to make secondary sky-miss rays cloudless."
 msgstr "通过每帧烘焙的小型穹顶 LUT 为次级光线（间接反弹、PSR、反射）提供云，而不是逐光线进行云步进。在多云天空下能大幅提升性能，且反射/间接光中的云与主视图的 Nubis 外观一致。禁用后，未命中而射向天空的次级光线将看不到云。"
 
 #. option rtx.atmosphere.cloudLayer2Enable
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1122
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1139
 msgid "When true, cloud_render.comp.slang marches a second 'echo' cloud deck above the primary slab — the same cloud-slab density model at a higher, gapped altitude, marched cheaply (low step budget, analytic sun shadow, no moon path). Layer 2 has its own altitude / thickness / type / coverage / density-scale / noise-seed knobs (the cloudLayer2* options below); the seed decorrelates the deck's coverage/type field from layer 1 so it reads as a related-but-different cloudscape. Voxel-grid terrain shadows + ground-shadow NEE remain layer-1-only."
 msgstr "为 true 时，cloud_render.comp.slang 会在主云层板上方步进第二个“回声”云层——使用相同的云层板密度模型，位于更高且有间隔的高度，并以低开销方式步进（较少的步数预算、解析太阳阴影、无月光路径）。第 2 层有自己的高度/厚度/类型/云量/密度缩放/噪声种子调节项（即下方的 cloudLayer2* 选项）；种子使该云层的云量/类型场与第 1 层去相关，从而呈现出相关但不同的云景。体素网格地形阴影 + 地面阴影 NEE 仍仅适用于第 1 层。"
 
 #. option rtx.atmosphere.cloudLayer2Altitude
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1132
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1149
 msgid "Altitude (km) of the layer-2 deck base. The gap between the layer-1 top (cloudAltitude + cloudThickness) and this value is the clear-sky band separating the two decks."
 msgstr "第 2 层云底的高度 (km)。第 1 层顶部 (cloudAltitude + cloudThickness) 与此值之间的间隔，就是分隔两层云的晴空带。"
 
 #. option rtx.atmosphere.cloudLayer2Thickness
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1136
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1153
 msgid "Vertical depth (km) of the layer-2 deck."
 msgstr "第 2 层云的垂直厚度 (km)。"
 
 #. option rtx.atmosphere.cloudLayer2TypeMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1138
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1155
 msgid "[0,1] mean cloud type for layer 2. Low values (~0.05) sample the LUT's stratus-shaped column — appropriate for cirrus."
 msgstr "第 2 层的平均云类型 [0,1]。较低的值（~0.05）会采样 LUT 中层云形状的列——适合卷云。"
 
 #. option rtx.atmosphere.cloudLayer2CoverageMean
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1141
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1158
 msgid "[0,1] mean coverage for layer 2. Defaults sparser than layer 1 so cirrus reads as wispy patches rather than overcast."
 msgstr "第 2 层的平均云量 [0,1]。默认比第 1 层更稀疏，使卷云呈现为丝缕状的斑块，而不是阴天。"
 
 #. option rtx.atmosphere.cloudLayer2DensityScale
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1152
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1169
 msgid "Per-step density multiplier applied to layer 2 only. Lower values keep the echo deck from competing visually with the cumulus deck below."
 msgstr "仅应用于第 2 层的每步密度倍数。较低的值可避免回声云层在视觉上与下方的积云层相互竞争。"
 
 #. option rtx.atmosphere.cloudLayer2Color
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1167
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1184
 msgid "Base color (albedo) of the layer-2 echo deck, independent of the main cloudColor. Defaults to the same near-white so the deck matches layer 1 until changed; tint it to differentiate the upper deck (e.g. cooler high cirrus). The deck shares all other look knobs with layer 1 (phase, multi-scatter, detail, etc.)."
 msgstr "第 2 层回声云层的基础颜色（反照率），独立于主 cloudColor。默认使用相同的近白色，因此在更改之前该层与第 1 层一致；可为其染色以区分上层云（例如色调更冷的高空卷云）。该层与第 1 层共用所有其他外观调节项（相位、多重散射、细节等）。"
 
 #. option rtx.atmosphere.cloudLayer2CellSizeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1174
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1191
 msgid "Size of the layer-2 deck's cloudlets in km [0.1..6]. Altocumulus elements are a few hundred metres across, a degree or a few seen from below. The deck reads layer 1's cloud bodies at this size, and its coverage sets how much of the sky its patches fill."
 msgstr "第 2 层云层中小云块的尺寸，单位 km [0.1..6]。高积云的云块宽几百米，从下方看张角约为 1 度至数度。该云层以此尺寸读取第 1 层的云体，其云量决定这些云块覆盖天空的比例。"
 
 #. option rtx.atmosphere.cloudLayer2PatchSizeKm
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1178
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1195
 msgid "Size of the patches and bands the layer-2 deck comes in, in km [2..60], longer along the wind. Between them the sky is clear of it."
 msgstr "第 2 层云层的云区与云带尺寸，单位 km [2..60]，沿风向更长。两者之间的天空没有该云层遮挡。"
 
 #. option rtx.atmosphere.twilightFadeDepth
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1182
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1199
 msgid "How far the sun sets below the horizon, in degrees [3..18], before the sky's own light has faded out. The fade begins halfway there; above it the atmosphere's own twilight shows, which already dims by orders of magnitude. The default keeps the blue hour and the glow over the sunset through nautical twilight."
 msgstr "太阳落到地平线以下多深时天空自身的光才会消失，单位为度 [3..18]。衰减从该深度的一半处开始；在此之上仍可看到大气自身的暮光，尽管其亮度已降低数个数量级。默认值使蓝调时刻和日落方向的余晖持续到航海暮光结束。"
 
 #. option rtx.atmosphere.noHorizon
-#: src/dxvk/rtx_render/rtx_atmosphere.h:1188
+#: src/dxvk/rtx_render/rtx_atmosphere.h:1205
 msgid "Sky in every direction, for maps that float in the sky or in space. Below the horizon the sky goes on instead of the haze of the ground: the colours of the sky above, mirrored, with clouds and high clouds from the opposite side, so they are no reflection of those above. The sun's glow stays around the sun, and the stars and moons show where they are. The sun still sets: below the horizon it is night."
 msgstr "让天空覆盖所有方向，适用于漂浮在空中或太空中的地图。地平线以下不再是地面的雾霭，而是继续延伸的天空：颜色为上方天空的镜像，云和高云则取自相反一侧，因此不是上方云层的倒影。太阳的辉光仍围绕太阳，星星和月亮显示在它们实际所在的位置。太阳仍会落下：太阳位于地平线以下时为夜晚。"
 
@@ -4881,7 +4886,7 @@ msgstr "程序化表面预设。下方的调节项用于微调所选风格。"
 msgid "Crater Density"
 msgstr "陨石坑密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:182 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1157
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:182 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1162
 msgid "Detail"
 msgstr "细节"
 
@@ -5162,43 +5167,47 @@ msgstr "云层亮度"
 msgid "Overall cloud-moon lighting: the directional silver-lining term AND the ambient airglow together. For forward-glow emphasis only, use Silver Lining Intensity (Cloud-Look & Halo Shape) instead of stacking this."
 msgstr "云层月光的整体光照：同时包括定向银边项“和”环境气辉。如果只想强调前向辉光，请使用“银边强度”（位于“云层外观与光晕形状”中），而不要叠加此值。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:426
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:423
+msgid "Daytime Brightness"
+msgstr "白天亮度"
+
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:431
 msgid "Cloud-Look & Halo Shape"
 msgstr "云层外观与光晕形状"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:427
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:432
 msgid "Silver Lining Intensity"
 msgstr "银边强度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:430
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:435
 msgid "Forward-glow emphasis ONLY: scales the directional silver-lining term (Lambert diffuse + HG phase) in front of the moon and nothing else. The overall cloud-moon level (incl. airglow) is Cloud Brightness (Global Lighting) - set that first, then emphasize here. 0 = no silver lining. Diffuse-vs-phase ratio: .conf moonCloudDiffuseGain / moonCloudPhaseGain."
 msgstr "“仅”用于强调前向辉光：只缩放月亮前方的定向银边项（Lambert 漫反射 + HG 相位），不影响其他任何内容。云层月光的整体亮度（包括气辉）由“云层亮度”（位于“整体光照”中）控制——请先设置它，再在此处进行强调。0 = 无银边。漫反射与相位的比例：.conf 中的 moonCloudDiffuseGain / moonCloudPhaseGain。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:437
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:442
 msgid "Silver Lining Sharpness"
 msgstr "银边锐度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:440
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:445
 msgid "Tightness of the silver-lining glow peak. Higher = sharper pinpoint; lower = softer falloff. Henyey-Greenstein g for cloud-moon forward scatter. Default 0.85."
 msgstr "银边辉光峰值的集中程度。值越高，光点越锐利；值越低，衰减越柔和。即云层月光前向散射的 Henyey-Greenstein g 值。默认值 0.85。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:443
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:448
 msgid "Halo Glow"
 msgstr "光晕辉光"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:446
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:451
 msgid "MASTER over the moon's glow: scales the disk halo AND the cloud ambient airglow together. 0 = no halo / airglow. 1 = default. Halo-vs-airglow ratio: Halo Brightness below (halo-only trim), or .conf moonHaloMagnitude / moonAmbientAirglow."
 msgstr "月亮辉光的“总控”：同时缩放月盘光晕“和”云层环境气辉。0 = 无光晕/气辉。1 = 默认。光晕与气辉的比例：使用下方的“光晕亮度”（仅调整光晕），或 .conf 中的 moonHaloMagnitude / moonAmbientAirglow。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:453
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:458
 msgid "Halo Brightness"
 msgstr "光晕亮度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:456
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:461
 msgid "Halo-only trim under the Halo Glow master: scales the disk halo Gaussian WITHOUT touching the cloud airglow - sets the halo : airglow ratio. Default 15 is the FNV tonemapper calibration (1 = physically pure)."
 msgstr "“光晕辉光”总控下仅针对光晕的微调：缩放月盘光晕高斯项，但“不”影响云层气辉——用于设置光晕 : 气辉的比例。默认值 15 是针对 FNV 色调映射器的校准值（1 = 纯物理值）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:574
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:579
 msgid ""
 "Skybox Rasterization: Traditional skybox rendering\n"
 "Numos: Hillaire atmospheric scattering"
@@ -5206,133 +5215,133 @@ msgstr ""
 "天空盒光栅化：传统天空盒渲染\n"
 "Numos：Hillaire 大气散射"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:577
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:582
 msgid "Sky Brightness"
 msgstr "天空亮度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:581
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:586
 #, c-format
 msgid "Atmosphere Presets:"
 msgstr "大气预设："
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:591
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:596
 msgid "Earth (Default)"
 msgstr "地球（默认）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:606
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:611
 msgid "Physically accurate Earth atmosphere parameters from Hillaire paper"
 msgstr "来自 Hillaire 论文的物理准确的地球大气参数"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:609
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:614
 msgid "Mars"
 msgstr "火星"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:625
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:630
 msgid "Mars-like atmosphere: thin, dusty, yellowish sky with blue sunsets"
 msgstr "类火星大气：稀薄、多尘、偏黄的天空，日落呈蓝色"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:628
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:633
 msgid "Clear Sky"
 msgstr "晴朗天空"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:642
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:647
 msgid "Crystal clear atmosphere with minimal haze"
 msgstr "清澈透明的大气，雾霭极少"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:644
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:649
 msgid "Polluted/Hazy"
 msgstr "污染/雾霾"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:659
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:664
 msgid "Heavy atmospheric haze with strong light scattering"
 msgstr "浓重的大气雾霾，光散射强烈"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:662
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:667
 msgid "Alien World"
 msgstr "外星世界"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:678
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:683
 msgid "Fictional alien atmosphere with green-tinted scattering"
 msgstr "虚构的外星大气，散射带绿色调"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:681
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:686
 msgid "Desert Planet"
 msgstr "沙漠星球"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:695
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:700
 msgid "Hot, arid world with sandy atmospheric dust"
 msgstr "炎热干旱的世界，大气中充满沙尘"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:701
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:706
 msgid "Weather Presets"
 msgstr "天气预设"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:710
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:715
 #, c-format
 msgid "Active weather-owned controls below show the effective blended value and are read-only. Edit them in Weather Presets."
 msgstr "下方由当前天气控制的选项显示的是实际混合后的值，且为只读。请在“天气预设”中编辑它们。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:720
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:725
 msgid "Atmosphere"
 msgstr "大气"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:727
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:732
 msgid "Air"
 msgstr "空气"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:729
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:734
 msgid "Density of air molecules"
 msgstr "空气分子密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:732 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:370
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:737 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:370
 msgid "Dust"
 msgstr "沙尘"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:734
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:739
 msgid "Density of aerosols/dust"
 msgstr "气溶胶/尘埃密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:738
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:743
 msgid "Dust Absorption"
 msgstr "尘埃吸收"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:741
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:746
 msgid "How much of the light the aerosol absorbs rather than scatters. Low = a bright, milky haze; high = a dark, smoky one."
 msgstr "此选项设置气溶胶吸收而非散射的光所占比例。低值会形成明亮、乳白色的雾霭；高值会形成暗淡、烟雾状的雾霭。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:744
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:749
 msgid "Ozone"
 msgstr "臭氧"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:745
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:750
 msgid "Density of ozone layer"
 msgstr "臭氧层密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:749
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:754
 msgid "No Horizon"
 msgstr "无地平线"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:751
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:756
 msgid "Aerial Perspective"
 msgstr "空气透视"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:754
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:759
 msgid "Apply the atmosphere's in-scatter and extinction to scene geometry, which is what gives distant buildings and terrain their haze and desaturation - the strongest distance cue an outdoor scene has. With this off, everything past the global volumetrics froxel range renders at full saturation and contrast. Hands off to the volumetrics grid at its range so the two do not double count."
 msgstr "将大气的内散射和消光应用于场景几何体，远处的建筑和地形正是因此才呈现出雾霭感和较低的饱和度——这是户外场景中最强的距离线索。关闭后，超出全局体积效果 froxel 范围的一切都会以完全的饱和度和对比度渲染。在体积效果网格的范围边界处与其衔接，因此两者不会重复计算。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:761
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:766
 msgid "Range"
 msgstr "范围"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:764
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:769
 msgid "Depth covered by the 32-slice aerial perspective volume. Reduce for denser atmospheres to spend the slices over a shorter, more accurate range."
 msgstr "32 切片空气透视体积覆盖的深度。对于较浓的大气，可减小此值，把切片用在更短、更精确的范围内。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:772
 msgid "Near Fade Start"
 msgstr "近处淡入起点"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:771
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:776
 msgid ""
 "Distance below which this volume is not applied to a surface at all - its fogStart.\n"
 "\n"
@@ -5346,19 +5355,19 @@ msgstr ""
 "\n"
 "如果光晕仍会出现在室内几何体上，请增大此值；如果近场雾霭明显缺失，请减小此值。晴朗空气在最初几百米内的消光可以忽略不计，因此这里损失的真实雾霭非常少。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:782
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:787
 msgid "Near Fade End"
 msgstr "近处淡入终点"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:786
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:791
 msgid "Distance at which this volume reaches full strength. Between the fade start and here it ramps in smoothly, so a receding floor or road shows no band where the volume takes over. At or below the start distance the transition becomes a hard step."
 msgstr "此体积达到完全强度时的距离。在淡入起点与此处之间平滑过渡，因此向远处延伸的地面或道路不会在体积接管处出现条带。若小于或等于起始距离，过渡将变为硬切换。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:790
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:795
 msgid "Resolution"
 msgstr "分辨率"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:794
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:799
 msgid ""
 "Screen-space resolution of this volume, on both axes.\n"
 "\n"
@@ -5372,11 +5381,11 @@ msgstr ""
 "\n"
 "开销与此值成平方关系，且仅为算术运算——除非在下方启用了场景阴影，否则烘焙不会追踪任何光线。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:801
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:806
 msgid "Depth Slices"
 msgstr "深度切片数"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:805
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:810
 msgid ""
 "Depth slices in this volume.\n"
 "\n"
@@ -5386,11 +5395,11 @@ msgstr ""
 "\n"
 "与上方的分辨率分开设置，因为此轴决定雾霭随“距离”如何变化，而指数切片分布已使每个切片具有相同的相对深度分辨率——因此所需的采样远少于屏幕轴。开销与此值成线性关系。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:811
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:816
 msgid "Scene Shadows"
 msgstr "场景阴影"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:814
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:819
 msgid ""
 "Trace the scene for sun occlusion of the air column this volume integrates.\n"
 "\n"
@@ -5404,31 +5413,31 @@ msgstr ""
 "\n"
 "阴影光束属于全局体积效果网格，它会对包括天空未命中在内的每个像素进行积分，因此其阴影可以无缝地跨越轮廓。此体积从 rtx.volumetrics.froxelMaxDistanceMeters 结束处开始，因此扩大该范围就能把更多处于阴影中的近场交给能够正确解析它的系统。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:819
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:824
 msgid "Shadow Range"
 msgstr "阴影范围"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:823
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:828
 msgid "How far from the camera scene geometry may shadow the column. Samples past this trace nothing and count as sunlit, which is what the air above the rooftops actually is. Raise it for scenes with occluders far larger than a kilometre; lower it to spend fewer rays."
 msgstr "距摄像机多远以内的场景几何体可以为空气柱投射阴影。超出此距离的采样不进行追踪，并视为受阳光照射，这正是屋顶上方空气的实际情况。对于遮挡物远大于一千米的场景，请增大此值；减小此值可减少光线数量。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:829
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:834
 msgid "Off (production)"
 msgstr "关闭（正式使用）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:830
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:835
 msgid "1: Force occluded (no trace)"
 msgstr "1：强制遮挡（不追踪）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:831
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:836
 msgid "2: Trace, inverted"
 msgstr "2：追踪并反转"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:833
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:838
 msgid "Scene Shadow Diagnostic"
 msgstr "场景阴影诊断"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:837
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:842
 msgid ""
 "Takes apart the ways scene shadowing can silently do nothing - they all look the same on screen otherwise.\n"
 "\n"
@@ -5442,11 +5451,11 @@ msgstr ""
 "\n"
 "2 追踪并反转：光晕必须“仅”在光线找到几何体的位置保留。如果整个屏幕保持均匀照亮，则说明光线没有命中任何物体。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:846
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:851
 msgid "Forward Scatter Cap"
 msgstr "前向散射上限"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:850
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:855
 msgid ""
 "Caps the Mie anisotropy the aerial perspective volume may use. The sky keeps the full Mie Anisotropy under Advanced, so this does not touch the glow around the sun itself.\n"
 "\n"
@@ -5456,616 +5465,616 @@ msgstr ""
 "\n"
 "强前向散射波瓣在直视太阳时最亮，而此时表面前方的空气也最有可能正处于该表面自身的阴影中。消除由此产生的光晕靠的是上方的“场景阴影”；此上限则是针对“阴影范围”以外、不进行任何追踪的空气柱的第二道防线。将其向“米氏各向异性”调高，可使远处几何体上朝向太阳方向的雾霭更强。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:863 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:473
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:868 src/dxvk/rtx_render/rtx_global_volumetrics.cpp:473
 msgid "Planet Radius"
 msgstr "行星半径"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:864
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:869
 msgid "Atmosphere Thickness"
 msgstr "大气层厚度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:867
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:872
 msgid "Mie Anisotropy"
 msgstr "米氏各向异性"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:871
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:876
 msgid "Sun Color (Base)"
 msgstr "太阳颜色（基础）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:871
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:876
 msgid "Sun Illuminance"
 msgstr "太阳照度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:874
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:879
 msgid "Sun spectral color (Hillaire base illuminance, chromaticity)."
 msgstr "太阳光谱颜色（Hillaire 基础照度，色度）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:875
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:880
 msgid "Sun base illuminance magnitude (overall sun-power level)."
 msgstr "太阳基础照度量级（太阳整体功率水平）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:880
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:885
 msgid "Air Color (Base)"
 msgstr "空气颜色（基础）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:880
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:885
 msgid "Air Scattering Strength"
 msgstr "空气散射强度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:883
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:888
 msgid "Air molecule scattering chromaticity (Rayleigh per-channel scattering coefficients). Larger blue = cooler sky."
 msgstr "空气分子散射色度（瑞利逐通道散射系数）。蓝色越大，天空越偏冷色调。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:885
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:890
 msgid "Air scattering magnitude. Higher = more atmospheric scattering overall."
 msgstr "空气散射量级。值越高，整体大气散射越多。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:890
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:895
 msgid "Dust Color (Base)"
 msgstr "尘埃颜色（基础）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:890
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:895
 msgid "Dust Scattering Strength"
 msgstr "尘埃散射强度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:893
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:898
 msgid "Aerosol / dust scattering chromaticity (Mie per-channel coefficients)."
 msgstr "气溶胶/尘埃散射色度（米氏逐通道系数）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:894
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:899
 msgid "Dust scattering magnitude. Higher = hazier atmosphere."
 msgstr "尘埃散射量级。值越高，大气越朦胧。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:898
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:903
 msgid "Dust Absorption Strength"
 msgstr "尘埃吸收强度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:898
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:903
 msgid "Dust Absorption Tint (Base)"
 msgstr "尘埃吸收染色（基础）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:901
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:906
 msgid "Aerosol / dust ABSORPTION chromaticity. Aerosols absorb as well as scatter, and this is the half that darkens rather than brightens. Tinting it is what makes dust brown-and-dim or smoke grey-and-dark instead of merely denser; a blue-weighted absorption is what inverts a Mars-like sky and its sunsets."
 msgstr "气溶胶/尘埃的“吸收”色度。气溶胶既会散射也会吸收，而吸收是使其变暗而非变亮的那一半。为其染色，正是让尘埃呈现昏暗的棕色、让烟雾呈现深灰色而不只是变得更浓的关键；偏蓝的吸收则会使类火星的天空及其日落颜色反转。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:905
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:910
 msgid "Dust absorption magnitude. Raise relative to Dust Scattering Strength to darken haze as it thickens; Earth's aerosols sit at roughly 4.4e-3 /km, comparable to their scattering."
 msgstr "尘埃吸收量级。相对于“尘埃散射强度”增大此值，可使雾霭在变浓时变暗；地球气溶胶约为 4.4e-3 /km，与其散射相当。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:910
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:915
 msgid "Ozone Absorption Strength"
 msgstr "臭氧吸收强度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:910
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:915
 msgid "Ozone Tint (Base)"
 msgstr "臭氧染色（基础）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:913
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:918
 msgid "Ozone absorption chromaticity (per-channel coefficients). Affects twilight color and high-altitude tint."
 msgstr "臭氧吸收色度（逐通道系数）。影响暮光颜色和高空色调。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:915
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:920
 msgid "Ozone absorption magnitude."
 msgstr "臭氧吸收量级。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:917
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:922
 msgid "Ozone Layer Altitude"
 msgstr "臭氧层高度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:918
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:923
 msgid "Ozone Layer Width"
 msgstr "臭氧层宽度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:920
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:925
 msgid "Half-width of the ozone tent profile, and therefore the vertical ozone column in km (the paper uses a 30 km wide tent, so 15)."
 msgstr "臭氧帐篷形分布的半宽，从而决定垂直臭氧柱 (km)（论文使用 30 km 宽的帐篷形分布，因此为 15）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:923
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:928
 msgid "Multiscatter Physical Strength"
 msgstr "多重散射物理强度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:925
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:930
 msgid "0 = artistic multiscattering (analytical inline fit; preset color stays faithful, easy to style). 1 = physical multiscattering (the Hillaire EGSR 2020 Psi_ms LUT: second-order scattering plus the 1/(1-f_ms) series for every higher order, with the ground bounce evaluated in-march. Its colour is derived from the atmosphere's composition rather than assumed, so it is harder to art-direct but correct). Intermediate values blend."
 msgstr "0 = 艺术化多重散射（内联解析拟合；预设颜色保持原样，易于风格化）。1 = 物理多重散射（Hillaire EGSR 2020 的 Psi_ms LUT：二阶散射加上用于所有更高阶的 1/(1-f_ms) 级数，并在步进中计算地面反弹。其颜色由大气成分推导而来而非假定，因此较难进行艺术调整，但结果正确）。中间值则进行混合。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:934
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:939
 msgid "Multiscatter Strength"
 msgstr "多重散射强度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:936
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:941
 msgid "Global scale on the multiscattering 'fill' term. The physical model adds a broadband (pale-blue) multiscatter term that desaturates warm sunset color. Lower (e.g. 0.3-0.6) to let warm single-scatter dominate for a punchier sunset; 1.0 = physical. Feeds the sky-view LUT, so clouds inherit it."
 msgstr "对多重散射“填充”项的全局缩放。物理模型会加入一个宽频（淡蓝色）多重散射项，降低温暖日落色彩的饱和度。降低此值（例如 0.3-0.6）可让温暖的单次散射占主导，使日落更鲜明；1.0 = 物理值。此值会输入天空视图 LUT，因此云也会继承它。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:940
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:945
 msgid "Sunset Saturation"
 msgstr "日落饱和度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:942
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:947
 msgid "Saturation boost on sky radiance, ramped in only as the sun nears the horizon (midday sky untouched). >1 amplifies the warm horizon hues the physical model renders accurately but undersaturated; 1.0 = no change. Feeds the sky-view LUT, so clouds inherit the warmer ambient."
 msgstr "对天空辐射度的饱和度增强，仅在太阳接近地平线时逐渐生效（正午天空不受影响）。>1 会增强物理模型渲染准确但饱和度不足的温暖地平线色调；1.0 = 不变。此值会输入天空视图 LUT，因此云也会继承更温暖的环境光。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:947
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:952
 msgid "Sky Indirect Scale"
 msgstr "天空间接光缩放"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:951
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:956
 msgid "Multiplier for sky radiance gathered by diffuse indirect bounces only. 1.0 = physical. Raise it to brighten diffuse sky fill (the distant-light sun out-radiates the sky, so indirect lighting reads dull). Sky seen via reflection, refraction, alpha-cutout, or the primary view stays at physical brightness, so reflections keep matching the visible sky."
 msgstr "仅作用于漫反射间接反弹所收集的天空辐射度的倍数。1.0 = 物理值。增大此值可提亮漫反射天空补光（作为远距离光源的太阳辐射度高于天空，因此间接光照看起来较暗淡）。通过反射、折射、Alpha 镂空或主视图看到的天空保持物理亮度，因此反射始终与可见天空一致。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:977
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:982
 msgid "Night Sky"
 msgstr "夜空"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:979
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:984
 msgid "Twilight Depth"
 msgstr "暮光深度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:982
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:987
 msgid "How far the sun sets below the horizon before the sky's own light has faded out. The default keeps the blue hour and the glow over the sunset through nautical twilight."
 msgstr "太阳落到地平线以下多深时，天空自身的光才会消失。默认值使蓝调时刻和日落方向的余晖持续到航海暮光结束。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:985
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:990
 msgid "Night Sky Brightness"
 msgstr "夜空亮度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:988
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:993
 msgid "Airglow / ambient night-sky brightness."
 msgstr "气辉/夜空环境亮度。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:990
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:995
 msgid "Night Sky Color"
 msgstr "夜空颜色"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:993
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:998
 msgid "Tint of the ambient night-sky / airglow contribution. Magnitude is set by Night Sky Brightness above."
 msgstr "夜空环境光/气辉贡献的染色。强度由上方的“夜空亮度”设置。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1003
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1008
 msgid "Moons"
 msgstr "月亮"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1022
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1027
 msgid "Clouds"
 msgstr "云"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1023
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1028
 msgid "Enable Clouds"
 msgstr "启用云"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1031
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1036
 msgid "Basic"
 msgstr "基础"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1033 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1405
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1038 src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1410
 msgid "Coverage"
 msgstr "云量"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1037
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1042
 msgid "How much of the sky has clouds. 0 = clear, 1 = overcast."
 msgstr "天空中云的覆盖程度。0 = 晴朗，1 = 阴天。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1039
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1044
 msgid "Cloud Type"
 msgstr "云类型"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1043
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1048
 msgid "Erosion character of the clouds: 0 = wispy / stratiform carving, 1 = billowy cumulus lumps. (Under the Nubis3 SDF model, vertical cloud shape comes from the baked bodies - this styles how they are carved, it no longer re-profiles stratus -> cumulus.)"
 msgstr "云的侵蚀特征：0 = 丝缕状/层状雕刻，1 = 团簇状积云团块。（在 Nubis3 SDF 模型下，云的垂直形状来自烘焙的云体——此项决定云体的雕刻风格，不再将层云 -> 积云重新塑形。）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1049
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1054
 msgid "Density"
 msgstr "密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1053
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1058
 msgid "Cloud opacity. Higher = thicker / darker clouds."
 msgstr "云的不透明度。值越高，云越厚/越暗。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1055
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1060
 msgid "Altitude"
 msgstr "高度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1059
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1064
 msgid "Cloud layer altitude (km above the ground)."
 msgstr "云层高度（距地面的千米数）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1061
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1066
 msgid "Depth"
 msgstr "厚度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1065
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1070
 msgid "Vertical depth of the cloud layer in km."
 msgstr "云层的垂直厚度 (km)。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1070
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1075
 msgid "Base cloud albedo (RGB). Click the swatch for a color picker."
 msgstr "云的基础反照率 (RGB)。点击色块可打开取色器。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1084
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1089
 msgid "Shape"
 msgstr "形状"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1085
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1090
 msgid "Shape Variety"
 msgstr "形状多样性"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1088
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1093
 msgid "Mid-frequency (~2.4 km) push/pull of the whole body surface — lobes, notches and full splits that break round singular blobs into varied cloud clusters (the GT7 mid-band role). Live, no rebake. Higher costs some empty-space-skip perf."
 msgstr "对整个云体表面进行中频（约 2.4 km）推/拉——形成凸瓣、缺口乃至完全分裂，把圆而单一的团块打散成形态各异的云簇（相当于 GT7 中频段的作用）。实时生效，无需重新烘焙。值越高，空白区域跳过优化的性能损失越多。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1092
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1097
 msgid "Lighting LOD"
 msgstr "光照 LOD"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1095
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1100
 msgid "Skips the expensive Sun Shadow (Near) refinement and the moon shadow march on samples that barely reach the pixel — weight = view transmittance x aerial haze x the sample's own opacity. Recovers most of Sun Shadow (Near)'s cost while keeping the lobe shading where it is actually visible. Raise until crevice contrast or edges visibly soften, then back off. 0 = off."
 msgstr "对几乎不影响像素的采样，跳过开销较大的“太阳阴影（近处）”精细计算和月光阴影步进——权重 = 视线透射率 x 空气雾霭 x 采样自身的不透明度。可节省“太阳阴影（近处）”的大部分开销，同时在真正可见的地方保留波瓣着色。请逐渐增大此值，直到缝隙对比度或边缘明显变柔和，然后再调回一些。0 = 关闭。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1101
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1106
 msgid "Edge Wisp Cut"
 msgstr "边缘丝缕切割"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1104
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1109
 msgid "Extra erosion shaped by the wispy noise, concentrated at the silhouette — cuts trailing wisp shapes out of cloud edges. Billowy cores keep rounded edges. 0 = off."
 msgstr "由丝缕噪声塑造的额外侵蚀，集中在轮廓处——从云的边缘切出拖尾的丝缕形状。团簇状的核心保持圆润的边缘。0 = 关闭。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1107
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1112
 msgid "Erosion Strength"
 msgstr "侵蚀强度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1110
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1115
 msgid "Wispy/billowy erosion of the body profile. 0 = smooth SDF blobs; 1 = paper-faithful; higher = ragged carved clouds."
 msgstr "对云体剖面的丝缕状/团簇状侵蚀。0 = 平滑的 SDF 团块；1 = 忠实于论文；更高 = 参差不齐、被雕刻的云。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1112
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1117
 msgid "Body Erosion"
 msgstr "云体侵蚀"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1115
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1120
 msgid "3D noise carve baked into the cloud BODIES (the anti-blobby body lever): shifts the placement waterline per voxel so columns bake in overhangs, notches and lumps instead of convex blobs. 0 = smooth bodies. Re-bakes the SDF on change (amortized, ~6 frames)."
 msgstr "烘焙进云“体”的 3D 噪声雕刻（避免云体呈团块状的调节项）：逐体素移动放置水位线，使柱状云体烘焙出悬垂、缺口和凸块，而不是凸形团块。0 = 平滑的云体。更改后会重新烘焙 SDF（分摊进行，约 6 帧）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1121
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1126
 msgid "Cloud Cell Size"
 msgstr "云团尺寸"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1125
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1130
 msgid "Average footprint of a cloud cluster in km. Smaller = many small clouds; larger = fewer, broader cloud banks. Re-bakes the placement map live on change."
 msgstr "云团的平均占地尺寸 (km)。值越小，小块云越多；值越大，云带越少越宽。更改后会实时重新烘焙放置图。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1130
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1135
 msgid "Profile Depth"
 msgstr "剖面深度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1134
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1139
 msgid "Depth into the body over which the dimensional profile ramps 0 -> 1. Small = hard-shelled dense clouds; large = soft translucent edges."
 msgstr "维度剖面从 0 -> 1 过渡所跨越的云体内部深度。值小 = 外壳坚硬的致密云；值大 = 柔和的半透明边缘。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1159
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1164
 msgid "Edge Billows"
 msgstr "边缘云团"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1163
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1168
 msgid "Grows small billows on the clouds' edges, as cumulus has. 0 = smooth edges."
 msgstr "此选项会像积云一样在云层边缘生成小云团。0 = 平滑边缘。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1164
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1169
 msgid "Detail Shading"
 msgstr "细节着色"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1167
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1172
 msgid "Shades the carved detail: grown knuckles brighten, carved crevices darken, so the detail reads INSIDE the cloud body instead of only at the silhouette. Silver linings are exempt. 0 = off (smooth legacy shading)."
 msgstr "为雕刻出的细节着色：生长出的凸起变亮，雕刻出的缝隙变暗，使细节在云体“内部”也能体现，而不仅在轮廓处。银边不受影响。0 = 关闭（旧版平滑着色）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1175
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1180
 msgid "Forward Scatter"
 msgstr "前向散射"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1178
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1183
 msgid "Strength of the silver-lining glow when looking toward the sun. Higher = sharper rim of bright light around backlit clouds."
 msgstr "朝向太阳看时银边辉光的强度。值越高，逆光云周围的亮边越锐利。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1183
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1188
 msgid "Multi-Scatter"
 msgstr "多重散射"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1186
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1191
 msgid "Extinction scale on the multi-scatter body lobe. 1.0 = Nubis Cubed paper baseline; HIGHER = darker sun-shadowed bulk (more shading contrast), LOWER = brighter, flatter body fill. (Tooltip direction fixed 2026-07-14.)"
 msgstr "多重散射云体波瓣的消光缩放。1.0 = Nubis Cubed 论文基准；“更高” = 处于太阳阴影中的云体更暗（明暗对比更强），“更低” = 云体填充更亮、更平。（提示中的方向已于 2026-07-14 修正。）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1191
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1196
 msgid "Ground Shadow"
 msgstr "地面阴影"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1195
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1200
 msgid "How strongly clouds cast shadows on terrain. 0 = no cloud shadows, 1 = full voxel-grid cumulus-shaped shadow patches."
 msgstr "云在地形上投射阴影的强度。0 = 无云影，1 = 完整的体素网格积云形阴影斑块。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1198
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1203
 msgid "Bottom Darkening"
 msgstr "底部变暗"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1202
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1207
 msgid "Overall strength of the cloud-underside darkening. Scales the analytic per-column light field on the multi-scatter and ambient terms; the direct sun beam (silver lining) is unaffected. Strongest with the sun overhead and fades out toward the horizon, where the low sun lights the bases directly (sunset glow). 0 = uniformly lit (paper baseline). The falloff SHAPE is the conf-only cloudUndersideLightSigma (per-preset: Weather > Clouds > Lighting > Underside Shading)."
 msgstr "云底变暗的整体强度。缩放多重散射和环境光项上的解析逐柱光场；直射阳光光束（银边）不受影响。太阳位于头顶时最强，并向地平线方向逐渐减弱——此时低角度的太阳直接照亮云底（日落辉光）。0 = 均匀照亮（论文基准）。衰减的“形状”由仅能在 conf 中设置的 cloudUndersideLightSigma 决定（按预设：天气 > 云 > 光照 > 底面着色）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1212
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1217
 msgid "Ambient Shadowing"
 msgstr "环境光阴影"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1215
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1220
 msgid "How much sun-shadow depth darkens the cloud's ambient fill. The sky-ambient otherwise refloods shaded bulk with bright daytime sky, flattening the cloud; with this, shadowed cores fall toward dark grey while sunlit faces and silver linings keep their full ambient - the dramatic high-contrast cumulus read. Sky Fill is exempt (it is the underside floor). 0 = off (flat legacy ambient)."
 msgstr "太阳阴影深度使云的环境补光变暗的程度。否则天空环境光会用明亮的白天天光重新填满处于阴影中的云体，使云看起来扁平；启用后，处于阴影中的核心会趋向深灰色，而受阳光照射的面和银边保留完整的环境光——呈现戏剧化的高对比度积云效果。“天空补光”不受影响（它是云底的基础亮度）。0 = 关闭（旧版平坦环境光）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1222
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1227
 msgid "Sky Fill"
 msgstr "天空补光"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1225
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1230
 msgid "How strongly cloud undersides pick up the open sky around them. Adds the overhead sky color as fill light that bypasses Bottom Darkening (skylight reaches the base from below/around, not through the cloud), so a bright daytime sky lifts gloomy undersides and tints them with the real sky color. Fades on its own at sunset. Higher = brighter, more sky-colored bases; 0 = undersides ignore the open sky."
 msgstr "云底从周围开阔天空获取光照的程度。将头顶天空的颜色作为补光加入，并绕过“底部变暗”（天光从下方/周围到达云底，而不是穿过云层），因此明亮的白天天空会提亮阴沉的云底，并以真实的天空颜色为其染色。日落时会自动减弱。值越高，云底越亮、越接近天空颜色；0 = 云底忽略开阔天空。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1245
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1250
 msgid "Cloud Motion"
 msgstr "云的运动"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1246
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1251
 msgid "Wind Speed"
 msgstr "风速"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1250
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1255
 msgid "How fast the whole cloud field drifts across the sky (m/s). Real decks drift ~5-30 m/s. (Stored as km/s in the conf.)"
 msgstr "整个云场在天空中漂移的速度 (m/s)。真实云层的漂移速度约为 5-30 m/s。（在 conf 中以 km/s 存储。）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1253
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1258
 msgid "Wind Direction"
 msgstr "风向"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1257
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1262
 msgid "Compass direction the wind blows toward in degrees. 0 = +X, 90 = +Z."
 msgstr "风吹向的罗盘方向（单位：度）。0 = +X，90 = +Z。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1262
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1267
 msgid "Morph Speed"
 msgstr "变形速度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1265
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1270
 msgid "How fast the carved cloud detail churns in place (m/s), decorrelated from wind. Under the Nubis3 SDF model the cloud BODIES change only on amortized re-bakes - this animates the erosion / edge detail, not whole formations. 0 = detail frozen. (Stored as km/s in the conf.)"
 msgstr "雕刻出的云细节原地翻涌的速度 (m/s)，与风去相关。在 Nubis3 SDF 模型下，云“体”只会在分摊的重新烘焙时改变——此项驱动的是侵蚀/边缘细节的动画，而不是整个云团。0 = 细节冻结。（在 conf 中以 km/s 存储。）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1278
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1283
 #, c-format
 msgid "Slow weather-scale wind/coverage wander: Weather -> Weather Variation"
 msgstr "缓慢的天气尺度风/云量漂移：天气 -> 天气变化"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1286
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1291
 msgid "Lightning"
 msgstr "闪电"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1287
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1292
 msgid "Enable Lightning"
 msgstr "启用闪电"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1289
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1294
 msgid "Master switch (on by default). Lightning only actually fires when Strikes Per Minute > 0 - raised automatically by storm weather presets. Uncheck to mute lightning everywhere, storm presets included."
 msgstr "总开关（默认开启）。只有当“每分钟闪电次数”> 0 时才会真正产生闪电——风暴天气预设会自动提高该值。取消勾选可在所有地方屏蔽闪电，包括风暴预设。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1294
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1299
 msgid "Test Strike"
 msgstr "测试闪电"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1298
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1303
 msgid "Fire one strike right now (requires Enable Lightning; works at 0 strikes/min). Handy for tuning intensities without waiting on the random schedule."
 msgstr "立即触发一次闪电（需要勾选“启用闪电”；在 0 次/分钟时也有效）。便于调整强度，无需等待随机触发。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1302
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1307
 msgid "Strikes Per Minute"
 msgstr "每分钟闪电次数"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1306
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1311
 msgid "Mean strike rate. Gaps are randomized so strikes cluster and lull like a real storm. 0 = no automatic strikes. The weather presets drive this while active (thunderstorm 12, rainstorm 4) - manual edits will be overridden during a preset blend."
 msgstr "平均闪电频率。间隔是随机的，因此闪电会像真实风暴一样密集出现或暂歇。0 = 无自动闪电。天气预设启用时会驱动此值（雷暴 12，暴雨 4）——预设混合期间，手动修改将被覆盖。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1310
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1315
 msgid "Cloud Flash Brightness"
 msgstr "云层闪光亮度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1313
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1318
 msgid "Radiance of the glow inside the cloud deck. The flash competes with direct sunlight - day storms need much more than night ones."
 msgstr "云层内部辉光的辐射度。闪光会与直射阳光相互竞争——白天的风暴所需的值比夜间大得多。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1316
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1321
 msgid "Scene Flash Brightness"
 msgstr "场景闪光亮度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1319
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1324
 msgid "Radiance of the transient light that flashes the ground / scene, independent of the in-cloud glow. 0 = cloud-only lightning."
 msgstr "照亮地面/场景的瞬时光源的辐射度，与云内辉光无关。0 = 仅云内闪电。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1322
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1327
 msgid "Max Strike Distance"
 msgstr "最大闪电距离"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1325
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1330
 msgid "How far from the camera strikes may land. Distant strikes read as horizon sheet-lightning; near ones light the ground hard."
 msgstr "闪电可落在距摄像机多远的位置。远处的闪电看起来像地平线上的片状闪电；近处的闪电会强烈照亮地面。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1328
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1333
 msgid "Flash Color"
 msgstr "闪光颜色"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1330
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1335
 msgid "Flash tint for both the in-cloud glow and the scene flash. Default is a cool blue-white."
 msgstr "云内辉光和场景闪光共用的闪光染色。默认为冷蓝白色。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1335
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1340
 msgid "Layer 2"
 msgstr "第 2 层"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1337
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1342
 msgid "Enable Layer 2"
 msgstr "启用第 2 层"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1341
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1346
 msgid "A middle cloud deck above the main layer: altocumulus in patches or an altostratus sheet. The weathers set it. Voxel-grid terrain shadows still come from layer 1 only."
 msgstr "这是位于主云层上方的中层云：成片的高积云或片状的高层云。由天气预设设置。体素网格地形阴影仍仅由第 1 层生成。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1346
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1351
 msgid "Layer 2 Altitude"
 msgstr "第 2 层高度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1350
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1355
 msgid "Layer-2 altitude in km. Altocumulus and altostratus form at about 2 to 7 km."
 msgstr "此选项设置第 2 层高度，单位 km。高积云和高层云约在 2 至 7 km 形成。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1352
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1357
 msgid "Layer 2 Depth"
 msgstr "第 2 层厚度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1356
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1361
 msgid "Vertical depth of the layer-2 slab in km."
 msgstr "此选项设置第 2 层云片的垂直厚度，单位 km。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1358
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1363
 msgid "Layer 2 Coverage"
 msgstr "第 2 层云量"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1362
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1367
 msgid "How much of the sky has layer-2 clouds. 0 = none (nothing is marched)."
 msgstr "此选项设置第 2 层云覆盖天空的比例。0 = 无（不进行光线步进）。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1364
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1369
 msgid "Layer 2 Cloud Type"
 msgstr "第 2 层云类型"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1368
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1373
 msgid "Cloud type for layer 2: low values (~0.05) read as an altostratus sheet, higher ones as altocumulus patches."
 msgstr "此选项设置第 2 层的云类型：较低值 (~0.05) 呈现片状高层云，较高值呈现成片的高积云。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1373
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1378
 msgid "Layer 2 Density"
 msgstr "第 2 层密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1377
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1382
 msgid "Per-step density multiplier for layer 2 only. Lower values keep the echo deck from competing with the main cumulus deck."
 msgstr "仅用于第 2 层的每步密度倍数。较低的值可避免回声云层与主积云层相互竞争。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1380
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1385
 msgid "Layer 2 Cell Size"
 msgstr "第 2 层云单元尺寸"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1383
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1388
 msgid "Size of the deck's cloudlets. Altocumulus elements are a few hundred metres across."
 msgstr "云层中小云块的尺寸。高积云的云块宽几百米。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1384
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1389
 msgid "Layer 2 Patch Size"
 msgstr "第 2 层云区尺寸"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1387
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1392
 msgid "Size of the patches and bands the deck comes in, longer along the wind. Its coverage sets how much of the sky they fill."
 msgstr "云层中的云区与云带尺寸，沿风向更长。云量决定它们覆盖天空的比例。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1392
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1397
 msgid "Layer 2 Color"
 msgstr "第 2 层颜色"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1394
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1399
 msgid "Base color (albedo) of the echo deck, independent of the main cloud Color. Defaults to the same near-white; tint it to differentiate the upper deck. All other look knobs stay shared with layer 1."
 msgstr "回声云层的基础颜色（反照率），独立于主云层的“颜色”。默认使用相同的近白色；可为其染色以区分上层云。所有其他外观调节项仍与第 1 层共用。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1403
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1408
 msgid "High Clouds"
 msgstr "高云"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1409
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1414
 msgid "How much of the sky the high clouds cover. 0 = none."
 msgstr "此选项设置高云覆盖天空的比例。0 = 无。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1411
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1416
 msgid "Fibrous (Cirrus)"
 msgstr "纤维状（卷云）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1415
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1420
 msgid "Share of thin streaks drawn out by the wind: cirrus."
 msgstr "此选项设置被风拉长的细条纹所占比例：卷云。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1417
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1422
 msgid "Veil (Cirrostratus)"
 msgstr "薄幕状（卷层云）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1421
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1426
 msgid "Share of the even veil that rings the sun and moon with the 22 degree halo: cirrostratus."
 msgstr "此选项设置会在太阳和月亮周围形成 22°晕的均匀薄幕所占比例：卷层云。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1423
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1428
 msgid "Dappled (Cirrocumulus)"
 msgstr "颗粒状（卷积云）"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1427
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1432
 msgid "Share of small grains in rows: cirrocumulus."
 msgstr "此选项设置成行的小颗粒所占比例：卷积云。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1429
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1434
 msgid "Optical Depth"
 msgstr "光学厚度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1433
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1438
 msgid "How opaque the densest parts are. Below 1 the sun shines through."
 msgstr "此选项设置最密集部分的不透明程度。低于 1 时，阳光可以透过。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1434
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1439
 msgid "High Cloud Height"
 msgstr "高云高度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1436
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1441
 msgid "Halo"
 msgstr "光晕"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1439
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1444
 msgid "Sun Dogs and Arcs"
 msgstr "幻日与环天顶弧"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1442
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1447
 msgid "Sun dogs beside a low sun and the circumzenithal arc above it, where the high clouds hold level plate crystals. The moon gets them too. 0 = none."
 msgstr "高云中存在水平排列的板状冰晶时，低空太阳的两侧会出现幻日，上方会出现环天顶弧。月亮也会产生这些现象。0 = 无。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1444
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1449
 msgid "Feature Size"
 msgstr "细节尺寸"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1446
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1451
 msgid "High Cloud Brightness"
 msgstr "高云亮度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1452
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1457
 msgid "Fast Cloud Reflections"
 msgstr "快速云反射"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1454
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1459
 msgid "Reflections and indirect light sample a small per-frame cloud lookup table instead of re-marching the cloud volume per ray. Large performance win on cloudy skies; reflected clouds also match the main sky exactly. Uncheck to restore the legacy per-ray cloud march for comparison."
 msgstr "反射和间接光采样每帧生成的小型云查找表，而不是逐光线重新步进云体积。在多云天空下能大幅提升性能；反射中的云也与主天空完全一致。取消勾选可恢复旧版的逐光线云步进以作对比。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1459
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1464
 msgid "Cloud Render Scale"
 msgstr "云渲染缩放"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1462
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1467
 msgid "Resolution of the cloud render relative to the internal render resolution. 0.5 = quarter the pixels (~4x cheaper clouds, slightly softer); 1.0 = native (legacy). Applies live."
 msgstr "云渲染相对于内部渲染分辨率的分辨率。0.5 = 像素数为四分之一（云的开销约为原来的 1/4，略微变柔和）；1.0 = 原生（旧版）。实时生效。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1465
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1470
 msgid "Temporal Smoothing"
 msgstr "时域平滑"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1468
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1473
 msgid "EMA history weight of the cloud temporal smoother. Higher = smoother but softer/smearier clouds that respond slowly; lower = crisper detail with more visible per-frame jitter. 0 = raw jittered march (no temporal blend). 0.92 = previous hardcoded behavior. Applies live."
 msgstr "云时域平滑器的 EMA 历史权重。值越高，云越平滑，但会更柔和/更模糊，且响应较慢；值越低，细节越清晰，但每帧抖动更明显。0 = 原始的抖动步进（无时域混合）。0.92 = 以前硬编码的行为。实时生效。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1473
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1478
 msgid "Cloud Sample Spacing"
 msgstr "云采样间距"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1476
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1481
 msgid ""
 "Distance between cloud samples along each view ray, in km. This is the fix for the horizontal banding near the horizon: sightlines there cross 50+ km of cloud layer, and the old fixed 32-sample march spaced samples too far apart to resolve the clouds.\n"
 "\n"
@@ -6075,11 +6084,11 @@ msgstr ""
 "\n"
 "性能：开销随光线所需的采样数增长——俯视视线不受影响，但以地平线为主的视角最多可使云的开销增加到“最大云采样数”/ 32 倍（默认设置下为 2 倍）。增大间距或降低“最大云采样数”可降低开销，或设为 0 以恢复旧版固定步进（条带会重新出现）。上方的“云渲染缩放”也能直接抵消这部分开销。实时生效。"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1488
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1493
 msgid "Max Cloud Samples"
 msgstr "最大云采样数"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1491
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:1496
 msgid "Hard cap on cloud samples per ray -- the performance governor for Cloud Sample Spacing. 64 resolves the default spacing out to ~6 km of cloud span; lower values cost less but let a little banding back in at the far horizon. 32 = legacy cost ceiling. Applies live."
 msgstr "每条光线云采样数的硬上限——这是“云采样间距”的性能调节器。64 可在默认间距下解析约 6 km 的云层跨度；更低的值开销更小，但会让远处地平线重新出现少许条带。32 = 旧版开销上限。实时生效。"
 
@@ -6678,11 +6687,11 @@ msgstr "增强滤波器类型。有效值：<法线差=1, 拉普拉斯=0>。法�
 msgid "The specular portion when we reuse last frame's pixel value."
 msgstr "复用上一帧像素值时的镜面部分比例。"
 
-#: src/dxvk/rtx_render/rtx_context.cpp:3109
+#: src/dxvk/rtx_render/rtx_context.cpp:3205
 msgid "Begin Pass must be before the End Pass"
 msgstr "起始阶段必须位于结束阶段之前"
 
-#: src/dxvk/rtx_render/rtx_context.cpp:3145
+#: src/dxvk/rtx_render/rtx_context.cpp:3241
 msgid "Please select aliasing compatible texture format."
 msgstr "请选择与别名兼容的纹理格式。"
 
@@ -13666,7 +13675,7 @@ msgid "Reload texture when resolution changed."
 msgstr "分辨率改变时重新加载纹理。"
 
 #. option rtx.captureShowMenuOnHotkey
-#: src/dxvk/rtx_render/rtx_options.h:1262
+#: src/dxvk/rtx_render/rtx_options.h:1267
 msgid ""
 "If true, then the capture menu will appear whenever one of the capture hotkeys are pressed. A capture MUST be started by using a button in the menu, in that case.\n"
 "If false, the hotkeys behave as expected. The user must manually open the menu in order to change any values."
@@ -13675,22 +13684,22 @@ msgstr ""
 "为 false 时，快捷键按预期工作。用户必须手动打开菜单才能更改任何值。"
 
 #. option rtx.captureInstanceStageName
-#: src/dxvk/rtx_render/rtx_options.h:1278
+#: src/dxvk/rtx_render/rtx_options.h:1283
 msgid "Name of the 'instance' stage (see: 'rtx.captureInstances')."
 msgstr "“instance” Stage 的名称（参见：'rtx.captureInstances'）。"
 
 #. option rtx.captureOverwriteExistingCapture
-#: src/dxvk/rtx_render/rtx_options.h:1280
+#: src/dxvk/rtx_render/rtx_options.h:1285
 msgid "If true, a capture with the same filename will overwrite any existing capture file instead of appending a numeric suffix to avoid collisions."
 msgstr "为 true 时，同名的捕获将覆盖现有的捕获文件，而不是附加数字后缀以避免冲突。"
 
 #. option rtx.captureMaxFrames
-#: src/dxvk/rtx_render/rtx_options.h:1283
+#: src/dxvk/rtx_render/rtx_options.h:1288
 msgid "Max frames capturable when running a multi-frame capture. The capture can be toggled to completion manually."
 msgstr "进行多帧捕获时可捕获的最大帧数。可以手动切换以完成捕获。"
 
 #. option rtx.captureFramesPerSecond
-#: src/dxvk/rtx_render/rtx_options.h:1284
+#: src/dxvk/rtx_render/rtx_options.h:1289
 msgid ""
 "Playback rate marked in the USD stage.\n"
 "Will eventually determine frequency with which game state is captured and written. Currently every frame -- even those at higher frame rates -- are recorded."
@@ -13699,32 +13708,32 @@ msgstr ""
 "将来会决定捕获和写入游戏状态的频率。目前会记录每一帧——即使帧率更高时也是如此。"
 
 #. option rtx.captureMeshPositionDelta
-#: src/dxvk/rtx_render/rtx_options.h:1288
+#: src/dxvk/rtx_render/rtx_options.h:1293
 msgid "Inter-frame position min delta warrants new time sample."
 msgstr "帧间位置变化达到此最小差值时，才生成新的时间样本。"
 
 #. option rtx.captureMeshNormalDelta
-#: src/dxvk/rtx_render/rtx_options.h:1289
+#: src/dxvk/rtx_render/rtx_options.h:1294
 msgid "Inter-frame normal min delta warrants new time sample."
 msgstr "帧间法线变化达到此最小差值时，才生成新的时间样本。"
 
 #. option rtx.captureMeshTexcoordDelta
-#: src/dxvk/rtx_render/rtx_options.h:1290
+#: src/dxvk/rtx_render/rtx_options.h:1295
 msgid "Inter-frame texcoord min delta warrants new time sample."
 msgstr "帧间纹理坐标变化达到此最小差值时，才生成新的时间样本。"
 
 #. option rtx.captureMeshColorDelta
-#: src/dxvk/rtx_render/rtx_options.h:1291
+#: src/dxvk/rtx_render/rtx_options.h:1296
 msgid "Inter-frame color min delta warrants new time sample."
 msgstr "帧间颜色变化达到此最小差值时，才生成新的时间样本。"
 
 #. option rtx.captureMeshBlendWeightDelta
-#: src/dxvk/rtx_render/rtx_options.h:1292
+#: src/dxvk/rtx_render/rtx_options.h:1297
 msgid "Inter-frame blend weight min delta warrants new time sample."
 msgstr "帧间混合权重变化达到此最小差值时，才生成新的时间样本。"
 
 #. option rtx.useVirtualShadingNormalsForDenoising
-#: src/dxvk/rtx_render/rtx_options.h:1294
+#: src/dxvk/rtx_render/rtx_options.h:1299
 msgid ""
 "A flag to enable or disable the usage of virtual shading normals for denoising passes.\n"
 "This is primairly important for anything that modifies the direction of a primary ray, so mainly PSR and ray portals as both of these will view a surface from an angle different from the \"virtual\" viewing direction perceived by the camera.\n"
@@ -13741,32 +13750,32 @@ msgstr ""
 "因此，当场景中存在光线传送门时，通常应始终启用此选项，以获得良好的降噪质量。"
 
 #. option rtx.fogIgnoreSky
-#: src/dxvk/rtx_render/rtx_options.h:1303
+#: src/dxvk/rtx_render/rtx_options.h:1308
 msgid "If true, sky draw calls will be skipped when searching for the D3D9 fog values."
 msgstr "为 true 时，查找 D3D9 雾值时将跳过天空绘制调用。"
 
 #. option rtx.skyForceHDR
-#: src/dxvk/rtx_render/rtx_options.h:1306
+#: src/dxvk/rtx_render/rtx_options.h:1311
 msgid "By default sky will be rasterized in the color format used by the game. Set the checkbox to force sky to be rasterized in HDR intermediate format. This may be important when sky textures replaced with HDR textures."
 msgstr "默认情况下，天空会以游戏使用的颜色格式进行光栅化。勾选此复选框可强制以 HDR 中间格式光栅化天空。当天空纹理被替换为 HDR 纹理时，这可能很重要。"
 
 #. option rtx.skyProbeSide
-#: src/dxvk/rtx_render/rtx_options.h:1307
+#: src/dxvk/rtx_render/rtx_options.h:1312
 msgid "Resolution of the skybox for indirect illumination (rough reflections, global illumination etc)."
 msgstr "用于间接光照（粗糙反射、全局光照等）的天空盒分辨率。"
 
 #. option rtx.skyDrawcallIdThreshold
-#: src/dxvk/rtx_render/rtx_options.h:1309
+#: src/dxvk/rtx_render/rtx_options.h:1314
 msgid "It's common in games to render the skybox first, and so, this value provides a simple mechanism to identify those early draw calls that are untextured (textured draw calls can still use the Sky Textures functionality."
 msgstr "游戏通常会首先渲染天空盒，因此此值提供了一种简单的机制，用于识别那些早期的无纹理绘制调用（有纹理的绘制调用仍可使用“天空纹理”功能）。"
 
 #. option rtx.skyMinZThreshold
-#: src/dxvk/rtx_render/rtx_options.h:1310
+#: src/dxvk/rtx_render/rtx_options.h:1315
 msgid "If a draw call's viewport has min depth greater than or equal to this threshold, then assume that it's a sky."
 msgstr "如果某个绘制调用的视口最小深度大于或等于此阈值，则假定它是天空。"
 
 #. option rtx.skyAutoDetect
-#: src/dxvk/rtx_render/rtx_options.h:1311
+#: src/dxvk/rtx_render/rtx_options.h:1316
 msgid ""
 "Automatically tag sky draw calls using various heuristics.\n"
 "0 = None\n"
@@ -13781,12 +13790,12 @@ msgstr ""
 "注意：如果所有绘制调用都被标记为天空，则假定根本没有天空摄像机。"
 
 #. option rtx.skyAutoDetectUniqueCameraDistance
-#: src/dxvk/rtx_render/rtx_options.h:1317
+#: src/dxvk/rtx_render/rtx_options.h:1322
 msgid "If multiple cameras are found, this threshold distance (in game units) is used to distinguish a sky camera from a main camera. Active if sky auto-detect is set to CameraPosition / CameraPositionAndDepthFlags."
 msgstr "如果找到多个摄像机，则使用此阈值距离（游戏单位）区分天空摄像机和主摄像机。当天空自动检测设为 CameraPosition / CameraPositionAndDepthFlags 时生效。"
 
 #. option rtx.skyReprojectToMainCameraSpace
-#: src/dxvk/rtx_render/rtx_options.h:1320
+#: src/dxvk/rtx_render/rtx_options.h:1325
 msgid ""
 "Move sky geometry to the main camera space.\n"
 "Useful, if a game has a skybox that contains geometry that can be a part of the main scene (e.g. buildings, mountains). So with this option enabled, that geometry would be promoted from sky rasterization to ray tracing."
@@ -13795,32 +13804,32 @@ msgstr ""
 "如果游戏的天空盒中包含可以作为主场景一部分的几何体（例如建筑、山脉），这会很有用。启用此选项后，这些几何体将从天空光栅化提升为光线追踪。"
 
 #. option rtx.skyReprojectScale
-#: src/dxvk/rtx_render/rtx_options.h:1324
+#: src/dxvk/rtx_render/rtx_options.h:1329
 msgid "Scaling of the sky geometry on reprojection to main camera space."
 msgstr "重投影到主摄像机空间时天空几何体的缩放。"
 
 #. option rtx.skyForceAutoDetectedToReproject
-#: src/dxvk/rtx_render/rtx_options.h:1325
+#: src/dxvk/rtx_render/rtx_options.h:1330
 msgid "When enabled, draw calls classified as sky by auto-detect are always reprojected to main camera space instead of being rasterized to the sky cubemap. This fixes a class of bugs where auto-detect misclassifies world geometry as sky (due to shared camera positions), causing that geometry to become invisible. Only effective when Sky Auto-Detect and Reproject Sky to Main Camera are both enabled."
 msgstr "启用后，被自动检测归类为天空的绘制调用将始终重投影到主摄像机空间，而不是光栅化到天空立方体贴图中。这修复了一类错误：自动检测（由于摄像机位置相同）将世界几何体误判为天空，导致这些几何体不可见。仅在同时启用“天空自动检测”和“将天空重投影到主摄像机”时有效。"
 
 #. option rtx.skyMode
-#: src/dxvk/rtx_render/rtx_options.h:1331
+#: src/dxvk/rtx_render/rtx_options.h:1336
 msgid "Sky rendering mode. SkyboxRasterization uses traditional skybox rasterization, Numos uses Hillaire atmospheric scattering."
 msgstr "天空渲染模式。SkyboxRasterization 使用传统的天空盒光栅化，Numos 使用 Hillaire 大气散射。"
 
 #. option rtx.gmod.enableInstrumentation
-#: src/dxvk/rtx_render/rtx_options.h:1337
+#: src/dxvk/rtx_render/rtx_options.h:1342
 msgid "Enable GMod-specific mesh-hash, skinning, and animated-geometry diagnostic capture and logging."
 msgstr "启用 GMod 专用的网格哈希、蒙皮和动画几何体诊断捕获及日志记录。"
 
 #. option rtx.fusedWorldViewMode
-#: src/dxvk/rtx_render/rtx_options.h:1340
+#: src/dxvk/rtx_render/rtx_options.h:1345
 msgid "Set if game uses a fused World-View transform matrix."
 msgstr "如果游戏使用融合的世界-视图变换矩阵，请设置此项。"
 
 #. option rtx.ignoreLastTextureStage
-#: src/dxvk/rtx_render/rtx_options.h:1345
+#: src/dxvk/rtx_render/rtx_options.h:1350
 msgid ""
 "Removes the last texture bound to a draw call, when using fixed-function pipeline. Primary textures are untouched.\n"
 "Might be set to true, if a game applies a lightmap as last shading step, to omit the original lightmap data."
@@ -13829,72 +13838,72 @@ msgstr ""
 "如果游戏将光照贴图作为最后一个着色步骤应用，可设为 true 以省略原始光照贴图数据。"
 
 #. option rtx.terrain.terrainAsDecalsEnabledIfNoBaker
-#: src/dxvk/rtx_render/rtx_options.h:1349
+#: src/dxvk/rtx_render/rtx_options.h:1354
 msgid "If terrain baker is disabled, attempt to blend with the decals."
 msgstr "如果禁用了地形烘焙器，则尝试与贴花混合。"
 
 #. option rtx.terrain.terrainAsDecalsAllowOverModulate
-#: src/dxvk/rtx_render/rtx_options.h:1350
+#: src/dxvk/rtx_render/rtx_options.h:1355
 msgid "Set to true, if it's known that terrain layers with ModulateX2 / ModulateX4 flags do not contain a lighting info, but ModulateX2 / ModulateX4 are used only to blend layers."
 msgstr "如果已知带有 ModulateX2 / ModulateX4 标志的地形层不包含光照信息，而 ModulateX2 / ModulateX4 仅用于混合各层，请设为 true。"
 
 #. option rtx.eye.enable
-#: src/dxvk/rtx_render/rtx_options.h:1355
+#: src/dxvk/rtx_render/rtx_options.h:1360
 msgid "Enable shader code for eye drawing (eyeball normals, iris blending)."
 msgstr "启用用于绘制眼睛的着色器代码（眼球法线、虹膜混合）。"
 
 #. option rtx.eye.assumeViewTexgenModeAsEye
-#: src/dxvk/rtx_render/rtx_options.h:1357
+#: src/dxvk/rtx_render/rtx_options.h:1362
 msgid "Used to detect eyes and its vectors, by assuming that a draw call with D3DTSS_TCI_CAMERASPACEPOSITION and specific texture transform is an eye draw call."
 msgstr "通过假定使用 D3DTSS_TCI_CAMERASPACEPOSITION 和特定纹理变换的绘制调用为眼睛绘制调用，来检测眼睛及其向量。"
 
 #. option rtx.eye.eyeballSphereOffset
-#: src/dxvk/rtx_render/rtx_options.h:1359
+#: src/dxvk/rtx_render/rtx_options.h:1364
 msgid "Radius of the sphere used to calculate eye normals on the whites, in world units. The larger the value, the more pronounced the ambient shadowing is on an eyeball, to better ground the eyes on a face."
 msgstr "用于计算眼白处眼睛法线的球体半径（世界单位）。值越大，眼球上的环境阴影越明显，使眼睛更好地融入面部。"
 
 #. option rtx.eye.corneaSphereOffset
-#: src/dxvk/rtx_render/rtx_options.h:1362
+#: src/dxvk/rtx_render/rtx_options.h:1367
 msgid "Radius of the sphere used to calculate eye normals on the cornea, in world units. Larger values make the eye cornea appear more spherical."
 msgstr "用于计算角膜处眼睛法线的球体半径（世界单位）。值越大，眼角膜看起来越接近球形。"
 
 #. option rtx.eye.eyeWhitesAlbedoScale
-#: src/dxvk/rtx_render/rtx_options.h:1365
+#: src/dxvk/rtx_render/rtx_options.h:1370
 msgid "Brightness multiplier for the eye whites."
 msgstr "眼白的亮度倍数。"
 
 #. option rtx.eye.irisRadius
-#: src/dxvk/rtx_render/rtx_options.h:1366
+#: src/dxvk/rtx_render/rtx_options.h:1371
 msgid "Size of an iris in the iris texture. If the iris texture is sampled outside of this radius, it's assumed that that area is a transition to the eye whites, so iris depth gradually goes to 0."
 msgstr "虹膜纹理中虹膜的大小。如果在此半径之外采样虹膜纹理，则假定该区域是向眼白的过渡，因此虹膜深度会逐渐降为 0。"
 
 #. option rtx.eye.irisDepth
-#: src/dxvk/rtx_render/rtx_options.h:1370
+#: src/dxvk/rtx_render/rtx_options.h:1375
 msgid "How deep should the iris (colored part of an eye) be placed behind the cornea (eye lens). The larger the value the more distortion there is, because of the lens."
 msgstr "虹膜（眼睛的有色部分）应放置在角膜（眼睛晶状体）后方多深的位置。值越大，由于晶状体的作用，扭曲越明显。"
 
 #. option rtx.eye.sourceIrisSizeAdjustment
-#: src/dxvk/rtx_render/rtx_options.h:1373
+#: src/dxvk/rtx_render/rtx_options.h:1378
 msgid "Source Engine r_eyesize equivalent for tagged Source eye draws. Positive values enlarge the projected iris without changing eyeball geometry."
 msgstr "相当于 Source 引擎的 r_eyesize，用于被标记的 Source 眼睛绘制。正值会放大投影的虹膜，而不改变眼球几何体。"
 
 #. option rtx.effectLightColor
-#: src/dxvk/rtx_render/rtx_options.h:1428
+#: src/dxvk/rtx_render/rtx_options.h:1433
 msgid "Colour of the effect light, if not using plasma ball mode.  Effect lights can be attached to materials from the remix runtime menu, using the `Add Light to Texture` texture tag in game setup."
 msgstr "效果光源的颜色（未使用等离子球模式时）。可在 Remix 运行时菜单中，使用游戏设置中的 `Add Light to Texture`（为纹理添加光源）纹理标记，将效果光源附加到材质上。"
 
 #. option rtx.effectLightIntensity
-#: src/dxvk/rtx_render/rtx_options.h:1429
+#: src/dxvk/rtx_render/rtx_options.h:1434
 msgid "The intensity of the effect light.  Effect lights can be attached to materials from the remix runtime menu, using the `Add Light to Texture` texture tag in game setup."
 msgstr "效果光源的强度。可在 Remix 运行时菜单中，使用游戏设置中的 `Add Light to Texture`（为纹理添加光源）纹理标记，将效果光源附加到材质上。"
 
 #. option rtx.effectLightRadius
-#: src/dxvk/rtx_render/rtx_options.h:1430
+#: src/dxvk/rtx_render/rtx_options.h:1435
 msgid "The sphere radius of the effect light.  Effect lights can be attached to materials from the remix runtime menu, using the `Add Light to Texture` texture tag in game setup."
 msgstr "效果光源的球体半径。可在 Remix 运行时菜单中，使用游戏设置中的 `Add Light to Texture`（为纹理添加光源）纹理标记，将效果光源附加到材质上。"
 
 #. option rtx.effectLightPlasmaBall
-#: src/dxvk/rtx_render/rtx_options.h:1431
+#: src/dxvk/rtx_render/rtx_options.h:1436
 msgid "Use plasma ball mode, in this mode the effect light color is ignored.  Effect lights can be attached to materials from the remix runtime menu, using the `Add Light to Texture` texture tag in game setup."
 msgstr "使用等离子球模式，在此模式下会忽略效果光源的颜色。可在 Remix 运行时菜单中，使用游戏设置中的 `Add Light to Texture`（为纹理添加光源）纹理标记，将效果光源附加到材质上。"
 

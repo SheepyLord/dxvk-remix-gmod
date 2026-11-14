@@ -852,9 +852,10 @@ vec3 evalTexturedMoon(vec3 viewDir, MoonParams m, vec3 moonDir, float moonRadius
 
 // Render moon disk for moonIdx in args.moons[]. Returns radiance contribution
 // for this pixel and writes diskCoverage in [0,1] indicating disk opacity at
-// this view direction. Caller composites moons over the night sky using
-// `radiance = mix(radiance, moonContrib, coverage)` so opaque parts of the
-// disk replace the background (atmosphere + stars) cleanly.
+// this view direction. The caller (evalSkyRadiance) adds the disc's light to
+// the sky's in-scatter in front of it and hides by the coverage only what lies
+// beyond it: stars, airglow, halos, earlier moons, the sun disc (fork — ADR
+// 0207; the discs used to replace the whole background, at night only).
 vec3 evalMoonDisk(vec3 viewDir, uint moonIdx, AtmosphereArgs args, out float diskCoverage) {
   diskCoverage = 0.0f;
   if (moonIdx >= MAX_MOONS) return vec3(0.0f);
@@ -874,7 +875,7 @@ vec3 evalMoonDisk(vec3 viewDir, uint moonIdx, AtmosphereArgs args, out float dis
   }
   if (cosAngle < moonCosRadius) return vec3(0.0f);
 
-  // Inside the moon disk — fully opaque, blocks stars and atmosphere behind it
+  // Inside the moon disk — fully opaque, blocks what lies beyond it
   diskCoverage = 1.0f;
 
   float normalizedAngle = acos(clamp(cosAngle, -1.0f, 1.0f)) / m.angularRadius;
@@ -958,6 +959,22 @@ vec3 evalMoonDisk(vec3 viewDir, uint moonIdx, AtmosphereArgs args, out float dis
   // Blend lit and dark by phase illumination
   vec3 moonRadiance = mix(darkRadiance, litRadiance, illumination);
   return max(moonRadiance, vec3(0.0f));
+}
+
+// The scale on moon moonIdx's light while the sun is up (fork — ADR 0207): the real Moon's phase law
+// over the drawn one's, times rtx.atmosphere.daytimeMoonBrightness (rtx_moon_daylight.h). The
+// arguments carry the four as plain floats.
+float moonDaytimeScale(uint moonIdx, AtmosphereArgs args) {
+  if (moonIdx == 0u) {
+    return args.moonDaytimeScale0;
+  }
+  if (moonIdx == 1u) {
+    return args.moonDaytimeScale1;
+  }
+  if (moonIdx == 2u) {
+    return args.moonDaytimeScale2;
+  }
+  return args.moonDaytimeScale3;
 }
 
 // ============================================================================
@@ -1582,18 +1599,24 @@ vec3 evalSkyRadiance(
   radiance += airglowLayer * cirrusT;
   starLayer *= cirrusT;
 
-  // Moons composite over the night sky and atmosphere — only visible at night,
-  // fade in during twilight. Each moon disk REPLACES the background where
-  // it covers (so dark-side stars don't bleed through). Loop over moons in
-  // array order: later array indices render on top of earlier ones.
+  // The moons (fork — the GMod native loader's ADR 0207, the Moon by day). A moon lies beyond the
+  // air: its light reaches the eye through the air (moonAirTrans in its own shading) and is ADDED to
+  // the sky's in-scatter in front of it, which it never hides. Its disc hides only what lies beyond
+  // it: the stars and the night sky image (starThroughMoons, applied after the clouds), the airglow
+  // layer and the halos as the sky treats them (beyondMoons), the sun disc, and the moons before it in
+  // array order (later array indices render on top of earlier ones). By day the blue then shows
+  // through the dark side and over a pale lit side, the moon lost in the glare near the sun. With the
+  // sky's in-scatter faded out (atmosphereFade, sun 16 degrees down) this is exactly the composite the
+  // discs had when they replaced the background at night; between there and sunset the twilight's own
+  // light, small against the disc's, now lies over the disc instead of under it.
   //
-  // Fork: stars are now composited separately AFTER clouds (see below), so we
-  // also track the combined moon-disk transmittance per pixel (`starThroughMoons`)
-  // and use it to attenuate the separately-composited star layer. Without this,
-  // stars would render on top of the moon disk after the moon-replace mix below
-  // (since stars are not in `radiance` here).
+  // Each disc used to fade in only as the sun set (coverage times the moonFade below). It is now
+  // whole at any hour; what changes with the sun is its light: by day the real Moon's phase law
+  // (moonDaytimeScale, a fraction of the night's at partial phases), handed over to the night's look
+  // as the sun sinks to 5 degrees below the horizon. The halo stays a night-only glow.
   float starThroughMoons = 1.0f;
   float moonFade = smoothstep(0.0f, -0.09f, args.sunDirection.y);
+  vec3 beyondMoons = airglowLayer * cirrusT;
   if (moonFade > 0.001f) {
     // Moon glow/halo: soft radial Gaussian falloff around each enabled moon,
     // additive. Rendered before the opaque disks so each disk cleanly
@@ -1638,18 +1661,33 @@ vec3 evalSkyRadiance(
         vec3 glowColor = sharedFactor * phaseGlow * glow * kHaloMagnitude
                        * args.haloMoonBrightness * moonFade;
         radiance += glowColor * cirrusT;
+        // Under its disc, as before, the halo is hidden (ADR 0207).
+        beyondMoons += glowColor * cirrusT;
       }
     }
-
-    for (uint i = 0u; i < MAX_MOONS; ++i) {
-      float coverage = 0.0f;
-      vec3 moonContrib = evalMoonDisk(viewDirYUp, i, args, coverage);
-      coverage *= moonFade;
-      // The disc replaces what is behind it; the high layer stays in front (R17).
-      radiance = mix(radiance, moonContrib * cirrusT + cirrusLight, coverage);
-      starThroughMoons *= (1.0f - coverage);
-    }
   }
+
+  // The horizon hides a disc below it, as it hides the stars there (ADR 0207): the lower half of the
+  // sky is the ground's haze, and a moon there showed through the ground. Two pixels soft, as the
+  // eclipse's edges. Without a horizon (R26) the moons show where they are.
+  const float moonHorizon = (args.noHorizon != 0u)
+    ? 1.0f
+    : saturate(viewDirYUp.y / max(2.0f * args.skyPixelAngle, 1e-4f) + 0.5f);
+  for (uint i = 0u; i < MAX_MOONS; ++i) {
+    float coverage = 0.0f;
+    vec3 moonContrib = evalMoonDisk(viewDirYUp, i, args, coverage);
+    coverage *= moonHorizon;
+    // By day the real Moon's light for its phase; at night the drawn look (ADR 0207).
+    const float moonLight = lerp(moonDaytimeScale(i, args), 1.0f, moonFade);
+    // The high layer stays in front of the disc (R17): it dims the disc and keeps its own light.
+    const vec3 moonSeen = moonContrib * (moonLight * cirrusT);
+    radiance += coverage * (moonSeen - beyondMoons);
+    beyondMoons = lerp(beyondMoons, moonSeen, coverage);
+    starThroughMoons *= (1.0f - coverage);
+  }
+  // The sun disc lies beyond the moons too (ADR 0207). An eclipse hands it over to its own disc
+  // before the Moon touches it (solarEclipseApproach); this covers it when eclipses are off.
+  const float sunThroughMoons = starThroughMoons;
 
   // Solar eclipse: sun disc, chromosphere and corona behind moon 0 (fork —
   // 2026-10-29). Primary view only: every other path already gets the sun
@@ -1665,7 +1703,7 @@ vec3 evalSkyRadiance(
   // above. Held aside like the stars and added after the volumetric clouds, so
   // it shows through thin cloud by the cloud's transmittance but not as a glow
   // through a dense core, where the march stops at a transmittance near 0.001.
-  vec3 sunDiscLayer = isPrimaryRay ? evalSunDisc(viewDirYUp, args) * cirrusT : vec3(0.0f);
+  vec3 sunDiscLayer = isPrimaryRay ? evalSunDisc(viewDirYUp, args) * (cirrusT * sunThroughMoons) : vec3(0.0f);
 
   // Clouds render on top of everything (atmosphere + stars + moons). They
   // occlude whatever is behind them based on their alpha.

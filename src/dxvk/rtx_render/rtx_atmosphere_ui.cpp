@@ -417,6 +417,11 @@ namespace {
           "AND the ambient airglow together. For forward-glow emphasis only, "
           "use Silver Lining Intensity (Cloud-Look & Halo Shape) instead of "
           "stacking this.");
+
+      // The Moon by day (fork — the GMod native loader's ADR 0207). The option's own description is
+      // the tooltip.
+      RemixGui::DragFloat("Daytime Brightness", &RtxAtmosphere::daytimeMoonBrightnessObject(),
+                          0.01f, 0.0f, 4.0f, "%.2f", sliderFlags);
       ImGui::TreePop();
     }
   }

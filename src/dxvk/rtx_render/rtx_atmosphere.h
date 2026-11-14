@@ -488,6 +488,16 @@ public:
                "Per-path stylistic multiplier on disk halo Gaussian glow. "
                "Default 15.0 = user-tested baseline for visible halo glow under FNV tonemapper "
                "at m.brightness=1.0; 1.0 = physically-pure; 0 = no halo.");
+    // The Moon by day (fork — the GMod native loader's ADR 0207). Per pixel only: getAtmosphereArgs
+    // folds it with each moon's phase into moonDaytimeScale0-3, which normalizeForSkyLutCache zeroes.
+    RTX_OPTION_ARGS("rtx.atmosphere", float, daytimeMoonBrightness, 1.0f,
+               "Brightness of the moons in the day sky, as a multiple of the real Moon's [0..4]. While the sun "
+               "is up a moon's light is added to the sky in front of it, so the blue shows through its dark "
+               "side, and it follows the real Moon's phases: a full moon about as bright as the blue sky, a "
+               "quarter a pale disc, a crescent faint in the sun's glare. As the sun sinks to 5 degrees below "
+               "the horizon the moon hands over to the night's, which is drawn brighter at its partial phases. "
+               "0 = no moon by day.",
+               args.minValue = 0.0f, args.maxValue = 4.0f);
 
     RTX_OPTION("rtx.atmosphere", float, moonCloudDiffuseGain, 0.10f,
                "Cloud-moon Lambert diffuse weight controlling off-axis cloud illumination. "

@@ -31,6 +31,7 @@
 #include "rtx_camera.h"
 #include "rtx_global_volumetrics.h"
 #include "rtx_vr_math.h"
+#include "rtx_moon_daylight.h"  // the Moon by day: its light by the real Moon's phase law (ADR 0207)
 #include "rtx_render/rtx_shader_manager.h"
 #include "rtx/pass/common_binding_indices.h"
 #include "rtx/pass/atmosphere/transmittance_lut_binding_indices.h"
@@ -442,6 +443,11 @@ namespace {
     args.cirrusArcStrength           = 0.0f;
     // The twilight fade (fork — R18) multiplies the sky-view LUT's result per pixel; no bake reads it.
     args.twilightFadeSin             = 0.0f;
+    // The moons' light by day (fork — ADR 0207) scales their discs per pixel; no bake reads it.
+    args.moonDaytimeScale0           = 0.0f;
+    args.moonDaytimeScale1           = 0.0f;
+    args.moonDaytimeScale2           = 0.0f;
+    args.moonDaytimeScale3           = 0.0f;
     // noHorizon (fork — R26) stays in this key: the sky-view LUT bakes its lower half from it. The
     // transmittance, multiscattering and voxel-grid keys below zero it.
   }
@@ -1080,6 +1086,15 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
                                         * dxvk::kDegreesToRadians);
   // The sky without a horizon (fork — R26): below it, the mirror image of the sky above.
   args.noHorizon            = RtxAtmosphere::noHorizon() ? 1u : 0u;
+  // The Moon by day (fork — ADR 0207): each moon's light while the sun is up, as bright as the real Moon
+  // at its phase, times the option. The phase is the option's, as every moon path reads it.
+  {
+    const float daytime = std::clamp(RtxAtmosphere::daytimeMoonBrightness(), 0.0f, 4.0f);
+    args.moonDaytimeScale0 = daytime * moondaylight::daytimeLightScale(args.moons[0].phase);
+    args.moonDaytimeScale1 = daytime * moondaylight::daytimeLightScale(args.moons[1].phase);
+    args.moonDaytimeScale2 = daytime * moondaylight::daytimeLightScale(args.moons[2].phase);
+    args.moonDaytimeScale3 = daytime * moondaylight::daytimeLightScale(args.moons[3].phase);
+  }
 
   // ----- Moon NEE / atmospheric-coupling strengths (fork) -----
   args.moonNeeStrength                 = wx ? wx->moonNeeStrength                 : RtxAtmosphere::moonNeeStrength();

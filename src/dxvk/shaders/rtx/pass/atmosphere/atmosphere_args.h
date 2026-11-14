@@ -801,6 +801,17 @@ struct AtmosphereArgs {
   // direction below it shows the mirror image of the sky above (noHorizonMirror in atmosphere_common).
   // Kept in the sky-view LUT's key: that bake draws the LUT's lower half from it.
   uint noHorizon;
+
+  // ----- The Moon by day (fork — the GMod native loader's ADR 0207) -----
+  // Per-pixel sky shading only: normalizeForSkyLutCache zeroes these, so no bake re-runs when they
+  // change. One whole 16-byte row, four floats rather than a vec4 so the struct's alignment stays 4:
+  // the scale on moon N's light while the sun is up (rtx.atmosphere.daytimeMoonBrightness times the
+  // real Moon's phase law over the drawn Moon's, rtx_moon_daylight.h). evalSkyRadiance hands it over
+  // to 1, the night's look, as the sun sinks to 5 degrees below the horizon.
+  float moonDaytimeScale0;
+  float moonDaytimeScale1;
+  float moonDaytimeScale2;
+  float moonDaytimeScale3;
 };
 
 // AtmosphereArgs::skyTextureFlags bits.

@@ -227,4 +227,9 @@ exe = executable('test_vr_math', files('test_vr_math.cpp'), dependencies : test_
 test('test_vr_math', exe, env: test_env)
 tests += exe
 
+exe = executable('test_moon_daylight', files('test_moon_daylight.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_moon_daylight', exe)
+tests += exe
+
 alias_target('unit_tests', tests)

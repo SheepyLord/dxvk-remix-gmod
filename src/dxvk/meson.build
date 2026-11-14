@@ -192,6 +192,7 @@ dxvk_src = files([
   'rtx_render/rtx_atmosphere.cpp',
   'rtx_render/rtx_atmosphere.h',
   'rtx_render/rtx_atmosphere_ui.cpp',
+  'rtx_render/rtx_moon_daylight.h',
   'shaders/rtx/utility/adaptive_emission.h',
   'shaders/rtx/utility/legacy_blending.h',
   'rtx_render/rtx_auto_exposure.cpp',
