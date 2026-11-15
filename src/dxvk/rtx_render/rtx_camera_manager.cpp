@@ -151,6 +151,15 @@ namespace dxvk {
         }
       }
     } else {
+      // NV-DXVK start: poster (GMod)
+      // A poster's tile is a window of the game's view (rtx_poster.h): the main, view model and sky cameras look
+      // through it. Their field of view and aspect stay the game's, so the culling frustum and what is compared on
+      // them (the view model's detection) keep the whole view.
+      if (m_device->getCommon()->metaPoster().active()
+       && (cameraType == CameraType::Main || cameraType == CameraType::ViewModel || cameraType == CameraType::Sky)) {
+        m_device->getCommon()->metaPoster().narrow(viewToProjection);
+      }
+      // NV-DXVK end
       isCameraCut = camera.update(
         frameId,
         worldToView,

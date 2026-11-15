@@ -35,6 +35,10 @@
 #include "rtx_fork_game_state.h"
 #include "rtx_weather.h"
 #include "rtx_vr.h"
+// NV-DXVK start: poster (GMod)
+#include "rtx_poster.h"
+#include "rtx_poster_instance.h"
+// NV-DXVK end
 
 #include "../dxvk_device.h"
 #include "../dxvk_objects.h"
@@ -3005,6 +3009,15 @@ extern "C"
     if (!s_dxvkDevice) { *status={}; status->structSize=sizeof(*status); return RTXVR_OK; }
     return s_dxvkDevice->GetDXVKDevice()->getCommon()->metaVr().status(status);
   }
+
+  // NV-DXVK start: poster (GMod): a picture several times the window's size, traced in tiles (rtx_poster.h)
+  REMIXAPI uint32_t REMIXAPI_CALL rtxposter_GetApiVersion(void) { return RTXPOSTER_API_VERSION; }
+  // GMod never registers its D3D9 device with the Remix API (s_dxvkDevice stays empty), so the exports reach the
+  // device's poster through the poster itself (rtx_poster_instance.h).
+  REMIXAPI int REMIXAPI_CALL rtxposter_Start(const rtxposter_Request* request) { return dxvk::poster::apiStart(request); }
+  REMIXAPI void REMIXAPI_CALL rtxposter_Cancel(void) { dxvk::poster::apiCancel(); }
+  REMIXAPI int REMIXAPI_CALL rtxposter_GetStatus(rtxposter_Status* status) { return dxvk::poster::apiStatus(status); }
+  // NV-DXVK end
 
   remixapi_ErrorCode REMIXAPI_CALL remixapi_GetGameValue(
     const char* key,

@@ -26,6 +26,8 @@
 
 #include "../dxvk/rtx_render/rtx_vr_exports.h"
 #include "../dxvk/rtx_render/rtx_vr_api.h"
+#include "../dxvk/rtx_render/rtx_poster_exports.h"
+#include "../dxvk/rtx_render/rtx_poster_api.h"
 #include <filesystem>
 #include <mutex>
 
@@ -84,6 +86,10 @@ namespace {
     decltype(&::rtxvr_SetOverlayWindow) rtxvr_SetOverlayWindow = nullptr;
     decltype(&::rtxvr_Capture) rtxvr_Capture = nullptr;
     decltype(&::rtxvr_GetStatus) rtxvr_GetStatus = nullptr;
+    decltype(&::rtxposter_GetApiVersion) rtxposter_GetApiVersion = nullptr;
+    decltype(&::rtxposter_Start) rtxposter_Start = nullptr;
+    decltype(&::rtxposter_Cancel) rtxposter_Cancel = nullptr;
+    decltype(&::rtxposter_GetStatus) rtxposter_GetStatus = nullptr;
 
     PFN_D3DPERF_BeginEvent                       D3DPERF_BeginEvent = nullptr;
     PFN_D3DPERF_EndEvent                         D3DPERF_EndEvent = nullptr;
@@ -206,6 +212,10 @@ namespace {
     LOAD_SHIM_EXPORT(rtxvr_SetOverlayWindow);
     LOAD_SHIM_EXPORT(rtxvr_Capture);
     LOAD_SHIM_EXPORT(rtxvr_GetStatus);
+    LOAD_SHIM_EXPORT(rtxposter_GetApiVersion);
+    LOAD_SHIM_EXPORT(rtxposter_Start);
+    LOAD_SHIM_EXPORT(rtxposter_Cancel);
+    LOAD_SHIM_EXPORT(rtxposter_GetStatus);
     g_shimExports.remixinternal_SetAovRequests = reinterpret_cast<PFN_remixinternal_SetAovRequests>(
       GetProcAddress(g_shimModule, "remixinternal_SetAovRequests"));
     g_shimExports.remixinternal_QueueAovCopy = reinterpret_cast<PFN_remixapi_dxvk_CopyRenderingOutput>(
@@ -312,6 +322,10 @@ extern "C" {
   REMIXAPI int REMIXAPI_CALL rtxvr_SetOverlayWindow(uint64_t handle,uint32_t flags) { return shim().rtxvr_SetOverlayWindow ? shim().rtxvr_SetOverlayWindow(handle,flags) : RTXVR_E_INTERFACE; }
   REMIXAPI int REMIXAPI_CALL rtxvr_Capture(const wchar_t* folder, uint32_t what) { return shim().rtxvr_Capture ? shim().rtxvr_Capture(folder,what) : RTXVR_E_INTERFACE; }
   REMIXAPI int REMIXAPI_CALL rtxvr_GetStatus(rtxvr_Status* status) { return shim().rtxvr_GetStatus ? shim().rtxvr_GetStatus(status) : RTXVR_E_INTERFACE; }
+  REMIXAPI uint32_t REMIXAPI_CALL rtxposter_GetApiVersion(void) { return shim().rtxposter_GetApiVersion ? shim().rtxposter_GetApiVersion() : 0; }
+  REMIXAPI int REMIXAPI_CALL rtxposter_Start(const rtxposter_Request* request) { return shim().rtxposter_Start ? shim().rtxposter_Start(request) : RTXPOSTER_E_NO_DEVICE; }
+  REMIXAPI void REMIXAPI_CALL rtxposter_Cancel(void) { if (shim().rtxposter_Cancel) { shim().rtxposter_Cancel(); } }
+  REMIXAPI int REMIXAPI_CALL rtxposter_GetStatus(rtxposter_Status* status) { return shim().rtxposter_GetStatus ? shim().rtxposter_GetStatus(status) : RTXPOSTER_E_NO_DEVICE; }
 
   REMIXAPI uint64_t REMIXAPI_CALL QueryFeatureVersion(version::Feature feat) {
     return shim().QueryFeatureVersion ? shim().QueryFeatureVersion(feat) : 0ull;

@@ -541,6 +541,9 @@ namespace dxvk {
     // NV-DXVK start: On-demand VR output
     m_vr(device),
     // NV-DXVK end
+    // NV-DXVK start: poster (GMod)
+    m_poster(device),
+    // NV-DXVK end
     m_memoryManager(device),
     // NV-DXVK start: Local memory diagnostics
     m_memoryDiagnostics(device),
@@ -642,6 +645,9 @@ namespace dxvk {
   void DxvkObjects::onDestroy() {
     // NV-DXVK start: Retire VR before common query/image allocators are destroyed
     metaVr().onDestroy();
+    // NV-DXVK end
+    // NV-DXVK start: poster (GMod)
+    metaPoster().onDestroy();
     // NV-DXVK end
     getRtxInitializer().onDestroy();
 

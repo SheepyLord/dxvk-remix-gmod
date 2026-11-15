@@ -740,6 +740,11 @@ namespace dxvk {
       
       // If we really don't have any RT to do, just bail early (could be UI/menus rendering)
       if (getSceneManager().getSurfaceBuffer() != nullptr) {
+        // NV-DXVK start: poster (GMod): a requested poster starts here, and a tile's first frame starts its history
+        // afresh (rtx_poster.h).
+        RtxPoster& poster = m_common->metaPoster();
+        if (poster.beginFrame(*this, outputExtent)) { m_resetHistory = true; }
+        // NV-DXVK end
         // NV-DXVK start: VR true stereo
         // One view's passes, from its frame begin to its debug view. The flat game and the warp trace the centre
         // (eye -1). True stereo traces each eye with its own view state (rtx_vr_eye.h); the frame's shared work
@@ -876,7 +881,8 @@ namespace dxvk {
         dispatchPostFxMotionBlur(rtOutput);
 
         // NV-DXVK start: VR true stereo: both eyes share one exposure, which the left eye adapts.
-        dispatchToneMapping(rtOutput, !dlssNrEnabled && eye != 1);
+        // A poster's tiles keep the exposure they started with (rtx_poster.h).
+        dispatchToneMapping(rtOutput, !dlssNrEnabled && eye != 1 && !poster.holdsEffects());
         // NV-DXVK end
 
         // Lens effects (chromatic aberration, vignette) run AFTER tonemapping. They are
@@ -933,6 +939,9 @@ namespace dxvk {
         } else {
         Rc<DxvkImageView> linearViewZ;
         Rc<DxvkImage> srcImage = traceView(-1, linearViewZ);
+        // NV-DXVK end
+        // NV-DXVK start: poster (GMod): a tile's last frame, before its UI, is kept.
+        poster.endFrame(*this, srcImage);
         // NV-DXVK end
 
         dispatchDLFG();
@@ -1554,6 +1563,9 @@ namespace dxvk {
 
     // Note: Use half of the vertical FoV for the main camera in radians divided by the vertical resolution to get the effective half angle of a single pixel.
     constants.screenSpacePixelSpreadHalfAngle = getSceneManager().getCamera().getFov() / 2.0f / constants.camera.resolution.y;
+    // NV-DXVK start: poster (GMod): a poster's pixel spans a window pixel's angle over its scale (rtx_poster.h)
+    constants.screenSpacePixelSpreadHalfAngle /= m_common->metaPoster().pixelScale();
+    // NV-DXVK end
 
     // Note: This value is assumed to be positive (specifically not have the sign bit set) as otherwise it will break Ray Interaction encoding.
     assert(std::signbit(constants.screenSpacePixelSpreadHalfAngle) == false);
@@ -2259,6 +2271,11 @@ namespace dxvk {
 
   void RtxContext::dispatchPostFxMotionBlur(Resources::RaytracingOutput& rtOutput) {
     ScopedCpuProfileZone();
+    // NV-DXVK start: poster (GMod): no motion blur on a poster's tiles (rtx_poster.h)
+    if (m_common->metaPoster().holdsEffects()) {
+      return;
+    }
+    // NV-DXVK end
     DxvkPostFx& postFx = m_common->metaPostFx();
     const RtCamera& mainCamera = getSceneManager().getCamera();
     if (!postFx.enable()) {
@@ -2276,6 +2293,11 @@ namespace dxvk {
 
   void RtxContext::dispatchPostFxLensEffects(Resources::RaytracingOutput& rtOutput) {
     ScopedCpuProfileZone();
+    // NV-DXVK start: poster (GMod): no vignette or chromatic aberration on a poster's tiles (rtx_poster.h)
+    if (m_common->metaPoster().holdsEffects()) {
+      return;
+    }
+    // NV-DXVK end
     DxvkPostFx& postFx = m_common->metaPostFx();
     const RtCamera& mainCamera = getSceneManager().getCamera();
     if (!postFx.enable()) {
@@ -2764,6 +2786,14 @@ namespace dxvk {
 
     auto skyMatteView = getResourceManager().getSkyMatte(this, m_skyColorFormat).view;
     const auto skyMatteExt = skyMatteView->mipLevelExtent(0);
+    // NV-DXVK start: poster (GMod): the game draws its sky for the whole view, a poster's tile sees a window of
+    // it (rtx_poster.h): the matte's viewport is stretched until the window covers the matte, and the jitter is
+    // shrunk by as much, so it stays a pixel of the matte.
+    poster::Window posterWindow;
+    const bool posterMatte = m_common->metaPoster().window(posterWindow);
+    const float posterScaleX = posterMatte ? float(2.0 / (posterWindow.x1 - posterWindow.x0)) : 1.0f;
+    const float posterScaleY = posterMatte ? float(2.0 / (posterWindow.y1 - posterWindow.y0)) : 1.0f;
+    // NV-DXVK end
 
     // Update spec constants
     int prevClipSpaceJitterEnabled = -1;
@@ -2785,6 +2815,14 @@ namespace dxvk {
        drawCallState.minZ,
        drawCallState.maxZ
       };
+      // NV-DXVK start: poster (GMod)
+      if (posterMatte) {
+        viewport.width = static_cast<float>(skyMatteExt.width) * posterScaleX;
+        viewport.x = 0.5f - float((posterWindow.x0 + 1.0) / 2.0) * viewport.width;
+        viewport.height = -static_cast<float>(skyMatteExt.height) * posterScaleY;
+        viewport.y = 0.5f + float((posterWindow.y1 + 1.0) / 2.0) * static_cast<float>(skyMatteExt.height) * posterScaleY;
+      }
+      // NV-DXVK end
       VkRect2D scissor {
         { 0, 0 },
         { skyMatteExt.width, skyMatteExt.height }
@@ -2802,8 +2840,10 @@ namespace dxvk {
         float ratioX = Sign(drawCallState.getTransformData().viewToProjection[2][3]);
         float ratioY = -Sign(drawCallState.getTransformData().viewToProjection[2][3]);
         Vector2 clipSpaceJitter = camera.calcClipSpaceJitter(camera.calcPixelJitter(m_device->getCurrentFrameId()), ratioX, ratioY);
-        modified.jitterX = clipSpaceJitter.x;
-        modified.jitterY = clipSpaceJitter.y;
+        // NV-DXVK start: poster (GMod)
+        modified.jitterX = clipSpaceJitter.x / posterScaleX;
+        modified.jitterY = clipSpaceJitter.y / posterScaleY;
+        // NV-DXVK end
       }
 
       // Ensure that memcpy can be used for fewer memory interactions
@@ -2813,8 +2853,17 @@ namespace dxvk {
       D3D9FixedFunctionVS modified = prevCB.fixedFunction;
       {
         // Jittered projection for DLSS
+        // NV-DXVK start: poster (GMod)
+        if (posterMatte) {
+          const float ratioX = Sign(modified.Projection[2][3]), ratioY = -Sign(modified.Projection[2][3]);
+          const Vector2 jitter = camera.calcClipSpaceJitter(camera.calcPixelJitter(m_device->getCurrentFrameId()), ratioX, ratioY);
+          modified.Projection[2][0] += jitter.x / posterScaleX;
+          modified.Projection[2][1] += jitter.y / posterScaleY;
+        } else {
         camera.applyJitterTo(modified.Projection,
                              m_device->getCurrentFrameId());
+        }
+        // NV-DXVK end
       }
       // Ensure that memcpy can be used for fewer memory interactions
       static_assert(std::is_trivially_copyable_v<D3D9FixedFunctionVS>);

@@ -31,3 +31,8 @@ EXPORTS
   rtxvr_SetOverlayWindow
   rtxvr_Capture
   rtxvr_GetStatus
+
+  rtxposter_GetApiVersion
+  rtxposter_Start
+  rtxposter_Cancel
+  rtxposter_GetStatus

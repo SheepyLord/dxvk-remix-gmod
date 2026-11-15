@@ -3075,6 +3075,27 @@ AtmosphereArgs RtxAtmosphere::updateFrame(RtxContext& ctx,
   // Aerial perspective is fitted to this frame's frustum; push before any getAtmosphereArgs read.
   setAerialPerspectiveCamera(camera);
 
+  // NV-DXVK start: poster (GMod): a poster's tile is a window of the view (rtx_poster.h); the cloud layer and the
+  // aerial perspective, both built from screen-aligned directions, follow the window.
+  poster::Window posterWindow;
+  if (ctx.getCommonObjects()->metaPoster().window(posterWindow)) {
+    const double cf[3] = { forwardYUp.x, forwardYUp.y, forwardYUp.z }, cr[3] = { rightYUp.x, rightYUp.y, rightYUp.z };
+    const double cu[3] = { upYUp.x, upYUp.y, upYUp.z };
+    const poster::Basis clouds = poster::windowBasis(cf, cr, cu, tanHalfFovX, tanHalfFovY, posterWindow);
+    setCloudRenderCameraBasis(
+      Vector3(float(clouds.forward[0]), float(clouds.forward[1]), float(clouds.forward[2])),
+      Vector3(float(clouds.right[0]), float(clouds.right[1]), float(clouds.right[2])),
+      Vector3(float(clouds.up[0]), float(clouds.up[1]), float(clouds.up[2])),
+      static_cast<uint32_t>(ctx.getDevice()->getCurrentFrameId()));
+    const double af[3] = { forward.x, forward.y, forward.z }, ar[3] = { right.x, right.y, right.z };
+    const double au[3] = { up.x, up.y, up.z };
+    const poster::Basis aerial = poster::windowBasis(af, ar, au, tanHalfFovX, tanHalfFovY, posterWindow);
+    m_apCameraForward = Vector3(float(aerial.forward[0]), float(aerial.forward[1]), float(aerial.forward[2]));
+    m_apCameraRight = Vector3(float(aerial.right[0]), float(aerial.right[1]), float(aerial.right[2]));
+    m_apCameraUp = Vector3(float(aerial.up[0]), float(aerial.up[1]), float(aerial.up[2]));
+  }
+  // NV-DXVK end
+
   // Placement uses this frame's camera position and the active weather snapshot.
   advanceLightning(deltaTimeSeconds);
 
@@ -3086,6 +3107,9 @@ AtmosphereArgs RtxAtmosphere::updateFrame(RtxContext& ctx,
   loadSkyTextures(&ctx);
   const float skyMipBias = std::clamp(ctx.getSceneManager().getTotalMipBias(), -3.0f, 3.0f);
   m_skyPixelAngle = 2.0f * tanHalfFovY / float(std::max(downscaledExtent3D.height, 1u)) * std::exp2(skyMipBias);
+  // NV-DXVK start: poster (GMod): a poster's pixel is its scale smaller (rtx_poster.h)
+  m_skyPixelAngle /= ctx.getCommonObjects()->metaPoster().pixelScale();
+  // NV-DXVK end
 
   computeLuts(&ctx);
   args = getAtmosphereArgs();

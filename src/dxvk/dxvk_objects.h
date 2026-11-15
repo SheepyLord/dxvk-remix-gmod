@@ -25,6 +25,9 @@
 #include "rtx_render/rtx_vr.h"
 #include "rtx_render/rtx_vr_eye.h"
 // NV-DXVK end
+// NV-DXVK start: poster (GMod)
+#include "rtx_render/rtx_poster.h"
+// NV-DXVK end
 #include "dxvk_gpu_event.h"
 #include "dxvk_gpu_query.h"
 #include "dxvk_memory.h"
@@ -113,6 +116,9 @@ namespace dxvk {
 
     // NV-DXVK start: On-demand VR output
     RtxVr& metaVr() { return m_vr.get(); }
+    // NV-DXVK start: poster (GMod)
+    RtxPoster& metaPoster() { return m_poster.get(); }
+    // NV-DXVK end
     // VR true stereo: the right eye's view state, its ray-tracing outputs and the passes that keep per-pixel
     // history. The left eye keeps the default state. Made on the render thread when true stereo starts, and
     // selected while that thread traces the right eye (rtx_vr_eye.h).
@@ -417,6 +423,9 @@ namespace dxvk {
 
     // NV-DXVK start: On-demand VR output
     Active<RtxVr>                      m_vr;
+    // NV-DXVK end
+    // NV-DXVK start: poster (GMod)
+    Active<RtxPoster>                  m_poster;
     // NV-DXVK end
     DxvkMemoryAllocator               m_memoryManager;
 
