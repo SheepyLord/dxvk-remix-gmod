@@ -4778,9 +4778,17 @@ namespace dxvk {
         if (unlikely(wasWrittenByGPU)) {
           Rc<DxvkImage> resourceImage = pResource->GetImage();
 
-          Rc<DxvkImage> mappedImage = resourceImage->info().sampleCount != 1
-            ? pResource->GetResolveImage()
-            : std::move(resourceImage);
+          // NV-DXVK start: only a multisampled image is resolved (GMod issue 12)
+          // `sampleCount != 1 ? pResource->GetResolveImage() : std::move(resourceImage)` never moved under MSVC: the
+          // conditional binds the resolve image's const reference, so resourceImage stayed set and the resolve below
+          // also ran for every single-sample image, into itself (vkCmdResolveImage with one sample and the same image
+          // on both sides), which AMD's driver crashes on. An explicit branch moves it, as the check below expects.
+          Rc<DxvkImage> mappedImage;
+          if (resourceImage->info().sampleCount != VK_SAMPLE_COUNT_1_BIT)
+            mappedImage = pResource->GetResolveImage();
+          else
+            mappedImage = std::move(resourceImage);
+          // NV-DXVK end
 
           // When using any map mode which requires the image contents
           // to be preserved, and if the GPU has write access to the
