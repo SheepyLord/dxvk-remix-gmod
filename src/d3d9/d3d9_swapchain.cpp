@@ -1362,13 +1362,12 @@ namespace dxvk {
         { uint32_t(m_dstRect.right - m_dstRect.left), uint32_t(m_dstRect.bottom - m_dstRect.top) } };
       
 
-      m_blitter->presentImage(m_context.ptr(),
-        m_imageViews.at(imageIndex), dstRect,
-        swapImageView, srcRect);
-
       // NV-DXVK start: HUD-less frame generation input (GMod)
       // The frame before its UI goes beside the frame generation back buffer through the same blit, so a pixel no UI
-      // was drawn over comes out exactly as in the back buffer (rtx_dlfg_hudless.h).
+      // was drawn over comes out exactly as in the back buffer (rtx_dlfg_hudless.h). Before the back buffer's blit:
+      // the HUD and the Remix menu below draw into the render target the last blit leaves bound, which must be the
+      // back buffer. After it, they went into this copy, which is never shown: with frame generation on, Alt+X took
+      // the input and drew nothing.
       if (m_dlfgPresenter != nullptr && m_dlfgHudlessView != nullptr) {
         const Rc<DxvkImageView> hudless = m_dlfgPresenter->getHudlessView(imageIndex);
         if (hudless != nullptr) {
@@ -1376,6 +1375,10 @@ namespace dxvk {
         }
       }
       // NV-DXVK end
+
+      m_blitter->presentImage(m_context.ptr(),
+        m_imageViews.at(imageIndex), dstRect,
+        swapImageView, srcRect);
 
       if (m_hud != nullptr)
         m_hud->render(m_context, info.format, info.imageExtent);
