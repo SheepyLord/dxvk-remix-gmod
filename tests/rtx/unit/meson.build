@@ -344,6 +344,11 @@ exe = executable('test_moon_daylight', files('test_moon_daylight.cpp'),
 test('test_moon_daylight', exe)
 tests += exe
 
+exe = executable('test_dlfg_hudless', files('test_dlfg_hudless.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_dlfg_hudless', exe)
+tests += exe
+
 # NV-DXVK start: Raytraced camera material packing coverage.
 exe = executable('test_attenuation', files('test_attenuation.cpp'),
   include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])

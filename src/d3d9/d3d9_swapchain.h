@@ -175,6 +175,14 @@ namespace dxvk {
     Rc <DxvkDLFGPresenter>    m_dlfgPresenter;
     // NV-DXVK end
 
+    // NV-DXVK begin: HUD-less frame generation input (GMod)
+    // A copy of the back buffer that RTX injection fills and no UI is drawn into, presented beside the back buffer
+    // for frame generation (rtx_dlfg_hudless.h), and the view the blitter samples it through.
+    Rc<DxvkImage>             m_dlfgHudless;
+    Rc<DxvkImageView>         m_dlfgHudlessView;
+    void UpdateDlfgHudless(const Rc<DxvkImageView>& backBufferView);
+    // NV-DXVK end
+
     // NV-DXVK begin: FSR FG integration
     Rc <DxvkFSRFGPresenter>   m_fsrfgPresenter;
     // Null-tolerant sibling of GetPresenter; see d3d9_swapchain.cpp.

@@ -364,6 +364,9 @@ namespace dxvk {
       VkCommandBuffer clientCommandList,
       Rc<DxvkImageView> interpolatedOutput,
       Rc<DxvkImageView> compositedColorBuffer,
+      // NV-DXVK start: HUD-less frame generation input (GMod): the frame before its UI, or null
+      Rc<DxvkImageView> hudlessColorBuffer,
+      // NV-DXVK end
       Rc<DxvkImageView> motionVectors,
       Rc<DxvkImageView> depth,
       const RtCamera& camera,

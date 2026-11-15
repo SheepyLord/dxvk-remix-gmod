@@ -235,6 +235,12 @@ namespace dxvk {
     return ret;
   }
 
+  // NV-DXVK start: HUD-less frame generation input (GMod)
+  Rc<DxvkImageView> DxvkDLFGPresenter::getHudlessView(uint32_t index) const {
+    return index < m_hudlessViews.size() ? m_hudlessViews[index] : nullptr;
+  }
+  // NV-DXVK end
+
   VkResult DxvkDLFGPresenter::acquireNextImage(vk::PresenterSync& sync, uint32_t& index, bool) {
     ScopedCpuProfileZone();
 
@@ -343,6 +349,10 @@ namespace dxvk {
       m_backbufferPresentSemaphores.clear();
       m_backbufferInFlight.clear();
       m_backbufferIndex = 0;
+      // NV-DXVK start: HUD-less frame generation input (GMod)
+      m_hudlessImages.clear();
+      m_hudlessViews.clear();
+      // NV-DXVK end
 
       m_swapchainImages.clear();
       m_swapchainImageViews.clear();
@@ -388,13 +398,24 @@ namespace dxvk {
     m_backbufferAcquireSemaphores.resize(m_appRequestedImageCount);
     m_backbufferPresentSemaphores.resize(m_appRequestedImageCount);
     m_backbufferInFlight.resize(m_appRequestedImageCount);
-    
+    // NV-DXVK start: HUD-less frame generation input (GMod)
+    m_hudlessImages.resize(m_appRequestedImageCount);
+    m_hudlessViews.resize(m_appRequestedImageCount);
+    // NV-DXVK end
+
     Rc<DxvkDLFGCommandList> dummyCmdList = new DxvkDLFGCommandList(m_device);
     dummyCmdList->beginRecording();
     
     for (std::uint32_t i = 0; i < m_appRequestedImageCount; i++) {
       m_backbufferImages[i] = m_device->createImage(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::RTXRenderTarget, "DLFG backbuffer");
       m_backbufferViews[i] = m_device->createImageView(m_backbufferImages[i], viewInfo);
+
+      // NV-DXVK start: HUD-less frame generation input (GMod)
+      // Beside each back buffer, the frame before its UI, in the back buffer's format and layout: the swapchain blits
+      // it in as it presents (rtx_dlfg_hudless.h).
+      m_hudlessImages[i] = m_device->createImage(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::RTXRenderTarget, "DLFG HUD-less");
+      m_hudlessViews[i] = m_device->createImageView(m_hudlessImages[i], viewInfo);
+      // NV-DXVK end
 
       char buf[32];
       snprintf(buf, sizeof(buf), "backbuffer acquire %u", i);
@@ -467,7 +488,10 @@ namespace dxvk {
   bool DxvkDLFGPresenter::interpolateFrame(DxvkDLFGCommandList* commandList,
                                            SwapchainImage& swapchainImage,
                                            const PresentJob& present,
-                                           uint32_t interpolatedFrameIndex) {
+                                           uint32_t interpolatedFrameIndex,
+                                           // NV-DXVK start: HUD-less frame generation input (GMod)
+                                           const Rc<DxvkImageView>& hudless) {
+                                           // NV-DXVK end
     DxvkDLFG& dlfg = m_device->getCommon()->metaDLFG();
     DxvkDLFGImageBarrierSet<4> barriers;
 
@@ -492,6 +516,9 @@ namespace dxvk {
                                             present.frameInterpolation.camera,
                                             m_swapchainImageViews[swapchainImage.index],
                                             m_backbufferViews[present.acquiredImageIndex],
+                                            // NV-DXVK start: HUD-less frame generation input (GMod)
+                                            hudless,
+                                            // NV-DXVK end
                                             present.frameInterpolation.motionVectors,
                                             present.frameInterpolation.depth,
                                             interpolatedFrameIndex,
@@ -682,7 +709,9 @@ namespace dxvk {
       SwapchainImage renderedSwapchainImage;
 
       DxvkDLFGCommandList* commandList = m_dlfgCommandLists.nextCmdList();
-      DxvkDLFGImageBarrierSet<4> barriers;
+      // NV-DXVK start: HUD-less frame generation input (GMod): room for the HUD-less image's barrier
+      DxvkDLFGImageBarrierSet<5> barriers;
+      // NV-DXVK end
 
       VkSemaphore backbufferWaitSemaphore = m_backbufferPresentSemaphores[present.acquiredImageIndex]->handle();
       VkSemaphore backbufferSignalSemaphore = m_backbufferAcquireSemaphores[present.acquiredImageIndex]->handle();
@@ -704,6 +733,18 @@ namespace dxvk {
         }
 
         PacerJob pacer;
+
+        // NV-DXVK start: HUD-less frame generation input (GMod)
+        // The frame before its UI, when the render thread filled the swapchain's copy for this frame
+        // (rtx_dlfg_hudless.h): DLSS-G then keeps the UI in place instead of moving it with the scene.
+        Rc<DxvkImageView> hudless;
+        if (dlfg.hudless().has(present.frameInterpolation.frameId) && present.acquiredImageIndex < m_hudlessViews.size()) {
+          hudless = m_hudlessViews[present.acquiredImageIndex];
+          const uint32_t firstFrame = present.frameInterpolation.frameId;
+          ONCE(Logger::info(str::format("[DLFG] frame generation gets each frame before its UI (HUD-less input), from frame ",
+                                        firstFrame)));
+        }
+        // NV-DXVK end
 
         SwapchainImage interpolatedSwapchainImages[kDLFGMaxInterpolatedFrames];
         
@@ -753,6 +794,18 @@ namespace dxvk {
                               present.frameInterpolation.depthLayout,
                               VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
+          // NV-DXVK start: HUD-less frame generation input (GMod)
+          // Written by the swapchain's present, like the back buffer, which leaves both in their present layout.
+          if (hudless != nullptr) {
+            barriers.addBarrier(hudless->image()->handle(),
+                                VK_IMAGE_ASPECT_COLOR_BIT,
+                                VK_ACCESS_NONE,
+                                VK_ACCESS_SHADER_READ_BIT,
+                                VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+          }
+          // NV-DXVK end
+
           barriers.record(m_device, *commandList, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
         }
 
@@ -764,7 +817,9 @@ namespace dxvk {
             continue;
           }
 
-          interpolateFrame(commandList, swapchainImage, present, fgInterpolateIndex);
+          // NV-DXVK start: HUD-less frame generation input (GMod)
+          interpolateFrame(commandList, swapchainImage, present, fgInterpolateIndex, hudless);
+          // NV-DXVK end
           if (fgInterpolateIndex == 0) {
             // emit the timestamp query that the pacer will read
             pacer.dlfgQueryIndex = queryPoolDLFG->writeTimestamp(commandList->getCmdBuffer(), VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
@@ -796,6 +851,18 @@ namespace dxvk {
                                 VK_ACCESS_SHADER_WRITE_BIT,
                                 VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                                 present.frameInterpolation.depthLayout);
+
+            // NV-DXVK start: HUD-less frame generation input (GMod)
+            // Back to the layout the swapchain's next blit into it expects.
+            if (hudless != nullptr) {
+              barriers.addBarrier(hudless->image()->handle(),
+                                  VK_IMAGE_ASPECT_COLOR_BIT,
+                                  VK_ACCESS_SHADER_READ_BIT,
+                                  VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                                  VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                  VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+            }
+            // NV-DXVK end
 
             barriers.record(m_device, *commandList, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
           }
@@ -1362,6 +1429,9 @@ namespace dxvk {
                           const RtCamera& camera,
                           Rc<DxvkImageView> outputImage,                       // VK_IMAGE_LAYOUT_GENERAL
                           Rc<DxvkImageView> colorBuffer,                       // VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+                          // NV-DXVK start: HUD-less frame generation input (GMod)
+                          Rc<DxvkImageView> hudlessColorBuffer,                // VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, or null
+                          // NV-DXVK end
                           Rc<DxvkImageView> primaryScreenSpaceMotionVector,    // VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                           Rc<DxvkImageView> primaryDepth,                      // VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                           uint32_t interpolatedFrameIndex,                     // starts at 0
@@ -1438,6 +1508,11 @@ namespace dxvk {
 
     commandList->trackResource<DxvkAccess::Write>(outputImage);
     commandList->trackResource<DxvkAccess::Read>(colorBuffer);
+    // NV-DXVK start: HUD-less frame generation input (GMod)
+    if (hudlessColorBuffer != nullptr) {
+      commandList->trackResource<DxvkAccess::Read>(hudlessColorBuffer);
+    }
+    // NV-DXVK end
 
     {
       ScopedGpuProfileZone_Present(m_device, commandList->getCmdBuffer(), "DLFG evaluate");
@@ -1448,6 +1523,9 @@ namespace dxvk {
                                                     commandList->getCmdBuffer(),
                                                     outputImage,
                                                     colorBuffer,
+                                                    // NV-DXVK start: HUD-less frame generation input (GMod)
+                                                    hudlessColorBuffer,
+                                                    // NV-DXVK end
                                                     primaryScreenSpaceMotionVector,
                                                     primaryDepth,
                                                     camera,

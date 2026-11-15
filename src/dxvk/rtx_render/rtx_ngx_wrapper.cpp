@@ -1006,6 +1006,9 @@ namespace dxvk
                                                           VkCommandBuffer clientCommandList,
                                                           Rc<DxvkImageView> interpolatedOutput,
                                                           Rc<DxvkImageView> compositedColorBuffer,
+                                                          // NV-DXVK start: HUD-less frame generation input (GMod)
+                                                          Rc<DxvkImageView> hudlessColorBuffer,
+                                                          // NV-DXVK end
                                                           Rc<DxvkImageView> motionVectors,
                                                           Rc<DxvkImageView> depth,
                                                           const RtCamera& camera,
@@ -1030,6 +1033,16 @@ namespace dxvk
     evalParams.pMVecs = &ngxMVec;
     evalParams.pDepth = &ngxDepth;
     evalParams.pOutputInterpFrame = &ngxOutput;
+
+    // NV-DXVK start: HUD-less frame generation input (GMod)
+    // The frame before its UI (rtx_dlfg_hudless.h), identical to the back buffer wherever no UI was drawn: DLSS-G
+    // keeps the pixels that differ (the UI) in place instead of moving them with the scene's motion vectors.
+    NVSDK_NGX_Resource_VK ngxHudless = {};
+    if (hudlessColorBuffer != nullptr) {
+      ngxHudless = ViewToResourceVK(hudlessColorBuffer, false);
+      evalParams.pHudless = &ngxHudless;
+    }
+    // NV-DXVK end
 
     const Matrix4& viewToProjection = camera.getViewToProjection();
     const Matrix4& viewToWorld = camera.getViewToWorld();

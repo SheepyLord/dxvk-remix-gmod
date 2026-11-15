@@ -27,6 +27,9 @@
 #include "rtx_resources.h"
 #include "../../vulkan/vulkan_presenter.h"
 #include "../dxvk_queue.h"
+// NV-DXVK start: HUD-less frame generation input (GMod)
+#include "rtx_dlfg_hudless.h"
+// NV-DXVK end
 
 namespace dxvk {
   class NGXDLFGContext;
@@ -163,6 +166,12 @@ namespace dxvk {
     int getPresentFrameCount() {
       return m_lastPresentFrameCount;
     }
+
+    // NV-DXVK start: HUD-less frame generation input (GMod)
+    // The HUD-less image beside back buffer `index`, which the swapchain blits the frame before its UI into
+    // (rtx_dlfg_hudless.h); null without a swapchain.
+    Rc<DxvkImageView> getHudlessView(uint32_t index) const;
+    // NV-DXVK end
   private:
     DxvkDevice* m_device;
     Rc<DxvkContext> m_ctx;
@@ -181,6 +190,11 @@ namespace dxvk {
     std::vector<Rc<RtxSemaphore>> m_backbufferPresentSemaphores;
     std::vector<bool> m_backbufferInFlight;
     uint32_t m_backbufferIndex;
+
+    // NV-DXVK start: HUD-less frame generation input (GMod)
+    std::vector<Rc<DxvkImage>> m_hudlessImages;
+    std::vector<Rc<DxvkImageView>> m_hudlessViews;
+    // NV-DXVK end
 
     // owned by DLFG context, signaled to frameId when DLFG work is complete each frame
     Rc<RtxSemaphore> m_dlfgFrameEndSemaphore;
@@ -231,7 +245,10 @@ namespace dxvk {
 
     void synchronize(std::unique_lock<dxvk::mutex>& lock);
     bool swapchainAcquire(SwapchainImage& swapchainImage);
-    bool interpolateFrame(DxvkDLFGCommandList* commandList, SwapchainImage& swapchainImage, const PresentJob& present, uint32_t interpolatedFrameIndex);
+    // NV-DXVK start: HUD-less frame generation input (GMod)
+    bool interpolateFrame(DxvkDLFGCommandList* commandList, SwapchainImage& swapchainImage, const PresentJob& present, uint32_t interpolatedFrameIndex,
+                          const Rc<DxvkImageView>& hudless);
+    // NV-DXVK end
     void blitRenderedFrame(DxvkDLFGCommandList* commandList, SwapchainImage& renderedSwapchainImage, const PresentJob& present, bool frameInterpolated);
     bool submitPresent(SwapchainImage& image, const PresentJob& present, uint64_t pacerSemaphoreWaitValue, VkSetPresentConfigNV*
                        presentMetering);
@@ -283,6 +300,9 @@ namespace dxvk {
                   const RtCamera& camera,
                   Rc<DxvkImageView> outputImage,                       // VK_IMAGE_LAYOUT_GENERAL
                   Rc<DxvkImageView> colorBuffer,
+                  // NV-DXVK start: HUD-less frame generation input (GMod)
+                  Rc<DxvkImageView> hudlessColorBuffer,                // VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, or null
+                  // NV-DXVK end
                   Rc<DxvkImageView> primaryScreenSpaceMotionVector,    // VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                   Rc<DxvkImageView> primaryDepth,                      // VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
                   uint32_t interpolatedFrameIndex,                     // starts at 0
@@ -310,6 +330,13 @@ namespace dxvk {
     // returns the currently configured number of interpolated frames
     uint32_t getInterpolatedFrameCount();
 
+    // NV-DXVK start: HUD-less frame generation input (GMod)
+    // The swapchain's copy of its back buffer before the UI, and the frames that filled it (rtx_dlfg_hudless.h).
+    DlfgHudlessHandoff<Rc<DxvkImage>>& hudless() {
+      return m_hudless;
+    }
+    // NV-DXVK end
+
     RTX_OPTION_ARGS("rtx.dlfg", bool, enable, true, "Enables DLSS 3.0 frame generation which generates interpolated frames to increase framerate at the cost of slightly more latency.",
                     args.environment = "RTX_DLFG_ENABLE",
                     args.flags = RtxOptionFlags::UserSetting); // note: always use DxvkDevice::isDLFGEnabled() to check if DLFG is enabled, not this option directly
@@ -335,5 +362,9 @@ namespace dxvk {
 
     // timestamp query pool for the DLFG pacer
     Rc<DxvkDLFGTimestampQueryPool> m_queryPoolDLFG;
+
+    // NV-DXVK start: HUD-less frame generation input (GMod)
+    DlfgHudlessHandoff<Rc<DxvkImage>> m_hudless;
+    // NV-DXVK end
   };
 } // namespace dxvk
