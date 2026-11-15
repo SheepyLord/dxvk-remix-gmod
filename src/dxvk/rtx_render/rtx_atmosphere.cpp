@@ -32,6 +32,7 @@
 #include "rtx_global_volumetrics.h"
 #include "rtx_vr_math.h"
 #include "rtx_moon_daylight.h"  // the Moon by day: its light by the real Moon's phase law (ADR 0207)
+#include "rtx_night_sky_layers.h"  // the night sky editor: each layer's weight and colour (ADR 0227)
 #include "rtx_render/rtx_shader_manager.h"
 #include "rtx/pass/common_binding_indices.h"
 #include "rtx/pass/atmosphere/transmittance_lut_binding_indices.h"
@@ -448,6 +449,20 @@ namespace {
     args.moonDaytimeScale1           = 0.0f;
     args.moonDaytimeScale2           = 0.0f;
     args.moonDaytimeScale3           = 0.0f;
+    // The night sky editor (fork — ADR 0227) weighs the image's layers and the shooting stars per
+    // pixel; no bake reads them.
+    args.starMapStarWeight              = 0.0f;
+    args.starMapConstellationWeight     = 0.0f;
+    args.starMapGalaxyWeight            = 0.0f;
+    args.starMapNebulaWeight            = 0.0f;
+    args.starMapStarSaturation          = 0.0f;
+    args.starMapConstellationSaturation = 0.0f;
+    args.starMapGalaxySaturation        = 0.0f;
+    args.starMapNebulaSaturation        = 0.0f;
+    args.starMapCeiling                 = 0.0f;
+    args.shootingStarChance             = 0.0f;
+    args.shootingStarBrightness         = 0.0f;
+    args.nightSkyEditorPad0             = 0.0f;
     // noHorizon (fork — R26) stays in this key: the sky-view LUT bakes its lower half from it. The
     // transmittance, multiscattering and voxel-grid keys below zero it.
   }
@@ -894,9 +909,22 @@ void RtxAtmosphere::loadSkyTextures(Rc<DxvkContext> ctx) {
   loadSkyTexture(ctx, m_moonAlbedo, moonTextures ? RtxAtmosphere::moonAlbedoTexture() : std::string(), "Moon albedo");
   loadSkyTexture(ctx, m_moonNormal, moonTextures ? RtxAtmosphere::moonNormalTexture() : std::string(), "Moon relief");
   const bool starMap = RtxAtmosphere::starMapEnable();
-  loadSkyTexture(ctx, m_starMap, starMap ? RtxAtmosphere::starMapTexture() : std::string(), "night sky stars");
-  loadSkyTexture(ctx, m_starMapGalaxy, starMap ? RtxAtmosphere::starMapGalaxyTexture() : std::string(), "night sky galaxy");
-  loadSkyTexture(ctx, m_starMapNebula, starMap ? RtxAtmosphere::starMapNebulaTexture() : std::string(), "night sky nebula");
+  // The night sky editor (fork — ADR 0227): a layer turned down to 0 is neither drawn nor kept. Turning
+  // it up again loads its file again.
+  const auto layer = [starMap](float brightness, const std::string& path) {
+    return (starMap && nightsky::layerWeight(brightness) > 0.0f) ? path : std::string();
+  };
+  loadSkyTexture(ctx, m_starMap, layer(RtxAtmosphere::starMapStarBrightness(), RtxAtmosphere::starMapTexture()),
+                 "night sky stars");
+  loadSkyTexture(ctx, m_starMapGalaxy, layer(RtxAtmosphere::starMapGalaxyBrightness(), RtxAtmosphere::starMapGalaxyTexture()),
+                 "night sky galaxy");
+  loadSkyTexture(ctx, m_starMapNebula, layer(RtxAtmosphere::starMapNebulaBrightness(), RtxAtmosphere::starMapNebulaTexture()),
+                 "night sky nebula");
+  // The constellations' bright stars: the file beside the nebula's, in its mapping (rtx_night_sky_layers.h).
+  loadSkyTexture(ctx, m_starMapConstellations,
+                 layer(RtxAtmosphere::starMapConstellationBrightness(),
+                       nightsky::constellationTexturePath(RtxAtmosphere::starMapNebulaTexture())),
+                 "night sky constellations");
 }
 
 AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
@@ -1041,10 +1069,35 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
       args.skyTextureFlags |= SKY_TEXTURE_MOON_NORMAL;
     }
   }
+  // The night sky editor (fork — ADR 0227): each layer's weight and colour, the sum's limit and the
+  // shooting stars (rtx_night_sky_layers.h). A layer at weight 0 is not loaded (loadSkyTextures).
+  args.starMapStarWeight              = nightsky::layerWeight(RtxAtmosphere::starMapStarBrightness());
+  args.starMapConstellationWeight     = nightsky::layerWeight(RtxAtmosphere::starMapConstellationBrightness());
+  args.starMapGalaxyWeight            = nightsky::layerWeight(RtxAtmosphere::starMapGalaxyBrightness());
+  args.starMapNebulaWeight            = nightsky::layerWeight(RtxAtmosphere::starMapNebulaBrightness());
+  args.starMapStarSaturation          = nightsky::layerSaturation(RtxAtmosphere::starMapStarSaturation());
+  args.starMapConstellationSaturation = nightsky::layerSaturation(RtxAtmosphere::starMapConstellationSaturation());
+  args.starMapGalaxySaturation        = nightsky::layerSaturation(RtxAtmosphere::starMapGalaxySaturation());
+  args.starMapNebulaSaturation        = nightsky::layerSaturation(RtxAtmosphere::starMapNebulaSaturation());
+  args.starMapCeiling                 = nightsky::layerCeiling(args.starMapStarWeight, args.starMapConstellationWeight,
+                                                               args.starMapGalaxyWeight, args.starMapNebulaWeight);
+  args.shootingStarChance             = nightsky::shootingStarChance(RtxAtmosphere::shootingStarsPerMinute());
+  args.shootingStarBrightness         = std::clamp(RtxAtmosphere::shootingStarBrightness(), 0.0f, nightsky::kMaxBrightness);
+  args.nightSkyEditorPad0             = 0.0f;
   if (RtxAtmosphere::starMapEnable()) {
     if (m_starMap.view != nullptr)       args.skyTextureFlags |= SKY_TEXTURE_STAR_MAP;
     if (m_starMapGalaxy.view != nullptr) args.skyTextureFlags |= SKY_TEXTURE_GALAXY;
     if (m_starMapNebula.view != nullptr) args.skyTextureFlags |= SKY_TEXTURE_NEBULA;
+    if (m_starMapConstellations.view != nullptr) args.skyTextureFlags |= SKY_TEXTURE_CONSTELLATIONS;
+    // The image's night with whichever layers are in; with every layer turned off, a night without
+    // stars rather than the procedural field, which stays only while no layer's file could be loaded.
+    const bool anyLayer = (args.skyTextureFlags & (SKY_TEXTURE_STAR_MAP | SKY_TEXTURE_GALAXY | SKY_TEXTURE_NEBULA
+                                                   | SKY_TEXTURE_CONSTELLATIONS)) != 0u;
+    const bool allOff = args.starMapStarWeight == 0.0f && args.starMapConstellationWeight == 0.0f
+                     && args.starMapGalaxyWeight == 0.0f && args.starMapNebulaWeight == 0.0f;
+    if (anyLayer || allOff) {
+      args.skyTextureFlags |= SKY_TEXTURE_NIGHT_IMAGE;
+    }
   }
   if (RtxAtmosphere::eclipseEnable()) {
     args.skyTextureFlags |= SKY_TEXTURE_ECLIPSES;
@@ -3158,6 +3211,9 @@ void RtxAtmosphere::bindResources(RtxContext& ctx) {
                        m_starMapGalaxy.view != nullptr ? m_starMapGalaxy.view : m_skyTextureStandInView, nullptr);
   ctx.bindResourceView(BINDING_ATMOSPHERE_STAR_MAP_NEBULA,
                        m_starMapNebula.view != nullptr ? m_starMapNebula.view : m_skyTextureStandInView, nullptr);
+  ctx.bindResourceView(BINDING_ATMOSPHERE_STAR_MAP_CONSTELLATIONS,
+                       m_starMapConstellations.view != nullptr ? m_starMapConstellations.view : m_skyTextureStandInView,
+                       nullptr);
 
   onFrameAdvanceForCloudHistory(static_cast<uint32_t>(ctx.getDevice()->getCurrentFrameId()));
   const VkExtent3D downscaledExtent = ctx.getResourceManager().getDownscaleDimensions();

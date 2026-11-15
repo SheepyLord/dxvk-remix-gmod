@@ -551,7 +551,8 @@ public:
                "Draw the night sky from a night sky image instead of the procedural star field and Milky Way: the "
                "star, galaxy and nebula layers of the NightSky HD layout (starMapTexture, starMapGalaxyTexture, "
                "starMapNebulaTexture), turning with starRotation about the starAxis pole. A missing layer is left "
-               "out; with none loaded the procedural sky stays.");
+               "out; with none loaded the procedural sky stays. A layer at brightness 0 is left out too, and with "
+               "every layer at 0 the night has no stars at all.");
     RTX_OPTION("rtx.atmosphere", std::string, starMapTexture, "atmosphere/stars.dds",
                "DDS star layer: NightSky HD's tiled star sphere (Skyrim's textures\\sky\\skystars.dds), gamma-space "
                "colour and alpha. Relative paths resolve against the runtime's folder.");
@@ -560,10 +561,51 @@ public:
                "alpha. Relative paths resolve against the runtime's folder.");
     RTX_OPTION("rtx.atmosphere", std::string, starMapNebulaTexture, "atmosphere/nebula.dds",
                "DDS nebula layer in longitude and latitude (NightSky HD's FullNebula sphere), colour already "
-               "multiplied by alpha. Relative paths resolve against the runtime's folder.");
+               "multiplied by alpha. Relative paths resolve against the runtime's folder. The constellations' "
+               "bright stars are a layer of their own in the same mapping, the file beside it named "
+               "<name>_constellations.dds.");
     RTX_OPTION("rtx.atmosphere", float, starMapBrightness, 0.12f,
                "Brightness of the night sky image: its gamma-space colour, decoded, times this. 0.12 gives the "
                "image's look in Skyrim at Remix's night exposure: a faint galaxy and nebulae under sharp stars.");
+    // The night sky editor (fork — the GMod native loader's ADR 0227): each layer of the image on its
+    // own, and the shooting stars. Per pixel only: normalizeForSkyLutCache zeroes what they become in
+    // AtmosphereArgs (rtx_night_sky_layers.h), so no bake re-runs when they change.
+    RTX_OPTION_ARGS("rtx.atmosphere", float, starMapStarBrightness, 1.0f,
+               "Brightness of the night sky image's star layer, a multiple of the image's [0..8]. 0 hides it and "
+               "frees its texture.",
+               args.minValue = 0.0f, args.maxValue = 8.0f);
+    RTX_OPTION_ARGS("rtx.atmosphere", float, starMapConstellationBrightness, 1.0f,
+               "Brightness of the constellations' bright stars in the night sky image, a multiple of the image's "
+               "[0..8]. They come out with the stars in the twilight. 0 hides them and frees their texture.",
+               args.minValue = 0.0f, args.maxValue = 8.0f);
+    RTX_OPTION_ARGS("rtx.atmosphere", float, starMapGalaxyBrightness, 1.0f,
+               "Brightness of the night sky image's galaxy band, the Milky Way, a multiple of the image's [0..8]. "
+               "0 hides it and frees its texture.",
+               args.minValue = 0.0f, args.maxValue = 8.0f);
+    RTX_OPTION_ARGS("rtx.atmosphere", float, starMapNebulaBrightness, 1.0f,
+               "Brightness of the night sky image's nebulae, a multiple of the image's [0..8]. 0 hides them and "
+               "frees their texture.",
+               args.minValue = 0.0f, args.maxValue = 8.0f);
+    RTX_OPTION_ARGS("rtx.atmosphere", float, starMapStarSaturation, 1.0f,
+               "Colour of the night sky image's stars: 0 grey, 1 the image's, 2 twice as strong [0..2].",
+               args.minValue = 0.0f, args.maxValue = 2.0f);
+    RTX_OPTION_ARGS("rtx.atmosphere", float, starMapConstellationSaturation, 1.0f,
+               "Colour of the constellations' bright stars: 0 white, 1 the image's blues and violets, 2 twice as "
+               "strong [0..2].",
+               args.minValue = 0.0f, args.maxValue = 2.0f);
+    RTX_OPTION_ARGS("rtx.atmosphere", float, starMapGalaxySaturation, 1.0f,
+               "Colour of the galaxy band: 0 grey, 1 the image's, 2 twice as strong [0..2].",
+               args.minValue = 0.0f, args.maxValue = 2.0f);
+    RTX_OPTION_ARGS("rtx.atmosphere", float, starMapNebulaSaturation, 1.0f,
+               "Colour of the nebulae: 0 grey, 1 the image's, 2 twice as strong [0..2].",
+               args.minValue = 0.0f, args.maxValue = 2.0f);
+    RTX_OPTION_ARGS("rtx.atmosphere", float, shootingStarsPerMinute, 1.2f,
+               "How many shooting stars cross the night sky a minute, on average [0..15]; 0 = none. Each "
+               "lasts up to four seconds, at most one at a time.",
+               args.minValue = 0.0f, args.maxValue = 15.0f);
+    RTX_OPTION_ARGS("rtx.atmosphere", float, shootingStarBrightness, 1.0f,
+               "Brightness of the shooting stars, a multiple of their default [0..8].",
+               args.minValue = 0.0f, args.maxValue = 8.0f);
     RTX_OPTION("rtx.atmosphere", bool, eclipseEnable, true,
                "Let moon 0 be eclipsed and eclipse the sun. Opposite the sun it passes through Earth's shadow, "
                "dimming and turning copper red, and its light on the world and the sky dims with it; in front of "
@@ -1359,6 +1401,7 @@ private:
   SkyTexture        m_starMap;
   SkyTexture        m_starMapGalaxy;
   SkyTexture        m_starMapNebula;
+  SkyTexture        m_starMapConstellations;  // the night sky editor (ADR 0227): beside the nebula's file
   Rc<DxvkImage>     m_skyTextureStandIn;  // 1x1 black, bound in place of any sky texture not loaded
   Rc<DxvkImageView> m_skyTextureStandInView;
 

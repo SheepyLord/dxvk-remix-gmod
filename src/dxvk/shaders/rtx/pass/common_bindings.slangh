@@ -222,3 +222,8 @@ Texture2D<float4> AtmosphereStarMapGalaxy;
 
 layout(binding = BINDING_ATMOSPHERE_STAR_MAP_NEBULA)
 Texture2D<float4> AtmosphereStarMapNebula;
+
+// The constellations' bright stars (the night sky editor, ADR 0227): the nebula's mapping and size,
+// colour already times alpha.
+layout(binding = BINDING_ATMOSPHERE_STAR_MAP_CONSTELLATIONS)
+Texture2D<float4> AtmosphereStarMapConstellations;

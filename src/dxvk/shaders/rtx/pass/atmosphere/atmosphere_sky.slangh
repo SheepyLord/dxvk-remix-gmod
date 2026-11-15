@@ -378,8 +378,21 @@ static const float kStarMapRings[10] = { 0.0f, 0.21128f, 0.41641f, 0.60876f, 0.7
 //    degree, so the stars stay small and sharp.
 //  - Galaxy: a band 40 degrees either side of a great circle, its texture
 //    three times round it.
-//  - Nebula, with the mod's constellations baked in (colour already times
-//    alpha): longitude and latitude.
+//  - Nebula (colour already times alpha): longitude and latitude.
+//  - The constellations' bright stars (fork — the GMod native loader's ADR 0227):
+//    a layer of their own in the nebula's mapping, so they come out with the
+//    stars in the twilight, where the nebula waits for deep night.
+// The night sky editor (ADR 0227) gives each layer a weight and a colour
+// (atmosphere_args.h, rtx_night_sky_layers.h); at their defaults the sum is the
+// image as Skyrim draws it.
+
+// A layer's colour pulled towards its grey (saturation 0), kept (1) or pushed
+// away from it (2), in the gamma-space values the layers are added in.
+vec3 nightSkyLayerColour(vec3 colour, float saturation) {
+  float grey = dot(colour, vec3(0.2126f, 0.7152f, 0.0722f));
+  return max(lerp(vec3(grey), colour, saturation), vec3(0.0f));
+}
+
 vec3 evalStarMap(vec3 dir, AtmosphereArgs args) {
   // The galaxy band and the nebula are faint diffuse light: the Milky Way needs
   // astronomical darkness (sun about 18 degrees down), where single stars show
@@ -416,7 +429,7 @@ vec3 evalStarMap(vec3 dir, AtmosphereArgs args) {
     float lod = max(log2(max(pixel * max(radial, around) * float(width), 1e-4f)), 0.0f);
     // The texture tiles: wrap v by hand (the sampler clamps it).
     vec4 s = AtmosphereStarMap.SampleLevel(AtmosphereSkyViewSampler, frac(uv), lod);
-    layers += s.rgb * s.a;
+    layers += nightSkyLayerColour(s.rgb * s.a, args.starMapStarSaturation) * args.starMapStarWeight;
   }
 
   if ((args.skyTextureFlags & SKY_TEXTURE_GALAXY) != 0u) {
@@ -434,19 +447,29 @@ vec3 evalStarMap(vec3 dir, AtmosphereArgs args) {
       float texelsPerRadian = max(float(width) * (1.5f / kPi), float(height) * 0.5f * cosBeta / kSinHalfWidth);
       float lod = max(log2(max(pixel * texelsPerRadian, 1e-4f)), 0.0f);
       vec4 g = AtmosphereStarMapGalaxy.SampleLevel(AtmosphereSkyViewSampler, uv, lod);
-      layers += g.rgb * (g.a * deepNight);
+      layers += nightSkyLayerColour(g.rgb * g.a, args.starMapGalaxySaturation) * (args.starMapGalaxyWeight * deepNight);
     }
   }
 
-  if ((args.skyTextureFlags & SKY_TEXTURE_NEBULA) != 0u) {
+  if ((args.skyTextureFlags & (SKY_TEXTURE_NEBULA | SKY_TEXTURE_CONSTELLATIONS)) != 0u) {
     vec2 uv = vec2(0.5f + atan2(q.y, q.x) / (2.0f * kPi), 0.5f - asin(q.z) / kPi);
     uint width, height;
-    AtmosphereStarMapNebula.GetDimensions(width, height);
-    float lod = max(log2(max(pixel * float(height) / kPi, 1e-4f)), 0.0f);
-    layers += AtmosphereStarMapNebula.SampleLevel(AtmosphereSkyViewSampler, uv, lod).rgb * deepNight;
+    if ((args.skyTextureFlags & SKY_TEXTURE_NEBULA) != 0u) {
+      AtmosphereStarMapNebula.GetDimensions(width, height);
+      float lod = max(log2(max(pixel * float(height) / kPi, 1e-4f)), 0.0f);
+      vec3 nebula = AtmosphereStarMapNebula.SampleLevel(AtmosphereSkyViewSampler, uv, lod).rgb;
+      layers += nightSkyLayerColour(nebula, args.starMapNebulaSaturation) * (args.starMapNebulaWeight * deepNight);
+    }
+    if ((args.skyTextureFlags & SKY_TEXTURE_CONSTELLATIONS) != 0u) {
+      AtmosphereStarMapConstellations.GetDimensions(width, height);
+      float lod = max(log2(max(pixel * float(height) / kPi, 1e-4f)), 0.0f);
+      vec3 constellations = AtmosphereStarMapConstellations.SampleLevel(AtmosphereSkyViewSampler, uv, lod).rgb;
+      layers += nightSkyLayerColour(constellations, args.starMapConstellationSaturation) * args.starMapConstellationWeight;
+    }
   }
 
-  return pow(min(layers, vec3(1.0f)), vec3(2.2f)) * args.starMapBrightness;
+  // Held at the image's white (1), or at the brightest layer's weight above it (starMapCeiling).
+  return pow(min(layers, vec3(args.starMapCeiling)), vec3(2.2f)) * args.starMapBrightness;
 }
 
 // Compute night sky contribution split into two layers:
@@ -491,20 +514,25 @@ void evalNightSky(vec3 viewDir, AtmosphereArgs args,
   // Star field: the photographic star map when it is loaded and enabled (fork —
   // 2026-10-29), otherwise the procedural field (which includes the galactic
   // density band — no separate nebula overlay needed).
+  // The image's night is chosen with SKY_TEXTURE_NIGHT_IMAGE (fork — ADR 0227): with whichever of its
+  // layers are in, or none when the night sky editor has turned every one off.
   vec3 stars;
-  if ((args.skyTextureFlags & (SKY_TEXTURE_STAR_MAP | SKY_TEXTURE_GALAXY | SKY_TEXTURE_NEBULA)) != 0u) {
+  if ((args.skyTextureFlags & SKY_TEXTURE_NIGHT_IMAGE) != 0u) {
     stars = evalStarMap(viewDir, args) * horizonExtinction;
   } else {
     stars = evalStarField(viewDir, args) * horizonExtinction;
   }
 
-  // Shooting stars — thin streaks with fading tail
+  // Shooting stars — thin streaks with fading tail. At most one in each four-second slot, with the
+  // chance and brightness the night sky editor sets (fork — ADR 0227; 0.08, the former fixed 8 %, is
+  // 1.2 a minute).
+  if (args.shootingStarChance > 0.0f && args.shootingStarBrightness > 0.0f)
   {
     float slotTime = floor(args.timeSeconds / 4.0f);
     float slotFrac = fract(args.timeSeconds / 4.0f);
 
     float slotHash = hash31(vec3(slotTime, 0.0f, 42.0f));
-    if (slotHash > 0.92f) {
+    if (slotHash > 1.0f - args.shootingStarChance) {
       float startTheta = hash31(vec3(slotTime, 1.0f, 42.0f)) * kPi * 0.5f + 0.3f;
       float startPhi = hash31(vec3(slotTime, 2.0f, 42.0f)) * 2.0f * kPi;
 
@@ -540,7 +568,7 @@ void evalNightSky(vec3 viewDir, AtmosphereArgs args,
 
         float timeFade = sin(slotFrac * kPi);
 
-        stars += vec3(1.0f, 0.95f, 0.85f) * streakBright * tailFade * timeFade * 2.0f;
+        stars += vec3(1.0f, 0.95f, 0.85f) * streakBright * tailFade * timeFade * (2.0f * args.shootingStarBrightness);
       }
     }
   }

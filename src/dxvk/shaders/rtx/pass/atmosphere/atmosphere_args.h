@@ -812,6 +812,27 @@ struct AtmosphereArgs {
   float moonDaytimeScale1;
   float moonDaytimeScale2;
   float moonDaytimeScale3;
+
+  // ----- The night sky editor (fork — the GMod native loader's ADR 0227) -----
+  // Per-pixel sky shading only: normalizeForSkyLutCache zeroes these. Three whole 16-byte rows of
+  // floats (alignment 4, as above), from the rtx.atmosphere.starMap*Brightness and *Saturation
+  // options and the shooting stars' (rtx_night_sky_layers.h). The image's layers are added in gamma
+  // space, each times its weight (its brightness^(1/2.2), so a layer alone scales by its brightness
+  // once decoded) after its colour is pulled towards grey or pushed away by its saturation.
+  float starMapStarWeight;
+  float starMapConstellationWeight;
+  float starMapGalaxyWeight;
+  float starMapNebulaWeight;
+
+  float starMapStarSaturation;
+  float starMapConstellationSaturation;
+  float starMapGalaxySaturation;
+  float starMapNebulaSaturation;
+
+  float starMapCeiling;          // The gamma-space sum is held here: 1, or the largest weight above 1
+  float shootingStarChance;      // Chance that a four-second slot holds a shooting star (0 = none, 1 = every slot)
+  float shootingStarBrightness;  // Scale on a shooting star's radiance
+  float nightSkyEditorPad0;
 };
 
 // AtmosphereArgs::skyTextureFlags bits.
@@ -820,4 +841,7 @@ struct AtmosphereArgs {
 #define SKY_TEXTURE_STAR_MAP    4u   // the night sky image's star layer
 #define SKY_TEXTURE_ECLIPSES    8u
 #define SKY_TEXTURE_GALAXY     16u   // its galaxy band
-#define SKY_TEXTURE_NEBULA     32u   // its nebula, with the constellations
+#define SKY_TEXTURE_NEBULA     32u   // its nebula
+// The night sky editor (fork — ADR 0227).
+#define SKY_TEXTURE_CONSTELLATIONS 64u   // the constellations' bright stars, beside the nebula
+#define SKY_TEXTURE_NIGHT_IMAGE   128u   // draw the image's night (whichever layers are in) instead of the procedural one

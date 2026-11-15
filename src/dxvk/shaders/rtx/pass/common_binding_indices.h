@@ -140,12 +140,16 @@
 #define BINDING_ATMOSPHERE_MOON_NORMAL     218
 #define BINDING_ATMOSPHERE_STAR_MAP        219
 #define BINDING_ATMOSPHERE_STAR_MAP_NEBULA 221
+// The night sky editor (fork — the GMod native loader's ADR 0227): the constellations' bright stars,
+// a layer of their own beside the nebula. Collision audit 2026-11-15: no pass binds 222-239 (the
+// sparse-rendering passes start at 240).
+#define BINDING_ATMOSPHERE_STAR_MAP_CONSTELLATIONS 222
 
 // Fork atmosphere/cloud bindings occupy a contiguous range ABOVE COMMON_MAX_BINDING
 // (which only covers the base common bindings). Expose the range so passes that
 // also bind their own resources (e.g. sparse rendering) can assert no overlap.
 #define BINDING_ATMOSPHERE_MIN                   BINDING_ATMOSPHERE_TRANSMITTANCE_LUT
-#define BINDING_ATMOSPHERE_MAX                   BINDING_ATMOSPHERE_STAR_MAP_NEBULA
+#define BINDING_ATMOSPHERE_MAX                   BINDING_ATMOSPHERE_STAR_MAP_CONSTELLATIONS
 
 #define COMMON_MAX_BINDING                       BINDING_LIGHT_IDENTITY_BUFFER
 #define COMMON_NUM_BINDINGS                      (COMMON_MAX_BINDING + 1)
@@ -209,6 +213,7 @@
   TEXTURE2D(BINDING_ATMOSPHERE_MOON_NORMAL)                         \
   TEXTURE2D(BINDING_ATMOSPHERE_STAR_MAP)                            \
   TEXTURE2D(BINDING_ATMOSPHERE_STAR_MAP_GALAXY)                     \
-  TEXTURE2D(BINDING_ATMOSPHERE_STAR_MAP_NEBULA)
+  TEXTURE2D(BINDING_ATMOSPHERE_STAR_MAP_NEBULA)                     \
+  TEXTURE2D(BINDING_ATMOSPHERE_STAR_MAP_CONSTELLATIONS)
 
 #endif

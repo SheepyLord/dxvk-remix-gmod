@@ -344,6 +344,11 @@ exe = executable('test_moon_daylight', files('test_moon_daylight.cpp'),
 test('test_moon_daylight', exe)
 tests += exe
 
+exe = executable('test_night_sky_layers', files('test_night_sky_layers.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_night_sky_layers', exe)
+tests += exe
+
 exe = executable('test_dlfg_hudless', files('test_dlfg_hudless.cpp'),
   win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_dlfg_hudless', exe)
