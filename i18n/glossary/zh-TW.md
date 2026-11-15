@@ -220,3 +220,21 @@ English.
 Weather preset names are translated in menus and status lines. The internal keys and exported
 configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
 are localized; NRC and SHaRC remain the technical abbreviations.
+
+## Settled for the upstream merge's texts (2026-11-15)
+
+| English | zh-TW |
+|---|---|
+| water simulation | 水面模擬 |
+| sludge | 汙泥 |
+| ripple / wave (simulated) | 漣漪 / 波浪 |
+| wind waves / swell / gust | 風浪 / 湧浪 / 陣風 |
+| droplet rings | 水滴環紋 |
+| slope, steepness (of waves) | 陡度 |
+| disturbance (of the water) | 擾動 |
+| tile (a texture's) | 拼貼 |
+| dissolve / ramp | 溶解 / 漸層 |
+| limbal ring | 角膜緣環 |
+| colour inversion / negative | 色彩反轉 / 負片 |
+| neighbour (search), candidates | 鄰近, 候選數 (labels) / 候選項 (sentences) |
+| spawn distribution; By Triangle / By Surface Area | 生成分佈；依三角形 / 依表面積 |

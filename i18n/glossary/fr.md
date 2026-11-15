@@ -312,3 +312,21 @@ the RTX Remix Developer Menu). Every batch keeps to them.
 Weather preset names are translated in menus and status lines. The internal keys and exported
 configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
 are localized; NRC and SHaRC remain the technical abbreviations.
+
+## Settled for the upstream merge's texts (2026-11-15)
+
+| English | French |
+|---|---|
+| water simulation | simulation de l'eau |
+| sludge | boue (not « vase », which also reads as a vase) |
+| ripple / wave | ondulation / vague |
+| wind waves / swell / gust | vagues de vent / houle / rafale |
+| droplet rings | anneaux de gouttes |
+| slope, steepness (of waves) | pente |
+| disturbance (of the water) | perturbation |
+| dissolve / ramp | dissolution, dissoudre / dégradé |
+| limbal ring | anneau limbique |
+| colour inversion / negative | inversion des couleurs / négatif |
+| bind pose | pose de liaison (bind pose) |
+| Running / Not running (status) | En cours / À l'arrêt |
+| spawn distribution; By Triangle / By Surface Area | répartition des apparitions ; Par triangle / Par aire de la surface |

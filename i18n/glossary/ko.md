@@ -164,3 +164,21 @@ Punctuation: ASCII only, as in the English (`->`, `<=`, `>=`, `~`, `...`); no ar
 Weather preset names are translated in menus and status lines. The internal keys and exported
 configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
 are localized; NRC and SHaRC remain the technical abbreviations.
+
+## Settled for the upstream merge's texts (2026-11-15)
+
+| English | Korean |
+|---|---|
+| water simulation | 물 시뮬레이션 |
+| sludge | 슬러지 |
+| ripple / wave (the simulation's) | 잔물결 / 물결 (Wave Speed: 물결 속도) |
+| wind waves; Wave ... labels of the wind waves | 풍랑; 파도 (Wave Slope: 파도 경사) |
+| swell / gust | 너울 / 돌풍 |
+| droplet rings | 물방울 파문 |
+| slope, steepness (of waves) | 경사 |
+| disturbance (of the water) | 교란 |
+| dissolve / ramp | 디졸브 / 그라데이션 |
+| limbal ring | 윤부 고리 |
+| colour inversion / negative | 색 반전 / 네거티브 |
+| fallback (candidates) / override (a budget) | 대체 / 재정의 |
+| spawn distribution; By Triangle / By Surface Area | 생성 분포; 삼각형 기준 / 표면적 기준 |

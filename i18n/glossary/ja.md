@@ -177,3 +177,21 @@ translated button or category, the Japanese label follows in parentheses (ids 10
 Weather preset names are translated in menus and status lines. The internal keys and exported
 configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
 are localized; NRC and SHaRC remain the technical abbreviations.
+
+## Settled for the upstream merge's texts (2026-11-15)
+
+| English | Japanese |
+|---|---|
+| water simulation | 水のシミュレーション |
+| sludge | スラッジ (Sludge Texture (optional) -> スラッジテクスチャ (任意)) |
+| ripple / wave | さざ波 / 波 |
+| wind waves / swell / gust | 風浪 / うねり / 突風 |
+| droplet rings | 水滴の波紋 |
+| slope, steepness (of waves) | 傾斜 |
+| disturbance (of the water) | (水面の) 乱れ |
+| dissolve / ramp | ディゾルブ / グラデーション |
+| limbal ring | リンバルリング |
+| colour inversion / negative | 色反転 / ネガ |
+| reservoir | リザーバー |
+| candidates (neighbour search) | 候補 (labels: 候補数) |
+| spawn distribution; By Triangle / By Surface Area | 生成の分布; 三角形ごと / 表面積に比例 |

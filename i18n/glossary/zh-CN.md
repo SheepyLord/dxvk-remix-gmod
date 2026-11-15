@@ -234,3 +234,20 @@ Terms follow NVIDIA's Chinese UI (GeForce/NVIDIA App, NVIDIA China site) where o
 Weather preset names are translated in menus and status lines. The internal keys and exported
 configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
 are localized; NRC and SHaRC remain the technical abbreviations.
+
+## Settled for the upstream merge's texts (2026-11-15)
+
+| English | zh-CN | Notes |
+|---|---|---|
+| water simulation | 水面模拟 | Water Simulation [Experimental]: 水面模拟 [实验性] |
+| sludge | 污泥 | Sludge Texture (optional): 污泥纹理（可选） |
+| ripple / wave (simulated) | 涟漪 / 波浪 | Wave Speed: 波速 |
+| wind waves / swell / gust | 风浪 / 涌浪 / 阵风 | |
+| droplet rings | 水滴环纹 | |
+| slope, steepness (of waves) | 陡度 | |
+| disturbance (of the water) | 扰动 | |
+| dissolve / ramp | 溶解 / 渐变 | Dissolve Pattern: 溶解图案 |
+| limbal ring | 角膜缘环 | |
+| colour inversion / negative | 颜色反转 / 负片 | display-value negative: 显示值负片 |
+| candidates (neighbour search) | 候选数 (labels) / 候选项 (sentences) | |
+| spawn distribution | 生成分布 | By Triangle / By Surface Area: 按三角形 / 按表面积 |

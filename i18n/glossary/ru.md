@@ -217,3 +217,21 @@ Nubis Cubed / Nubis3, FNV; the reserved file names CON, PRN, AUX, NUL, COM[1-9],
 Weather preset names are translated in menus and status lines. The internal keys and exported
 configuration values (clear, partlyCloudy, etc.) remain unchanged. Full radiance-cache labels
 are localized; NRC and SHaRC remain the technical abbreviations.
+
+## Settled for the upstream merge's texts (2026-11-15)
+
+| English | Russian |
+|---|---|
+| water simulation | симуляция воды |
+| sludge | тина |
+| ripple / wave | рябь / волна |
+| wind waves / swell / gust | ветровые волны / зыбь / порыв ветра |
+| droplet rings | круги от капель |
+| slope, steepness (of waves) | крутизна |
+| disturbance (of the water) | возмущение |
+| dissolve / ramp | растворение / градиент |
+| limbal ring | лимбальное кольцо |
+| colour inversion / negative | инверсия цвета / негатив |
+| candidates (neighbour search) | кандидаты |
+| Running / Not running (status) | Работает / Не работает |
+| spawn distribution; By Triangle / By Surface Area | распределение появления; По треугольникам / По площади поверхности |
