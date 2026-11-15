@@ -33,6 +33,9 @@
 #include "rtx_utils.h"
 #include "rtx_lights_data.h"
 #include "rtx_geometry_asset.h"
+// NV-DXVK start: the secret replacements' handoff to the About tab (GMod)
+#include "rtx_secret_handoff.h"
+// NV-DXVK end
 
 namespace dxvk {
   class DxvkContext;
@@ -597,15 +600,16 @@ namespace dxvk {
     // button rather than letting clicks pile up.
     bool isReloadPending() const;
 
+    // NV-DXVK start: the About tab (the present thread) takes a copy under the handoff's lock; updateSecretReplacements
+    // publishes on DXVK's command thread (GMod)
     const bool hasNewSecretReplacementInfo() const {
-      return m_bSecretReplacementsUpdated;
+      return m_secretHandoff.pending();
     }
 
-    const SecretReplacements& getSecretReplacementInfo() {
-      assert(m_bSecretReplacementsUpdated);
-      m_bSecretReplacementsUpdated = false;
-      return m_secretReplacements;
+    SecretReplacements getSecretReplacementInfo() {
+      return m_secretHandoff.take();
     }
+    // NV-DXVK end
 
     void markVariantStatus(const XXH64_hash_t assetHash,
                            const size_t variantId,
@@ -641,7 +645,9 @@ namespace dxvk {
   private:
     void updateSecretReplacements();
 
-    bool m_bSecretReplacementsUpdated = false;
+    // NV-DXVK start: the secret replacements and their "updated" flag, shared with the About tab (GMod)
+    SecretHandoff<SecretReplacements> m_secretHandoff;
+    // NV-DXVK end
 
     struct VariantInfo {
       static constexpr size_t kDefaultVariant = 0;
@@ -649,7 +655,6 @@ namespace dxvk {
     };
 
     fast_unordered_cache<VariantInfo> m_variantInfos;
-    SecretReplacements m_secretReplacements;
     fast_unordered_cache<XXH64_hash_t> m_geometryHashReplacementCache;
 
     ModManager m_modManager;

@@ -376,6 +376,7 @@ dxvk_src = files([
   'rtx_render/rtx_rtxdi_rayquery.h',
   'rtx_render/rtx_scene_manager.cpp',
   'rtx_render/rtx_scene_manager.h',
+  'rtx_render/rtx_secret_handoff.h',
   'rtx_render/rtx_semaphore.cpp',
   'rtx_render/rtx_semaphore.h',
   'rtx_render/rtx_shader_manager.cpp',

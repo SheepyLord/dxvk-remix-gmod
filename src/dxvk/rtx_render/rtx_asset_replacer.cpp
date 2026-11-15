@@ -222,7 +222,9 @@ bool AssetReplacer::isReloadPending() const {
 void AssetReplacer::updateSecretReplacements() {
   bool updated = false;
 
-  m_secretReplacements.clear();
+  // NV-DXVK start: built here, then published whole: the About tab reads the published map on the present thread (GMod)
+  SecretReplacements secretReplacements;
+  // NV-DXVK end
 
   for (auto& mod : m_modManager.mods()) {
     if (mod->state().progressState != Mod::ProgressState::Loaded) {
@@ -232,7 +234,7 @@ void AssetReplacer::updateSecretReplacements() {
     // Pull secret replacement info
     for (auto& secrets : mod->replacements().secretReplacements()) {
       for (auto& secret : secrets.second) {
-        m_secretReplacements[secrets.first].emplace_back(
+        secretReplacements[secrets.first].emplace_back(
           SecretReplacement{secret.header,
                             secret.name,
                             secret.description,
@@ -252,12 +254,12 @@ void AssetReplacer::updateSecretReplacements() {
 
   // Selected variants are user state keyed by asset hash, not data derived from the mod
   // tables, so they outlive a reload. Drop only selections whose variant is gone.
-  m_variantInfos.erase_if([this](const auto& it) {
+  m_variantInfos.erase_if([&secretReplacements](const auto& it) {
     if (it->second.selectedVariant == VariantInfo::kDefaultVariant) {
       return false;
     }
-    const auto secrets = m_secretReplacements.find(it->first);
-    if (secrets == m_secretReplacements.end()) {
+    const auto secrets = secretReplacements.find(it->first);
+    if (secrets == secretReplacements.end()) {
       return true;
     }
     for (const auto& secret : secrets->second) {
@@ -268,7 +270,9 @@ void AssetReplacer::updateSecretReplacements() {
     return true;
   });
 
-  m_bSecretReplacementsUpdated = updated;
+  // NV-DXVK start
+  m_secretHandoff.publish(std::move(secretReplacements), updated);
+  // NV-DXVK end
 }
 
 namespace {

@@ -354,6 +354,11 @@ exe = executable('test_poster_math', files('test_poster_math.cpp'),
 test('test_poster_math', exe)
 tests += exe
 
+exe = executable('test_secret_handoff', files('test_secret_handoff.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_secret_handoff', exe)
+tests += exe
+
 # NV-DXVK start: Raytraced camera material packing coverage.
 exe = executable('test_attenuation', files('test_attenuation.cpp'),
   include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
