@@ -8,6 +8,11 @@ int main(int argc, char** argv) {
     if (!passed) { std::cerr << "Startup text policy failed\n"; std::exit(1); }
   };
   if (argc != 2) return 1;
+  // The texts come from a folder of rtx-remix/mods that the GMod loader deploys, never from garrysmod/data, where
+  // any server's client Lua writes .txt files.
+  check(StartupMessage::folder == "rtx-remix/mods/nativeloader_ui");
+  check(StartupMessage::folder.find("garrysmod") == std::string_view::npos);
+  check(StartupMessage::folder.find("data") == std::string_view::npos);
   const std::filesystem::path directory(argv[1]);
   std::filesystem::create_directories(directory);
   const auto english = directory / "startup_message.txt";

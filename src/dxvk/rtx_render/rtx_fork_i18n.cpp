@@ -246,7 +246,7 @@ namespace dxvk {
       for (size_t i = 0; i < i18n_data::kLanguageCount; i++) {
         addCodepoints(i18n_data::kLanguages[i].name, extra);
       }
-      addCodepoints(StartupMessage::load("garrysmod/data/nativeloader_ui", RtxForkI18n::languageObject().getCopy()), extra);
+      addCodepoints(StartupMessage::load(StartupMessage::folder, RtxForkI18n::languageObject().getCopy()), extra);
       s_ui.extraRanges = toRanges(std::move(extra));
 
       // The selected language's font gets all of its characters; every other font only the names of its languages.

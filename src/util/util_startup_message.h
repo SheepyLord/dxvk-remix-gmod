@@ -8,6 +8,11 @@
 namespace dxvk {
   class StartupMessage {
   public:
+    // Where the editable texts are, relative to the game's folder. Not garrysmod/data, where any server's client Lua
+    // writes .txt files (file.Write): the GMod loader deploys them create-only to a folder of rtx-remix/mods, which
+    // neither Lua nor another Workshop item's package can write, and the player's edits there are kept.
+    static constexpr std::string_view folder = "rtx-remix/mods/nativeloader_ui";
+
     static constexpr std::string_view fallback =
       "RTX Remix for Garry's Mod\nPress {hotkey} to open the Remix menu.\n\n"
       "Project and issue reports:\nhttps://github.com/SheepyLord/Gmod-Workshop-RTX-Remix\n\n"

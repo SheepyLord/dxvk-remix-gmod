@@ -123,7 +123,7 @@ namespace dxvk {
         const auto language = StartupMessage::language(RtxForkI18n::language());
         if (language != m_messageLanguage) {
           m_messageLanguage = language;
-          m_message = StartupMessage::load("garrysmod/data/nativeloader_ui", language);
+          m_message = StartupMessage::load(StartupMessage::folder, language);
         }
         const auto message = StartupMessage::format(m_message, keyBindDescriptor, static_cast<unsigned>(clampedSecondsRemaining));
         ImGui::TextUnformatted(message.c_str());
