@@ -1903,7 +1903,11 @@ namespace {
     newSetting.setOptionMove(std::move(strKey), std::string{ value });
     // NoSave options such as showUI are transient. A User-layer API write would otherwise
     // override the Derived-layer Close/timeout action and leave the menu stuck open.
-    option->readOption(newSetting, option->getTargetLayer(dxvk::RtxOptionLayer::getUserLayer()));
+    // NV-DXVK start: a value that fails to parse is refused, not thrown through the API (GMod: any server's Lua calls it)
+    if (!option->readOption(newSetting, option->getTargetLayer(dxvk::RtxOptionLayer::getUserLayer()))) {
+      return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+    }
+    // NV-DXVK end
 
     return REMIXAPI_ERROR_CODE_SUCCESS;
   }

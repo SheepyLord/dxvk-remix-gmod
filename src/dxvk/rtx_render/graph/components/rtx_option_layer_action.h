@@ -101,12 +101,21 @@ void RtxOptionLayerAction::initializeInstance(const Rc<DxvkContext>& context, co
   
   // Acquire layer through the manager
   const RtxOptionLayerKey layerKey = { getPriority(m_priority[index]), m_configPath[index] };
-  const RtxOptionLayer* layer = RtxOptionManager::acquireLayer(
-    m_configPath[index],
-    layerKey,
-    1.0f,  // Default blend strength (will be updated in updateRange)
-    0.1f   // Default blend threshold (will be updated in updateRange)
-  );
+  // NV-DXVK start: a mod's layer (GMod: Remix mods come from any subscribed Workshop item): only a config file in a mod's
+  // folder, only rendering options, and nothing thrown out of the graph (rtx_mod_layer_policy.h)
+  const RtxOptionLayer* layer = nullptr;
+  try {
+    layer = RtxOptionManager::acquireModLayer(
+      m_configPath[index],
+      layerKey,
+      1.0f,  // Default blend strength (will be updated in updateRange)
+      0.1f   // Default blend threshold (will be updated in updateRange)
+    );
+  } catch (const std::exception& e) {
+    Logger::err(str::format("RtxOptionLayerAction: Loading '", m_configPath[index], "' failed: ", e.what()));
+    layer = nullptr;
+  }
+  // NV-DXVK end
   if (layer != nullptr) {
     m_holdsReference[index] = true;
     // Cache the values used to acquire this layer

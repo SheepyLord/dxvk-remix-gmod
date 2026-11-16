@@ -220,6 +220,11 @@ namespace dxvk {
     // True when the last save() failed; cleared by a successful save() or reload().
     bool saveFailed() const { return m_saveFailed; }
 
+    // NV-DXVK start: a layer a mod's Remix Logic graph acquired (RtxOptionManager::acquireModLayer, GMod): it applies only
+    // the options rtx_mod_layer_policy.h lets a mod set (the others count as rejected keys) and creates no dynamic options
+    bool isModLayer() const { return m_modLayer; }
+    // NV-DXVK end
+
     // Get the pending enabled state for UI display (returns current state if no pending request)
     bool getPendingEnabled() const {
       if (m_pendingEnabledRequest != EnabledRequest::NoRequest) {
@@ -396,6 +401,7 @@ namespace dxvk {
 
     bool m_readFailed = false;  // Set by RtxOptionManager::acquireLayer, cleared by a successful reload()
     bool m_saveFailed = false;
+    bool m_modLayer = false;  // NV-DXVK (GMod): set by RtxOptionManager::acquireLayer before the layer first applies
 
     Config m_config;
 

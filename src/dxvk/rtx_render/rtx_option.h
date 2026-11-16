@@ -240,7 +240,8 @@ namespace dxvk {
     // Layer value operations. Caller holds the update mutex, except where noted.
     void readOptionLayer(const RtxOptionLayer& optionLayer);
     // Reads the option from options into layer, as the Remix API's SetConfigVariable does. Takes the update mutex.
-    void readOption(const Config& options, const RtxOptionLayer* layer);
+    // NV-DXVK (GMod): false, with the layer as it was, when the value fails to parse (a malformed hash list threw).
+    bool readOption(const Config& options, const RtxOptionLayer* layer);
     bool loadFromEnvironmentVariable(const RtxOptionLayer* envLayer, std::string* outValue = nullptr);
     void disableLayerValue(const RtxOptionLayer* layer);
     void updateLayerBlendStrength(const RtxOptionLayer& optionLayer);
@@ -330,6 +331,11 @@ namespace dxvk {
     void addWeightedValue(const GenericValue& source, const float weight, GenericValue& target);
 
     void readValue(const Config& options, const std::string& fullName, GenericValue& value);
+    // NV-DXVK start: readValue that never throws: a value that fails to parse leaves `value` as it was (GMod)
+    bool readValueWithoutThrow(const Config& options, const std::string& fullName, GenericValue& value, std::string* error);
+    // True when a layer a mod's graph acquired may apply this option (rtx_mod_layer_policy.h).
+    bool allowedInModLayer() const;
+    // NV-DXVK end
     // Strict variant of readOptionLayer for dynamic options; invalid values are logged and not installed.
     void readDynamicLayerValue(const RtxOptionLayer& optionLayer, const std::string& fullName, GenericValue& value);
     void writeOption(Config& options, const RtxOptionLayer* layer, bool changedOptionOnly);

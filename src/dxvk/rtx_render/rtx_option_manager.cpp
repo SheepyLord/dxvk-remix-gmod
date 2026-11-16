@@ -23,6 +23,11 @@
 #include "rtx_option_manager.h"
 #include "rtx_fork_game_state.h"
 #include "../util/log/log.h"
+// NV-DXVK start: a mod's option layer (GMod)
+#include "rtx_mod_layer_policy.h"
+#include "../../util/util_filesys.h"
+#include <filesystem>
+// NV-DXVK end
 
 #include <fstream>
 #include <algorithm>
@@ -65,7 +70,7 @@ namespace dxvk {
   RtxOptionLayer* RtxOptionManager::acquireLayer(
     const std::string& configPath, const RtxOptionLayerKey& layerKey,
     float blendStrength, float blendThreshold,
-    bool isSystemLayer, const Config* config) {
+    bool isSystemLayer, const Config* config, bool modLayer) {
     
     std::lock_guard<std::mutex> lock(s_layerMutex);
     
@@ -74,6 +79,13 @@ namespace dxvk {
     // Check if a layer with this priority/name already exists
     auto it = layerMap.find(layerKey);
     if (it != layerMap.end()) {
+      // NV-DXVK start: a mod's graph never shares a layer of another kind, nor code a mod's (GMod)
+      if (it->second->isModLayer() != modLayer) {
+        Logger::err(str::format("[RTX Option]: Layer ", layerKey.toString(), " is not a ",
+                                modLayer ? "mod's" : "code", " layer; not acquired."));
+        return nullptr;
+      }
+      // NV-DXVK end
       // Layer already exists - increment ref count and return
       it->second->incrementRefCount();
       return it->second.get();
@@ -122,6 +134,10 @@ namespace dxvk {
       layer = std::make_unique<RtxOptionLayer>(Config(), configPath, effectiveLayerKey, blendStrength, blendThreshold);
     }
     
+    // NV-DXVK start: a mod's layer applies only what a mod may set (GMod)
+    layer->m_modLayer = modLayer;
+    // NV-DXVK end
+
     // Insert into the registry. Its file is read; what follows changes the registry and every option's layer
     // values, which other threads read and write holding only the update mutex.
     RtxOptionLayer* result = layer.get();
@@ -136,8 +152,46 @@ namespace dxvk {
       result->applyToAllOptions();
     }
     
+    // NV-DXVK start: say once which settings of a mod's file were refused or failed to parse (GMod)
+    if (modLayer) {
+      const auto refused = result->getRejectedEntries("");
+      if (!refused.empty()) {
+        std::string names;
+        constexpr size_t kNamed = 16;
+        for (size_t i = 0; i < refused.size() && i < kNamed; ++i) {
+          names += (i == 0 ? "" : ", ") + refused[i].first;
+        }
+        if (refused.size() > kNamed) {
+          names += str::format(" and ", refused.size() - kNamed, " more");
+        }
+        Logger::warn(str::format("[RTX Option]: The mod's layer '", layerName, "' applies only rendering options; ",
+                                 "refused or invalid: ", names, "."));
+      }
+    }
+    // NV-DXVK end
+
     return result;
   }
+
+  // NV-DXVK start: the layer a mod's Remix Logic graph acquires (GMod: Remix mods come from any subscribed Workshop item)
+  RtxOptionLayer* RtxOptionManager::acquireModLayer(
+    const std::string& configPath, const RtxOptionLayerKey& layerKey,
+    float blendStrength, float blendThreshold) {
+    std::string modsRoot;
+    const std::filesystem::path mods = util::RtxFileSys::path(util::RtxFileSys::Mods);
+    std::error_code error;
+    const std::filesystem::path root = mods.empty() ? std::filesystem::path() : std::filesystem::absolute(mods, error);
+    if (!error && !root.empty()) {
+      modsRoot = root.lexically_normal().u8string();
+    }
+    std::string reason;
+    if (!mod_layer_policy::configPathAllowed(configPath, modsRoot, &reason)) {
+      Logger::err(str::format("[RTX Option]: A mod's option layer was not loaded from '", configPath, "': ", reason, "."));
+      return nullptr;
+    }
+    return acquireLayer(configPath, layerKey, blendStrength, blendThreshold, false, nullptr, true);
+  }
+  // NV-DXVK end
 
   bool RtxOptionManager::unregisterLayer(const RtxOptionLayer* layer) {
     if (layer == nullptr) {

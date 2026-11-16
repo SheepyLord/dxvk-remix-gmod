@@ -22,6 +22,9 @@
 #include "rtx_options.h"
 #include "rtx_option_dynamic.h"
 #include "rtx_fork_game_state.h"
+// NV-DXVK start: what a mod's option layer may set; values that fail to parse (GMod)
+#include "rtx_mod_layer_policy.h"
+// NV-DXVK end
 
 namespace dxvk {
   void fillHashVector(const std::vector<std::string>& rawInput, std::vector<XXH64_hash_t>& hashVectorOutput) {
@@ -447,29 +450,85 @@ namespace dxvk {
     }
   }
 
-  void RtxOptionImpl::readOption(const Config& options, const RtxOptionLayer* layer) {
+  bool RtxOptionImpl::readOption(const Config& options, const RtxOptionLayer* layer) {
     if (!layer) {
-      return;
+      return false;
     }
     
     const std::string fullName = getFullName();
     
     // Check if the option exists in config
     if (!options.findOption(fullName.c_str())) {
-      return;
+      return false;
     }
     
     // The Remix API calls this on the game's thread while the render thread resolves the dirty options.
     std::lock_guard<std::mutex> lock(getUpdateMutex());
 
     // Read into the specified layer (create entry since we know option exists)
-    auto [layerValue, _] = getOrCreateGenericValue(layer);
+    auto [layerValue, created] = getOrCreateGenericValue(layer);
     if (layerValue) {
-      readValue(options, fullName, *layerValue);
+      // NV-DXVK start: a value that fails to parse leaves the layer as it was (GMod: any server's RemixConfig call)
+      std::string error;
+      if (!readValueWithoutThrow(options, fullName, *layerValue, &error)) {
+        if (created) {
+          disableLayerValue(layer);
+        }
+        Logger::warn(str::format("[RTX Option]: Ignoring an invalid value for ", fullName, ": ", error, "."));
+        return false;
+      }
+      // NV-DXVK end
     }
     
     markDirty();
+    return true;
   }
+
+  // NV-DXVK start: readValue that never throws (GMod): std::stoull in the hash lists threw out of a layer's load, a
+  // Remix Logic graph and the Remix API for a malformed entry. A hash list appends as it parses, so it parses into a
+  // copy that is kept only whole.
+  bool RtxOptionImpl::readValueWithoutThrow(const Config& options, const std::string& fullName, GenericValue& value, std::string* error) {
+    GenericValueWrapper parsed(m_type);
+    copyValue(value, parsed.data);
+    if (!mod_layer_policy::parsedWithoutThrow([&]() { readValue(options, fullName, parsed.data); }, error)) {
+      return false;
+    }
+    copyValue(parsed.data, value);
+    return true;
+  }
+
+  // What a layer a mod's Remix Logic graph acquired may apply (rtx_mod_layer_policy.h).
+  bool RtxOptionImpl::allowedInModLayer() const {
+    using mod_layer_policy::ValueKind;
+    const std::string fullName = getFullName();
+    mod_layer_policy::OptionFacts facts;
+    facts.name = fullName;
+    switch (m_type) {
+    case OptionType::Bool: facts.kind = ValueKind::Bool; break;
+    case OptionType::Int:
+      facts.kind = ValueKind::Int;
+      facts.hasMin = minValue.has_value();
+      facts.hasMax = maxValue.has_value();
+      facts.minValue = facts.hasMin ? static_cast<double>(minValue->i) : 0.0;
+      facts.maxValue = facts.hasMax ? static_cast<double>(maxValue->i) : 0.0;
+      break;
+    case OptionType::Float: facts.kind = ValueKind::Float; break;
+    case OptionType::Vector2:
+    case OptionType::Vector3:
+    case OptionType::Vector4: facts.kind = ValueKind::FloatVector; break;
+    case OptionType::Vector2i: facts.kind = ValueKind::IntVector; break;
+    case OptionType::String: facts.kind = ValueKind::String; break;
+    case OptionType::HashSet: facts.kind = ValueKind::HashSet; break;
+    case OptionType::HashVector: facts.kind = ValueKind::HashVector; break;
+    case OptionType::VirtualKeys: facts.kind = ValueKind::VirtualKeys; break;
+    default: facts.kind = ValueKind::String; break;
+    }
+    const uint32_t flags = getFlags();
+    facts.userSetting = (flags & RtxOptionFlags::UserSetting) != 0;
+    facts.noSave = (flags & RtxOptionFlags::NoSave) != 0;
+    return mod_layer_policy::optionAllowed(facts);
+  }
+  // NV-DXVK end
 
   bool RtxOptionImpl::loadFromEnvironmentVariable(const RtxOptionLayer* envLayer, std::string* outValue) {
     // Skip options without environment variable names
@@ -645,11 +704,27 @@ namespace dxvk {
     const std::string fullName = getFullName();
     // Only insert into queue when the option can be found in the config of option layer
     if (optionLayer.getConfig().findOption(fullName.c_str())) {
+      // NV-DXVK start: a layer a mod's Remix Logic graph acquired applies only rendering options (rtx_mod_layer_policy.h, GMod)
+      if (optionLayer.isModLayer() && !allowedInModLayer()) {
+        optionLayer.setKeyRejected(fullName, true);
+        disableLayerValue(&optionLayer);
+        return;
+      }
+      // NV-DXVK end
       if (m_isDynamic) {
         readDynamicLayerValue(optionLayer, fullName, value.data);
         return;
       }
-      readValue(optionLayer.getConfig(), fullName, value.data);
+      // NV-DXVK start: a value that fails to parse is refused, not thrown out of the layer's load (GMod)
+      std::string error;
+      if (!readValueWithoutThrow(optionLayer.getConfig(), fullName, value.data, &error)) {
+        Logger::warn(str::format("[RTX Option]: Ignoring an invalid value for ", fullName, " in layer '",
+                                 optionLayer.getName(), "': ", error, "."));
+        optionLayer.setKeyRejected(fullName, true);
+        disableLayerValue(&optionLayer);
+        return;
+      }
+      // NV-DXVK end
       // All layer properties (priority, blend strength, threshold) are read from the layer itself
       insertOptionLayerValue(value.data, &optionLayer);
       // When adding a new option layer, dirty current option

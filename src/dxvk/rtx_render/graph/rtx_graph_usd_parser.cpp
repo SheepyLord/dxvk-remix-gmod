@@ -22,6 +22,9 @@
 
 #include "rtx_graph_usd_parser.h"
 #include "dxvk_scoped_annotation.h"
+// NV-DXVK start: a mod's asset paths stay in its folder (GMod)
+#include "../rtx_mod_layer_policy.h"
+// NV-DXVK end
 #include <algorithm>  // for std::count
 
 #include <algorithm>
@@ -40,11 +43,37 @@ namespace dxvk {
 
 namespace {
 
+// NV-DXVK start: the folder of the mod whose stage holds an attribute (GMod: Remix mods come from any subscribed
+// Workshop item). A mod's stage is opened from rtx-remix/mods/<mod>/mod.usda, so its root layer's folder is the mod's.
+// An in-memory stage (tests, tools) has none and keeps upstream's resolution.
+std::string modFolderOf(const pxr::UsdAttribute& attr) {
+  const pxr::UsdStageWeakPtr stage = attr.GetStage();
+  if (!stage) {
+    return std::string();
+  }
+  const pxr::SdfLayerHandle rootLayer = stage->GetRootLayer();
+  return rootLayer ? mod_layer_policy::parentFolder(rootLayer->GetRealPath()) : std::string();
+}
+// NV-DXVK end
+
 // Helper function to resolve asset paths relative to the attribute's authoring layer
 std::string resolveAssetPath(const pxr::UsdAttribute& attr, const std::string& pathStr) {
   if (pathStr.empty()) {
     return pathStr;
   }
+
+  // NV-DXVK start: in a mod, an asset path names a file in that mod's folder, relative to the USD file that authors it
+  // (rtx_mod_layer_policy.h). A drive, a root, a share or a scheme is refused before the resolver looks for it, as
+  // resolving \\host\share opens a network session; what it resolves to must lie in the mod's folder. Refused reads "".
+  const std::string modFolder = modFolderOf(attr);
+  if (!modFolder.empty()) {
+    std::string reason;
+    if (!mod_layer_policy::authoredPathAllowed(pathStr, &reason)) {
+      Logger::warn(str::format("[RTX Graph]: Asset path '", pathStr, "' of ", attr.GetPath().GetString(), " refused: ", reason, "."));
+      return std::string();
+    }
+  }
+  // NV-DXVK end
   
   // Get the layer where this attribute value is authored (strongest opinion)
   auto propertyStack = attr.GetPropertyStack();
@@ -62,11 +91,31 @@ std::string resolveAssetPath(const pxr::UsdAttribute& attr, const std::string& p
       
       // Resolve the identifier to get the final resolved path
       pxr::ArResolvedPath resolvedPath = resolver.Resolve(identifier);
+      // NV-DXVK start: in a mod, the resolved file, or the path anchored to the authoring USD file when there is none
+      // yet, must lie in the mod's folder (a bare name the resolver finds in the game's folder does not)
+      if (!modFolder.empty()) {
+        const std::string candidate = !resolvedPath.empty() ? resolvedPath.GetPathString()
+          : mod_layer_policy::joinedNormal(mod_layer_policy::parentFolder(authoringLayer->GetRealPath()), pathStr);
+        std::string reason;
+        if (!mod_layer_policy::insideFolder(candidate, modFolder, &reason)) {
+          Logger::warn(str::format("[RTX Graph]: Asset path '", pathStr, "' of ", attr.GetPath().GetString(), " refused: ", reason, "."));
+          return std::string();
+        }
+        return candidate;
+      }
+      // NV-DXVK end
       if (!resolvedPath.empty()) {
         return resolvedPath.GetPathString();
       }
     }
   }
+
+  // NV-DXVK start: a mod's path that could not be anchored to the USD file that authors it is refused
+  if (!modFolder.empty()) {
+    Logger::warn(str::format("[RTX Graph]: Asset path '", pathStr, "' of ", attr.GetPath().GetString(), " refused: its USD file is unknown."));
+    return std::string();
+  }
+  // NV-DXVK end
   
   // If we couldn't resolve it, return the original path
   return pathStr;
@@ -802,6 +851,15 @@ RtComponentPropertyValue GraphUsdParser::getPropertyValue(const pxr::UsdAttribut
         }
         return spec.defaultValue;
       }
+      // NV-DXVK start: a string-typed asset path resolves as a token does, so a mod's stays in its folder (GMod)
+      if (value.IsHolding<std::string>()) {
+        const std::string pathStr = value.Get<std::string>();
+        if (!pathStr.empty()) {
+          return resolveAssetPath(attr, pathStr);
+        }
+        return spec.defaultValue;
+      }
+      // NV-DXVK end
       return getPropertyValue<std::string>(value, spec);
     case RtComponentPropertyType::Hash:
       // Hash is stored as uint64_t but represented as a token in USD

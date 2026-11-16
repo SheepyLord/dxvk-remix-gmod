@@ -88,10 +88,20 @@ namespace dxvk {
     //   - blendStrength/blendThreshold: Blending parameters (default 1.0/0.1)
     //   - isSystemLayer: If true, validates priority is in system range; if false, clamps to dynamic range
     //   - config: Optional pre-loaded config (if null and configPath is set, loads from file)
+    //   - modLayer: NV-DXVK (GMod): the layer applies only what a mod may set; see acquireModLayer
     static RtxOptionLayer* acquireLayer(
       const std::string& configPath, const RtxOptionLayerKey& layerKey,
       float blendStrength = 1.0f, float blendThreshold = 0.1f,
-      bool isSystemLayer = false, const Config* config = nullptr);
+      bool isSystemLayer = false, const Config* config = nullptr, bool modLayer = false);
+
+    // NV-DXVK start: the layer a mod's Remix Logic graph acquires (GMod: Remix mods come from any subscribed Workshop item)
+    // A dynamic layer, as acquireLayer makes one, but only from a config file in a mod's folder below rtx-remix/mods
+    // (rtx_mod_layer_policy.h), and it applies only the rendering options a mod may set and creates no dynamic options.
+    // nullptr when the path is refused, or when the key is a layer of another kind. Release it with releaseLayer.
+    static RtxOptionLayer* acquireModLayer(
+      const std::string& configPath, const RtxOptionLayerKey& layerKey,
+      float blendStrength, float blendThreshold);
+    // NV-DXVK end
     
     // Release a previously acquired layer. Decrements the reference count.
     // When the count reaches zero, the layer is removed from the system.

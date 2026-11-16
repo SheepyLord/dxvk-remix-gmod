@@ -161,7 +161,11 @@ namespace dxvk {
     }
     m_rejectedKeys.clear();
     // Create dynamic options for owned keys first so the snapshot below includes them.
-    RtxOptionManager::discoverDynamicOptions(*this);
+    // NV-DXVK start: a mod's layer creates none: the dynamic namespaces are the player's per-GPU choices (GMod)
+    if (!m_modLayer) {
+      RtxOptionManager::discoverDynamicOptions(*this);
+    }
+    // NV-DXVK end
     const auto globalRtxOptions = RtxOptionImpl::getGlobalOptionMap();
     for (auto& [hash, optionPtr] : *globalRtxOptions) {
       optionPtr->readOptionLayer(*this);

@@ -364,6 +364,19 @@ exe = executable('test_secret_handoff', files('test_secret_handoff.cpp'),
 test('test_secret_handoff', exe)
 tests += exe
 
+# NV-DXVK start: a mod's option layer (GMod): the policy alone, then through the option manager
+exe = executable('test_mod_layer_policy', files('test_mod_layer_policy.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_mod_layer_policy', exe)
+tests += exe
+
+exe = executable('test_mod_option_layer', files('test_mod_option_layer.cpp'),
+  include_directories: test_include_path, dependencies: [d3d9_dep, test_unit_deps],
+  link_with: [dxvk_lib], win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_mod_option_layer', exe, env: test_env)
+tests += exe
+# NV-DXVK end
+
 # NV-DXVK start: Raytraced camera material packing coverage.
 exe = executable('test_attenuation', files('test_attenuation.cpp'),
   include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
