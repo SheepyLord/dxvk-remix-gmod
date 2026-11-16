@@ -39,12 +39,31 @@ namespace dxvk {
            "When set to true this message will be hidden, otherwise it will be displayed on every launch.");
     // Note: 12 chosen as a default here to allow the message to persist long enough to read in case the user focuses on other information on the screen first (e.g.
     // shader compilation messages, text from the application itself in its startup sequence, etc).
-    RTX_OPTION("rtx", std::uint32_t, splashMessageDisplayTimeSeconds, 12, "The amount of time in seconds to display the Remix splash message for.");
+    // NV-DXVK start: at most 60 s (GMod: any server's client Lua sets runtime options through the Remix API)
+    RTX_OPTION_ARGS("rtx", std::uint32_t, splashMessageDisplayTimeSeconds, 12, "The amount of time in seconds to display the Remix splash message for.",
+      args.maxValue = ImGuiSplash::kMaxDisplaySeconds);
+    // NV-DXVK end
     RTX_OPTION("rtx", std::string, welcomeMessage, "", "Display a message to the user on startup, leave empty if no message is to be displayed.");
   };
 
   void ImGuiSplash::update(ImFont* largeFont) {
     using namespace std::chrono;
+
+    // NV-DXVK start: the splash shows once, as the process starts (GMod: a server's client Lua sets runtime options, so
+    // neither a long display time nor a late start may bring it, or the welcome message, back over a game)
+    if (m_hasFinished) {
+      return;
+    }
+    const auto now = steady_clock::now();
+    if (!m_hasUpdated) {
+      m_hasUpdated = true;
+      m_firstUpdateTime = now;
+    }
+    if (!m_hasStarted && duration_cast<seconds>(now - m_firstUpdateTime).count() > kStartWindowSeconds) {
+      m_hasFinished = true;
+      return;
+    }
+    // NV-DXVK end
 
     // Should we show the splash message?  Don't if hidden, or if UI already active
     if (!m_hasStarted && !SplashSettings::hideSplashMessage() && RtxOptions::showUI() == UIType::None) {
@@ -52,20 +71,34 @@ namespace dxvk {
       m_hasStarted = true;
 
       // Record the start time
-      m_startTime = system_clock::now();
+      m_startTime = now;
     }
 
-    const auto elapsedDuration = system_clock::now() - m_startTime;
+    // NV-DXVK start: nothing to time before the splash starts
+    if (!m_hasStarted) {
+      return;
+    }
+    const std::uint32_t displaySeconds = std::min(SplashSettings::splashMessageDisplayTimeSeconds(), kMaxDisplaySeconds);
+    // NV-DXVK end
+
+    const auto elapsedDuration = now - m_startTime;
     const auto elapsedMilliseconds = duration_cast<milliseconds>(elapsedDuration).count();
     const auto elapsedSeconds = duration_cast<seconds>(elapsedDuration).count();
 
     assert(elapsedSeconds >= 0);
 
-    if (static_cast<std::uint32_t>(elapsedSeconds) <= SplashSettings::splashMessageDisplayTimeSeconds()) {
+    // NV-DXVK start: once its time has passed the splash is done for this process
+    if (elapsedSeconds > static_cast<long long>(displaySeconds)) {
+      m_hasFinished = true;
+      return;
+    }
+    // NV-DXVK end
+
+    {
       // Show the user the time remaining
       // Note: Clamped to ensure the count does not go negative for a frame (as ImGui does not respond
       // to a close request from within an open popup on the same frame).
-      const auto clampedSecondsRemaining = std::max(SplashSettings::splashMessageDisplayTimeSeconds() - elapsedSeconds, 0ll);
+      const auto clampedSecondsRemaining = std::max(static_cast<long long>(displaySeconds) - elapsedSeconds, 0ll);
 
       ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always, ImVec2(0.0f, 0.0f));
 
@@ -106,7 +139,9 @@ namespace dxvk {
         ImGui::SetNextWindowPos(ImVec2(viewport->Size.x / 2 - 170, viewport->Size.y / 2 - 60), ImGuiCond_Always);
         if (ImGui::Begin("Welcome Message", nullptr, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize)) {
           std::string message = str::format(SplashSettings::welcomeMessage(), " -- Closing in ", clampedSecondsRemaining);
-          ImGui::TextWrapped(message.c_str());
+          // NV-DXVK start: the message is text, never a printf format (GMod: a server could set it through the Remix API)
+          ImGui::TextWrapped("%s", message.c_str());
+          // NV-DXVK end
         }
         ImGui::End();
       }

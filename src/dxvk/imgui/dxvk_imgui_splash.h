@@ -26,6 +26,7 @@
 #include "imgui.h"
 
 #include <chrono>
+#include <cstdint>
 #include <string>
 
 namespace dxvk {
@@ -40,10 +41,22 @@ namespace dxvk {
 
     void update(ImFont* largeFont);
 
+    // NV-DXVK start: the splash shows once, as the process starts (GMod)
+    // The longest rtx.splashMessageDisplayTimeSeconds takes effect.
+    static constexpr std::uint32_t kMaxDisplaySeconds = 60;
+    // A splash that has not started this long after the first frame (hidden, or the Remix menu open) never starts.
+    static constexpr long long kStartWindowSeconds = 120;
+    // NV-DXVK end
+
   private:
     bool m_hasStarted = false;
     std::string m_messageLanguage;
     std::string m_message;
-    std::chrono::system_clock::time_point m_startTime;
+    // NV-DXVK start: a steady clock, the first frame, and done for good once shown (GMod)
+    std::chrono::steady_clock::time_point m_startTime;
+    bool m_hasUpdated = false;
+    bool m_hasFinished = false;
+    std::chrono::steady_clock::time_point m_firstUpdateTime;
+    // NV-DXVK end
   };
 }
