@@ -37,6 +37,9 @@
 #include "util_fastops.h"
 #include "util_bit.h"
 #include "sync/sync_spinlock.h"
+// NV-DXVK start: an idle low-latency worker sleeps after a short spin window (GMod)
+#include "util_worker_idle.h"
+// NV-DXVK end
 
 namespace dxvk {
   const size_t kLambdaStorageCapacity = 256;
@@ -275,6 +278,8 @@ namespace dxvk {
     *  WorkStealing: Enables the work stealing features of the scheduler
     *  LowLatency: Enables the low-latency mode where workers will spin instead of
     *              waiting for tasks on a conditional variable
+    *              (GMod: for kWorkerSpinWindow after their last task, then they
+    *              sleep until a task is scheduled; see util_worker_idle.h)
     *  (ctor)workerName: Name given to threads with the pattern: workerName(N)
     * 
     *  Example usage:
@@ -291,6 +296,9 @@ namespace dxvk {
     struct Nop { };
     using OnAddCondition = std::conditional_t<LowLatency, Nop, dxvk::condition_variable>;
     using TaskMutex = std::conditional_t<LowLatency, Nop, dxvk::mutex>;
+    // NV-DXVK start: where idle low-latency workers sleep once their spin window is over (GMod)
+    using IdleSleep = std::conditional_t<LowLatency, WorkerSleep<dxvk::mutex, dxvk::condition_variable>, Nop>;
+    // NV-DXVK end
 
   public:
     WorkerThreadPool(uint8_t numThreads, const char* workerName = "Nameless Worker Thread") 
@@ -324,6 +332,11 @@ namespace dxvk {
         std::unique_lock<TaskMutex> lock(m_taskMutex);
         m_condOnAdd.notify_all();
       }
+      // NV-DXVK start: sleeping low-latency workers wake and see the stop (GMod)
+      if constexpr (LowLatency) {
+        m_idleSleep.stop();
+      }
+      // NV-DXVK end
 
       for (auto& worker : m_workerThreads) {
         worker.join();
@@ -388,6 +401,12 @@ namespace dxvk {
         }
 
         ++m_numTasks;
+
+        // NV-DXVK start: a sleeping low-latency worker wakes, only once the task is queued and counted (GMod)
+        if constexpr (LowLatency) {
+          m_idleSleep.wake(!WorkStealing);
+        }
+        // NV-DXVK end
       }
 
       return future;
@@ -403,6 +422,9 @@ namespace dxvk {
 
   private:
     void processWork(const uint32_t workerId) {
+      // NV-DXVK start: a low-latency worker's rounds without a task (GMod)
+      WorkerSpin spin;
+      // NV-DXVK end
       while (true) {
         // Using a conditional wait in high-latency mode
         if constexpr (!LowLatency) {
@@ -418,13 +440,19 @@ namespace dxvk {
         }
 
         // Try executing a task from our queue
-        if (executeTask(workerId))
+        if (executeTask(workerId)) {
+          // NV-DXVK start: the spin window starts again after each task (GMod)
+          spin.worked();
+          // NV-DXVK end
           continue;
+        }
 
+        // NV-DXVK start: declared out here for the idle step below (GMod)
+        bool workStolen = false;
+        // NV-DXVK end
         if (WorkStealing) {
           // There's no work to do!
           // Steal work from other queues
-          bool workStolen = false;
           for (uint32_t i = 1; i < m_numThread; i++) {
             const uint32_t victim = (workerId + i) % m_numThread;
             if (executeTask(victim)) {
@@ -432,12 +460,23 @@ namespace dxvk {
               break;
             }
           }
+        }
 
-          // If nothing to steal, yield this thread
-          if (!workStolen && LowLatency) {
+        // NV-DXVK start: a low-latency worker that found nothing yields while its spin window lasts, as it always did,
+        // then sleeps until a task is counted or the pool stops (GMod: each idle worker kept a core busy for good)
+        if constexpr (LowLatency) {
+          if (workStolen) {
+            spin.worked();
+          } else if (spin.keepPolling()) {
+            // If nothing to steal, yield this thread
             std::this_thread::yield();
+          } else {
+            m_idleSleep.sleep([this] {
+              return m_numTasks > 0 || m_stopWork.load();
+            });
           }
         }
+        // NV-DXVK end
       }
     }
 
@@ -478,6 +517,9 @@ namespace dxvk {
     // Used conditionally to wait for tasks in high-latency mode
     TaskMutex m_taskMutex;
     OnAddCondition m_condOnAdd;
+    // NV-DXVK start: used in low-latency mode once a worker's spin window is over (GMod)
+    IdleSleep m_idleSleep;
+    // NV-DXVK end
 
     // Used to synchronize intra-thread stealing
     sync::Spinlock m_threadMutex;

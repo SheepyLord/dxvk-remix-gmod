@@ -59,6 +59,7 @@ util_src = files([
 
   'util_threadpool.h',
   'util_atomic_queue.h',
+  'util_worker_idle.h',
 
   'util_renderprocessor.h',
   

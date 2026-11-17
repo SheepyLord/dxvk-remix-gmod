@@ -4114,3 +4114,27 @@ re-check.
   merged build, as `test_documentation` and `test_graph_documentation` require.
 - **`submodules/rtxdi`** - merge of the RemixProjGroup volumetrics changes (`3b39a7c7`) and NVIDIA's
   light identity resolve (`83616205`). The two touch disjoint files.
+
+---
+
+## Workstream - idle geometry workers sleep (GMod native loader runtime patch 0105 - 2026-11-17, CPU)
+
+`WorkerThreadPool`'s low-latency mode, which only the geometry workers use
+(`D3D9Rtx::GeometryProcessor`), let an idle worker poll its queue, try to steal and
+yield without end, so each of the two workers kept a core at 100 % from its first
+task to the end of the process, in menus too. An idle low-latency worker now polls
+for `kWorkerSpinWindow` (1 ms) after its last task, then sleeps on a condition
+variable until a task is counted or the pool stops; `Schedule` wakes a sleeper only
+when one sleeps. The high-latency mode and the other pools are unchanged.
+
+- **`src/util/util_threadpool.h`** - inline tweak (hook-shaped: the logic is in the
+  fork-owned header below).
+  *`processWork`'s idle step calls `WorkerSpin`/`WorkerSleep`; `Schedule` calls
+  `wake` after the push and the task count's increment; the destructor calls `stop`;
+  one `IdleSleep` member, `Nop` in high-latency pools.*
+- **`src/util/util_worker_idle.h`** - fork-owned file (new, standard library only).
+  *The spin window, the sleeper count and the sleep and wake protocol.*
+- **`src/util/meson.build`**, **`tests/rtx/unit/meson.build`** - inline tweak.
+  *List the header and `test_worker_idle`.*
+
+No RTX_OPTION, CB, or binding changes - `RtxOptions.md` regen not required.

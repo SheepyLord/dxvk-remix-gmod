@@ -377,6 +377,13 @@ test('test_mod_option_layer', exe, env: test_env)
 tests += exe
 # NV-DXVK end
 
+# NV-DXVK start: an idle low-latency worker sleeps after its spin window (GMod)
+exe = executable('test_worker_idle', files('test_worker_idle.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_worker_idle', exe)
+tests += exe
+# NV-DXVK end
+
 # NV-DXVK start: Raytraced camera material packing coverage.
 exe = executable('test_attenuation', files('test_attenuation.cpp'),
   include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
