@@ -88,12 +88,16 @@ constexpr uint64_t kForkMinor = 1000;
 // A client newer than the runtime gets the runtime's whole interface, and the functions that the runtime lacks stay null.
 // 0.1000.0 and 0.1000.1 clients hold the fork's interface up to GetGameValue.
 // 0.1000.2 appended SetWaterSim and AddWaterDisturbance.
+// 0.1000.3 appended SceneInstanceAdd, SceneInstanceUpdate, SceneInstanceRemove and UpdateMaterial.
 // While the major version is 0, isClientVersionCompatible refuses every other minor, so this runtime never serves
 // the upstream 0.6.x layouts below. They stay for the bridge client, which keeps upstream's rules.
 constexpr size_t clientInterfaceSize(uint64_t clientVersion) {
   if (REMIXAPI_VERSION_GET_MINOR(clientVersion) == kForkMinor) {
     if (clientVersion < REMIXAPI_VERSION_MAKE(0, kForkMinor, 2)) {
       return offsetof(remixapi_Interface, SetWaterSim);
+    }
+    if (clientVersion < REMIXAPI_VERSION_MAKE(0, kForkMinor, 3)) {
+      return offsetof(remixapi_Interface, SceneInstanceAdd);
     }
     return sizeof(remixapi_Interface);
   }
@@ -106,12 +110,17 @@ constexpr size_t clientInterfaceSize(uint64_t clientVersion) {
   if (clientVersion < REMIXAPI_VERSION_MAKE(0, 6, 11)) {
     return offsetof(remixapi_Interface, SetWaterSim);
   }
+  if (clientVersion < REMIXAPI_VERSION_MAKE(0, 6, 12)) {
+    return offsetof(remixapi_Interface, SceneInstanceAdd);
+  }
   return sizeof(remixapi_Interface);
 }
 
-static_assert(sizeof(remixapi_Interface) == 43 * sizeof(void*), "Add a branch to clientInterfaceSize for the new interface");
+static_assert(sizeof(remixapi_Interface) == 47 * sizeof(void*), "Add a branch to clientInterfaceSize for the new interface");
 static_assert(offsetof(remixapi_Interface, SetWaterSim) == 41 * sizeof(void*),
               "0.1000.0 and 0.1000.1 clients hold the 41 functions up to GetGameValue");
+static_assert(offsetof(remixapi_Interface, SceneInstanceAdd) == 43 * sizeof(void*),
+              "0.1000.2 clients hold the 43 functions up to AddWaterDisturbance");
 
 // Writes only the part of the interface that the client's version knows, in that version's order.
 inline void writeClientInterface(const remixapi_Interface& interf, uint64_t clientVersion, remixapi_Interface* pOut) {

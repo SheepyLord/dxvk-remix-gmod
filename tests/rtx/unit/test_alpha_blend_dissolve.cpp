@@ -135,7 +135,7 @@ namespace dxvk {
         InstanceCategories::Particle, InstanceCategories::Beam,
         InstanceCategories::DecalStatic, InstanceCategories::DecalDynamic,
         InstanceCategories::DecalSingleOffset, InstanceCategories::DecalNoOffset,
-        InstanceCategories::AlphaBlendToCutout, InstanceCategories::HairCards,
+        InstanceCategories::AlphaBlendToCutout,
         InstanceCategories::Terrain, InstanceCategories::AnimatedWater,
         InstanceCategories::WorldUI, InstanceCategories::WorldMatte, InstanceCategories::Sky,
       };
@@ -150,9 +150,14 @@ namespace dxvk {
       renderTarget.isUsingRaytracedRenderTarget = true;
       requireNotConverted(renderTarget, makeMaterial(true), "Render target surfaces must not dissolve.");
 
-      requireNotConverted(makeAlphaBlendDraw(), MaterialData(TranslucentMaterialData {}), "Translucent materials must not dissolve.");
+      require(calculateAlphaBlendDissolve(makeAlphaBlendDraw(), false, MaterialData(TranslucentMaterialData {})) == AlphaBlendDissolve::TranslucentFade,
+              "Faded translucent materials must dissolve by the game's fade.");
+      auto translucentNotFading = makeAlphaBlendDraw();
+      translucentNotFading.modifyMaterialData().tFactor = 0xffffffff;
+      requireNotConverted(translucentNotFading, MaterialData(TranslucentMaterialData {}), "Translucent materials the game does not fade must not dissolve.");
       requireNotConverted(makeAlphaBlendDraw(), MaterialData(RayPortalMaterialData {}), "Ray portals must not dissolve.");
-      requireNotConverted(makeAlphaBlendDraw(), makeMaterial(false, true), "Authored replacement blending must be kept.");
+      require(calculateAlphaBlendDissolve(makeAlphaBlendDraw(), false, makeMaterial(false, true)) == AlphaBlendDissolve::BlendedFade,
+              "Authored replacement blending must be kept on the pixels that the game's fade keeps.");
     }
 
     void testEyes() {
@@ -204,7 +209,8 @@ namespace dxvk {
     }
 
     // Only draw calls that the game fades and blends are converted. Under the legacy alpha state a replacement dissolves by the game's
-    // opacity, whatever its authored alpha test. A replacement with its own alpha state dissolves by the game's fade unless it blends on its own.
+    // opacity, whatever its authored alpha test. A replacement with its own alpha state dissolves by the game's fade, and keeps its
+    // own blending on the pixels it keeps if it authors any.
     void testReplacementMatrix() {
       const GameState states[] = { GameState::Opaque, GameState::BlendedNoFade, GameState::SelectFade,
                                    GameState::ModulateTextureFade, GameState::OpaqueModulateTexture };
@@ -222,14 +228,34 @@ namespace dxvk {
               if (legacyAlphaState && fading) {
                 expected = state == GameState::ModulateTextureFade ? AlphaBlendDissolve::TextureAlphaTimesTextureFactor
                                                                    : AlphaBlendDissolve::TextureFactor;
-              } else if (!legacyAlphaState && fading && !authoredBlend) {
-                expected = AlphaBlendDissolve::Fade;
+              } else if (!legacyAlphaState && fading) {
+                expected = authoredBlend ? AlphaBlendDissolve::BlendedFade : AlphaBlendDissolve::Fade;
               }
               require(mode == expected, "Wrong dissolve mode for the replacement matrix.");
             }
           }
         }
       }
+    }
+
+    // Faded hair cards dissolve by the same rules as other draws. Their alpha test is forced on, so the shader keeps their cutout
+    // in both dissolve patterns while they fade.
+    void testHairCards() {
+      auto modulateTexture = makeGameDraw(GameState::ModulateTextureFade);
+      modulateTexture.modifyCategoryFlags().set(InstanceCategories::HairCards);
+      require(calculateAlphaBlendDissolve(modulateTexture, false, makeMaterial(true)) == AlphaBlendDissolve::TextureAlphaTimesTextureFactor,
+              "A hair card faded by its texture alpha times the texture factor alpha must dissolve by the product.");
+
+      auto select = makeGameDraw(GameState::SelectFade);
+      select.modifyCategoryFlags().set(InstanceCategories::HairCards);
+      require(calculateAlphaBlendDissolve(select, false, makeMaterial(true)) == AlphaBlendDissolve::TextureFactor,
+              "A hair card faded by a selected texture factor alpha must dissolve by that alpha.");
+      require(calculateAlphaBlendDissolve(select, false, makeMaterial(false, false, AlphaTestType::kGreater)) == AlphaBlendDissolve::Fade,
+              "A hair card replacement with its own alpha state must dissolve by the game's fade.");
+
+      auto notFading = makeGameDraw(GameState::BlendedNoFade);
+      notFading.modifyCategoryFlags().set(InstanceCategories::HairCards);
+      requireNotConverted(notFading, makeMaterial(true), "A hair card that the game does not fade must keep its alpha handling.");
     }
   }
 }
@@ -244,6 +270,7 @@ int main() {
     { "Exclusions", dxvk::testExclusions },
     { "Eyes", dxvk::testEyes },
     { "ReplacementMatrix", dxvk::testReplacementMatrix },
+    { "HairCards", dxvk::testHairCards },
   };
 
   uint32_t failures = 0;

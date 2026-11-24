@@ -28,6 +28,7 @@
 #include "dxvk_context.h"
 #include "rtx_context.h"
 #include "rtx_imgui.h"
+#include "rtx_texture_manager.h"
 
 #include "../util/util_global_time.h"
 
@@ -35,6 +36,7 @@
 #include <rtx_shaders/particle_system_build_spawn_distribution.h>
 #include <rtx_shaders/particle_system_evolve.h>
 #include <rtx_shaders/particle_system_generate_geometry.h>
+#include <rtx_shaders/particle_system_populate_object_picking.h>
 #include "math.h"
 #include "rtx/pass/particles/particle_spawn_distribution.h"
 
@@ -110,6 +112,17 @@ namespace dxvk {
         SAMPLER2D(PARTICLE_SYSTEM_BINDING_ANIMATION_DATA_INPUT)
 
         RW_STRUCTURED_BUFFER(PARTICLE_SYSTEM_BINDING_VERTEX_BUFFER_OUTPUT)
+        RW_STRUCTURED_BUFFER(PARTICLE_SYSTEM_BINDING_OBJECT_PICKING_OUTPUT)
+        END_PARAMETER()
+    };
+
+    class ParticleSystemPopulateObjectPicking : public ManagedShader {
+      SHADER_SOURCE(ParticleSystemPopulateObjectPicking, VK_SHADER_STAGE_COMPUTE_BIT, particle_system_populate_object_picking)
+
+        PUSH_CONSTANTS(ParticleSystemPopulateObjectPickingArgs)
+
+        BEGIN_PARAMETER()
+        STRUCTURED_BUFFER(PARTICLE_SYSTEM_BINDING_PARTICLES_BUFFER_INPUT)
         RW_STRUCTURED_BUFFER(PARTICLE_SYSTEM_BINDING_OBJECT_PICKING_OUTPUT)
         END_PARAMETER()
     };
@@ -249,6 +262,19 @@ namespace dxvk {
               {ParticleSpawnDistribution::BySurfaceArea, "By Surface Area"},
             } });
           spawnDistributionCombo.getKey(&spawnDistributionObject());
+          static auto maskSourceCombo = RemixGui::ComboWithKey<uint32_t>("Birth Mask Source",
+            RemixGui::ComboWithKey<uint32_t>::ComboEntries { {
+              {0, "Off"}, {1, "Alpha"}, {2, "Luminance"}, {3, "Alpha times Luminance"},
+            } });
+          maskSourceCombo.getKey(&spawnMaskSourceObject());
+          if (spawnMaskSource() != 0) {
+            static auto maskResponseCombo = RemixGui::ComboWithKey<uint32_t>("Birth Mask Response",
+              RemixGui::ComboWithKey<uint32_t>::ComboEntries { {{0, "Grayscale"}, {1, "Cutout"}} });
+            maskResponseCombo.getKey(&spawnMaskResponseObject());
+            if (spawnMaskResponse() == 1) {
+              RemixGui::DragFloat("Birth Mask Threshold", &spawnMaskThresholdObject(), 0.01f, 0.f, 1.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            }
+          }
           RemixGui::Separator();
           RemixGui::InputFloat3("Max Velocity", &maxSpawnVelocityObject());
           RemixGui::DragFloat("Initial Velocity From Motion", &initialVelocityFromMotionObject(), 0.01f, -5000.f, 5000.f, "%.2f");
@@ -422,11 +448,11 @@ namespace dxvk {
   static_assert(offsetof(GpuParticle, timeToLive) == 44, "The dead sentinel is the word at offset 44");
   static_assert(offsetof(GpuParticle, emitterObjectPickingValue) == 48, "Particle picking ID follows timeToLive");
   static_assert(sizeof(ParticleVertex) == 24, "Particle picking must not grow the vertex buffer");
-  static_assert(sizeof(GpuSpawnContext) == 144 && offsetof(GpuSpawnContext, emitterObjectPickingValue) == 128, "Spawn context layout must match shaders");
+  static_assert(sizeof(GpuSpawnContext) == 224 && offsetof(GpuSpawnContext, emitterObjectPickingValue) == 128 && offsetof(GpuSpawnContext, spawnMaskUvU) == 144, "Spawn context layout must match shaders");
   static_assert(sizeof(GpuParticleSystemDesc) % (4 * 4) == 0, "Unexpected, please check perf");
-  static_assert(sizeof(GpuParticleSystemDesc) == 112 && offsetof(GpuParticleSystemDesc, minScreenSize) == 96, "Particle descriptor layout must match shaders");
-  // The fork's sceneTlasValid and upstream's spawnContextMapOffset share one more padded row (448 upstream).
-  static_assert(offsetof(ParticleSystemConstants, worldToProjection) == 336 && sizeof(ParticleSystemConstants) == 464, "Particle constants layout must match shaders");
+  static_assert(sizeof(GpuParticleSystemDesc) == 128 && offsetof(GpuParticleSystemDesc, minScreenSize) == 96 && offsetof(GpuParticleSystemDesc, spawnMaskSource) == 112, "Particle descriptor layout must match shaders");
+  // The fork's sceneTlasValid and upstream's spawnContextMapOffset take one more padded row each (464 upstream).
+  static_assert(offsetof(ParticleSystemConstants, worldToProjection) == 352 && sizeof(ParticleSystemConstants) == 480, "Particle constants layout must match shaders");
 
   RtxParticleSystemDesc RtxParticleSystemManager::createGlobalParticleSystemDesc() {
     RtxParticleSystemDesc desc;
@@ -444,6 +470,9 @@ namespace dxvk {
     desc.minSpawnRotationSpeed = RtxParticleSystemManager::minSpawnRotationSpeed();
     desc.useSpawnTexcoords = RtxParticleSystemManager::useSpawnTexcoords() ? 1 : 0;
     desc.spawnDistribution = RtxParticleSystemManager::spawnDistribution() == ParticleSpawnDistribution::BySurfaceArea;
+    desc.spawnMaskSource = RtxParticleSystemManager::spawnMaskSource();
+    desc.spawnMaskResponse = RtxParticleSystemManager::spawnMaskResponse();
+    desc.spawnMaskThreshold = RtxParticleSystemManager::spawnMaskThreshold();
     desc.enableCollisionDetection = RtxParticleSystemManager::enableCollisionDetection() ? 1 : 0;
     desc.alignParticlesToVelocity = RtxParticleSystemManager::alignParticlesToVelocity() ? 1 : 0;
     desc.collisionRestitution = RtxParticleSystemManager::collisionRestitution();
@@ -638,6 +667,23 @@ namespace dxvk {
     spawnCtx.instanceIdentity = instance.getCacheIdentity();
     spawnCtx.particleSystemHash = particleSystem->getLookupHash();
     spawnCtx.emitterObjectPickingValue = drawCallState.getParticleObjectPickingValue();
+    if (desc.spawnMaskSource != uint(ParticleSpawnMaskSource::Off) && renderMaterialData.getType() == MaterialDataType::Opaque && !drawCallState.isUsingRaytracedRenderTarget) {
+      const auto& source = renderMaterialData.getOpaqueMaterialData();
+      spawnCtx.spawnMaskSupported = true;
+      spawnCtx.spawnMaskHasTexture = source.getAlbedoOpacityTexture().isValid();
+      spawnCtx.spawnMaskConstant = vec4(vec3(source.getAlbedoConstant()), source.getOpacityConstant());
+      if (spawnCtx.spawnMaskHasTexture) {
+        const auto& texture = source.getAlbedoOpacityTexture();
+        auto& textureManager = m_device->getCommon()->getTextureManager();
+        uint16_t feedbackStamp = SAMPLER_FEEDBACK_INVALID;
+        if (texture.getManagedTexture() != nullptr) {
+          feedbackStamp = texture.getManagedTexture()->m_samplerFeedbackStamp;
+        }
+        // Resolve the birth source independently of white-material rendering overrides.
+        textureManager.addTexture(texture, feedbackStamp, true, spawnCtx.spawnMaskTextureIndex);
+        textureManager.requestFullDetailFeedback(spawnCtx.spawnMaskTextureIndex, feedbackStamp);
+      }
+    }
 
     // Update material specific counters
     particleSystem->context.particleHeadOffset += numParticles;
@@ -1025,6 +1071,39 @@ namespace dxvk {
       gpuCtx.spawnMeshTexcoordsStride = pTargetInstance->surface.texcoordStride;
 
       const auto system = m_particleSystems.find(spawnCtx.particleSystemHash);
+      if (system != m_particleSystems.end() && system->second->context.desc.spawnMaskSource != uint(ParticleSpawnMaskSource::Off) && spawnCtx.spawnMaskSupported) {
+        gpuCtx.spawnMaskConstant = spawnCtx.spawnMaskConstant;
+        if (!spawnCtx.spawnMaskHasTexture) {
+          gpuCtx.spawnMaskStatus = 1;
+        } else {
+          const uint32_t textureIndex = spawnCtx.spawnMaskTextureIndex;
+          const uint32_t samplerIndex = pTargetInstance->getSamplerIndex();
+          if (textureIndex != BINDING_INDEX_INVALID && samplerIndex != BINDING_INDEX_INVALID && gpuCtx.spawnMeshTexcoordsIdx != BINDING_INDEX_INVALID
+              && pTargetInstance->surface.texgenMode == TexGenMode::None) {
+            gpuCtx.spawnMaskStatus = 2;
+            gpuCtx.spawnMaskTextureIdx = uint16_t(textureIndex);
+            gpuCtx.spawnMaskSamplerIdx = uint16_t(samplerIndex);
+            const Matrix4 transform = pTargetInstance->surface.getTextureTransform(GlobalTime::get().absoluteTimeUs());
+            gpuCtx.spawnMaskUvU = vec4(transform[0].x, transform[1].x, transform[2].x, transform[3].x);
+            gpuCtx.spawnMaskUvV = vec4(transform[0].y, transform[1].y, transform[2].y, transform[3].y);
+            const auto& surface = pTargetInstance->surface;
+            const uint32_t rows = surface.spriteSheetRows;
+            const uint32_t cols = surface.spriteSheetCols;
+            if (surface.spriteSheetFPS && rows && cols) {
+              const uint32_t frame = uint32_t(GlobalTime::get().animationTimeSeconds() * surface.spriteSheetFPS) % (rows * cols);
+              gpuCtx.spawnMaskAnimated = 1;
+              gpuCtx.spawnMaskSprite = vec4(1.f / cols, 1.f / rows, float(frame % cols) / cols, float(frame / cols) / rows);
+            }
+            const auto& textures = ctx->getDevice()->getCommon()->getTextureManager().getTextureTable();
+            if (textureIndex < textures.size() && textures[textureIndex].getImageView() != nullptr) {
+              const VkFormat format = textures[textureIndex].getImageView()->info().format;
+              gpuCtx.spawnMaskSrgb = imageFormatInfo(format)->flags.test(DxvkFormatFlag::ColorSpaceSrgb);
+            } else {
+              gpuCtx.spawnMaskStatus = 0;
+            }
+          }
+        }
+      }
       if (system != m_particleSystems.end() && system->second->context.desc.spawnDistribution == ParticleSpawnDistribution::BySurfaceArea) {
         m_spawnDistributions[contextIdx] = prepareSpawnDistribution(ctx, *pTargetInstance, gpuCtx);
         if (m_spawnDistributions[contextIdx] == nullptr) {
@@ -1160,8 +1239,11 @@ namespace dxvk {
       particleGeometry.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
       particleGeometry.cullMode = VK_CULL_MODE_NONE;
       particleGeometry.frontFace = VK_FRONT_FACE_CLOCKWISE;
-      if (particleSystem.getObjectPickingBuffer() != nullptr) {
-        particleGeometry.particlePickingBuffer = RasterBuffer(DxvkBufferSlice(particleSystem.getObjectPickingBuffer()), 0, sizeof(uint32_t), VK_FORMAT_R32_UINT);
+      if (particleSystem.getObjectPickingSnapshotBuffer() != nullptr) {
+        // SceneManager copies this draw's vertices before simulate() advances the ring tail.
+        // Capture the IDs now so they match the particles in that vertex copy.
+        particleSystem.snapshotObjectPickingBuffer(ctx, numParticles);
+        particleGeometry.particlePickingBuffer = RasterBuffer(DxvkBufferSlice(particleSystem.getObjectPickingSnapshotBuffer()), 0, sizeof(uint32_t), VK_FORMAT_R32_UINT);
         particleGeometry.particlePickingPrimitivesPerParticle = particleSystem.getIndicesPerParticle() / 3;
       }
       particleGeometry.hashes[HashComponents::Indices] = particleHashConstant ^ particleSystem.getGeneration();
@@ -1256,18 +1338,68 @@ namespace dxvk {
   void RtxParticleSystemManager::ParticleSystem::prepareObjectPickingBuffer(DxvkContext* pCtx, bool enabled) {
     if (!enabled) {
       m_objectPicking = nullptr;
+      m_objectPickingSnapshot = nullptr;
       return;
     }
 
     const VkDeviceSize size = sizeof(uint32_t) * context.desc.maxNumParticles;
     if (m_objectPicking == nullptr || m_objectPicking->info().size != size) {
+      const uint32_t noHitPickingValue = pCtx->getCommonObjects()->getSceneManager().getGlobals().clearColorPicking;
       DxvkBufferCreateInfo info;
       info.size = size;
-      info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-      info.stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
-      info.access = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+      info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+      info.stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+      info.access = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
       m_objectPicking = pCtx->getDevice()->createBuffer(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::RTXBuffer, "RTX Particles - Object Picking Buffer");
+
+      // Slots the geometry pass has not written yet read like a ray miss.
+      pCtx->clearBuffer(m_objectPicking, 0, size, noHitPickingValue);
+
+      info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+      info.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
+      info.access = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT;
+      m_objectPickingSnapshot = pCtx->getDevice()->createBuffer(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::RTXBuffer, "RTX Particles - Object Picking Snapshot");
+      pCtx->clearBuffer(m_objectPickingSnapshot, 0, size, noHitPickingValue);
+
+      m_populateObjectPickingSnapshot = true;
     }
+  }
+
+  void RtxParticleSystemManager::ParticleSystem::snapshotObjectPickingBuffer(DxvkContext* pCtx, uint32_t numParticles) {
+    if (m_objectPicking == nullptr || m_objectPickingSnapshot == nullptr || numParticles == 0) {
+      return;
+    }
+
+    if (m_populateObjectPickingSnapshot) {
+      m_populateObjectPickingSnapshot = false;
+      populateObjectPickingSnapshot(pCtx);
+      return;
+    }
+
+    const VkDeviceSize size = std::min<VkDeviceSize>(VkDeviceSize(numParticles) * sizeof(uint32_t), m_objectPicking->info().size);
+    pCtx->copyBuffer(m_objectPickingSnapshot, 0, m_objectPicking, 0, size);
+  }
+
+  // The particles are unchanged since the last geometry pass and each one has its emitter's picking id.
+  // Collecting them together in that pass's draw order matches the vertices the snapshot is drawn with.
+  void RtxParticleSystemManager::ParticleSystem::populateObjectPickingSnapshot(DxvkContext* pCtx) {
+    if (m_particles == nullptr || context.particleCount == 0) {
+      return;
+    }
+
+    ParticleSystemPopulateObjectPickingArgs args;
+    args.particleCount = std::min(context.particleCount, context.desc.maxNumParticles);
+    args.particleTailOffset = context.particleTailOffset;
+    args.maxNumParticles = context.desc.maxNumParticles;
+
+    pCtx->bindShader(VK_SHADER_STAGE_COMPUTE_BIT, ParticleSystemPopulateObjectPicking::getShader());
+    pCtx->bindResourceBuffer(PARTICLE_SYSTEM_BINDING_PARTICLES_BUFFER_INPUT, DxvkBufferSlice(m_particles));
+    pCtx->bindResourceBuffer(PARTICLE_SYSTEM_BINDING_OBJECT_PICKING_OUTPUT, DxvkBufferSlice(m_objectPickingSnapshot));
+    pCtx->setPushConstantBank(DxvkPushConstantBank::RTX);
+    pCtx->pushConstants(0, sizeof(args), &args);
+
+    const VkExtent3D workgroups = util::computeBlockCount(VkExtent3D { args.particleCount, 1, 1 }, VkExtent3D { 128, 1, 1 });
+    pCtx->dispatch(workgroups.width, workgroups.height, workgroups.depth);
   }
 
   void RtxParticleSystemManager::ParticleSystem::allocStaticBuffers(DxvkContext* ctx) {

@@ -131,6 +131,10 @@ exe = executable('test_bindless_buffer_mirror',  files('test_bindless_buffer_mir
 test('test_bindless_buffer_mirror', exe, env: test_env)
 tests += exe
 
+exe = executable('test_gpu_resident_scene',  files('test_gpu_resident_scene.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_gpu_resident_scene', exe, env: test_env)
+tests += exe
+
 exe = executable('test_documentation',  files('test_documentation.cpp'), include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_documentation', exe, env: test_env, priority : -50, args: d3d9_dll.full_path())
 tests += exe
@@ -222,6 +226,11 @@ exe = executable('test_preserved_object_picking',  files('test_preserved_object_
 test('test_preserved_object_picking', exe, env: test_env)
 tests += exe
 
+exe = executable('test_instance_description',  files('test_instance_description.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ dxvk_lib ] , win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_instance_description', exe, env: test_env)
+tests += exe
+
 exe = executable('test_f16tof32',  files('test_f16tof32.cpp'),  include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_f16tof32', exe, env: test_env)
 tests += exe
@@ -256,6 +265,21 @@ exe = executable('test_remix_api_version', files('test_remix_api_version.cpp'),
 test('test_remix_api_version', exe, env: test_env)
 tests += exe
 
+exe = executable('test_memory_diagnostics', files('test_memory_diagnostics.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_memory_diagnostics', exe, env: test_env)
+test('test_memory_exhaustion_timestamp', exe, args : ['--outcome-timestamp'], env : test_env)
+test('test_memory_exhaustion_telemetry', exe, args : ['--exhaustion-telemetry'], env : test_env)
+foreach scenario : ['driver', 'injected-limit', 'simulated-driver', 'host', 'mapping', 'budget']
+  test('test_memory_allocator_' + scenario, exe, args : ['--allocator-retry', scenario],
+    env : test_env, suite : 'gpu', timeout : 120, is_parallel : false)
+endforeach
+foreach scenario : ['fallback', 'fallback-driver']
+  test('test_memory_allocator_' + scenario, exe, args : ['--allocator-' + scenario],
+    env : test_env, suite : 'gpu', timeout : 120, is_parallel : false)
+endforeach
+tests += exe
+
 if dxvk_is_x64 and get_option('remix_with_shim')
   exe = executable('test_remix_shim', files('test_remix_shim.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
   test('test_remix_shim', exe, env: test_env, args: d3d9_shim_dll.full_path(), depends: [ d3d9_shim_dll, d3d9_impl_dll ])
@@ -273,9 +297,9 @@ exe = executable('test_splash_message', files('test_splash_message.cpp'),
 test('test_splash_message', exe, env: test_env, args: [meson.current_build_dir() / 'splash-fixture'])
 tests += exe
 
-exe = executable('test_memory_diagnostics', files('test_memory_diagnostics.cpp', '../../../src/dxvk/rtx_render/rtx_memory_stats_data.cpp'),
+exe = executable('test_memory_stats_data', files('test_memory_stats_data.cpp', '../../../src/dxvk/rtx_render/rtx_memory_stats_data.cpp'),
   win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
-test('test_memory_diagnostics', exe, args: [meson.current_build_dir() / 'memory-fixture'])
+test('test_memory_stats_data', exe, args: [meson.current_build_dir() / 'memory-fixture'])
 tests += exe
 
 exe = executable('test_mmd_alpha', files('test_mmd_alpha.cpp'),
@@ -412,6 +436,10 @@ exe = executable('test_particle_system_lookup', files('test_particle_system_look
 test('test_particle_system_lookup', exe, env: test_env)
 tests += exe
 
+exe = executable('test_visible_set_serialize', files('test_visible_set_serialize.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_visible_set_serialize', exe, env: test_env)
+tests += exe
+
 exe = executable('test_particle_object_picking', files('test_particle_object_picking.cpp'),
   include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_particle_object_picking', exe, env: test_env)
@@ -423,5 +451,10 @@ if fs.is_file('../../../nv-private/hdremix/particlePicking.h')
   test('test_material_particle_picking', exe, env: test_env)
   tests += exe
 endif
+
+exe = executable('test_particle_spawn_mask', files('test_particle_spawn_mask.cpp'),
+  include_directories : [ test_include_path, remix_api_include_path ], dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_particle_spawn_mask', exe, env: test_env)
+tests += exe
 
 alias_target('unit_tests', tests)

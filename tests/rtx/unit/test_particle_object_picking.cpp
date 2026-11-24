@@ -39,7 +39,7 @@ static_assert(PARTICLE_SYSTEM_BINDING_OBJECT_PICKING_OUTPUT != PARTICLE_SYSTEM_B
 static_assert(PARTICLE_SYSTEM_BINDING_OBJECT_PICKING_OUTPUT != PARTICLE_SYSTEM_BINDING_SPAWN_TRACE_STATS_OUTPUT);
 static_assert(offsetof(GpuParticle, timeToLive) == 44);
 static_assert(offsetof(GpuParticle, emitterObjectPickingValue) == 48);
-static_assert(sizeof(GpuSpawnContext) == 144);
+static_assert(sizeof(GpuSpawnContext) == 224);
 static_assert(offsetof(GpuSpawnContext, emitterObjectPickingValue) == 128);
 static_assert(sizeof(ParticleVertex) == 24);
 static_assert(offsetof(ParticleVertex, color) == 12);

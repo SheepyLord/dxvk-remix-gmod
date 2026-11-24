@@ -287,7 +287,7 @@ namespace dxvk {
     "Dissolve Pattern",
     RemixGui::ComboWithKey<AlphaBlendDissolvePattern>::ComboEntries{ {
       {AlphaBlendDissolvePattern::BlueNoise, "Blue Noise"},
-      {AlphaBlendDissolvePattern::AlbedoAlpha, "Albedo Alpha Ramp"}
+      {AlphaBlendDissolvePattern::SpatialNoise, "Spatial Noise"}
   } });
 
   static auto upscalerNoDLSSCombo = RemixGui::ComboWithKey<UpscalerType>(
@@ -3734,7 +3734,6 @@ namespace dxvk {
             RemixGui::DragFloat("Perceptual Roughness Threshold", &SharcOptions::perceptualRoughnessThresholdObject(), 0.01f, 0.f, 1.f, "%.3f", sliderFlags);
             RemixGui::DragFloat("Firefly Clamp Multiplier", &SharcOptions::fireflyClampMultiplierObject(), 0.1f, 0.f, 100.f, "%.1f", sliderFlags);
             RemixGui::DragInt("Jitter Sequence Length", &SharcOptions::jitterSequenceLengthObject(), 1.f, 0, 1024, "%d", sliderFlags);
-            RemixGui::DragInt("Jitter Sequence Length", &SharcOptions::jitterSequenceLengthObject(), 1.f, 0, 1024, "%d", sliderFlags);
             ImGui::PopID();
             ImGui::Unindent();
           }
@@ -3810,6 +3809,10 @@ namespace dxvk {
       RemixGui::Checkbox("Render Alpha Tested", &RtxOptions::enableAlphaTestObject());
       RemixGui::Checkbox("Dissolve Alpha Blended (Opaque Stochastic Cutout)", &RtxOptions::enableAlphaBlendDissolveObject());
       alphaBlendDissolvePatternCombo.getKey(&RtxOptions::alphaBlendDissolvePatternObject());
+      ImGui::BeginDisabled(RtxOptions::alphaBlendDissolvePattern() != AlphaBlendDissolvePattern::SpatialNoise);
+      RemixGui::DragFloat("Dissolve Pattern Noise Scale", &RtxOptions::alphaBlendDissolvePatternNoiseScaleObject(), 0.01f, 0.0f, 1.0f, "%.2f", sliderFlags);
+      RemixGui::DragFloat("Dissolve Pattern Spatial Scale (per meter)", &RtxOptions::alphaBlendDissolvePatternSpatialScaleObject(), 0.1f, 0.0f, 0.0f, "%.1f", sliderFlags);
+      ImGui::EndDisabled();
       RemixGui::Separator();
 
       RemixGui::Checkbox("Emissive Blend Translation", &RtxOptions::enableEmissiveBlendModeTranslationObject());

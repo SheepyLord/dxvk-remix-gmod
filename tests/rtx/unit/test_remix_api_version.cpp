@@ -83,22 +83,27 @@ namespace dxvk {
     constexpr size_t kCurrentInterfaceBytes = sizeof(remixapi_Interface);
     constexpr size_t kOldInterfaceBytes = offsetof(remixapi_Interface, SetCameraMediumMaterial);
     constexpr size_t kNoWaterInterfaceBytes = offsetof(remixapi_Interface, SetWaterSim);
+    constexpr size_t kPreSceneInstanceInterfaceBytes = offsetof(remixapi_Interface, SceneInstanceAdd);
 
-    // The fork's line: 0.1000.0 and 0.1000.1 clients hold the functions up to GetGameValue.
+    // The fork's line: 0.1000.0 and 0.1000.1 clients hold the functions up to GetGameValue, 0.1000.2 clients the
+    // functions up to AddWaterDisturbance, 0.1000.3 clients the whole interface.
     void testForkClientInterfaceSizes() {
       using remixapi_version::clientInterfaceSize;
 
       require(clientInterfaceSize(REMIXAPI_VERSION_MAKE(0, 1000, 0)) == kNoWaterInterfaceBytes, "0.1000.0 interface size");
       require(clientInterfaceSize(REMIXAPI_VERSION_MAKE(0, 1000, 1)) == kNoWaterInterfaceBytes, "0.1000.1 interface size");
-      require(clientInterfaceSize(REMIXAPI_VERSION_MAKE(0, 1000, 2)) == kCurrentInterfaceBytes, "0.1000.2 interface size");
+      require(clientInterfaceSize(REMIXAPI_VERSION_MAKE(0, 1000, 2)) == kPreSceneInstanceInterfaceBytes, "0.1000.2 interface size");
+      require(clientInterfaceSize(REMIXAPI_VERSION_MAKE(0, 1000, 3)) == kCurrentInterfaceBytes, "0.1000.3 interface size");
       require(kNoWaterInterfaceBytes == 41 * sizeof(void*), "0.1000.1 clients hold 41 functions");
+      require(kPreSceneInstanceInterfaceBytes == 43 * sizeof(void*), "0.1000.2 clients hold 43 functions");
+      require(kCurrentInterfaceBytes == 47 * sizeof(void*), "0.1000.3 clients hold 47 functions");
     }
 
     void testCompatibilityRule() {
       using remixapi_version::isClientVersionCompatible;
 
-      for (uint64_t clientPatch = 0; clientPatch < 12; ++clientPatch) {
-        for (uint64_t runtimePatch = 0; runtimePatch < 12; ++runtimePatch) {
+      for (uint64_t clientPatch = 0; clientPatch < 13; ++clientPatch) {
+        for (uint64_t runtimePatch = 0; runtimePatch < 13; ++runtimePatch) {
           require(isClientVersionCompatible(REMIXAPI_VERSION_MAKE(0, 6, clientPatch), REMIXAPI_VERSION_MAKE(0, 6, runtimePatch)),
                   "0.6.x clients work with any 0.6.x runtime");
           require(!isClientVersionCompatible(REMIXAPI_VERSION_MAKE(0, 5, clientPatch), REMIXAPI_VERSION_MAKE(0, 6, runtimePatch)),
@@ -118,7 +123,7 @@ namespace dxvk {
     void testClientInterfaceSizes() {
       using remixapi_version::clientInterfaceSize;
 
-      for (uint64_t patch = 0; patch < 12; ++patch) {
+      for (uint64_t patch = 0; patch < 13; ++patch) {
         const uint64_t version = REMIXAPI_VERSION_MAKE(0, 6, patch);
         size_t expected = kCurrentInterfaceBytes;
         if (patch < 3) {
@@ -127,6 +132,8 @@ namespace dxvk {
           expected = sizeof(remixapi_version::remixapi_Interface_063);
         } else if (patch < 11) {
           expected = kNoWaterInterfaceBytes;
+        } else if (patch < 12) {
+          expected = kPreSceneInstanceInterfaceBytes;
         }
         require(clientInterfaceSize(version) == expected, "clientInterfaceSize matches the client's patch");
       }
@@ -143,6 +150,7 @@ namespace dxvk {
     // This runtime is on the fork's line (minor 1000): it serves its own clients and refuses stock 0.6.x ones.
     testClientInterfaceSize(REMIXAPI_VERSION_MAKE(0, 1000, 0), kNoWaterInterfaceBytes, "0.1000.0 client keeps its canary");
     testClientInterfaceSize(REMIXAPI_VERSION_MAKE(0, 1000, 1), kNoWaterInterfaceBytes, "0.1000.1 client keeps its canary");
+    testClientInterfaceSize(REMIXAPI_VERSION_MAKE(0, 1000, 2), kPreSceneInstanceInterfaceBytes, "0.1000.2 client keeps its canary");
     testClientInterfaceSize(kRuntimeVersion, kCurrentInterfaceBytes, "client at the runtime's version");
     testClientInterfaceSize(kRuntimeVersion + 1, kCurrentInterfaceBytes, "client with a newer patch");
 

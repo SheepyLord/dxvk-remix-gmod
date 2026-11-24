@@ -40,21 +40,6 @@ RWTexture2D<float4> OutColorBuffer;
 layout(push_constant)
 ConstantBuffer<ToneMappingApplyToneMappingArgs> cb;
 
-// Apply post-tonemap color grading: tint, contrast, saturation.
-float3 colorGrading(float3 inputColor)
-{
-  // Tint.
-  inputColor = inputColor * cb.colorBalance;
-
-  // Contrast around 18% mid grey.
-  inputColor = saturate((cb.contrast * (inputColor - 0.18f)) + 0.18f);
-
-  // Saturation around BT.709 luminance.
-  inputColor = mix(float3(calcBt709Luminance(inputColor)), inputColor, cb.saturation);
-
-  return inputColor;
-}
-
 float3 applyToneMapping(float3 color, uint2 pixelPosition)
 {
   color *= getExposure(InExposure, cb.enableAutoExposure, cb.exposureFactor);
@@ -96,7 +81,7 @@ float3 applyToneMapping(float3 color, uint2 pixelPosition)
 
   if (cb.colorGradingEnabled > 0)
   {
-    color = colorGrading(color);
+    color = colorGrading(color, cb.colorBalance, cb.contrast, cb.saturation);
   }
 
   if (cb.performSRGBConversion > 0)

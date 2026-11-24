@@ -46,6 +46,7 @@ namespace dxvk
 {
 class RtCamera;
 class RtInstance;
+class DxvkOpacityMicromap;
 struct RtLight;
 class GraphInstance;
 struct D3D9FixedFunctionVS;
@@ -165,6 +166,11 @@ struct ReplacementInstance {
     Matrix4 textureTransform = Matrix4();
     TexGenMode texgenMode = TexGenMode::None;
     const void* sourceVertexBufferAddress = nullptr;
+    // Holds the original draw call's combined asset hash under geometryAssetHashRule.
+    // Capture prims (mesh_<HASH>), tags and replacement lookups all key on this hash.
+    // Only the DrawCallState overload of findOrCreateReplacementInstance sets it.
+    // It is declared last with a default, so positional aggregate initializers elsewhere stay valid.
+    XXH64_hash_t originalMeshHash = kEmptyHash;
   };
 
   ReplacementInstance() = delete;
@@ -225,6 +231,9 @@ struct ReplacementInstance {
   XXH64_hash_t identityHash = kEmptyHash;
   XXH64_hash_t spatialMapHash = kEmptyHash;
   XXH64_hash_t materialHash = kEmptyHash;
+  // See LookupKey::originalMeshHash. It lets consumers report the game's identity for a replacement prim,
+  // whose own BLAS carries the replacement geometry.
+  XXH64_hash_t originalMeshHash = kEmptyHash;
   XXH64_hash_t legacyMaterialIdentityHash = kEmptyHash;
   XXH64_hash_t vertexPositionHash = kEmptyHash;
   Vector3 centroid = Vector3(0.f);
@@ -1120,6 +1129,16 @@ struct PooledBlas : public RcObject {
 
   explicit PooledBlas();
   ~PooledBlas();
+
+  // Returns the micromaps bound into this BLAS's build geometry (see OpacityMicromapManager::bindOpacityMicromap).
+  const std::vector<Rc<DxvkOpacityMicromap>>& getBoundOmms() const { return m_boundOmms; }
+
+  // Replaces the bound micromaps and updates their BLAS pin counts.
+  void setBoundOmms(std::vector<Rc<DxvkOpacityMicromap>>&& omms);
+
+private:
+  // Strong references that keep the bound micromaps alive for as long as this BLAS is.
+  std::vector<Rc<DxvkOpacityMicromap>> m_boundOmms;
 };
 
 // Information about a geometry, such as vertex buffers, and possibly a static BLAS for that geometry

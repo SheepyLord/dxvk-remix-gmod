@@ -142,6 +142,8 @@ namespace dxvk {
       uint16_t            mip_begin;
       uint16_t            mip_end;
       uint64_t            completionSyncpt;
+      // A failed load is never published, and only holds rtxioDst until its enqueued reads complete.
+      bool                failed;
       uint64_t            generation;
     };
 
@@ -887,17 +889,24 @@ namespace dxvk {
                                            itemToProcess.texture->imageCreateInfo(),
                                            mip_begin,
                                            mip_end);
-          const uint64_t completionSyncpt = loadTextureRtxIo(itemToProcess.texture, rtxioDst, mip_begin, mip_end);
+          uint64_t completionSyncpt = 0;
+          const bool loaded = loadTextureRtxIo(itemToProcess.texture, rtxioDst, mip_begin, mip_end, completionSyncpt);
+
+          if (!loaded) {
+            // Marked failed when it is finalized, and only while its generation is current: a purge may reload it.
+            Logger::err(str::format("RTX IO failed to load texture: ", itemToProcess.texture->m_assetData->info().filename));
+          }
 
           {
             auto l = std::unique_lock{ m_waitingList_mutex };
             m_waitingList.push_back(ReadyToCopy_RTXIO{
-              /* .dstTexture = */ itemToProcess.texture,
-              /* .rtxioDst   = */ rtxioDst,
-              /* .mip_begin  = */ mip_begin,
-              /* .mip_end    = */ mip_end,
+              /* .dstTexture       = */ itemToProcess.texture,
+              /* .rtxioDst         = */ rtxioDst,
+              /* .mip_begin        = */ mip_begin,
+              /* .mip_end          = */ mip_end,
               /* .completionSyncpt = */ completionSyncpt,
-              /* .generation = */ itemToProcess.generation,
+              /* .failed           = */ !loaded,
+              /* .generation       = */ itemToProcess.generation,
             });
           }
         }
@@ -910,11 +919,17 @@ namespace dxvk {
 
     bool finalizeReadyRtxioTextures(DxvkContext* ctx, uint64_t currentGeneration) {
       auto l_canBeRemovedFromWaiting = [ctx, currentGeneration](ReadyToCopy_RTXIO& ready) -> bool {
-        Rc<ManagedTexture>& tex = ready.dstTexture;
+        // RTX IO writes rtxioDst until completionSyncpt, so the item keeps it referenced until then.
         if (!RtxIo::get().isComplete(ready.completionSyncpt)) {
           return false;
         }
+        Rc<ManagedTexture>& tex = ready.dstTexture;
         if (ready.generation != currentGeneration || tex->m_state != ManagedTexture::State::kQueuedForUpload) {
+          return true;
+        }
+        if (ready.failed) {
+          // A failed load is never published.
+          tex->m_state = ManagedTexture::State::kFailed;
           return true;
         }
         if (ctx) {
@@ -936,6 +951,14 @@ namespace dxvk {
 
       {
         auto l = std::unique_lock{ m_waitingList_mutex };
+
+        // A later syncpoint bounds a read whose own syncpoint could not be queried,
+        // so the item is not kept waiting forever.
+        for (ReadyToCopy_RTXIO& ready : m_waitingList) {
+          if (ready.completionSyncpt == RtxIo::kUnknownSyncpt) {
+            ready.completionSyncpt = RtxIo::get().queryNextSyncpt();
+          }
+        }
 
         auto newend = std::remove_if(m_waitingList.begin(),
                                      m_waitingList.end(),
@@ -1036,6 +1059,7 @@ namespace dxvk {
   }
 
   RtxTextureManager::~RtxTextureManager() {
+    releaseFullDetailFeedback();
     FileWatch::get().clearTextureManager(this);
     // NV-DXVK start: R13 the listed textures go with this manager
     g_restoringPreloads.clear();
@@ -1070,6 +1094,10 @@ namespace dxvk {
     const auto managedState = processManagedTextureState(texture.ptr());
     if (managedState == ManagedTexture::State::kQueuedForUpload) {
       // Texture is in the async thread processing queue, leave it
+      return;
+    }
+    // A failed texture keeps its previous view. Only a forced load (hot reload) retries it.
+    if (managedState == ManagedTexture::State::kFailed && !forceUnload) {
       return;
     }
     // If not forced, we can early-out if mip count is already satisfied
@@ -1352,6 +1380,7 @@ namespace dxvk {
 
   void RtxTextureManager::clear() {
     ScopedCpuProfileZone();
+    releaseFullDetailFeedback();
 
     // Only demote textures when we're actually over budget.
     // If we're under budget, there's no reason to demote - keep textures in VRAM
@@ -1521,7 +1550,7 @@ namespace dxvk {
         // stall async texture streaming thread while this thread
         // is patching up the file header information ('ManagedTexture::m_assetData')
         auto lockAssetInfo = std::unique_lock{ m_asyncThread->m_assetInfoMutex };
-        tex->m_assetData = newAssetData;
+        tex->setAssetData(newAssetData);
         tex->requestMips(0);
       }
       // Scheduled after the lock is released: the synchronous upload path takes
@@ -1531,6 +1560,21 @@ namespace dxvk {
 
       it = m_hotreloadRequests.erase(it); // pop request
     }
+  }
+
+  void RtxTextureManager::requestFullDetailFeedback(uint32_t textureIndex, uint16_t stamp) {
+    if (textureIndex < m_textureCache.getTotalCount()
+        && m_textureCache.at(textureIndex).getManagedTexture() != nullptr
+        && m_fullDetailFeedbackTextures.emplace(textureIndex, stamp).second) {
+      retainTexture(textureIndex);
+    }
+  }
+
+  void RtxTextureManager::releaseFullDetailFeedback() {
+    for (const auto& entry : m_fullDetailFeedbackTextures) {
+      releaseTexture(entry.first);
+    }
+    m_fullDetailFeedbackTextures.clear();
   }
 
   void RtxTextureManager::prepareSamplerFeedback(DxvkContext* ctx) {
@@ -1548,6 +1592,13 @@ namespace dxvk {
         bytesToClear,
         UINT32_MAX  // to find min during the rendering
       );
+    }
+    // Particle masks run before this reset, so seed their demand here rather than in the spawn shader.
+    for (const auto& entry : m_fullDetailFeedbackTextures) {
+      const VkDeviceSize offset = VkDeviceSize(entry.second) * sizeof(uint32_t);
+      if (entry.second != SAMPLER_FEEDBACK_INVALID && offset < bytesToClear) {
+        ctx->clearBuffer(res.m_samplerFeedbackDevice, offset, sizeof(uint32_t), 0);
+      }
     }
   }
 
@@ -1679,11 +1730,12 @@ namespace dxvk {
           accum.frame = curframe;
           accum.mipcount = new_mipcount;
         }
+        // Average only the frames that sampled the texture: frames without feedback would pull it to 0.
+        accum.avgMipcount = (float(new_mipcount) + accum.avgMipcount) * 0.5f;
       }
 
-      accum.avgMipcount = (float(new_mipcount) + accum.avgMipcount) * 0.5f;
-
-      if (canReset) {
+      // Reset only on frames with feedback: a refreshed frame on an unsampled texture would raise its priority again.
+      if (canReset && new_mipcount != 0) {
         assert(curframe >= accum.frame);
         if (curframe - accum.frame > FRAMES_TO_DETAIN) {
           accum.frame = curframe;
@@ -1703,7 +1755,23 @@ namespace dxvk {
     m_wasTextureBudgetPressure = false;
 
     
-    static auto prioritylist = std::vector<ManagedTexture*>{};
+    // A texture is settled when its mip request is unchanged and those mips are queued or uploaded.
+    // requestMips and scheduleTextureLoad would not change a settled texture, so the pass skips them.
+    auto isSettled = [](const ManagedTexture& tex, uint32_t mips) {
+      const uint8_t requested = uint8_t(std::clamp<uint32_t>(mips, 1, MAX_MIPS)); // as requestMips() stores it
+      const ManagedTexture::State state = tex.m_state;
+      return tex.m_requestedMips == requested &&
+             (state == ManagedTexture::State::kQueuedForUpload ||
+              (state == ManagedTexture::State::kVidMem && tex.hasUploadedMips(requested, true)));
+    };
+
+    // A sampler feedback texture with its sort weight, computed once rather than in every sort comparison.
+    struct PrioritizedTexture {
+      float           weight;
+      uint16_t        stamp;
+      ManagedTexture* tex;
+    };
+    static auto prioritylist = std::vector<PrioritizedTexture>{};
     static auto checkonlyframes = std::vector<ManagedTexture*>{};
     // NV-DXVK start: R13 a material's preload gives way under real memory pressure while undrawn.
     // Restored preloads stay listed until all their mips are back: pinned textures leave the lists
@@ -1753,8 +1821,9 @@ namespace dxvk {
         // NV-DXVK end
         if (tex != nullptr && tex->m_canDemote) {
           if (tex->m_refCount > 0 && tex->m_samplerFeedbackStamp != SAMPLER_FEEDBACK_INVALID) {
-            prioritylist.push_back(tex.ptr());
-          } else {
+            const float weight = calcResolutionAndHistoryWeightForTexture(m_sf.m_accumulatedMipcount[tex->m_samplerFeedbackStamp], curframe);
+            prioritylist.push_back({ weight, tex->m_samplerFeedbackStamp, tex.ptr() });
+          } else if (!isSettled(*tex, tex->m_refCount > 0 ? MAX_MIPS : 0)) {
             checkonlyframes.push_back(tex.ptr());
           }
         }
@@ -1817,15 +1886,11 @@ namespace dxvk {
     // For sampler-feedback textures, make a list, so that the low priority textures are at the end.
     // If full list doesn't fit into the budget, demote the low priority ones.
     {
-      auto l_sort = [curframe, this](const ManagedTexture* a, const ManagedTexture* b) {
-        assert(a && b);
-        float weightA = calcResolutionAndHistoryWeightForTexture(m_sf.m_accumulatedMipcount[a->m_samplerFeedbackStamp], curframe);
-        float weightB = calcResolutionAndHistoryWeightForTexture(m_sf.m_accumulatedMipcount[b->m_samplerFeedbackStamp], curframe);
-
-        if (std::abs(weightA - weightB) < 0.00001f) {
-          return (a->m_samplerFeedbackStamp < b->m_samplerFeedbackStamp); // stable fallback, if too similar
+      auto l_sort = [](const PrioritizedTexture& a, const PrioritizedTexture& b) {
+        if (std::abs(a.weight - b.weight) < 0.00001f) {
+          return (a.stamp < b.stamp); // stable fallback, if too similar
         }
-        return weightA > weightB;
+        return a.weight > b.weight;
       };
       std::sort(prioritylist.begin(), prioritylist.end(), l_sort);
     }
@@ -1840,7 +1905,8 @@ namespace dxvk {
       size_t       usedBytes   = 0;
       size_t       demoted     = 0;
       // NV-DXVK end
-      for (ManagedTexture* tex : prioritylist) {
+      for (const PrioritizedTexture& prioritized : prioritylist) {
+        ManagedTexture* tex = prioritized.tex;
         assert(tex && tex->m_canDemote && tex->m_samplerFeedbackStamp != SAMPLER_FEEDBACK_INVALID);
         // for low memory GPUs we should do our best to not blow through all memory, lower the highest quality mip level
         // need to account for textures that dont have more than 1 mip level here too.
@@ -1850,21 +1916,27 @@ namespace dxvk {
         mipc = std::min(mipc, allmipcount);
 
         // TODO: potential bottleneck
-        size_t byteSize = calcSizeForAsset(*tex->m_assetData, allmipcount - mipc, allmipcount);
+        // Size the mips the loader uploads, the smallest mipc ones, also when low memory mode leaves out the top mip.
+        // The loader always uploads at least the asset's minimum mip tail.
+        const uint32_t mipLevels = tex->m_assetData->info().mipLevels;
+        const uint32_t uploadMipCount = std::clamp(mipc, tex->m_assetMininumLevelsToUpload, mipLevels);
+        size_t byteSize = calcSizeForAsset(*tex->m_assetData, mipLevels - uploadMipCount, mipLevels);
 
         if (usedBytes + byteSize <= budgetBytes) {
           usedBytes += byteSize;
-          tex->requestMips(mipc);
         } else {
           // doesn't fit => demote
-          tex->requestMips(0);
+          mipc = 0;
           m_wasTextureBudgetPressure = true;
           // NV-DXVK start: R13 budget log
           ++demoted;
           // NV-DXVK end
         }
 
-        scheduleTextureLoad(tex, true);
+        if (!isSettled(*tex, mipc)) {
+          tex->requestMips(mipc);
+          scheduleTextureLoad(tex, true);
+        }
       }
       assert(usedBytes <= budgetBytes);
 
@@ -1875,6 +1947,8 @@ namespace dxvk {
       logTextureBudget(budgetBytes, usedBytes, prioritylist.size(), demoted);
       // NV-DXVK end
     }
+    // Mask consumers must remain retained until all collection decisions and load requests are complete.
+    releaseFullDetailFeedback();
   }
 
   void RtxTextureManager::manageBudgetWithPriority() {

@@ -28,6 +28,7 @@
 #include "../../util/util_string.h"
 #include "../../util/util_global_time.h"
 #include "../../util/util_aftermath.h"
+#include "../../util/log/metrics.h"
 #include <shlwapi.h>
 #include <filesystem>
 
@@ -571,7 +572,11 @@ namespace dxvk {
     pipeInfo.basePipelineIndex = -1;
 
     VkPipeline result = VK_NULL_HANDLE;
-    const VkResult status = m_vkd->vkCreateComputePipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &pipeInfo, nullptr, &result);
+    VkResult status;
+    {
+      Metrics::ShaderCompileScope compileScope(nrdPipelineDesc.shaderFileName);
+      status = m_vkd->vkCreateComputePipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &pipeInfo, nullptr, &result);
+    }
 
     m_vkd->vkDestroyShaderModule(m_vkd->device(), shaderModule, nullptr);
 
@@ -1029,6 +1034,12 @@ namespace dxvk {
   }
 
   void NRDContext::release() {
+    // The pipelines are destroyed directly rather than through DXVK's lifetime tracking,
+    // so submitted work that uses them must finish first.
+    if (!m_computePipelines.empty()) {
+      device()->waitForIdle();
+    }
+
     destroyResources();
     destroyPipelines();
     m_cbData = nullptr;

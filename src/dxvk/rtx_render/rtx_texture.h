@@ -52,7 +52,7 @@ namespace dxvk {
       kInitialized,     // Texture was initialized and image asset data discovered.
       kQueuedForUpload, // Texture image upload or RTX IO request is in-flight.
       kVidMem,          // Texture image is in VID memory (either partial, or full mip-chain).
-      kFailed           // Texture image to upload or read, or was dropped.
+      kFailed           // Texture image failed to load. The previous view is kept, and only a forced load retries.
     };
 
     // Stage 1 - Texture initialized, image asset data discovered.
@@ -79,6 +79,9 @@ namespace dxvk {
     std::atomic_uint8_t m_preloadRequest = 0;
     uint8_t             m_preloadStrength = 0;
     // NV-DXVK end
+    // Mip limits of m_assetData, set with it by setAssetData(), so per-frame mip checks do not read the asset.
+    uint32_t            m_assetMipLevels             = 0;
+    uint32_t            m_assetMininumLevelsToUpload = 0;
 
     // Stage 2 - Video memory
     // The range [m_currentMip_begin, m_currentMip_end) defines the mip-levels that were used to create m_currentMipView.
@@ -100,6 +103,7 @@ namespace dxvk {
     int32_t             m_refCount = 0;  // number of live RtInstances whose bound surface material references this texture; negative values indicate a retain/release bug
 
   public:
+    void setAssetData(const Rc<AssetData>& assetData);
     bool hasUploadedMips(uint32_t requiredMips, bool exact) const;
     void requestMips(uint32_t requiredMips);
     std::pair<uint16_t, uint16_t> calcRequiredMips_BeginEnd() const;
@@ -283,9 +287,13 @@ namespace dxvk {
     static Rc<ManagedTexture> createTexture(const Rc<AssetData>& assetData, ColorSpace colorSpace);
   };
 
-  uint64_t loadTextureRtxIo(const Rc<ManagedTexture>& texture,
-                            const Rc<DxvkImageView>& dstImage,
-                            const uint32_t mipLevels_begin,
-                            const uint32_t mipLevels_end /* non-inclusive */ );
+  // Returns false when the file cannot be opened or a read fails to enqueue.
+  // pendingSyncpt receives the highest syncpoint of the enqueued reads, or 0 when none were enqueued.
+  // RTX IO writes dstImage until that syncpoint completes, even when the load fails.
+  bool loadTextureRtxIo(const Rc<ManagedTexture>& texture,
+                        const Rc<DxvkImageView>& dstImage,
+                        const uint32_t mipLevels_begin,
+                        const uint32_t mipLevels_end, /* non-inclusive */
+                        uint64_t& pendingSyncpt);
 
 } // namespace dxvk

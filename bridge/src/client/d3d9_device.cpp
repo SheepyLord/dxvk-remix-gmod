@@ -62,6 +62,28 @@ extern NamedSemaphore* gpPresent;
 extern std::mutex gSwapChainMapMutex;
 extern SwapChainMap gSwapChainMap;
 
+// Waits for the server's result of a create call when create responses are enabled.
+// Releases the client wrapper and clears the out pointer when the server reports a failure.
+// Returns timeoutResult and keeps the wrapper when the server does not respond, since it can still create the object.
+template<typename T>
+static HRESULT waitForCreateResponse(const char* func, const HRESULT timeoutResult, const UID uid, T** ppObject) {
+  if (!GlobalOptions::getSendCreateFunctionServerResponses() && !GlobalOptions::getSendAllServerResponses()) {
+    return D3D_OK;
+  }
+  const uint32_t timeoutMs = GlobalOptions::getAckTimeout();
+  if (Result::Success != DeviceBridge::waitForCommand(Commands::Bridge_Response, timeoutMs, nullptr, true, uid)) {
+    Logger::err(format_string("%s failed with: no response from server.", func));
+    return timeoutResult;
+  }
+  const HRESULT result = (HRESULT) DeviceBridge::get_data();
+  DeviceBridge::consumeResponse();
+  if (FAILED(result)) {
+    (*ppObject)->Release();
+    *ppObject = nullptr;
+  }
+  return result;
+}
+
 template<bool EnableSync>
 void Direct3DDevice9Ex_LSS<EnableSync>::onDestroy() {
   // At this point the underlying d3d9 device's refcount should be 0 and device released
@@ -382,7 +404,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateAdditionalSwapChain(D3DPRESENT_
     c.send_data((uint32_t) pLssSwapChain->getId());
     c.send_data(sizeof(D3DPRESENT_PARAMETERS), &presentationParameters);
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateAdditionalSwapChain()", D3DERR_NOTAVAILABLE, currentUID);
+  return waitForCreateResponse("CreateAdditionalSwapChain()", D3DERR_NOTAVAILABLE, currentUID, ppSwapChain);
 }
 
 template<bool EnableSync>
@@ -620,7 +642,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateTexture(UINT Width, UINT Height
       c.send_many(Width, Height, Levels, Usage, Format, Pool, (uint32_t) pLssTexture->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateTexture()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateTexture()", D3DERR_INVALIDCALL, currentUID, ppTexture);
 }
 
 template<bool EnableSync>
@@ -648,7 +670,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateVolumeTexture(UINT Width, UINT 
       c.send_many(Width, Height, Depth, Levels, Usage, Format, Pool, (uint32_t) pLssVolumeTexture->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateVolumeTexture()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateVolumeTexture()", D3DERR_INVALIDCALL, currentUID, ppVolumeTexture);
 }
 
 template<bool EnableSync>
@@ -676,7 +698,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateCubeTexture(UINT EdgeLength, UI
       c.send_many(EdgeLength, Levels, Usage, Format, Pool, (uint32_t) pLssCubeTexture->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateCubeTexture()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateCubeTexture()", D3DERR_INVALIDCALL, currentUID, ppCubeTexture);
 }
 
 template<bool EnableSync>
@@ -702,7 +724,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateVertexBuffer(UINT Length, DWORD
       c.send_many(Length, Usage, FVF, Pool, (uint32_t) pLssVertexBuffer->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateVertexBuffer()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateVertexBuffer()", D3DERR_INVALIDCALL, currentUID, ppVertexBuffer);
 }
 
 template<bool EnableSync>
@@ -729,7 +751,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateIndexBuffer(UINT Length, DWORD 
       c.send_many(Length, Usage, Format, Pool, (uint32_t) pLssIndexBuffer->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateIndexBuffer()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateIndexBuffer()", D3DERR_INVALIDCALL, currentUID, ppIndexBuffer);
 }
 
 template<bool EnableSync>
@@ -764,7 +786,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateRenderTarget(UINT Width, UINT H
       c.send_many(Width, Height, Format, MultiSample, MultisampleQuality, Lockable, pLssSurface->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateRenderTarget()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateRenderTarget()", D3DERR_INVALIDCALL, currentUID, ppSurface);
 }
 
 template<bool EnableSync>
@@ -797,7 +819,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateDepthStencilSurface(UINT Width,
       c.send_many(Width, Height, Format, MultiSample, MultisampleQuality, Discard, pLssSurface->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateDepthStencilSurface()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateDepthStencilSurface()", D3DERR_INVALIDCALL, currentUID, ppSurface);
 }
 
 template<bool EnableSync>
@@ -990,7 +1012,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateOffscreenPlainSurface(UINT Widt
       c.send_many(Width, Height, Format, Pool, pLssSurface->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateOffscreenPlainSurface()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateOffscreenPlainSurface()", D3DERR_INVALIDCALL, currentUID, ppSurface);
 }
 
 template<bool EnableSync>
@@ -1229,9 +1251,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetTransform(D3DTRANSFORMSTATETYPE St
       } else {
         m_state.transforms[idx] = *pMatrix;
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetTransform, [&](SentState& s) { return s.transform(State, *pMatrix); })) {
         return S_OK;
       }
@@ -1333,9 +1352,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetViewport(CONST D3DVIEWPORT9* pView
       } else {
         m_state.viewport = *pViewport;
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetViewport, [&](SentState& s) { return s.viewport(*pViewport); })) {
         return S_OK;
       }
@@ -1382,9 +1398,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetMaterial(CONST D3DMATERIAL9* pMate
       } else {
         m_state.material = *pMaterial;
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetMaterial, [&](SentState& s) { return s.material(*pMaterial); })) {
         return S_OK;
       }
@@ -1570,9 +1583,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetRenderState(D3DRENDERSTATETYPE Sta
       } else {
         m_state.renderStates[State] = Value;
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetRenderState, [&](SentState& s) { return s.renderState(State, Value); })) {
         return S_OK;
       }
@@ -1817,7 +1827,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateStateBlock(D3DSTATEBLOCKTYPE Ty
       c.send_many(Type, (uint32_t) pLssSB->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateStateBlock()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateStateBlock()", D3DERR_INVALIDCALL, currentUID, ppSB);
 }
 
 template<bool EnableSync>
@@ -1977,6 +1987,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetTexture(DWORD Stage, IDirect3DBase
 
   D3DRESOURCETYPE type = D3DRTYPE_FORCE_DWORD;
 
+  UID currentUID = 0;
   {
     BRIDGE_DEVICE_LOCKGUARD();
     if (pTexture != nullptr) {
@@ -2016,10 +2027,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetTexture(DWORD Stage, IDirect3DBase
       m_state.textures[idx] = std::move(objectRef);
       m_state.textureTypes[idx] = type;
     }
-  }
-  UID currentUID = 0;
-  {
-    BRIDGE_DEVICE_LOCKGUARD();
     if (!mustSend(Commands::IDirect3DDevice9Ex_SetTexture,
                   [&](SentState& s) { return s.texture(Stage, (uint32_t) pD3DObject); })) {
       return S_OK;
@@ -2120,9 +2127,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetTextureStageState(DWORD Stage, D3D
       } else {
         m_state.textureStageStates[stageIdx][typeIdx] = Value;
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetTextureStageState,
                     [&](SentState& s) { return s.textureStageState(Stage, (uint32_t) Type, Value); })) {
         return S_OK;
@@ -2176,9 +2180,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetSamplerState(DWORD Sampler, D3DSAM
       } else {
         m_state.samplerStates[samplerIdx][typeIdx] = Value;
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetSamplerState,
                     [&](SentState& s) { return s.samplerState(Sampler, (uint32_t) Type, Value); })) {
         return S_OK;
@@ -2285,9 +2286,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetScissorRect(CONST RECT* pRect) {
       } else {
         m_state.scissorRect = *pRect;
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetScissorRect, [&](SentState& s) { return s.scissor(*pRect); })) {
         return S_OK;
       }
@@ -2512,7 +2510,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateVertexDeclaration(CONST D3DVERT
       c.send_data((uint32_t) pLssVtxDecl->getId());
     }
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateVertexDeclaration()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateVertexDeclaration()", D3DERR_INVALIDCALL, currentUID, ppDecl);
 }
 
 template<bool EnableSync>
@@ -2527,9 +2525,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexDeclaration(IDirect3DVertexD
     {
       BRIDGE_DEVICE_LOCKGUARD();
       m_state.vertexDecl = MakeD3DAutoPtr(pLssVtxDecl);
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetVertexDeclaration,
                     [&](SentState& s) { return s.vertexDeclaration((uint32_t) id); })) {
         return S_OK;
@@ -2571,9 +2566,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetFVF(DWORD FVF) {
     {
       BRIDGE_DEVICE_LOCKGUARD();
       m_FVF = FVF;
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetFVF, [&](SentState& s) { return s.fvf(FVF); })) {
         return S_OK;
       }
@@ -2635,7 +2627,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateVertexShader(CONST DWORD* pFunc
     c.send_data(dataSize, (void*) pFunction);
     
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateVertexShader()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateVertexShader()", D3DERR_INVALIDCALL, currentUID, ppShader);
 }
 
 template<bool EnableSync>
@@ -2656,9 +2648,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShader(IDirect3DVertexShader
       } else {
         m_state.vertexShader = MakeD3DAutoPtr(pLssVertexShader);
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetVertexShader, [&](SentState& s) { return s.vertexShader(id); })) {
         return S_OK;
       }
@@ -2703,6 +2692,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShaderConstantF(UINT StartRe
   }
 
   HRESULT hresult = D3DERR_INVALIDCALL;
+  UID currentUID = 0;
   {
     BRIDGE_DEVICE_LOCKGUARD();
     hresult =
@@ -2712,14 +2702,13 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShaderConstantF(UINT StartRe
         StartRegister,
         pConstantData,
         Vector4fCount);
-  }
-  if (SUCCEEDED(hresult)) {
+    if (FAILED(hresult)) {
+      return hresult;
+    }
     uint32_t start = StartRegister;
     uint32_t count = Vector4fCount;
     const float* pData = pConstantData;
-    UID currentUID = 0;
     {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetVertexShaderConstantF,
                     [&](SentState& s) { return s.vsConstantsF(start, pData, count); })) {
         return hresult;
@@ -2730,9 +2719,8 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShaderConstantF(UINT StartRe
                      count,
                      count * 4 * sizeof(float), currentUID);
     }
-    WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetVertexShaderConstantF()", D3DERR_INVALIDCALL, currentUID);
   }
-  return hresult;
+  WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetVertexShaderConstantF()", D3DERR_INVALIDCALL, currentUID);
 }
 
 template<bool EnableSync>
@@ -2767,6 +2755,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShaderConstantI(UINT StartRe
   }
 
   HRESULT hresult = D3DERR_INVALIDCALL;
+  UID currentUID = 0;
   {
     BRIDGE_DEVICE_LOCKGUARD();
     hresult = setShaderConstants<
@@ -2775,14 +2764,13 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShaderConstantI(UINT StartRe
         StartRegister,
         pConstantData,
         Vector4iCount);
-  }
-  if (SUCCEEDED(hresult)) {
+    if (FAILED(hresult)) {
+      return hresult;
+    }
     uint32_t start = StartRegister;
     uint32_t count = Vector4iCount;
     const int* pData = pConstantData;
-    UID currentUID = 0;
     {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetVertexShaderConstantI,
                     [&](SentState& s) { return s.vsConstantsI(start, pData, count); })) {
         return hresult;
@@ -2793,9 +2781,8 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShaderConstantI(UINT StartRe
                      count,
                      count * 4 * sizeof(UINT), currentUID);
     }
-    WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetVertexShaderConstantI()", D3DERR_INVALIDCALL, currentUID);
   }
-  return hresult;
+  WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetVertexShaderConstantI()", D3DERR_INVALIDCALL, currentUID);
 }
 
 template<bool EnableSync>
@@ -2831,6 +2818,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShaderConstantB(UINT StartRe
   }
 
   HRESULT hresult = D3DERR_INVALIDCALL;
+  UID currentUID = 0;
   {
     BRIDGE_DEVICE_LOCKGUARD();
     hresult = setShaderConstants<
@@ -2839,15 +2827,13 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShaderConstantB(UINT StartRe
         StartRegister,
         pConstantData,
         BoolCount);
-  }
-
-  if (SUCCEEDED(hresult)) {
+    if (FAILED(hresult)) {
+      return hresult;
+    }
     uint32_t start = StartRegister;
     uint32_t count = BoolCount;
     const BOOL* pData = pConstantData;
-    UID currentUID = 0;
     {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetVertexShaderConstantB,
                     [&](SentState& s) { return s.vsConstantsB(start, pData, count); })) {
         return hresult;
@@ -2858,9 +2844,8 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetVertexShaderConstantB(UINT StartRe
                      count,
                      count * sizeof(BOOL), currentUID);
     }
-    WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetVertexShaderConstantB()", D3DERR_INVALIDCALL, currentUID);
   }
-  return hresult;
+  WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetVertexShaderConstantB()", D3DERR_INVALIDCALL, currentUID);
 }
 
 template<bool EnableSync>
@@ -2910,9 +2895,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetStreamSource(UINT StreamNumber, ID
           m_state.streamStrides[StreamNumber] = Stride;
         }
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetStreamSource,
                     [&](SentState& s) { return s.streamSource(StreamNumber, (uint32_t) id, OffsetInBytes, Stride); })) {
         return S_OK;
@@ -2961,9 +2943,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetStreamSourceFreq(UINT StreamNumber
       } else {
         m_state.streamFreqs[StreamNumber] = Divider;
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetStreamSourceFreq,
                     [&](SentState& s) { return s.streamSourceFreq(StreamNumber, Divider); })) {
         return S_OK;
@@ -3006,9 +2985,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetIndices(IDirect3DIndexBuffer9* pIn
       } else {
         m_state.indices = MakeD3DAutoPtr(pLssIndexData);
       }
-    }
-    {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetIndices, [&](SentState& s) { return s.indices((uint32_t) id); })) {
         return S_OK;
       }
@@ -3078,7 +3054,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreatePixelShader(CONST DWORD* pFunct
     c.send_data(dataSize);
     c.send_data(dataSize, (void*) pFunction);
   }
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreatePixelShader()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreatePixelShader()", D3DERR_INVALIDCALL, currentUID, ppShader);
 }
 
 template<bool EnableSync>
@@ -3087,6 +3063,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetPixelShader(IDirect3DPixelShader9*
   LogFunctionCall();
   Direct3DPixelShader9_LSS* pLssPixelShader = bridge_cast<Direct3DPixelShader9_LSS*>(pShader);
   const auto id = (pLssPixelShader) ? (uint32_t) pLssPixelShader->getId() : 0;
+  UID currentUID = 0;
   {
     BRIDGE_DEVICE_LOCKGUARD();
     if (m_stateRecording) {
@@ -3095,10 +3072,6 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetPixelShader(IDirect3DPixelShader9*
     } else {
       m_state.pixelShader = MakeD3DAutoPtr(pLssPixelShader);
     }
-  }
-  UID currentUID = 0;
-  {
-    BRIDGE_DEVICE_LOCKGUARD();
     if (!mustSend(Commands::IDirect3DDevice9Ex_SetPixelShader, [&](SentState& s) { return s.pixelShader(id); })) {
       return S_OK;
     }
@@ -3139,18 +3112,17 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetPixelShaderConstantF(UINT StartReg
   }
 
   HRESULT hresult = D3DERR_INVALIDCALL;
+  UID currentUID = 0;
   {
     BRIDGE_DEVICE_LOCKGUARD();
     hresult = setShaderConstants<ShaderType::Pixel, ConstantType::Float>(StartRegister, pConstantData, Vector4fCount);
-  }
-
-  if (SUCCEEDED(hresult)) {
+    if (FAILED(hresult)) {
+      return hresult;
+    }
     uint32_t start = StartRegister;
     uint32_t count = Vector4fCount;
     const float* pData = pConstantData;
-    UID currentUID = 0;
     {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetPixelShaderConstantF,
                     [&](SentState& s) { return s.psConstantsF(start, pData, count); })) {
         return hresult;
@@ -3161,9 +3133,8 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetPixelShaderConstantF(UINT StartReg
                      count,
                      count * 4 * sizeof(float), currentUID);
     }
-    WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetPixelShaderConstantF()", D3DERR_INVALIDCALL, currentUID);
   }
-  return hresult;
+  WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetPixelShaderConstantF()", D3DERR_INVALIDCALL, currentUID);
 }
 
 template<bool EnableSync>
@@ -3193,17 +3164,17 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetPixelShaderConstantI(UINT StartReg
   }
 
   HRESULT hresult = D3DERR_INVALIDCALL;
+  UID currentUID = 0;
   {
     BRIDGE_DEVICE_LOCKGUARD();
     hresult = setShaderConstants<ShaderType::Pixel, ConstantType::Int>(StartRegister, pConstantData, Vector4iCount);
-  }
-  if (SUCCEEDED(hresult)) {
+    if (FAILED(hresult)) {
+      return hresult;
+    }
     uint32_t start = StartRegister;
     uint32_t count = Vector4iCount;
     const int* pData = pConstantData;
-    UID currentUID = 0;
     {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetPixelShaderConstantI,
                     [&](SentState& s) { return s.psConstantsI(start, pData, count); })) {
         return hresult;
@@ -3214,9 +3185,8 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetPixelShaderConstantI(UINT StartReg
                      count,
                      count * 4 * sizeof(UINT), currentUID);
     }
-    WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetPixelShaderConstantI()", D3DERR_INVALIDCALL, currentUID);
   }
-  return hresult;
+  WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetPixelShaderConstantI()", D3DERR_INVALIDCALL, currentUID);
 }
 
 template<bool EnableSync>
@@ -3241,17 +3211,17 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetPixelShaderConstantB(UINT StartReg
   }
 
   HRESULT hresult = D3DERR_INVALIDCALL;
+  UID currentUID = 0;
   {
     BRIDGE_DEVICE_LOCKGUARD();
     hresult = setShaderConstants<ShaderType::Pixel, ConstantType::Bool>(StartRegister, pConstantData, BoolCount);
-  }
-  if (SUCCEEDED(hresult)) {
+    if (FAILED(hresult)) {
+      return hresult;
+    }
     uint32_t start = StartRegister;
     uint32_t count = BoolCount;
     const BOOL* pData = pConstantData;
-    UID currentUID = 0;
     {
-      BRIDGE_DEVICE_LOCKGUARD();
       if (!mustSend(Commands::IDirect3DDevice9Ex_SetPixelShaderConstantB,
                     [&](SentState& s) { return s.psConstantsB(start, pData, count); })) {
         return hresult;
@@ -3262,9 +3232,8 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::SetPixelShaderConstantB(UINT StartReg
                      count,
                      count * sizeof(BOOL), currentUID);
     }
-    WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetPixelShaderConstantB()", D3DERR_INVALIDCALL, currentUID);
   }
-  return hresult;
+  WAIT_FOR_OPTIONAL_SERVER_RESPONSE("SetPixelShaderConstantB()", D3DERR_INVALIDCALL, currentUID);
 }
 
 template<bool EnableSync>
@@ -3508,7 +3477,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateRenderTargetEx(UINT Width, UINT
     c.send_many(Width, Height, Format, MultiSample, MultisampleQuality, Lockable, Usage, pLssSurface->getId());
   }
 
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateRenderTargetEx()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateRenderTargetEx()", D3DERR_INVALIDCALL, currentUID, ppSurface);
 }
 
 template<bool EnableSync>
@@ -3543,7 +3512,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateOffscreenPlainSurfaceEx(UINT Wi
     c.send_many(Width, Height, Format, Pool, Usage, pLssSurface->getId());
   }
 
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateOffscreenPlainSurfaceEx()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateOffscreenPlainSurfaceEx()", D3DERR_INVALIDCALL, currentUID, ppSurface);
 }
 
 template<bool EnableSync>
@@ -3576,7 +3545,7 @@ HRESULT Direct3DDevice9Ex_LSS<EnableSync>::CreateDepthStencilSurfaceEx(UINT Widt
     c.send_many(Width, Height, Format, MultiSample, MultisampleQuality, Discard, Usage, pLssSurface->getId());
   }
 
-  WAIT_FOR_OPTIONAL_CREATE_FUNCTION_SERVER_RESPONSE("CreateDepthStencilSurfaceEx()", D3DERR_INVALIDCALL, currentUID);
+  return waitForCreateResponse("CreateDepthStencilSurfaceEx()", D3DERR_INVALIDCALL, currentUID, ppSurface);
 }
 
 template<bool EnableSync>

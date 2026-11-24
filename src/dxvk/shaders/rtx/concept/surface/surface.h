@@ -511,6 +511,14 @@ struct Surface
     set { data0b.z = uint16_t((uint32_t(data0b.z) & ~(alphaBlendDissolveMask << alphaBlendDissolveShift)) | (uint32_t(newValue & alphaBlendDissolveMask) << alphaBlendDissolveShift)); }
   }
 
+  // Set on view-model instances, which the view-model perspective correction shrinks around the camera
+  // (see cb.viewModelDistanceScale).
+  property bool isViewModel
+  {
+    get { return packedFlagGet(data13.z, 1u << 31); }
+    set { data13.z = newValue ? packedFlagSet(data13.z, 1u << 31) : packedFlagUnset(data13.z, 1u << 31); }
+  }
+
   property uint tFactor
   {
     get { return data13.y; }

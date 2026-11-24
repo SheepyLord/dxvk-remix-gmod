@@ -75,8 +75,12 @@
 // SetWaterSim and AddWaterDisturbance are appended after the fork's functions,
 // and upstream's new struct types and the sludge category bit follow the fork's
 // own. A 0.1000.0 or 0.1000.1 client is written only the interface it knows.
+// PATCH 3 merges upstream dxvk-remix main of 2026-11-23 (API 0.6.13):
+// SceneInstanceAdd, SceneInstanceUpdate, SceneInstanceRemove and UpdateMaterial
+// are appended after AddWaterDisturbance, and the particle spawn mask struct
+// type follows the fork's types. A 0.1000.2 client is written its 344 bytes.
 #define REMIXAPI_VERSION_MINOR 1000
-#define REMIXAPI_VERSION_PATCH 2
+#define REMIXAPI_VERSION_PATCH 3
 
 
 // External
@@ -151,12 +155,13 @@ extern "C" {
     REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SYSTEM_EXT    = 26,
     REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_GPU_INSTANCING_EXT     = 27,
     REMIXAPI_STRUCT_TYPE_CAMERA_MEDIUM_INFO                   = 28,
-    // Upstream 0.6.6 to 0.6.11 number these 28 to 32. Here they follow the fork's types.
+    // Upstream 0.6.6 to 0.6.13 number these 28 to 33. Here they follow the fork's types.
     REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_OBJECT_PICKING_EXT = 29,
     REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SPAWN_DISTRIBUTION_EXT = 30,
     REMIXAPI_STRUCT_TYPE_WATER_SIM_INFO                       = 31,
     REMIXAPI_STRUCT_TYPE_WATER_DISTURBANCE_INFO               = 32,
     REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SCREEN_SIZE_EXT = 33,
+    REMIXAPI_STRUCT_TYPE_INSTANCE_INFO_PARTICLE_SPAWN_MASK_EXT = 34,
     // NOTE: if adding a new struct, register it in 'rtx_remix_specialization.inl'
     //       and only extend this enum by appending, never adjust the order of these 
     //       as that will break backwards compatibility.
@@ -229,6 +234,7 @@ extern "C" {
   typedef struct remixapi_LightHandle_T* remixapi_LightHandle;
   typedef struct remixapi_TextureHandle_T* remixapi_TextureHandle;
   typedef uint64_t remixapi_PersistentInstanceHandle;
+  typedef struct remixapi_SceneInstanceHandle_T* remixapi_SceneInstanceHandle;
 
   typedef const wchar_t* remixapi_Path;
 
@@ -356,12 +362,18 @@ extern "C" {
   } remixapi_MaterialInfo;
 
 
+  // While rtx.gpuResidentScene is enabled, 'hash' is ignored and Remix generates the handle.
   typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_CreateMaterial)(
     const remixapi_MaterialInfo*  info,
     remixapi_MaterialHandle*      out_handle);
 
   typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_DestroyMaterial)(
     remixapi_MaterialHandle       handle);
+
+  // Changes a material in place. Requires rtx.gpuResidentScene, see documentation/GpuResidentScene.md.
+  typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_UpdateMaterial)(
+    remixapi_MaterialHandle       handle,
+    const remixapi_MaterialInfo*  info);
 
   typedef struct remixapi_HardcodedVertex {
     float    position[3];
@@ -407,6 +419,7 @@ extern "C" {
     uint32_t                                 surfaces_count;
   } remixapi_MeshInfo;
 
+  // While rtx.gpuResidentScene is enabled, 'hash' is ignored and Remix generates the handle.
   typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_CreateMesh)(
     const remixapi_MeshInfo*  info,
     remixapi_MeshHandle*      out_handle);
@@ -481,6 +494,7 @@ extern "C" {
   } remixapi_WaterSimInfo;
 
   // Set the game state for the water simulation. Call on state changes (e.g. on a level load start).
+  // Has no effect while rtx.gpuResidentScene is enabled.
   typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_SetWaterSim)(
     const remixapi_WaterSimInfo* info);
 
@@ -494,6 +508,7 @@ extern "C" {
   } remixapi_WaterDisturbanceInfo;
 
   // Queues a disturbance for the water simulation plane.
+  // Has no effect while rtx.gpuResidentScene is enabled.
   typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_AddWaterDisturbance)(
     const remixapi_WaterDisturbanceInfo* info);
 
@@ -677,6 +692,27 @@ extern "C" {
     float screenSizeCoverage;
   } remixapi_InstanceInfoParticleScreenSizeEXT;
 
+  typedef enum remixapi_ParticleSpawnMaskSource {
+    REMIXAPI_PARTICLE_SPAWN_MASK_SOURCE_OFF = 0,
+    REMIXAPI_PARTICLE_SPAWN_MASK_SOURCE_ALPHA = 1,
+    REMIXAPI_PARTICLE_SPAWN_MASK_SOURCE_LUMINANCE = 2,
+    REMIXAPI_PARTICLE_SPAWN_MASK_SOURCE_ALPHA_TIMES_LUMINANCE = 3,
+  } remixapi_ParticleSpawnMaskSource;
+
+  typedef enum remixapi_ParticleSpawnMaskResponse {
+    REMIXAPI_PARTICLE_SPAWN_MASK_RESPONSE_GRAYSCALE = 0,
+    REMIXAPI_PARTICLE_SPAWN_MASK_RESPONSE_CUTOUT = 1,
+  } remixapi_ParticleSpawnMaskResponse;
+
+  // Evaluates one source-material mask sample per candidate birth. Rejection reduces the birth rate.
+  typedef struct remixapi_InstanceInfoParticleSpawnMaskEXT {
+    remixapi_StructType sType;
+    void* pNext;
+    remixapi_ParticleSpawnMaskSource maskSource;
+    remixapi_ParticleSpawnMaskResponse maskResponse;
+    float maskThreshold;
+  } remixapi_InstanceInfoParticleSpawnMaskEXT;
+
   typedef struct remixapi_InstanceInfoGpuInstancingEXT {
     remixapi_StructType       sType;
     void*                     pNext;
@@ -695,6 +731,23 @@ extern "C" {
 
   typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_DrawInstance)(
     const remixapi_InstanceInfo* info);
+
+  // Adds an instance that stays in the scene until 'SceneInstanceRemove' removes it,
+  // so it does not have to be drawn with 'DrawInstance' every frame.
+  // Requires rtx.gpuResidentScene, see documentation/GpuResidentScene.md.
+  typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_SceneInstanceAdd)(
+    const remixapi_InstanceInfo*  info,
+    remixapi_SceneInstanceHandle* out_handle);
+
+  // Replaces the info of an instance added by 'SceneInstanceAdd'.
+  // Requires rtx.gpuResidentScene, see documentation/GpuResidentScene.md.
+  typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_SceneInstanceUpdate)(
+    remixapi_SceneInstanceHandle  handle,
+    const remixapi_InstanceInfo*  info);
+
+  // Requires rtx.gpuResidentScene, see documentation/GpuResidentScene.md.
+  typedef remixapi_ErrorCode(REMIXAPI_PTR* PFN_remixapi_SceneInstanceRemove)(
+    remixapi_SceneInstanceHandle  handle);
 
 
   typedef struct remixapi_LightInfoLightShaping {
@@ -1208,6 +1261,10 @@ extern "C" {
     // 0.1000.2: upstream 0.6.11's water simulation, after the fork's functions.
     PFN_remixapi_SetWaterSim             SetWaterSim;
     PFN_remixapi_AddWaterDisturbance     AddWaterDisturbance;
+    PFN_remixapi_SceneInstanceAdd    SceneInstanceAdd;
+    PFN_remixapi_SceneInstanceUpdate SceneInstanceUpdate;
+    PFN_remixapi_SceneInstanceRemove SceneInstanceRemove;
+    PFN_remixapi_UpdateMaterial      UpdateMaterial;
   } remixapi_Interface;
 
   // NOTE: Zero-initialize out_result before the call. A runtime older than this header writes

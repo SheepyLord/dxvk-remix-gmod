@@ -409,6 +409,8 @@ struct RaytraceArgs {
   u16vec2 gpuPrintThreadIndex;
   uint gpuPrintElementIndex;
   uint enableObjectPicking;
+  // True only while the PrimaryFirstHitSurfaceIndex image exists, which is for a visible-set request's frame.
+  uint enableFirstHitSurfaceIndex;
   uint rawAovMask;
   uint enableCoverageAov;
 
@@ -471,8 +473,15 @@ struct RaytraceArgs {
 
   uint enableRtxdiBestLightJitter;
 
-  // rtx.alphaBlendDissolvePattern.
+  // rtx.alphaBlendDissolvePattern, rtx.alphaBlendDissolvePatternNoiseScale and rtx.alphaBlendDissolvePatternSpatialScale, the
+  // latter per world unit.
   AlphaBlendDissolvePattern alphaBlendDissolvePattern;
+  float alphaBlendDissolvePatternNoiseScale;
+  float alphaBlendDissolvePatternSpatialScale;
+
+  // Mean linear scale of the view-model correction applied this frame (1 without view models), for distances
+  // authored at the original size, such as subsurface radii.
+  float viewModelDistanceScale;
 
   // Fills the last 16 byte row.
   uint raytraceArgsTailPad0;

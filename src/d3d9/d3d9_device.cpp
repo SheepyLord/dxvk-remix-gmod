@@ -7732,18 +7732,27 @@ namespace dxvk {
       // so a corresponding texture stage needs to be skipped in the draw call.
       // This involves modifying D3D9FFShaderKeyFS, by which DXVK chooses a pixel shader for a draw call.
       // And because of that draw call re-usage, the checks are done here, and not in d3d9_rtx.
-      auto filterActiveTextureStage = [this, &key, &lastActiveStageIdx, &numActiveStages]
+
+      // The stage loop looks up hash sets under one lock of the option mutex.
+      // Other options are read before it, since the mutex is not recursive.
+      const bool enableRaytracing = RtxOptions::enableRaytracing();
+      const bool ignoreLastTextureStage = RtxOptions::ignoreLastTextureStage();
+      // NV-DXVK start: the fork's texture category copies re-copy under the option mutex when an option changed, so
+      // they refresh here, before the stage loop takes that mutex (it is not recursive).
+      const TextureCategorySets& categories = m_rtx.GetTextureCategories();
+      // NV-DXVK end
+
+      auto filterActiveTextureStage = [this, &key, &lastActiveStageIdx, &numActiveStages, enableRaytracing, ignoreLastTextureStage, &categories]
                                       (uint32_t stageIdx, bool isLastStage) {
-        auto shouldOmitTextureAtStage = [this, &numActiveStages](uint32_t stageIdx, bool isLastStage) {
+        auto shouldOmitTextureAtStage = [this, &numActiveStages, ignoreLastTextureStage, &categories](uint32_t stageIdx, bool isLastStage) {
           if (const auto tex = GetCommonTexture(m_state.textures[stageIdx])) {
             // NV-DXVK start: R13 a released image keeps its hash on the texture
             XXH64_hash_t texHash = tex->GetStableHash();
             // NV-DXVK end
             if (texHash != kEmptyHash) {
-              if (isLastStage && numActiveStages > 1 && RtxOptions::ignoreLastTextureStage()) {
+              if (isLastStage && numActiveStages > 1 && ignoreLastTextureStage) {
                 return true;
               }
-              const TextureCategorySets& categories = m_rtx.GetTextureCategories();
               if (categories.ignoreTextures.contains(texHash) || categories.lightmapTextures.contains(texHash)) {
                 return true;
               }
@@ -7753,7 +7762,7 @@ namespace dxvk {
           return false;
         };
 
-        if (RtxOptions::enableRaytracing()) {
+        if (enableRaytracing) {
           if (shouldOmitTextureAtStage(stageIdx, isLastStage)) {
             D3D9FFShaderStage& stage = key.Stages[stageIdx];
             // make default
@@ -7772,6 +7781,7 @@ namespace dxvk {
       };
       // NV-DXVK end
 
+      std::unique_lock<std::mutex> optionLock(RtxOptionImpl::getUpdateMutex());
       uint32_t textureID = 0;
       uint32_t idx;
       for (idx = 0; idx < caps::TextureStageCount; idx++) {
@@ -7821,6 +7831,7 @@ namespace dxvk {
       if (idx > 0) {
         filterActiveTextureStage(idx - 1, true);
       }
+      optionLock.unlock();
       // NV-DXVK end
 
       auto& stage0 = key.Stages[0].Contents;

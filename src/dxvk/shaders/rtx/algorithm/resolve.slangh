@@ -636,6 +636,16 @@ float resolveVertex<T: IBasePayloadState>(
   else if (SURFACE_MATERIAL_RESOLVE_TYPE_ACTIVE_MASK & SURFACE_MATERIAL_RESOLVE_TYPE_TRANSLUCENT &&
            polymorphicType == surfaceMaterialTypeTranslucent)
   {
+    // A translucent surface dissolved by the game's fade lets rays through its cut pixels, see AlphaBlendDissolve::TranslucentFade.
+    // On the last resolve iteration a cut pixel is shaded as usual instead, like clipped surfaces, so the hit has a material.
+    if (translucentSurfaceIsAlphaBlendDissolveCut(surface, surfaceInteraction) && resolveVertexState.continueResolving)
+    {
+      // Note: Must call resolve final on any return which expects resolving to continue.
+      resolveVertexFinalContinue(ray, surfaceInteraction, teleport, teleportMatrix, resolveVertexState);
+
+      return 1.0f;
+    }
+
     const TranslucentSurfaceMaterial translucentSurfaceMaterial = translucentSurfaceMaterialCreate(memoryPolymorphicSurfaceMaterial);
 
     TranslucentSurfaceMaterialInteraction translucentSurfaceMaterialInteraction =
@@ -938,23 +948,6 @@ void conditionallyStoreDecal(
 // Z-fighting between the blended surface and the wall.
 // The value has been determined experimentally.
 static const float kUnorderedResolveRayLengthening = 1.001;
-
-float getUnorderedRayMaxDistance(float hitDistance, bool isTranslucentSurface)
-{
-  return isTranslucentSurface ? hitDistance : hitDistance * kUnorderedResolveRayLengthening;
-}
-
-float getUnorderedRayMaxDistance(RayHitInfo rayHitInfo)
-{
-  if (!rayHitInfo.hasHit)
-  {
-    return floatMax;
-  }
-
-  return getUnorderedRayMaxDistance(
-    rayHitInfo.hitDistance,
-    calculateMaterialType(rayHitInfo) == surfaceMaterialTypeTranslucent);
-}
 
 // Translates the ray mask for the main TLAS into the ray mask for the unordered TLAS.
 uint8_t convertPrimaryRayMaskToUnordered(uint8_t primaryRayMask, uint8_t unorderedRayMask)
@@ -1262,12 +1255,12 @@ float resolveVertexUnorderedParticles<
 #ifdef RAY_TRACING_PRIMARY_RAY
 #ifndef GBUFFER_PSR
 #if GBUFFER_FEATURE_OBJECT_PICKING
-    if (numInteractions == 0 && cb.enableObjectPicking)
+    if (numInteractions == 0 && (cb.enableObjectPicking || cb.enableFirstHitSurfaceIndex))
     {
-      InterlockedCompareStore(
-        PrimaryObjectPicking[pixelCoordinate],
-        OBJECT_PICKING_INVALID,
-        surfaceObjectPickingValue(surface, rayInteraction.primitiveIndex));
+      storeFirstObjectPickingHit(
+        uvec2(pixelCoordinate),
+        surfaceObjectPickingValue(surface, rayInteraction.primitiveIndex),
+        rayInteraction.surfaceIndex);
     }
 #endif
 #endif
@@ -1734,15 +1727,14 @@ void resolveVertexUnordered<
 #ifdef RAY_TRACING_PRIMARY_RAY
 #ifndef GBUFFER_PSR
 #if GBUFFER_FEATURE_OBJECT_PICKING
-    if (numInteractions == 0 && cb.enableObjectPicking)
+    if (numInteractions == 0 && (cb.enableObjectPicking || cb.enableFirstHitSurfaceIndex))
     {
       // Write only if was OBJECT_PICKING_INVALID, i.e. write the very first resolveVertexUnordered
       // Object picking for alpha blended
-      InterlockedCompareStore(
-        PrimaryObjectPicking[pixelCoordinate],
-        OBJECT_PICKING_INVALID,    // compare to
-        surfaceObjectPickingValue(surface, rayInteraction.primitiveIndex) // value to write, if equal
-      );
+      storeFirstObjectPickingHit(
+        uvec2(pixelCoordinate),
+        surfaceObjectPickingValue(surface, rayInteraction.primitiveIndex),
+        rayInteraction.surfaceIndex);
     }
 #endif
 #endif
