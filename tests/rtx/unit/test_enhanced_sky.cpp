@@ -62,6 +62,19 @@ int main() {
   for (const char* suffix : {"enable","strength","quality","debugView","rangeKm","steps","historyWeight"}) {
     check(RtxOptionImpl::getOptionByFullName(std::string("rtx.atmosphere.numos.rays.") + suffix) != nullptr, suffix);
   }
+  const vec3 sky {1.f, .5f, .25f};
+  check(numosRayRemovalFactor(sky, vec3(.3f, .2f, .1f)) == 1.f, "Physical loss inside the budget");
+  for (const auto& loss : {vec3(3.f,.5f,.25f), vec3(1.f,1.5f,.25f), vec3(1.f,.5f,.75f)}) {
+    const float factor = numosRayRemovalFactor(sky, loss);
+    const vec3 left = sky - loss * factor;
+    check(factor == .25f && left.x >= .25f*sky.x && left.y >= .25f*sky.y && left.z >= .25f*sky.z,
+          "One limiting channel caps the entire spectrum");
+  }
+  check(numosRayRemovalFactor(vec3(0.f,1.f,0.f), vec3(0.f,.2f,0.f)) == 1.f &&
+        numosRayRemovalFactor(vec3(0.f,1.f,0.f), vec3(.1f,.2f,0.f)) == 0.f, "Zero channels in the sky and loss");
+  check(numosRayHorizonMu(6371.f, 0.f) == 0.f && numosRayHorizonMu(6371.f, -1.f) == 0.f, "Ground-level horizon");
+  check(std::abs(numosRayHorizonMu(6371.f, .001f) + .000560288f) < .000001f &&
+        numosRayHorizonMu(6371.f, 10.f) < -.05f, "A raised camera sees sky below the horizontal");
   static_assert(sizeof(NumosSkyEffectsArgs) == sizeof(NumosRayArgs) + 16);
   check(NumosRainbow::strength.getFullName() == "rtx.atmosphere.numos.rainbow.strength" &&
         NumosRainbow::strength.getDefaultValue() == 0.f, "Rainbow starts dry");

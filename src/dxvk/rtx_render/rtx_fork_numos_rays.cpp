@@ -23,6 +23,7 @@ namespace dxvk {
         SAMPLER(NUMOS_RAYS_SAMPLER)
         TEXTURE2D(NUMOS_RAYS_PREVIOUS)
         RW_TEXTURE2D(NUMOS_RAYS_OUTPUT)
+        TEXTURE2DARRAY(NUMOS_RAYS_BLUE_NOISE)
       END_PARAMETER()
     };
   }
@@ -91,6 +92,7 @@ namespace dxvk {
     ctx.bindResourceView(NUMOS_RAYS_DEPTH, scene.m_primaryLinearViewZ.view, nullptr);
     ctx.bindResourceView(NUMOS_RAYS_SUN_LUT, gpu.getView(out.transmittanceLut), nullptr);
     ctx.bindResourceView(NUMOS_RAYS_SHADOW, gpu.getView(out.cloudShadowMap), nullptr);
+    ctx.bindResourceView(NUMOS_RAYS_BLUE_NOISE, ctx.getResourceManager().getBlueNoiseTexture(&ctx), nullptr);
     ctx.bindResourceSampler(NUMOS_RAYS_SAMPLER, gpu.getSampler(out.linearClampSampler));
     ctx.bindResourceView(NUMOS_RAYS_PREVIOUS, m_history[m_index].view, nullptr);
     m_index ^= 1u;

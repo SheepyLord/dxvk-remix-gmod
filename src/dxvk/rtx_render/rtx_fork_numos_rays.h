@@ -24,7 +24,7 @@ namespace dxvk {
   class NumosSkyRays {
   public:
     RTX_OPTION("rtx.atmosphere.numos.rays", bool, enable, true, "Draw sunlight scattered through cloud gaps on camera sky rays.");
-    RTX_OPTION_ARGS("rtx.atmosphere.numos.rays", float, strength, 1.f, "Scale the direct sunlight removed by cloud shadow in the distant air. Zero disables the pass.",
+    RTX_OPTION_ARGS("rtx.atmosphere.numos.rays", float, strength, 1.f, "Scale the direct sunlight removed by cloud shadow in the distant air. A common gain retains at least a quarter of each sky channel. Zero disables the pass.",
       args.minValue = 0.f, args.maxValue = 4.f);
     RTX_OPTION_ARGS("rtx.atmosphere.numos.rays", int32_t, quality, -1, "Ray detail. -1 follows Enhanced quality, 0 High, 1 Medium, 2 Low.",
       args.minValue = -1, args.maxValue = 2);

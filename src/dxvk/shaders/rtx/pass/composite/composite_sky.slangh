@@ -232,7 +232,13 @@ vec3 compositeOverSkyInternal(uvec2 pixelCoordinate, vec3 background, out float 
 }
 
 // Only sky tiles carry valid samples. Full-resolution miss classification and cloud coverage own the silhouette.
-float3 numosRayFill(uint2 pixel) {
+float3 numosRayFill(uint2 pixel, float3 direction) {
+  // The game can report a miss between the NUMOS planet limb and a distant map silhouette.
+  // Test the actual pixel: a neighbouring sky tile can still have a long atmospheric column.
+  const float up = enhanced_worldToAtmosphereYUp(direction, skyArgs.isZUp != 0u, skyArgs.flipUpAxis != 0u).y;
+  const float horizon = numosRayHorizonMu(skyArgs.planetRadius, skyArgs.cameraAltitudeKm);
+  if (up <= horizon) return 0.xxx;
+  const float coverage = smoothstep(horizon, horizon + max(skyArgs.skyPixelAngle, 1e-6f), up);
   const float2 grid = (float2(pixel) + .5f) / skyEffects.rays.divisor - .5f;
   const int2 cell = int2(floor(grid));
   const float2 f = frac(grid);
@@ -247,7 +253,7 @@ float3 numosRayFill(uint2 pixel) {
       total += w;
     }
   }
-  return sum / max(total, 1e-6f);
+  return sum * (coverage / max(total, 1e-6f));
 }
 
 // Returns the sky along a camera ray with its disks, clouds and haze.
@@ -272,8 +278,10 @@ vec3 compositePrimarySky(uvec2 pixelCoordinate, vec3 direction, vec3 domeLightRa
 
   float3 sky = compositeOverSkyInternal(pixelCoordinate, background, cloudCoverage);
   if (cameraMiss && skyEffects.rays.active && skyEffects.rays.debugView == 0u) {
-    const float3 loss = numosRayFill(pixelCoordinate) * skyArgs.sunIlluminance;
-    sky = max(0.xxx, sky - loss * ((1.f - cloudCoverage) * skyEffects.rays.strength));
+    float3 loss = numosRayFill(pixelCoordinate, direction) * skyArgs.sunIlluminance;
+    const float3 requested = loss * ((1.f - cloudCoverage) * skyEffects.rays.strength);
+    sky = max(sky, 0.xxx);
+    sky -= requested * numosRayRemovalFactor(sky, requested);
   }
   return sky / cb.skyRadianceScale;
 }

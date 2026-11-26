@@ -1194,7 +1194,7 @@ void main(uint2 threadIndex : SV_DispatchThreadID, uint2 localIndex : SV_GroupTh
   if (skyEffects.rays.debugView != 0u) {
     float3 diagnostic = 0.xxx;
     if (primaryMiss && skyEffects.rays.active) {
-      diagnostic = numosRayFill(pixelCoordinate);
+      diagnostic = numosRayFill(pixelCoordinate, cameraPixelCoordinateToDirection(cb.camera, int2(pixelCoordinate)).worldDirection);
       if (skyEffects.rays.debugView <= 2u) {
         diagnostic *= skyArgs.sunIlluminance / cb.skyRadianceScale;
         diagnostic *= 1.f - getSkyCloudCoverage(pixelCoordinate);

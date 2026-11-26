@@ -156,3 +156,8 @@ a `0.1000.2` client is written only the interface it knows (the 43 functions up 
 - `rtx.atmosphere.numos.volumetrics` selects Enhanced mist, a near/far handoff, or the original fog selection.
 
 - `rtx.atmosphere.numos.rainbow.` controls sunlit rain in the Enhanced composite.
+
+### Changed on 2026-11-26
+
+- `rtx.atmosphere.numos.rays.strength` uses a shared RGB limit that retains at least a quarter of each
+  sky channel. Its default and range remain 1 and 0–4.
