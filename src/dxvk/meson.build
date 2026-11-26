@@ -339,6 +339,8 @@ dxvk_src = files([
   'rtx_render/rtx_nsight_capture.cpp',
   'rtx_render/rtx_nsight_capture.h',
   'rtx_render/rtx_numos.cpp',
+  'rtx_render/rtx_fork_numos_rays.cpp',
+  'rtx_render/rtx_fork_numos_rays.h',
   'rtx_render/rtx_numos.h',
   'rtx_render/rtx_numos_gpu.cpp',
   'rtx_render/rtx_numos_gpu.h',

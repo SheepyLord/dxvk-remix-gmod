@@ -102,6 +102,8 @@
 #define COMPOSITE_SKY_MILKY_WAY_INPUT                               92
 #define COMPOSITE_SKY_STARLIGHT_LOW_INPUT                           93
 #define COMPOSITE_SKY_MOON_INPUT                                    94
+#define COMPOSITE_SKY_RAY_CONTROLS                                  95
+#define COMPOSITE_SKY_RAY_HISTORY                                   96
 
 // Inputs/Outputs
 

@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <set>
 #include <string>
+#include "../../../src/dxvk/rtx_render/rtx_fork_numos_rays.h"
 
 #include "../../../src/dxvk/rtx_render/rtx_numos_policy.h"
 #include "../../../src/dxvk/rtx_render/rtx_numos_settings.h"
@@ -29,6 +30,22 @@ int main() {
     check(effectiveSkyMode(SkyMode::Enhanced, vr) == (vr ? SkyMode::Numos : SkyMode::Enhanced), "Enhanced sky");
   }
 
+  for (int q = 0; q < 3; ++q) {
+    const auto automatic = numosRayQuality(-1, q);
+    const auto manual = numosRayQuality(q, (q+1)%3);
+    check(automatic.divisor == manual.divisor && automatic.steps == manual.steps, "Automatic ray quality");
+    if (q > 0) {
+      const auto higher = numosRayQuality(q-1, 0);
+      check(higher.divisor < manual.divisor && higher.steps > manual.steps, "Ray work decreases with quality");
+    }
+  }
+  for (int bits = 0; bits < 32; ++bits) {
+    check(runNumosRays(bits & 1, bits & 2, bits & 4 ? 1.f : 0.f, bits & 8, bits & 16 ? .1f : -.2f) == (bits == 31),
+          "Ray dispatch gates");
+  }
+  for (const char* suffix : {"enable","strength","quality","debugView","rangeKm","steps","historyWeight"}) {
+    check(RtxOptionImpl::getOptionByFullName(std::string("rtx.atmosphere.numos.rays.") + suffix) != nullptr, suffix);
+  }
   std::set<std::string> keys;
   for (size_t i = 0; i < NumosSettings::count(); ++i) {
     const auto& info = *NumosSettings::entry(i).pInfo;

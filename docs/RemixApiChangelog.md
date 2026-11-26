@@ -150,3 +150,5 @@ a `0.1000.2` client is written only the interface it knows (the 43 functions up 
 
 - `SetConfigVariable` accepts sky mode 2 and the `rtx.atmosphere.numos.` settings for the Enhanced sky,
   its in-memory weather and its cloud motion vectors. See [Enhanced sky options](RemixNumosAPI.md).
+
+- Enhanced camera sun rays and their four diagnostic views are controlled by the `rtx.atmosphere.numos.rays.` namespace.

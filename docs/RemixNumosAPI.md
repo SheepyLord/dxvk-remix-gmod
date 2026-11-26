@@ -28,3 +28,11 @@ and set the numeric fields. All selection and blending take place in memory.
 
 [RtxOptions.md](../RtxOptions.md) lists every key, type, default and limit.
 [NumosSky.md](../documentation/NumosSky.md) describes rendering and the files to ship.
+
+## Sun rays
+
+The `rays.` options control a camera-only pass over the sun's single scattering beyond the near haze.
+`enable` and `strength` switch it or scale the removed sunlight. `quality` follows sky quality at -1.
+`rangeKm`, `steps` and `historyWeight` control its reach, sampling and temporal filter.
+`debugView` shows removed light (1), the unshadowed integral (2), shadowed distance fraction (3),
+or start and end in red and green on a logarithmic distance scale (4).

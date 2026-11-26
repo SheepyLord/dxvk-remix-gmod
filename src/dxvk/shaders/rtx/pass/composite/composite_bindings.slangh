@@ -32,6 +32,7 @@
 
 #if COMPOSITE_SKY_PROVIDER
 #include "numos/lib/atmosphere_args.h"
+#include "rtx/pass/numos/numos_ray_args.h"
 #include "numos/lib/aerial_perspective_light.h"
 #endif
 
@@ -138,6 +139,9 @@ Texture2D<float> SecondaryHitDistance;
 
 layout(binding = COMPOSITE_SKY_ARGS_INPUT)
 ConstantBuffer<enhanced_AtmosphereArgs> skyArgs;
+
+layout(binding = COMPOSITE_SKY_RAY_CONTROLS) ConstantBuffer<NumosRayArgs> rayControls;
+layout(binding = COMPOSITE_SKY_RAY_HISTORY) Texture2D<float4> rayHistory;
 
 layout(binding = COMPOSITE_SKY_CLOUD_RENDER_INPUT)
 Texture2D<float4> SkyCloudRender;

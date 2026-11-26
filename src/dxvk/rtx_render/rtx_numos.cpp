@@ -38,6 +38,7 @@
 #include "rtx_global_volumetrics.h"
 #include "rtx_light_manager.h"
 #include "rtx_numos_gpu.h"
+#include "rtx_fork_numos_rays.h"
 #include "rtx_numos_settings.h"
 #include "rtx_numos_weather.h"
 #include "rtx_options.h"
@@ -102,6 +103,8 @@ namespace dxvk {
         TEXTURE2D(COMPOSITE_SKY_FOREGROUND_INPUT)
         TEXTURE2D(COMPOSITE_SKY_SECONDARY_HIT_DISTANCE_INPUT)
         CONSTANT_BUFFER(COMPOSITE_SKY_ARGS_INPUT)
+        CONSTANT_BUFFER(COMPOSITE_SKY_RAY_CONTROLS)
+        TEXTURE2D(COMPOSITE_SKY_RAY_HISTORY)
         TEXTURE2D(COMPOSITE_SKY_CLOUD_RENDER_INPUT)
         TEXTURE2D(COMPOSITE_SKY_CLOUD_DEPTH_INPUT)
         TEXTURE3D(COMPOSITE_SKY_HAZE_NEAR_SCATTER_INPUT)
@@ -203,6 +206,9 @@ namespace dxvk {
     NumosGpu gpu;
     numos::Renderer renderer;
     NumosWeather weather;
+    NumosSkyRays rays;
+    int rayQuality = 0;
+    bool resetRays = false;
     std::vector<numos::LocalLight> localLights;
     numos::EmittedLight emittedLights[numos::kMaxMoons + 2];
     RtLight* lights[numos::kMaxMoons + 2] = {};
@@ -487,6 +493,8 @@ namespace dxvk {
     inputs.lastCameraCutFrame = m_lastCameraCutFrame;
     inputs.worldChanged = firstFrame || worldChangeCount() != m_lastWorldChangeCount;
     m_lastWorldChangeCount = worldChangeCount();
+    impl.rayQuality = settings.qualityLevel;
+    impl.resetRays = inputs.cameraCut || inputs.worldChanged;
 
     Camera shaderCamera = camera.getShaderConstants(/*freecam=*/true);
     {
@@ -557,6 +565,9 @@ namespace dxvk {
 
     // NUMOS updates its args after the cloud pass, and the composite reads those.
     ctx.writeToBuffer(m_argsBuffer, 0, sizeof(numos::AtmosphereArgs), &impl.renderer.outputs().args);
+    const bool airCamera = rtOutput.m_raytraceArgs.startInMediumMaterialIndex == SURFACE_INDEX_INVALID;
+    impl.rays.dispatch(ctx, rtOutput, impl.renderer.outputs(), impl.gpu, m_argsBuffer, impl.rayQuality,
+                       airCamera && !m_hostSkyOverride, m_hazeActive, impl.resetRays);
     impl.gpu.endFrame();
   }
 
@@ -600,6 +611,7 @@ namespace dxvk {
     const NumosGpu& gpu = m_impl->gpu;
 
     args.skyProviderActive = true;
+    m_impl->rays.bindComposite(ctx);
     args.skyRadianceScale = out.radianceScale > 0.0f ? out.radianceScale : 1.0f;
     args.skyHostOverride = m_hostSkyOverride;
     args.skyHazeActive = m_hazeActive;

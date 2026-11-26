@@ -658,6 +658,7 @@ void applySkyContribution(
   vec3 volumeAttenuation,
 #if COMPOSITE_SKY_PROVIDER
   vec3 skyThroughput,
+  bool cameraMiss,
   inout float cloudCoverage,
   inout vec3 skyLayer,
 #endif
@@ -678,7 +679,7 @@ void applySkyContribution(
   }
   const vec3 skyWeight = volumeAttenuation * skyThroughput;
   skyContribution = skyWeight * compositePrimarySky(
-    pixelCoordinate, primaryRayDirections.worldDirection, domeLightRadiance, cloudCoverage);
+    pixelCoordinate, primaryRayDirections.worldDirection, domeLightRadiance, cameraMiss, cloudCoverage);
   if (cb.skyWriteBiasMask)
   {
     skyLayer += skyWeight * compositeSkyLayerOverSky(pixelCoordinate) * radianceScale;
@@ -1029,7 +1030,7 @@ vec4 compositeResult(
   // Add sky radiance
   applySkyContribution(pixelCoordinate, primaryRayDirections, primaryMiss, radianceScale, volumeAttenuation,
 #if COMPOSITE_SKY_PROVIDER
-    skyThroughput, cloudCoverage, skyLayer,
+    skyThroughput, true, cloudCoverage, skyLayer,
 #endif
     radianceOutput);
 
@@ -1057,7 +1058,7 @@ vec4 compositeResult(
 #endif
     applySkyContribution(pixelCoordinate, primaryRayDirections, true, radianceScale, skyVolumeAttenuation,
 #if COMPOSITE_SKY_PROVIDER
-      vec3(1.0f), fadedCloudCoverage, fadedSkyLayer,
+      vec3(1.0f), false, fadedCloudCoverage, fadedSkyLayer,
 #endif
       skyRadiance);
     const float skyFade = calcViewDistanceFade(cb.viewDistanceArgs, cb.isZUp, cb.camera, worldPosition);
@@ -1162,6 +1163,17 @@ void main(uint2 threadIndex : SV_DispatchThreadID, uint2 localIndex : SV_GroupTh
 #if COMPOSITE_SKY_PROVIDER
   applyCloudMotionVectors(pixelCoordinate, cloudCoverage);
   writeSkyBiasMask(pixelCoordinate, finalOutput.rgb, skyLayer);
+  if (rayControls.debugView != 0u) {
+    float3 diagnostic = 0.xxx;
+    if (primaryMiss && rayControls.active) {
+      diagnostic = numosRayFill(pixelCoordinate);
+      if (rayControls.debugView <= 2u) {
+        diagnostic *= skyArgs.sunIlluminance / cb.skyRadianceScale;
+        diagnostic *= 1.f - getSkyCloudCoverage(pixelCoordinate);
+      }
+    }
+    finalOutput.rgb = diagnostic;
+  }
 #endif
 
   if (cb.enableDlssNrVolumetricControlMask)
