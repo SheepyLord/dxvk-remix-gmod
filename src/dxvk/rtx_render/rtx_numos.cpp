@@ -223,6 +223,10 @@ namespace dxvk {
 
   RtxNumos::~RtxNumos() {
     if (m_impl != nullptr) {
+      for (RtLight* light : m_impl->lights) {
+        if (light != nullptr) { light->markForGarbageCollection(); }
+      }
+      m_impl->gpu.endFrame();
       m_impl->renderer.releaseGpuResources(m_impl->gpu);
     }
   }

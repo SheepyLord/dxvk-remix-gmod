@@ -4186,3 +4186,11 @@ The Enhanced composite bindings read the rain controls beside the ray controls. 
 passes the real camera distance and alpha-layer visibility to `numos_rainbow.slangh`. The prepared sky
 effects uniform is filled in `rtx_fork_numos_rays.cpp` even when the ray dispatch is skipped.
 `src/dxvk/meson.build` lists the options. The offline sky test covers both spectral orders.
+
+## Enhanced adapter lifetime (2026-11-26)
+
+`dxvk_objects.h` keeps the adapter in in-place optional storage. `DxvkObjects::onDestroy` in
+`dxvk_device.cpp` releases it after the D3D9 device has drained GPU work and the initializer has joined
+its workers, while the scene light manager still owns the emitted lights. `rtx_numos.cpp` retires
+those lights, drops the recording context and releases the library resources. The common-object leak
+counter continues to count the actual constructor and destructor.

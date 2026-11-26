@@ -581,7 +581,7 @@ namespace dxvk {
     // NV-DXVK end
     m_globalVolumetrics(device),
     // NV-DXVK start: NUMOS sky
-    m_numos(device),
+    m_numos(std::in_place, device),
     // NV-DXVK end
     m_sparseRendering(device),
     m_pathtracerGbuffer(device),
@@ -670,6 +670,9 @@ namespace dxvk {
     metaPoster().onDestroy();
     // NV-DXVK end
     getRtxInitializer().onDestroy();
+    // NV-DXVK start: the D3D9 device has drained its render work; common objects may outlive it.
+    m_numos.reset();
+    // NV-DXVK end
 
     metaGeometryUtils().onDestroy();
     getSceneManager().onDestroy();

@@ -21,6 +21,8 @@
 */
 #pragma once
 
+#include <optional>
+
 // NV-DXVK start: On-demand VR output
 #include "rtx_render/rtx_vr.h"
 #include "rtx_render/rtx_vr_eye.h"
@@ -197,7 +199,7 @@ namespace dxvk {
 
     // NV-DXVK start: NUMOS sky
     SkyMode skyMode();
-    RtxNumos& metaNumos() { return m_numos; }
+    RtxNumos& metaNumos() { return *m_numos; }
     // NV-DXVK end
 
     SparseRendering& metaSparseRendering() {
@@ -474,7 +476,7 @@ namespace dxvk {
     // NV-DXVK end
     Active<RtxGlobalVolumetrics>            m_globalVolumetrics;
     // NV-DXVK start: NUMOS sky
-    RtxNumos                                m_numos;
+    std::optional<RtxNumos>                  m_numos;
     // NV-DXVK end
     Active<SparseRendering>                 m_sparseRendering;
     Active<DxvkPathtracerGbuffer>           m_pathtracerGbuffer;
