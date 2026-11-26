@@ -154,3 +154,5 @@ a `0.1000.2` client is written only the interface it knows (the 43 functions up 
 - Enhanced camera sun rays and their four diagnostic views are controlled by the `rtx.atmosphere.numos.rays.` namespace.
 
 - `rtx.atmosphere.numos.volumetrics` selects Enhanced mist, a near/far handoff, or the original fog selection.
+
+- `rtx.atmosphere.numos.rainbow.` controls sunlit rain in the Enhanced composite.

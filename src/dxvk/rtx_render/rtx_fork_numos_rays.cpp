@@ -1,5 +1,6 @@
 #include "numos/renderer.h"
 #include "rtx_fork_numos_rays.h"
+#include "rtx_fork_numos_rainbow.h"
 #include "rtx_numos_gpu.h"
 #include "rtx_context.h"
 #include "rtx_shader_manager.h"
@@ -61,9 +62,17 @@ namespace dxvk {
       info.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
       info.stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
       info.access = VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
-      m_controls = ctx.getDevice()->createBuffer(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::RTXBuffer, "Enhanced ray controls");
+      m_controls = ctx.getDevice()->createBuffer(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::RTXBuffer, "Enhanced sky effect controls");
     }
-    ctx.writeToBuffer(m_controls, 0, sizeof(p), &p);
+    NumosSkyEffectsArgs effects {};
+    effects.rays = p;
+    // The rain can be sunlit even with perfectly clear skies or with the ray pass switched off.
+    if (eligible && a.sunDirection.y > 0.f && a.sunDirection.y < std::sin(51.f * 0.01745329252f)) {
+      effects.rainbow.strength = NumosRainbow::strength();
+      effects.rainbow.distanceMeters = NumosRainbow::distanceMeters();
+      effects.rainbow.depthMeters = NumosRainbow::depthMeters();
+    }
+    ctx.writeToBuffer(m_controls, 0, sizeof(effects), &effects);
     m_last = p;
     m_sun = sun;
     if (!p.active) { return; }
@@ -91,7 +100,7 @@ namespace dxvk {
   }
 
   void NumosSkyRays::bindComposite(RtxContext& ctx) const {
-    ctx.bindResourceBuffer(COMPOSITE_SKY_RAY_CONTROLS, DxvkBufferSlice(m_controls, 0, sizeof(NumosRayArgs)));
+    ctx.bindResourceBuffer(COMPOSITE_SKY_RAY_CONTROLS, DxvkBufferSlice(m_controls, 0, sizeof(NumosSkyEffectsArgs)));
     ctx.bindResourceView(COMPOSITE_SKY_RAY_HISTORY, m_last.active ? m_history[m_index].view : nullptr, nullptr);
   }
 }

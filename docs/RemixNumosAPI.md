@@ -43,3 +43,10 @@ or start and end in red and green on a logarithmic distance scale (4).
 the player's Remix fog to NUMOS air at the camera froxel range. Value 2 restores the original exclusive
 selection by `rtx.volumetrics.enable`. The device reads the player's setting at frame begin and resets
 fog histories across a policy change. VR uses the Standard sky policy.
+
+## Rainbow
+
+`rainbow.strength` (0–4, default 0) sets the rain contribution. `rainbow.distanceMeters` (120) and
+`rainbow.depthMeters` (600) describe the start and thickness of the sunlit rain in haze metres.
+The primary and secondary are centred on the antisolar direction. Ground sunlight supplies their colour.
+Cloud and near-haze visibility are sampled along the part of the curtain in front of the camera surface.

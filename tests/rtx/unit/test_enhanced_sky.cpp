@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <set>
 #include <string>
+#include "../../../src/dxvk/rtx_render/rtx_fork_numos_rainbow.h"
 #include "../../../src/dxvk/rtx_render/rtx_global_volumetrics.h"
 #include "../../../src/dxvk/rtx_render/rtx_fork_numos_rays.h"
 
@@ -61,6 +62,14 @@ int main() {
   for (const char* suffix : {"enable","strength","quality","debugView","rangeKm","steps","historyWeight"}) {
     check(RtxOptionImpl::getOptionByFullName(std::string("rtx.atmosphere.numos.rays.") + suffix) != nullptr, suffix);
   }
+  static_assert(sizeof(NumosSkyEffectsArgs) == sizeof(NumosRayArgs) + 16);
+  check(NumosRainbow::strength.getFullName() == "rtx.atmosphere.numos.rainbow.strength" &&
+        NumosRainbow::strength.getDefaultValue() == 0.f, "Rainbow starts dry");
+  const float primaryRed = numosBowRadiusDegrees(.670f, 1);
+  const float secondaryRed = numosBowRadiusDegrees(.670f, 2);
+  check(primaryRed > 41.f && primaryRed < 43.f && secondaryRed > 50.f && secondaryRed < 52.f, "Bow radii");
+  check(numosBowRadiusDegrees(.430f, 1) < primaryRed && numosBowRadiusDegrees(.430f, 2) > secondaryRed,
+        "Opposite colour order in the two bows");
   std::set<std::string> keys;
   for (size_t i = 0; i < NumosSettings::count(); ++i) {
     const auto& info = *NumosSettings::entry(i).pInfo;

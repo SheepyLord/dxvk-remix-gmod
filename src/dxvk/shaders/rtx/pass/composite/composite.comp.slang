@@ -1106,7 +1106,13 @@ vec4 compositeResult(
   }
 
   // Combine the alpha-blended foreground with the background before upscaling.
+#if COMPOSITE_SKY_PROVIDER
+  return vec4(numosRainBow(pixelCoordinate, primaryRayDirections, primaryMiss, viewDistance,
+    hasAlphaBlendSurface ? alphaBlendDistance : 0.f, backgroundAlpha,
+    radianceOutput * backgroundAlpha + alphaBlendOutput), 1.f);
+#else
   return vec4(radianceOutput * backgroundAlpha + alphaBlendOutput, 1.f);
+#endif
 }
 
 [shader("compute")]
@@ -1185,11 +1191,11 @@ void main(uint2 threadIndex : SV_DispatchThreadID, uint2 localIndex : SV_GroupTh
 #if COMPOSITE_SKY_PROVIDER
   applyCloudMotionVectors(pixelCoordinate, cloudCoverage);
   writeSkyBiasMask(pixelCoordinate, finalOutput.rgb, skyLayer);
-  if (rayControls.debugView != 0u) {
+  if (skyEffects.rays.debugView != 0u) {
     float3 diagnostic = 0.xxx;
-    if (primaryMiss && rayControls.active) {
+    if (primaryMiss && skyEffects.rays.active) {
       diagnostic = numosRayFill(pixelCoordinate);
-      if (rayControls.debugView <= 2u) {
+      if (skyEffects.rays.debugView <= 2u) {
         diagnostic *= skyArgs.sunIlluminance / cb.skyRadianceScale;
         diagnostic *= 1.f - getSkyCloudCoverage(pixelCoordinate);
       }

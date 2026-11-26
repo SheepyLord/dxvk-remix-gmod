@@ -4179,3 +4179,10 @@ skips paused froxel dispatch. `rtx_numos.cpp` passes the effective world-space r
 `volume_args.h` reserves enable tag 2. The host `volume_lighting.slangh` clips segments before calling the
 pinned RTXDI routine. The Enhanced composite orders near in-scatter in front of the far air and clouds.
 The base composite compiles the original attenuation routine.
+
+## Sunlit rain in Enhanced (2026-11-26)
+
+The Enhanced composite bindings read the rain controls beside the ray controls. `composite.comp.slang`
+passes the real camera distance and alpha-layer visibility to `numos_rainbow.slangh`. The prepared sky
+effects uniform is filled in `rtx_fork_numos_rays.cpp` even when the ray dispatch is skipped.
+`src/dxvk/meson.build` lists the options. The offline sky test covers both spectral orders.

@@ -26,6 +26,7 @@
 
 #include "numos/host/numos_host.slangh"
 #include "rtx/utility/sky_foreground.slangh"
+#include "rtx/pass/numos/numos_rainbow.slangh"
 
 // Half the width of the opacity band over which a cloud's motion vector takes over from the surface's.
 static const float kCloudMotionVectorBandHalfWidth = 0.15f;
@@ -232,14 +233,14 @@ vec3 compositeOverSkyInternal(uvec2 pixelCoordinate, vec3 background, out float 
 
 // Only sky tiles carry valid samples. Full-resolution miss classification and cloud coverage own the silhouette.
 float3 numosRayFill(uint2 pixel) {
-  const float2 grid = (float2(pixel) + .5f) / rayControls.divisor - .5f;
+  const float2 grid = (float2(pixel) + .5f) / skyEffects.rays.divisor - .5f;
   const int2 cell = int2(floor(grid));
   const float2 f = frac(grid);
   float3 sum = 0.xxx;
   float total = 0.f;
   [unroll] for (int y = 0; y < 2; ++y) {
     [unroll] for (int x = 0; x < 2; ++x) {
-      int2 tap = clamp(cell + int2(x,y), int2(0), int2(rayControls.width,rayControls.height) - 1);
+      int2 tap = clamp(cell + int2(x,y), int2(0), int2(skyEffects.rays.width,skyEffects.rays.height) - 1);
       float4 sample = rayHistory.Load(int3(tap,0));
       float w = (x ? f.x : 1.f-f.x) * (y ? f.y : 1.f-f.y) * (sample.a >= 0.f ? 1.f : 0.f);
       sum += w * sample.rgb;
@@ -270,9 +271,9 @@ vec3 compositePrimarySky(uvec2 pixelCoordinate, vec3 direction, vec3 domeLightRa
   }
 
   float3 sky = compositeOverSkyInternal(pixelCoordinate, background, cloudCoverage);
-  if (cameraMiss && rayControls.active && rayControls.debugView == 0u) {
+  if (cameraMiss && skyEffects.rays.active && skyEffects.rays.debugView == 0u) {
     const float3 loss = numosRayFill(pixelCoordinate) * skyArgs.sunIlluminance;
-    sky = max(0.xxx, sky - loss * ((1.f - cloudCoverage) * rayControls.strength));
+    sky = max(0.xxx, sky - loss * ((1.f - cloudCoverage) * skyEffects.rays.strength));
   }
   return sky / cb.skyRadianceScale;
 }
