@@ -35,6 +35,7 @@
 #include "rtx/algorithm/lighting.slangh"
 #include "rtx/algorithm/resolve.slangh"
 #include "rtx/algorithm/visibility.slangh"
+#include "rtx/algorithm/sky_provider.slangh"
 // fork — 2026-06-27: atmosphere_common must precede rtxcr_material so the SSS
 // NEE paths can fold the cloud-on-terrain shadow onto their internally-sampled
 // lights (sampleCloudGroundShadow_OptionB lives in atmosphere_common).
@@ -502,6 +503,13 @@ void integrateDirectPath(
         randomState,
         primarySurfaceInteraction, opaqueSurfaceMaterialInteraction, primaryMinimalRayInteraction.viewDirection,
         lightSample, inverseSelectionPdf, lightIdx, customIndex);
+    }
+
+    if (skyProviderActive() && (rtxdiLightSampleValid || risLightSampleValid) && lightIdx != kInvalidLightIdx &&
+        memoryPolymorphicLightIsCloudShadowed(lights[lightIdx]))
+    {
+      const vec3 directionToLight = normalize(lightSample.position - primarySurfaceInteraction.position);
+      lightSample.radiance *= skyProviderCloudShadow(primarySurfaceInteraction.position, directionToLight);
     }
 
     const bool isDiffusionProfileSss = (cb.sssArgs.enableDiffusionProfile && isSubsurfaceDiffusionProfileMaterial(opaqueSurfaceMaterialInteraction));

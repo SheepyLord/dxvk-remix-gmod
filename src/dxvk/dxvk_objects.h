@@ -48,6 +48,10 @@
 #include "rtx_render/rtx_memory_stats.h"
 // NV-DXVK end
 #include "rtx_render/rtx_global_volumetrics.h"
+// NV-DXVK start: NUMOS sky
+#include "rtx_render/rtx_numos.h"
+#include "rtx_render/rtx_sky_mode.h"
+// NV-DXVK end
 #include "rtx_render/rtx_pathtracer_gbuffer.h"
 #include "rtx_render/rtx_pathtracer_integrate_direct.h"
 #include "rtx_render/rtx_pathtracer_integrate_indirect.h"
@@ -190,6 +194,11 @@ namespace dxvk {
     RtxGlobalVolumetrics& metaGlobalVolumetrics() {
       return m_globalVolumetrics.get();
     }
+
+    // NV-DXVK start: NUMOS sky
+    SkyMode skyMode();
+    RtxNumos& metaNumos() { return m_numos; }
+    // NV-DXVK end
 
     SparseRendering& metaSparseRendering() {
       return m_sparseRendering.get();
@@ -464,6 +473,9 @@ namespace dxvk {
     Active<PrecipitationSystem>             m_precipitation;
     // NV-DXVK end
     Active<RtxGlobalVolumetrics>            m_globalVolumetrics;
+    // NV-DXVK start: NUMOS sky
+    RtxNumos                                m_numos;
+    // NV-DXVK end
     Active<SparseRendering>                 m_sparseRendering;
     Active<DxvkPathtracerGbuffer>           m_pathtracerGbuffer;
     Active<DxvkRtxdiRayQuery>               m_rtxdiRayQuery;

@@ -36,6 +36,7 @@
 #include "rtx/pass/nrc/nrc_integrator_utilities.slangh"
 #include "rtx/pass/sharc/sharc_integrator_utilities.slangh"
 #include "rtx/pass/sparse_rendering/sparse_rendering.slangh"
+#include "rtx/algorithm/sky_provider.slangh"
 #include "rtx/pass/atmosphere/atmosphere_common.slangh"
 #ifdef ATMOSPHERE_AVAILABLE
 #include "rtx/pass/atmosphere/atmosphere_sky.slangh"
@@ -387,6 +388,11 @@ void integratePathVertex(
     {
       skyRadiance = cb.domeLightArgs.radiance * sampleDomeLightTexture(LinearWrapSampler, pathState.direction, cb.domeLightArgs.textureIndex, cb.domeLightArgs.worldToLightTransform);
     }
+    else if (skyProviderActive())
+    {
+      skyRadiance = skyProviderRadiance(
+        pathState.direction, pathState.pixelCoordinate, pathState.skyGatherEligible, NUMOS_SKY_DISKS_NONE);
+    }
 #ifdef ATMOSPHERE_AVAILABLE
     else if (cb.skyMode == 1)
     {
@@ -639,6 +645,7 @@ void integratePathVertex(
         pathState.isSpecularVisibilityPath, materialType, continuationLobe);
       // NV-DXVK end
 
+
       // Stop recording hit geometry when translucent material emitting a scattering ray
       if (materialType == surfaceMaterialTypeTranslucent && dot(sampledRay.direction, pathState.direction) < 0.9)
       {
@@ -764,6 +771,13 @@ void integratePathVertex(
         }
       }
 
+
+      if (skyProviderActive() && lightSampleValid && lightIdx != kInvalidLightIdx &&
+          memoryPolymorphicLightIsCloudShadowed(lights[lightIdx]))
+      {
+        const vec3 directionToLight = normalize(lightSample.position - surfaceInteraction.position);
+        lightSample.radiance *= skyProviderCloudShadow(surfaceInteraction.position, directionToLight);
+      }
 
       lightSample.solidAnglePdf = invSelectionPdf > 0 ? lightSample.solidAnglePdf / invSelectionPdf : 0.0;
 

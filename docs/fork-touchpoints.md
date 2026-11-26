@@ -4145,3 +4145,23 @@ No RTX_OPTION, CB, or binding changes - `RtxOptions.md` regen not required.
   Both helpers pass source and destination paths through cmd with delayed expansion disabled.
   Meson's output and unit tags can stage the converter, runtime DLL and USD schemas under such a checkout.
   The USD installer reports a failed copy.
+
+## Enhanced sky mode 2 (2026-11-26)
+
+| Touchpoint | Integration |
+|---|---|
+| `meson.build`, `src/dxvk/meson.build` | Compile the pinned NUMOS core and pass table, generate its private host headers and install the shaders, data and notices. |
+| `dxvk_objects.h`, `dxvk_device.cpp` | Own the adapter with the device and resolve sky mode against its VR session. |
+| `rtx_options.h/.cpp`, `rtx_atmosphere.cpp/.h`, `rtx_atmosphere_ui.cpp`, `rtx_global_volumetrics.cpp`, `rtx_vr.cpp` | Keep Standard's gates and its stereo policy on the effective mode. Graphics presets set the Enhanced quality option. |
+| `rtx_context.cpp`, `rtx_sky.h`, `rtx_light_manager.h` | Call the adapter at prewarm, light update, frame setup, resource binding and post-depth. Give it the prepared scene lights. |
+| `rtx_resources.cpp/.h`, `rtx_pathtracer_gbuffer.cpp` | Manage the per-pixel foreground only for Enhanced and bind it for the G-buffer. |
+| `rtx_composite.cpp`, `rtx_dlss.cpp/.h`, `rtx_xess.cpp/.h` | Dispatch the Enhanced composite and pass its optional cloud mask to the upscaler. |
+| `common_binding_indices.h`, `common_bindings.slangh`, `raytrace_args.h`, `gbuffer_binding_indices.h`, `gbuffer_bindings.slangh` | Add isolated descriptors and consume the two former tail-padding words of `RaytraceArgs`. |
+| `geometry_resolver.slangh`, `integrator_direct.slangh`, `integrator_indirect.slangh`, `RtxdiApplicationBridge.slangh`, `volume_integrate.comp.slang` | Route Enhanced misses, foreground and cloud shadows through `sky_provider.slangh`. |
+| `light_types.h`, `polymorphic_light.slangh` | Read the distant light's existing cloud-shadow bit. |
+| `composite.comp.slang`, `composite_args.h`, `composite_binding_indices.h`, `composite_bindings.slangh` | Add the camera-sky and haze variant, with work in `composite_sky.slangh`. |
+| `tests/rtx/unit/meson.build` | Register the offline Enhanced sky suite. |
+| `ThirdPartyLicenses.txt`, `RtxOptions.md` | Carry the notices and the built DLL's option reference. |
+
+The host adapter lives in `rtx_numos*.cpp/.h`. [Enhanced sky options](RemixNumosAPI.md) and
+[the renderer notes](../documentation/NumosSky.md) describe the option namespace and the frame order.

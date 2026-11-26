@@ -206,6 +206,12 @@ exe = executable('test_rtx_feature_options', files('test_rtx_feature_options.cpp
 test('test_rtx_feature_options', exe, env: test_env)
 tests += exe
 
+exe = executable('test_enhanced_sky', files('test_enhanced_sky.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with : [ dxvk_lib ],
+  win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
+test('test_enhanced_sky', exe, env: test_env)
+tests += exe
+
 exe = executable('test_rtx_option',  files('test_rtx_option.cpp'), 
   include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ dxvk_lib ] , win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_rtx_option', exe, env: test_env)

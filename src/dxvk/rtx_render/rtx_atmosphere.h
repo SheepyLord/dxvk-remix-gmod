@@ -78,6 +78,7 @@ public:
   // shape as setCloudShadowCameraPosition: call once per frame before computeLuts, since the const
   // getAtmosphereArgs() runs many times per frame and cannot derive this itself.
   void setAerialPerspectiveCamera(const RtCamera& camera);
+  void dropDistantLights();
   // NV-DXVK start: VR true stereo
   // An eye's aerial perspective volume: fitted to its off-centre frustum (tangents of its edges) and baked again,
   // after the frame's centre update. Writes the eye's basis into `args`.
@@ -1271,7 +1272,6 @@ private:
     ChromaticityUiState& state,
     const Vector3* weatherOverride = nullptr);
 
-  void dropDistantLights();
   void createLutResources(Rc<DxvkContext> ctx);
   void dispatchTransmittanceLut(Rc<DxvkContext> ctx);
   void dispatchMultiscatteringLut(Rc<DxvkContext> ctx);

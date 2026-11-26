@@ -146,3 +146,7 @@ a `0.1000.2` client is written only the interface it knows (the 43 functions up 
 ### Changed
 - `REMIXAPI_VERSION` is now `0.1000.3` (was `0.1000.2`).
 
+### Added on 2026-11-26
+
+- `SetConfigVariable` accepts sky mode 2 and the `rtx.atmosphere.numos.` settings for the Enhanced sky,
+  its in-memory weather and its cloud motion vectors. See [Enhanced sky options](RemixNumosAPI.md).

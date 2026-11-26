@@ -547,6 +547,12 @@ namespace dxvk {
     return DxvkDeviceQueue { queue, family, index };
   }
 
+  // NV-DXVK start: Enhanced falls back for the entire VR session, including the desktop view.
+  SkyMode DxvkObjects::skyMode() {
+    return effectiveSkyMode(RtxOptions::skyMode(), metaVr().active());
+  }
+  // NV-DXVK end
+
   DxvkObjects::DxvkObjects(DxvkDevice* device)
     : m_device(device),
     // NV-DXVK start: On-demand VR output
@@ -574,6 +580,9 @@ namespace dxvk {
     m_precipitation(device),
     // NV-DXVK end
     m_globalVolumetrics(device),
+    // NV-DXVK start: NUMOS sky
+    m_numos(device),
+    // NV-DXVK end
     m_sparseRendering(device),
     m_pathtracerGbuffer(device),
     m_rtxdiRayQuery(device),

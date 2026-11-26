@@ -2186,7 +2186,7 @@ void RtxAtmosphere::fitAerialPerspective(RtxContext& ctx, const RtCamera& eyeCam
   args.cameraForward = m_apCameraForward;
   args.cameraRight = m_apCameraRight;
   args.cameraUp = m_apCameraUp;
-  if (RtxOptions::skyMode() != SkyMode::Numos || !RtxAtmosphere::aerialPerspective()) {
+  if (device()->getCommon()->skyMode() != SkyMode::Numos || !RtxAtmosphere::aerialPerspective()) {
     return;
   }
   Rc<DxvkContext> context(&ctx);
@@ -3081,7 +3081,7 @@ AtmosphereArgs RtxAtmosphere::updateFrame(RtxContext& ctx,
   m_weatherOverride = weather;
 
   AtmosphereArgs args{};
-  if (RtxOptions::skyMode() != SkyMode::Numos) {
+  if (device()->getCommon()->skyMode() != SkyMode::Numos) {
     syncDistantLights(ctx.getSceneManager().getLightManager(), args);
     return args;
   }
@@ -3397,7 +3397,7 @@ void RtxAtmosphere::dropDistantLights() {
 }
 
 void RtxAtmosphere::syncDistantLights(LightManager& lm, const AtmosphereArgs& args) {
-  if (RtxOptions::skyMode() != SkyMode::Numos) {
+  if (device()->getCommon()->skyMode() != SkyMode::Numos) {
     dropDistantLights();
     return;
   }

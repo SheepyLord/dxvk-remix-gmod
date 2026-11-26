@@ -758,8 +758,8 @@ namespace dxvk {
     volumeArgs.multiScatteringEstimate = multiScatteringEstimate;
     volumeArgs.enableReferenceMode = enableReferenceMode();
     volumeArgs.volumetricFogAnisotropy = wx ? wx->volumetricAnisotropy : anisotropy();
-    volumeArgs.fogSunVisibilityGain = RtxOptions::skyMode() == SkyMode::Numos ? (wx ? wx->fogSunVisibilityGain : fogSunVisibilityGain()) : 1.0f;
-    volumeArgs.volumetricConsumerGain = RtxOptions::skyMode() == SkyMode::Numos ? (wx ? wx->volumetricConsumerGain : volumetricConsumerGain()) : 1.0f;
+    volumeArgs.fogSunVisibilityGain = device()->getCommon()->skyMode() == SkyMode::Numos ? (wx ? wx->fogSunVisibilityGain : fogSunVisibilityGain()) : 1.0f;
+    volumeArgs.volumetricConsumerGain = device()->getCommon()->skyMode() == SkyMode::Numos ? (wx ? wx->volumetricConsumerGain : volumetricConsumerGain()) : 1.0f;
 
     volumeArgs.enableNoiseFieldDensity = wx ? wx->enableHeterogeneousFog : enableHeterogeneousFog();
     volumeArgs.noiseFieldSubStepSize = (wx ? wx->noiseFieldSubStepSizeMeters : noiseFieldSubStepSizeMeters()) * RtxOptions::getMeterToWorldUnitScale();

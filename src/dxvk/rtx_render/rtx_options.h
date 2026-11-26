@@ -21,6 +21,8 @@
 */
 #pragma once
 
+#include "rtx_sky_mode.h"
+
 #include <algorithm>
 #include <unordered_set>
 #include <cassert>
@@ -170,11 +172,6 @@ namespace dxvk {
     None = 0,
     CameraPosition,
     CameraPositionAndDepthFlags
-  };
-
-  enum class SkyMode : int {
-    SkyboxRasterization = 0,
-    Numos = 1
   };
 
   enum class EnableVsync : int {
@@ -1355,7 +1352,7 @@ namespace dxvk {
                "Only effective when Sky Auto-Detect and Reproject Sky to Main Camera are both enabled.");
 
     RTX_OPTION("rtx", SkyMode, skyMode, SkyMode::SkyboxRasterization,
-               "Sky rendering mode. SkyboxRasterization uses traditional skybox rasterization, Numos uses Hillaire atmospheric scattering.");
+               "Sky rendering mode. 0 uses the game sky, 1 the Standard atmosphere, and 2 the Enhanced NUMOS sky. VR uses Standard for mode 2.");
 
     // TODO (REMIX-656): Remove this once we can transition content to new hash
     RTX_OPTION("rtx", bool, logLegacyHashReplacementMatches, false, "");

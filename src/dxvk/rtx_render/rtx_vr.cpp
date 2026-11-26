@@ -506,7 +506,7 @@ namespace dxvk {
     auto* common=ctx.getCommonObjects();
     const bool requested=(m_appliedQuality.flags&RTXVR_QUALITY_TRUE_STEREO)!=0;
     const bool allowed=vrpolicy::stereoAllowed(RtxOptions::isRayReconstructionEnabled() && common->metaDLSS().supportsDLSS(),
-                                               RtxOptions::skyMode()==SkyMode::Numos);
+                                               common->skyMode()==SkyMode::Numos);
     if (requested && !allowed && !m_stereoRefusalLogged) {
       Logger::warn("RTX VR true stereo needs DLSS Ray Reconstruction and the physical sky; one view is warped to both eyes");
     }

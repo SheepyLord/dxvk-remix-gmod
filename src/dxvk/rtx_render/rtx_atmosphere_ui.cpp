@@ -575,6 +575,7 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
   ((weatherSnapshot && weatherSnapshot->ownership.field) ? &weatherSnapshot->field : nullptr)
 
   // Sky mode selection
+  if (RtxOptions::skyMode() == SkyMode::Enhanced) { return; }
   skyModeCombo.getKey(&RtxOptions::skyModeObject());
   RemixGui::SetTooltipToLastWidgetOnHover("Skybox Rasterization: Traditional skybox rendering\nNumos: Hillaire atmospheric scattering");
 

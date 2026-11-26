@@ -33,6 +33,7 @@
 #include "rtx_restir_gi_rayquery.h"
 #include "rtx_debug_view.h"
 #include "rtx_sparse_rendering.h"
+#include "rtx_numos.h"
 #include "rtx_atmosphere.h"
 
 #include "../util/util_global_time.h"
@@ -407,10 +408,10 @@ namespace dxvk {
 
     // Aerial perspective volume. Null outside Numos / when the feature is off, where the shader also
     // skips sampling it (aerialPerspectiveLutSize == 0).
-    {
+    if (ctx->getCommonObjects()->skyMode() != SkyMode::Enhanced) {
       RtxAtmosphere& atmosphere = ctx->getCommonObjects()->metaAtmosphere();
       const Resources::Resource aerialPerspectiveLut = atmosphere.getAerialPerspectiveLut();
-      const bool aerialPerspectiveActive = RtxOptions::skyMode() == SkyMode::Numos
+      const bool aerialPerspectiveActive = ctx->getCommonObjects()->skyMode() == SkyMode::Numos
         && RtxAtmosphere::aerialPerspective()
         && aerialPerspectiveLut.isValid();
 
@@ -534,6 +535,8 @@ namespace dxvk {
     // retired cloudShadowFactorStrength / cloudShadowIndirectStrength CB slots.
     compositeArgs.skyUseProbeForPrimaryRays = skyUseProbeForPrimaryRays();
 
+    ctx->getCommonObjects()->metaNumos().bindCompositeResources(*ctx, rtOutput, compositeArgs);
+
     const bool sparseRenderingEnabled = rtOutput.m_raytraceArgs.sparseRenderingArgs.mode != SparseRenderingMode::Off;
 
     Rc<DxvkBuffer> cb = getCompositeConstantsBuffer();
@@ -553,7 +556,9 @@ namespace dxvk {
     {
       ScopedGpuProfileZone(ctx, "Composition");
       ctx->setFramePassStage(RtxFramePassStage::Composition);
-      ctx->bindShader(VK_SHADER_STAGE_COMPUTE_BIT, CompositeShader::getShader());
+      ctx->bindShader(VK_SHADER_STAGE_COMPUTE_BIT, compositeArgs.skyProviderActive
+        ? RtxNumos::compositeShader()
+        : CompositeShader::getShader());
       ctx->dispatch(workgroups.width, workgroups.height, workgroups.depth);
     }
 

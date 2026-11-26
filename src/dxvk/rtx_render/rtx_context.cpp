@@ -47,6 +47,7 @@
 #include "rtx_restir_gi_rayquery.h"
 #include "rtx_composite.h"
 #include "rtx_debug_view.h"
+#include "rtx_numos.h"
 
 #include "rtx/pass/sparse_rendering/sparse_rendering.h"
 
@@ -560,6 +561,8 @@ namespace dxvk {
 
     auto common = getCommonObjects();
     const auto isRaytracingEnabled = RtxOptions::enableRaytracing();
+    // The sky registers its shaders first, so that ray tracing waits for them like for every other shader.
+    common->metaNumos().prewarmShaders();
     const auto asyncShaderCompilationActive = RtxOptions::Shader::enableAsyncCompilation() && common->pipelineManager().remixShaderCompilationCount() > 0;
 
     // Whether a ray-traced scene is actually being rendered this frame.
@@ -738,6 +741,11 @@ namespace dxvk {
       // simulation consumes this frame's spawn contexts there.
       getCommonObjects()->metaPrecipitation().submit(*this);
 
+      if (m_lastSkyMode == SkyMode::Numos && m_common->skyMode() == SkyMode::Enhanced) {
+        m_common->metaAtmosphere().dropDistantLights();
+      }
+      m_common->metaNumos().updateLights(*this);
+
       // Update all the GPU buffers needed to describe the scene
       getSceneManager().prepareSceneData(this, m_execBarriers);
       
@@ -784,6 +792,9 @@ namespace dxvk {
         
         // Path Tracing
         dispatchPathTracing(rtOutput);
+
+        // The screen space clouds read this frame's linear view Z, which the G-buffer pass writes.
+        m_common->metaNumos().dispatchPostDepth(*this, rtOutput);
 
         // Neural Radiance Cache
         m_common->metaNeuralRadianceCache().dispatchTrainingAndResolve(*this, rtOutput);
@@ -1689,12 +1700,12 @@ namespace dxvk {
 
     constants.skyBrightness = RtxOptions::skyBrightness();
 
-    constants.skyMode = static_cast<uint32_t>(RtxOptions::skyMode());
+    const SkyMode currentSkyMode = getCommonObjects()->skyMode();
+    constants.skyMode = static_cast<uint32_t>(currentSkyMode);
     constants.particleSkyAmbientScale = std::max(
       weatherSnapshot ? weatherSnapshot->precipitationSkyLight : PrecipitationSystem::skyLight(),
       0.0f);
 
-    const SkyMode currentSkyMode = RtxOptions::skyMode();
     if (currentSkyMode != m_lastSkyMode) {
       if (currentSkyMode == SkyMode::Numos) {
         auto skyProbe = getResourceManager().getSkyProbe(this, m_skyColorFormat);
@@ -1716,10 +1727,10 @@ namespace dxvk {
     // The sky's integrators advance once a frame, on the centre camera; each eye then fits the aerial perspective
     // volume to its own off-centre frustum.
     const int eye = vreye::active();
-    AtmosphereArgs atmosphereArgs;
+    AtmosphereArgs atmosphereArgs {};
     if (eye == 1) {
       atmosphereArgs = m_stereoAtmosphereArgs;
-    } else {
+    } else if (currentSkyMode != SkyMode::Enhanced) {
       vreye::Scope centre(-1);
       atmosphereArgs = atmosphere.updateFrame(*this, weatherSnapshot, GlobalTime::get().deltaTime());
       m_stereoAtmosphereArgs = atmosphereArgs;
@@ -1740,6 +1751,9 @@ namespace dxvk {
     constants.enableCullingSecondaryRays = RtxOptions::enableCullingInSecondaryRays();
 
     constants.domeLightArgs = getSceneManager().getLightManager().getDomeLightArgs();
+
+    // This records the sky's work that comes before path tracing, and fills the sky fields of the constants.
+    getCommonObjects()->metaNumos().beginFrame(*this, constants);
 
     // Ray miss value handling
     constants.clearColorDepth = getSceneManager().getGlobals().clearColorDepth;
@@ -1861,7 +1875,10 @@ namespace dxvk {
     bindResourceSampler(BINDING_VALUE_NOISE_SAMPLER, linearSampler);
     bindResourceBuffer(BINDING_SAMPLER_READBACK_BUFFER, DxvkBufferSlice(samplerFeedbackBuffer, 0, samplerFeedbackBuffer.ptr() ? samplerFeedbackBuffer->info().size : 0));
 
-    getCommonObjects()->metaAtmosphere().bindResources(*this);
+    if (getCommonObjects()->skyMode() != SkyMode::Enhanced) {
+      getCommonObjects()->metaAtmosphere().bindResources(*this);
+    }
+    getCommonObjects()->metaNumos().bindCommonResources(*this);
   }
 
   void RtxContext::bindResourceView(const uint32_t slot, const Rc<DxvkImageView>& imageView, const Rc<DxvkBufferView>& bufferView)
@@ -3226,7 +3243,7 @@ namespace dxvk {
   }
 
   void RtxContext::rasterizeSky(const DrawParameters& params, const DrawCallState& drawCallState) {
-    if (RtxOptions::skyMode() == SkyMode::Numos) {
+    if (getCommonObjects()->skyMode() == SkyMode::Numos) {
       return;
     }
 
