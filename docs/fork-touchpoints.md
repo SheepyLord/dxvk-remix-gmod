@@ -4138,3 +4138,10 @@ when one sleeps. The high-latency mode and the other pools are unchanged.
   *List the header and `test_worker_idle`.*
 
 No RTX_OPTION, CB, or binding changes - `RtxOptions.md` regen not required.
+
+## Windows tagged installs in paths containing an exclamation mark (2026-11-26)
+
+- **Inline** in `scripts-common/install_file_in_dir.bat` and `scripts-common/install_usd_plugins.bat`.
+  Both helpers pass source and destination paths through cmd with delayed expansion disabled.
+  Meson's output and unit tags can stage the converter, runtime DLL and USD schemas under such a checkout.
+  The USD installer reports a failed copy.
