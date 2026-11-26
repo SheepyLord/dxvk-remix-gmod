@@ -1953,6 +1953,7 @@ namespace dxvk {
   }
 
   void RtxContext::dispatchVolumetrics(const Resources::RaytracingOutput& rtOutput) {
+    if (!rtOutput.m_raytraceArgs.volumeArgs.numActiveFroxelVolumes) { return; }
     ScopedGpuProfileZone(this, "Volumetrics");
     setFramePassStage(RtxFramePassStage::Volumetrics);
 

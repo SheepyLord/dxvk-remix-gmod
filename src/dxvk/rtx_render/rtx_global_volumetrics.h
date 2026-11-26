@@ -21,6 +21,8 @@
 */
 #pragma once
 
+#include "rtx_fork_numos_volume.h"
+
 #include "rtx_types.h"
 #include "rtx/pass/volume_args.h"
 #include "rtx/utility/shader_types.h"
@@ -36,6 +38,12 @@ struct WeatherSnapshot;
   class RtxGlobalVolumetrics : public CommonDeviceObject, public RtxPass {
 
   public:
+    RTX_OPTION_ARGS("rtx.atmosphere.numos", int32_t, volumetrics, 0,
+      "Remix fog in Enhanced. 0 pauses it, 1 uses it up to the froxel range, 2 uses Remix instead of NUMOS haze while Remix fog is enabled.",
+      args.minValue = 0, args.maxValue = 2);
+    NumosVolumePolicy numosPolicy() const { return m_numosPolicy; }
+    bool numosPolicyChanged() const { return m_numosPolicyChanged; }
+
     enum QualityLevel : uint32_t {
       Low = 0,
       Medium,
@@ -304,9 +312,11 @@ struct WeatherSnapshot;
     virtual void releaseDownscaledResource() override;
 
   private:
-    VkExtent3D m_froxelVolumeExtent;
-    VkExtent3D m_restirFroxelVolumeExtent;
-    uint32_t m_numFroxelVolumes;
+    NumosVolumePolicy m_numosPolicy {};
+    bool m_numosPolicyChanged = false;
+    VkExtent3D m_froxelVolumeExtent {1, 1, 1};
+    VkExtent3D m_restirFroxelVolumeExtent {1, 1, 1};
+    uint32_t m_numFroxelVolumes = 1;
 
     Resources::Resource m_volumeReservoirs[2];
     Resources::Resource m_volumeAccumulatedRadianceY[2];

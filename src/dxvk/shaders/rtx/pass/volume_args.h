@@ -21,6 +21,9 @@
 */
 #pragma once
 
+// Numeric enable tag for the camera-bounded Remix medium in Enhanced sky mode.
+#define NUMOS_VOLUME_BOUNDED 2u
+
 #include "rtx/utility/shader_types.h"
 
 static const uint froxelVolumeMain = 0;

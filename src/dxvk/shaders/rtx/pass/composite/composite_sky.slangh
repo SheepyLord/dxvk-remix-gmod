@@ -52,6 +52,7 @@ struct SkyCompositeInput
 
   // The transmittance of Remix volumetrics in front of the pixel.
   vec3 volumeAttenuation;
+  vec3 alphaHostTransmittance;
   float viewDistance;
 };
 
@@ -63,6 +64,17 @@ struct SkyCompositeResult
   float cloudCoverage;
 };
 
+enhanced_AtmosphereArgs numosAirForPixel(uint2 pixel) {
+  enhanced_AtmosphereArgs a = skyArgs;
+  // When the host reaches past this grid column its cumulative near scatter is zero.
+  // Start the far tables and the separate height-fog integral at the host boundary as well.
+  if (a.apStartDistance > 0.f) {
+    CameraDirections ray = cameraPixelCoordinateToDirection(cb.camera, int2(pixel), false);
+    a.apFroxelRange = max(a.apFroxelRange, a.apStartDistance * abs(ray.viewDirection.z));
+  }
+  return a;
+}
+
 // Applies the air between the camera and `distanceWorld`, or the sky on a miss.
 void applySkyHaze(
   uvec2 pixelCoordinate,
@@ -72,15 +84,15 @@ void applySkyHaze(
   vec4 cloudOverPixel,
   inout vec3 radiance)
 {
-  if (!cb.skyHazeActive)
+  if (!cb.skyHazeActive || (!primaryMiss && distanceWorld <= skyArgs.apStartDistance))
   {
     return;
   }
 
-  // Remix volumetrics are off whenever the haze runs, so nothing attenuates the air.
+  // Hit layers include host transmittance in their throughput. The sky receives it in the outer composite.
   const vec3 noVolumeAttenuation = vec3(1.0f);
   numosApplyAerialPerspective(
-    cb.camera, skyArgs, cb.skyHostOverride,
+    cb.camera, numosAirForPixel(pixelCoordinate), cb.skyHostOverride,
     SkyHazeNearScatter, SkyHazeFarScatter, SkyHazeFarTransmittance, SkyHazeFroxelAux,
     SkyHazeLights, SkyHazeLightClusters, SkyHazeSampler,
     pixelCoordinate, primaryMiss, distanceWorld, noVolumeAttenuation, throughput, cloudOverPixel, radiance);
@@ -91,6 +103,7 @@ SkyCompositeResult compositeSkyOverSurfaceInternal(uvec2 pixelCoordinate, SkyCom
 {
   const bool hasPsrSurface = input.foreground.hasPsrSurface();
   const vec3 throughput = vec3(input.foreground.attenuation);
+  const vec3 hostT = cb.volumeArgs.enable == NUMOS_VOLUME_BOUNDED ? input.volumeAttenuation : 1.xxx;
 
   vec3 foregroundRadiance = input.foregroundRadiance;
   float foregroundDepthKm = 0.0f;
@@ -98,7 +111,7 @@ SkyCompositeResult compositeSkyOverSurfaceInternal(uvec2 pixelCoordinate, SkyCom
   {
     foregroundDepthKm = input.foreground.depthKm;
     applySkyHaze(
-      pixelCoordinate, false, numosKmToWorld(foregroundDepthKm, skyArgs), vec3(1.0f) - throughput, vec4(0.0f),
+      pixelCoordinate, false, numosKmToWorld(foregroundDepthKm, skyArgs), (vec3(1.0f) - throughput) * hostT, vec4(0.0f),
       foregroundRadiance);
   }
 
@@ -110,7 +123,7 @@ SkyCompositeResult compositeSkyOverSurfaceInternal(uvec2 pixelCoordinate, SkyCom
   if (cb.skyCloudsValid)
   {
     numosApplyCloudComposite(
-      cb.camera, skyArgs, SkyCloudRender, SkyCloudDepth, SkyHazeFarScatter, SkyHazeFarTransmittance, SkyHazeSampler,
+      cb.camera, numosAirForPixel(pixelCoordinate), SkyCloudRender, SkyCloudDepth, SkyHazeFarScatter, SkyHazeFarTransmittance, SkyHazeSampler,
       pixelCoordinate, false, input.viewDistance, input.backgroundAlpha, throughput,
       radiance, alphaBlendRadiance, input.hasAlphaBlendSurface, input.alphaBlendDistance,
       foregroundRadiance, foregroundDepthKm, hasPsrSurface, cloudOverPixel);
@@ -130,28 +143,28 @@ SkyCompositeResult compositeSkyOverSurfaceInternal(uvec2 pixelCoordinate, SkyCom
 
     if (any(input.primaryPathWeight > 0.0f))
     {
-      applySkyHaze(pixelCoordinate, false, input.viewDistance, input.primaryPathWeight, vec4(0.0f), primaryPathRadiance);
+      applySkyHaze(pixelCoordinate, false, input.viewDistance, input.primaryPathWeight * hostT, vec4(0.0f), primaryPathRadiance);
     }
     if (any(input.secondaryPathWeight > 0.0f))
     {
       applySkyHaze(
-        pixelCoordinate, false, input.secondaryPathDistance, input.secondaryPathWeight, vec4(0.0f), secondaryPathRadiance);
+        pixelCoordinate, false, input.secondaryPathDistance, input.secondaryPathWeight * hostT, vec4(0.0f), secondaryPathRadiance);
     }
     applySkyHaze(
       pixelCoordinate, false, psrSurfaceDistance,
-      saturate(vec3(1.0f) - input.primaryPathWeight - input.secondaryPathWeight), vec4(0.0f), radiance);
+      saturate(vec3(1.0f) - input.primaryPathWeight - input.secondaryPathWeight) * hostT, vec4(0.0f), radiance);
 
     radiance += primaryPathRadiance + secondaryPathRadiance;
   }
   else
   {
-    applySkyHaze(pixelCoordinate, false, input.viewDistance, throughput, cloudOverPixel, radiance);
+    applySkyHaze(pixelCoordinate, false, input.viewDistance, throughput * hostT, cloudOverPixel, radiance);
   }
 
   if (input.hasAlphaBlendSurface)
   {
     applySkyHaze(
-      pixelCoordinate, false, input.alphaBlendDistance, vec3(1.0f - input.backgroundAlpha), vec4(0.0f),
+      pixelCoordinate, false, input.alphaBlendDistance, vec3(1.0f - input.backgroundAlpha) * input.alphaHostTransmittance, vec4(0.0f),
       alphaBlendRadiance);
   }
 
@@ -206,7 +219,7 @@ vec3 compositeOverSkyInternal(uvec2 pixelCoordinate, vec3 background, out float 
   if (cb.skyCloudsValid)
   {
     numosApplyCloudComposite(
-      cb.camera, skyArgs, SkyCloudRender, SkyCloudDepth, SkyHazeFarScatter, SkyHazeFarTransmittance, SkyHazeSampler,
+      cb.camera, numosAirForPixel(pixelCoordinate), SkyCloudRender, SkyCloudDepth, SkyHazeFarScatter, SkyHazeFarTransmittance, SkyHazeSampler,
       pixelCoordinate, true, 0.0f, 1.0f, vec3(1.0f),
       radiance, noAlphaBlend, false, 0.0f, noForeground, 0.0f, false, cloudOverPixel);
   }

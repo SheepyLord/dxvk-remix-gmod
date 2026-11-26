@@ -7,7 +7,7 @@ including its desktop view. Ending the session makes the requested Enhanced sky 
 All 221 live library settings use `rtx.atmosphere.numos.` followed by the library suffix. For example,
 `rtx.atmosphere.numos.cloudDensity` defaults to 20 per kilometre, and `rtx.atmosphere.numos.moon2.phase`
 addresses the third configurable moon. Quality levels 0, 1 and 2 select High, Medium and Low.
-`rtx.volumetrics.enable` takes precedence over Enhanced aerial perspective and height fog.
+The Enhanced mist policy below controls how the two fog renderers share the view.
 
 | Additional option below `rtx.atmosphere.numos.` | Use |
 |---|---|
@@ -36,3 +36,10 @@ The `rays.` options control a camera-only pass over the sun's single scattering 
 `rangeKm`, `steps` and `historyWeight` control its reach, sampling and temporal filter.
 `debugView` shows removed light (1), the unshadowed integral (2), shadowed distance fraction (3),
 or start and end in red and green on a logarithmic distance scale (4).
+
+## Enhanced mist
+
+`rtx.atmosphere.numos.volumetrics` defaults to 0, which pauses Remix's froxel passes. Value 1 hands off from
+the player's Remix fog to NUMOS air at the camera froxel range. Value 2 restores the original exclusive
+selection by `rtx.volumetrics.enable`. The device reads the player's setting at frame begin and resets
+fog histories across a policy change. VR uses the Standard sky policy.

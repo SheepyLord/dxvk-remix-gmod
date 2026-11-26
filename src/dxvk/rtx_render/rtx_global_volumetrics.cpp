@@ -738,19 +738,25 @@ namespace dxvk {
     volumeArgs.froxelMaxDistance = (wx ? wx->froxelMaxDistanceMeters : froxelMaxDistanceMeters()) * RtxOptions::getMeterToWorldUnitScale();
     volumeArgs.froxelFireflyFilteringLuminanceThreshold = froxelFireflyFilteringLuminanceThreshold();
     volumeArgs.attenuationCoefficient = volumetricAttenuationCoefficient;
-    volumeArgs.enable = enable() && canUsePhysicalFog;
+    volumeArgs.enable = m_numosPolicy.playerEnabled && !m_numosPolicy.paused() && canUsePhysicalFog;
+    if (volumeArgs.enable && m_numosPolicy.split()) {
+      // The handoff and the actual froxel camera must agree even on a map with a short far plane.
+      volumeArgs.froxelMaxDistance = std::clamp(volumeArgs.froxelMaxDistance, 0.f,
+        std::max(0.f, float(mainCamera.getFarPlane() - mainCamera.getNearPlane())));
+      volumeArgs.enable = volumeArgs.froxelMaxDistance > 0.f ? NUMOS_VOLUME_BOUNDED : 0u;
+    }
     volumeArgs.enableTranslucentShadows = volumeArgs.enable && (wx ? wx->enableTranslucentShadows : enableTranslucentShadows());
     volumeArgs.scatteringCoefficient = volumetricScatteringCoefficient;
     volumeArgs.enableVolumeRISInitialVisibility = enableInitialVisibility();
     volumeArgs.enablevisibilityReuse = visibilityReuse();
-    const bool isViewHistoryInvalidated = mainCamera.isViewHistoryInvalidated(m_device->getCurrentFrameId());
+    const bool isViewHistoryInvalidated = m_numosPolicyChanged || mainCamera.isViewHistoryInvalidated(m_device->getCurrentFrameId());
     // Note: We need to invalidate the volumetric reservoir when detecting camera cut to avoid accumulating the history from different scenes
     volumeArgs.enableVolumeTemporalResampling = enableTemporalResampling() && !isViewHistoryInvalidated;
     volumeArgs.enableVolumeSpatialResampling = enableSpatialResampling() && !isViewHistoryInvalidated;
     volumeArgs.numSpatialSamples = spatialReuseMaxSampleCount();
     volumeArgs.spatialSamplingRadius = spatialReuseSamplingRadius();
     volumeArgs.numFroxelVolumes = m_numFroxelVolumes;     
-    volumeArgs.numActiveFroxelVolumes = enablePortalVolumes ? m_numFroxelVolumes : 1;
+    volumeArgs.numActiveFroxelVolumes = m_numosPolicy.paused() ? 0u : (enablePortalVolumes ? m_numFroxelVolumes : 1u);
     volumeArgs.inverseNumFroxelVolumes = 1.0f / static_cast<float>(m_numFroxelVolumes);
     // Note: Set to clamp to the center position (0.5) of the first and last froxel on the U axis to clamp to that value.
     volumeArgs.minFilteredRadianceU = 0.5f / static_cast<float>(m_froxelVolumeExtent.width);
@@ -951,11 +957,15 @@ namespace dxvk {
   }
 
   void RtxGlobalVolumetrics::onFrameBegin(Rc<DxvkContext>& ctx, const FrameBeginContext& frameBeginCtx) {
+    const SkyMode mode = m_device->getCommon()->skyMode();
+    const auto policy = numosVolumePolicy(mode, mode == SkyMode::Enhanced ? volumetrics() : 0, enable());
+    m_numosPolicyChanged = policy.resets(m_numosPolicy);
+    m_numosPolicy = policy;
     RtxPass::onFrameBegin(ctx, frameBeginCtx);
 
     m_swapTextures = !m_swapTextures;
 
-    if (m_rebuildFroxels) {
+    if (isActive() && m_rebuildFroxels) {
       createDownscaledResource(ctx, frameBeginCtx.downscaledExtent);
     }
   }
@@ -1006,6 +1016,6 @@ namespace dxvk {
   }
 
   bool RtxGlobalVolumetrics::isEnabled() const {
-    return true;
+    return !m_numosPolicy.paused();
   }
 }

@@ -465,8 +465,8 @@ namespace dxvk {
     SceneManager& sceneManager = ctx.getSceneManager();
     m_hostSkyOverride = sceneManager.getLightManager().getDomeLightArgs().active;
 
-    // Remix volumetrics and the NUMOS haze are exclusive, see "Haze and volumetrics" in documentation/NumosSky.md.
-    if (RtxGlobalVolumetrics::enable()) {
+    const auto& remixFog = ctx.getCommonObjects()->metaGlobalVolumetrics();
+    if (remixFog.numosPolicy().exclusiveRemix()) {
       settings.aerialPerspective = false;
       // The cloud composite applies the height fog by itself, so the fog has to be cleared separately.
       settings.fogVisibilityMeters = 0.0f;
@@ -486,7 +486,7 @@ namespace dxvk {
     numos::FrameInputs inputs;
     inputs.frameIndex = m_frameIndex;
     inputs.deltaSeconds = GlobalTime::get().deltaTime();
-    inputs.cameraCut = firstFrame || cameraManager.getLastCameraCutFrameId() + 1u >= deviceFrame;
+    inputs.cameraCut = firstFrame || remixFog.numosPolicyChanged() || cameraManager.getLastCameraCutFrameId() + 1u >= deviceFrame;
     if (inputs.cameraCut) {
       m_lastCameraCutFrame = m_frameIndex;
     }
@@ -533,7 +533,8 @@ namespace dxvk {
     inputs.localLights = impl.localLights.data();
     inputs.localLightCount = static_cast<uint32_t>(impl.localLights.size());
     inputs.hostSkyOverride = m_hostSkyOverride;
-    inputs.volumetricsHandoffWorldUnits = 0.0f;
+    inputs.volumetricsHandoffWorldUnits = constants.volumeArgs.enable == NUMOS_VOLUME_BOUNDED
+      ? constants.volumeArgs.froxelMaxDistance : 0.f;
     inputs.hostLocalLightInjection = false;
     inputs.debugViewActive = ctx.getCommonObjects()->metaDebugView().getDebugViewIndex() != DEBUG_VIEW_DISABLED;
 

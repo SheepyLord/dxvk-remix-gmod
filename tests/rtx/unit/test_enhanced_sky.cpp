@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <set>
 #include <string>
+#include "../../../src/dxvk/rtx_render/rtx_global_volumetrics.h"
 #include "../../../src/dxvk/rtx_render/rtx_fork_numos_rays.h"
 
 #include "../../../src/dxvk/rtx_render/rtx_numos_policy.h"
@@ -30,6 +31,20 @@ int main() {
     check(effectiveSkyMode(SkyMode::Enhanced, vr) == (vr ? SkyMode::Numos : SkyMode::Enhanced), "Enhanced sky");
   }
 
+  check(RtxGlobalVolumetrics::volumetrics.getFullName() == "rtx.atmosphere.numos.volumetrics", "Mist policy key");
+  for (SkyMode requested : {SkyMode::SkyboxRasterization, SkyMode::Numos, SkyMode::Enhanced}) {
+    for (bool vr : {false, true}) for (bool on : {false, true}) for (int rule = 0; rule <= 2; ++rule) {
+      const auto mode = effectiveSkyMode(requested, vr);
+      const auto policy = numosVolumePolicy(mode, rule, on);
+      const bool enhanced = mode == SkyMode::Enhanced;
+      check(policy.paused() == (enhanced && (rule == 0 || (rule == 1 && !on))), "Froxel dispatch gate");
+      check(policy.split() == (enhanced && rule == 1 && on), "Finite fog range");
+      check(policy.exclusiveRemix() == (enhanced && rule == 2 && on), "Legacy haze exclusion");
+      check(!policy.resets(policy), "Stable mist keeps history");
+      check(numosVolumePolicy(SkyMode::Numos, rule, on).resets(policy) == enhanced, "Leaving Enhanced resets history");
+      check(numosVolumePolicy(mode, (rule+1)%3, on).resets(policy) == enhanced, "Mist change resets history");
+    }
+  }
   for (int q = 0; q < 3; ++q) {
     const auto automatic = numosRayQuality(-1, q);
     const auto manual = numosRayQuality(q, (q+1)%3);

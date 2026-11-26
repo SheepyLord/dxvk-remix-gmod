@@ -460,6 +460,7 @@ void applyVolumetricLighting(
   out bool hasAlphaBlendSurface,
   out float alphaBlendDistance,
   out vec3 alphaBlendEmission,
+  out vec3 alphaHostTransmittance,
 #endif
   out vec3 radianceOutput)
 {
@@ -467,6 +468,7 @@ void applyVolumetricLighting(
   hasAlphaBlendSurface = false;
   alphaBlendDistance = 0.0f;
   alphaBlendEmission = vec3(0.0f);
+  alphaHostTransmittance = 1.xxx;
 #endif
 
   // Override the default volume sampling RNG seed offset
@@ -490,13 +492,17 @@ void applyVolumetricLighting(
   const bool fullRateVolumetrics = primaryMiss
     ? !bool(cb.sparseRenderingArgs.enableSparseVolumetricsPrimaryMiss)
     : !bool(cb.sparseRenderingArgs.enableSparseVolumetricsPrimaryHit);
+  bool volumeMiss = primaryMiss;
+#if COMPOSITE_SKY_PROVIDER
+  volumeMiss = volumeMiss || (cb.volumeArgs.enable == NUMOS_VOLUME_BOUNDED && viewDistance >= cb.volumeArgs.froxelMaxDistance);
+#endif
   if (pixelIsActive || fullRateVolumetrics)
   {
     vec2 volumeUV = cameraPixelCoordinateToScreenUV(cb.camera, pixelCoordinate);
     volumeUV.x /= cb.volumeArgs.numFroxelVolumes;
     integrateVolumetricNEE(
       randomState, VolumeFilteredRadianceAge, VolumeFilteredRadianceY, VolumeFilteredRadianceCoCg,
-      cb.volumeArgs, cb.timeSinceStartMS, pixelCoordinate, volumeUV, primaryMiss, cameraGetWorldPosition(cb.camera), viewDistance, primaryRayDirections.worldDirection,
+      cb.volumeArgs, cb.timeSinceStartMS, pixelCoordinate, volumeUV, volumeMiss, cameraGetWorldPosition(cb.camera), viewDistance, primaryRayDirections.worldDirection,
       volumetricPreintegratedRadiance, volumeAttenuation);
     controlMaskVolumeAttenuation = volumeAttenuation;
   }
@@ -512,7 +518,7 @@ void applyVolumetricLighting(
         transmittanceRandomState,
         cb.volumeArgs,
         cb.timeSinceStartMS,
-        primaryMiss,
+        volumeMiss,
         cameraGetWorldPosition(cb.camera),
         viewDistance,
         primaryRayDirections.worldDirection);
@@ -599,13 +605,26 @@ void applyVolumetricLighting(
         
         vec3 alphaVolumetricPreintegratedRadiance = vec3(0.0f, 0.0f, 0.0f);
         vec3 alphaVolumetricAttenuation = vec3(1.0f, 1.0f, 1.0f);
+        bool alphaVolumeMiss = false;
+#if COMPOSITE_SKY_PROVIDER
+        alphaVolumeMiss = cb.volumeArgs.enable == NUMOS_VOLUME_BOUNDED && surface.hitT >= cb.volumeArgs.froxelMaxDistance;
+#endif
         integrateVolumetricNEE(
           randomState, VolumeFilteredRadianceAge, VolumeFilteredRadianceY, VolumeFilteredRadianceCoCg,
-          cb.volumeArgs, cb.timeSinceStartMS, pixelCoordinate, volumeUV, false, cameraGetWorldPosition(cb.camera), surface.hitT, primaryRayDirections.worldDirection,
+          cb.volumeArgs, cb.timeSinceStartMS, pixelCoordinate, volumeUV, alphaVolumeMiss, cameraGetWorldPosition(cb.camera), surface.hitT, primaryRayDirections.worldDirection,
           alphaVolumetricPreintegratedRadiance, alphaVolumetricAttenuation);
 
         alphaBlendOutput *= alphaVolumetricAttenuation * (1 - backgroundAlpha);
-        alphaBlendOutput += alphaVolumetricPreintegratedRadiance * (1 - backgroundAlpha);
+#if COMPOSITE_SKY_PROVIDER
+        if (cb.volumeArgs.enable == NUMOS_VOLUME_BOUNDED) {
+          // Near lamp light is in front of both the far haze and the alpha surface.
+          alphaHostTransmittance = alphaVolumetricAttenuation;
+          alphaBlendEmission = alphaVolumetricPreintegratedRadiance * (1 - backgroundAlpha);
+        } else
+#endif
+        {
+          alphaBlendOutput += alphaVolumetricPreintegratedRadiance * (1 - backgroundAlpha);
+        }
       }
       else
       {
@@ -636,7 +655,7 @@ void applyVolumetricLighting(
       {
 #if COMPOSITE_SKY_PROVIDER
         // Shared emission joins after the haze, which fogs the surface alone as calculateFog does.
-        alphaBlendEmission = sharedRadiance;
+        alphaBlendEmission += sharedRadiance;
 #else
         alphaBlendOutput += sharedRadiance;
 #endif
@@ -904,6 +923,7 @@ vec4 compositeResult(
   bool hasAlphaBlendSurface;
   float alphaBlendDistance;
   vec3 alphaBlendEmission;
+  vec3 alphaHostTransmittance;
   cloudCoverage = 0.0f;
   skyLayer = vec3(0.0f);
 #endif
@@ -927,7 +947,7 @@ vec4 compositeResult(
     volumetricPreintegratedRadiance, volumeAttenuation, controlMaskVolumeAttenuation,
     alphaBlendOutput, backgroundAlpha,
 #if COMPOSITE_SKY_PROVIDER
-    hasAlphaBlendSurface, alphaBlendDistance, alphaBlendEmission,
+    hasAlphaBlendSurface, alphaBlendDistance, alphaBlendEmission, alphaHostTransmittance,
 #endif
     radianceOutput);
 
@@ -958,6 +978,7 @@ vec4 compositeResult(
     skyInput.foreground = foreground;
     skyInput.alphaBlendRadiance = alphaBlendOutput;
     skyInput.alphaBlendDistance = alphaBlendDistance;
+    skyInput.alphaHostTransmittance = alphaHostTransmittance;
     skyInput.backgroundAlpha = backgroundAlpha;
     skyInput.hasAlphaBlendSurface = hasAlphaBlendSurface;
     skyInput.volumeAttenuation = volumeAttenuation;
@@ -1007,6 +1028,7 @@ vec4 compositeResult(
     skyInput.foreground = skyForegroundCreateEmpty();
     skyInput.alphaBlendRadiance = alphaBlendOutput;
     skyInput.alphaBlendDistance = alphaBlendDistance;
+    skyInput.alphaHostTransmittance = alphaHostTransmittance;
     skyInput.backgroundAlpha = backgroundAlpha;
     skyInput.hasAlphaBlendSurface = true;
     skyInput.volumeAttenuation = volumeAttenuation;
