@@ -78,6 +78,76 @@ enhanced_AtmosphereArgs numosAirForPixel(uint2 pixel) {
   return a;
 }
 
+// Near scatter and local lamps belong to the real screen column. Let that
+// column yield to the mirrored far air over two degrees below eye level.
+float numosRealNearShare(float elevationY) {
+  return 1.f - smoothstep(0.f, .0349f, -elevationY);
+}
+
+// NUMOS miss composite with separate near and far directions. The mirrored
+// sky and cloud already contain atmospheric scatter. numosApplyAir removes
+// only the replaced column and adds the height fog in its correct order.
+void numosMirrorHaze(uint2 pixel, float3 view, float4 cloud, inout float3 radiance) {
+  const enhanced_AtmosphereArgs a = numosAirForPixel(pixel);
+  if (!cb.skyHazeActive || a.apFroxelSizeX == 0u) return;
+  const float2 uv = cameraPixelCoordinateToScreenUV(cb.camera, int2(pixel));
+  const CameraDirections ray = cameraScreenUVToDirection(cb.camera, uv, false);
+  const float forward = max(abs(ray.viewDirection.z), 1e-6f);
+  const float range = a.apFroxelRange / forward;
+  const float share = numosRealNearShare(view.y);
+  const float3 mirror = float3(view.x, -view.y, view.z);
+  NumosAirComposite air = {};
+  air.mode = enhanced_kNumosAirMiss;
+  air.nearT = 1.xxx;
+  if (share > 0.f) {
+    const float3 nearS = enhanced_apSampleNear(SkyHazeNearScatter, SkyHazeSampler, uv, 1e30f, a).rgb;
+    air.nearS = share * (nearS + enhanced_apLocalLightAirlight(SkyHazeLights, SkyHazeLightClusters,
+      SkyHazeFroxelAux, SkyHazeSampler, a, uv, ray.worldDirection, forward, a.apStartDistance, range));
+    air.nearT = lerp(1.xxx, enhanced_apNearTransmittance(view, range, a), share);
+  }
+  const float replaceEnd = lerp(a.apStartDistance, range, share);
+  float3 farT;
+  air.farSRange = enhanced_evalAerialPerspectiveFar(mirror, numosWorldToAirKm(replaceEnd, a), a,
+    SkyHazeFarScatter, SkyHazeFarTransmittance, SkyHazeSampler, farT);
+  air.invFarTRange = rcp(max(farT, 1e-4f.xxx));
+  air.fogT = exp(-enhanced_apFogOpticalDepth(mirror, replaceEnd, 1e30f, a));
+  air.fogS = numosFarFogRadiance(mirror, a) * (1.f - air.fogT);
+  float3 scatter, transmittance;
+  numosApplyAir(air, 1.xxx, 1.xxx, cloud, radiance, scatter, transmittance);
+}
+
+void applySkyHaze(uvec2 pixelCoordinate, bool primaryMiss, float distanceWorld, vec3 throughput, vec4 cloudOverPixel, inout vec3 radiance);
+
+// Screen clouds are premultiplied and already include their atmospheric air.
+// Apply the library's front height fog to the selected march with the same
+// mirrored range used above, before compositing the near column.
+float3 numosHorizonSkyPixel(uint2 pixel, float3 view, float3 background, bool cameraMiss, out float coverage) {
+  const bool lower = view.y < 0.f;
+  float4 cloud = 0.xxxx;
+  if (cb.skyCloudsValid && skyArgs.cloudRenderRTEnable != 0u && (!lower || (cameraMiss && (cb.skyCloudsValid & 2u) != 0u))) {
+    const float4 sample = lower ? SkyAntipodeCloud.Load(int3(pixel, 0)) : SkyCloudRender.Load(int3(pixel, 0));
+    cloud = float4(sample.rgb * (lower ? cb.skyAntipodeCloudScale : 1.f), 1.f - sample.a);
+    cloud *= numosHorizonCloudWeight(view.y, skyArgs.skyPixelAngle);
+    if (skyArgs.fogExtinctionPerKm > 0.f && cloud.a > 0.f) {
+      const float km = lower ? SkyAntipodeDepth.Load(int3(pixel, 0)).y : SkyCloudDepth.Load(int3(pixel, 0)).y;
+      if (km > 0.f) {
+        const CameraDirections ray = cameraPixelCoordinateToDirection(cb.camera, int2(pixel), false);
+        const float edge = numosAirForPixel(pixel).apFroxelRange / max(abs(ray.viewDirection.z), 1e-6f);
+        const float range = lower ? lerp(skyArgs.apStartDistance, edge, numosRealNearShare(view.y)) : edge;
+        const float distance = numosKmToWorld(km, skyArgs);
+        const float3 air = float3(view.x, abs(view.y), view.z);
+        const float fogT = exp(-enhanced_apFogOpticalDepth(air, min(range, distance), distance, skyArgs));
+        cloud.rgb = fogT * cloud.rgb + numosFarFogRadiance(air, skyArgs) * ((1.f - fogT) * cloud.a);
+      }
+    }
+  }
+  coverage = cloud.a;
+  float3 radiance = background * (1.f - cloud.a) + cloud.rgb;
+  if (lower) numosMirrorHaze(pixel, view, cloud, radiance);
+  else applySkyHaze(pixel, true, 0.f, 1.xxx, cloud, radiance);
+  return radiance;
+}
+
 // Applies the air between the camera and `distanceWorld`, or the sky on a miss.
 void applySkyHaze(
   uvec2 pixelCoordinate,
@@ -299,8 +369,12 @@ float3 numosRayFill(uint2 pixel, float3 direction) {
   return sum * (coverage / max(total, 1e-6f));
 }
 
-float3 numosCompositeSkyPixel(uint2 pixel, float3 direction, float3 dome, bool layerOnly, out float coverage) {
+float3 numosCompositeSkyPixel(uint2 pixel, float3 direction, float3 dome, bool layerOnly, bool cameraMiss, out float coverage) {
   const float3 view = normalize(enhanced_worldToAtmosphereYUp(direction, skyArgs.isZUp != 0u, skyArgs.flipUpAxis != 0u));
+  if ((numosNight.flags & kNumosNoHorizon) != 0u) {
+    const float3 background = layerOnly ? 0.xxx : numosVisibleSky(direction, skyArgs, skyArgs.isZUp, false, numosNight);
+    return numosHorizonSkyPixel(pixel, view, background, cameraMiss, coverage);
+  }
   NumosGroundHit hit = {};
   if ((numosNight.flags & kNumosFiniteGround) != 0u)
     hit = numosSkyGround(0.xxx, view, skyArgs);
@@ -327,7 +401,7 @@ float3 numosCompositeSkyPixel(uint2 pixel, float3 direction, float3 dome, bool l
 // A dome light replaces the sky behind the clouds.
 vec3 compositePrimarySky(uvec2 pixelCoordinate, vec3 direction, vec3 domeLightRadiance, bool cameraMiss, out float cloudCoverage)
 {
-  float3 sky = numosCompositeSkyPixel(pixelCoordinate, direction, domeLightRadiance, false, cloudCoverage);
+  float3 sky = numosCompositeSkyPixel(pixelCoordinate, direction, domeLightRadiance, false, cameraMiss, cloudCoverage);
   if (cameraMiss && skyEffects.rays.active && skyEffects.rays.debugView == 0u) {
     float3 loss = numosRayFill(pixelCoordinate, direction) * skyArgs.sunIlluminance;
     const float3 requested = loss * ((1.f - cloudCoverage) * skyEffects.rays.strength);
@@ -338,10 +412,10 @@ vec3 compositePrimarySky(uvec2 pixelCoordinate, vec3 direction, vec3 domeLightRa
 }
 
 // Returns what the clouds and haze add to the sky.
-vec3 compositeSkyLayerOverSky(uvec2 pixelCoordinate, float3 direction)
+vec3 compositeSkyLayerOverSky(uvec2 pixelCoordinate, float3 direction, bool cameraMiss)
 {
   float cloudCoverage;
-  return numosCompositeSkyPixel(pixelCoordinate, direction, 0.xxx, true, cloudCoverage) / cb.skyRadianceScale;
+  return numosCompositeSkyPixel(pixelCoordinate, direction, 0.xxx, true, cameraMiss, cloudCoverage) / cb.skyRadianceScale;
 }
 
 // Returns the opacity of the clouds at a pixel that gets no sky, such as an inactive sparse miss.
@@ -352,6 +426,13 @@ float getSkyCloudCoverage(uvec2 pixelCoordinate)
     return 0.0f;
   }
 
+  if ((numosNight.flags & kNumosNoHorizon) != 0u) {
+    const float3 d = cameraPixelCoordinateToDirection(cb.camera, pixelCoordinate, false).worldDirection;
+    const float y = enhanced_worldToAtmosphereYUp(d, skyArgs.isZUp != 0u, skyArgs.flipUpAxis != 0u).y;
+    if (y < 0.f && (cb.skyCloudsValid & 2u) == 0u) return 0.f;
+    const float t = y < 0.f ? SkyAntipodeCloud.Load(int3(pixelCoordinate, 0)).a : SkyCloudRender.Load(int3(pixelCoordinate, 0)).a;
+    return (1.f - t) * numosHorizonCloudWeight(y, skyArgs.skyPixelAngle);
+  }
   const float alpha = 1.f - SkyCloudRender.Load(ivec3(pixelCoordinate, 0)).a;
   if ((numosNight.flags & kNumosFiniteGround) == 0u || alpha <= 0.f) return alpha;
   const float3 dir = cameraPixelCoordinateToDirection(cb.camera, pixelCoordinate, false).worldDirection;
@@ -362,7 +443,7 @@ float getSkyCloudCoverage(uvec2 pixelCoordinate)
 
 // Gives a pixel the depth and screen space motion vector of the cloud over it, as upscalers take one layer per pixel.
 // The depth switches in the middle of the band, because a blended depth would describe no surface.
-void applyCloudMotionVectors(uvec2 pixelCoordinate, float cloudCoverage)
+void applyCloudMotionVectors(uvec2 pixelCoordinate, float cloudCoverage, bool cameraMiss)
 {
   if (!cb.cloudMotionVectors || cloudCoverage <= 0.0f)
   {
@@ -370,7 +451,10 @@ void applyCloudMotionVectors(uvec2 pixelCoordinate, float cloudCoverage)
   }
 
   // The entry and mean distance are in km, and the entry is negative where the ray met no cloud.
-  const vec2 depthKm = SkyCloudDepth.Load(ivec3(pixelCoordinate, 0)).xy;
+  const vec3 direction = cameraPixelCoordinateToDirection(cb.camera, pixelCoordinate, false).worldDirection;
+  const bool opposite = cameraMiss && (numosNight.flags & kNumosNoHorizon) != 0u &&
+    enhanced_worldToAtmosphereYUp(direction, skyArgs.isZUp != 0u, skyArgs.flipUpAxis != 0u).y < 0.f;
+  const vec2 depthKm = opposite ? SkyAntipodeDepth.Load(int3(pixelCoordinate, 0)) : SkyCloudDepth.Load(int3(pixelCoordinate, 0)).xy;
   if (depthKm.x < 0.0f || depthKm.y <= 0.0f)
   {
     return;
@@ -386,7 +470,6 @@ void applyCloudMotionVectors(uvec2 pixelCoordinate, float cloudCoverage)
 
   // The G-buffer projects primary hits the same way: an unjittered ray, jittered depth and unjittered motion.
   const float distanceWorld = numosKmToWorld(depthKm.y, skyArgs);
-  const vec3 direction = cameraPixelCoordinateToDirection(cb.camera, pixelCoordinate, false).worldDirection;
   const vec3 cloudPosition = cameraGetWorldPosition(cb.camera) + direction * distanceWorld;
 
   // A cloud past the far plane takes the depth of the sky. A miss depth below 0.5 means reversed depth.
@@ -396,7 +479,10 @@ void applyCloudMotionVectors(uvec2 pixelCoordinate, float cloudCoverage)
   const float cloudDepth = missDepth >= 0.5f ? min(projectedDepth, missDepth) : max(projectedDepth, missDepth);
 
   const vec2 ndc = cameraPixelCoordinateToNDC(cb.camera, pixelCoordinate);
-  const vec2 cloudMotion = cameraCalcMotionVectorPixel(cb.camera, ndc, cameraWorldPosToPrevNDC(cb.camera, cloudPosition));
+  // For an antipodal cloud the apparent position is reflected about each frame's eye.
+  const float3 previousCloud = opposite ? cloudPosition + 2.f * (cameraGetPreviousWorldPosition(cb.camera)
+                                        - cameraGetWorldPosition(cb.camera)) : cloudPosition;
+  const vec2 cloudMotion = cameraCalcMotionVectorPixel(cb.camera, ndc, cameraWorldPosToPrevNDC(cb.camera, previousCloud));
 
   const bool cloudDominates = weight >= 0.5f;
   PrimaryScreenSpaceMotionVector[pixelCoordinate] = lerp(PrimaryScreenSpaceMotionVector[pixelCoordinate], cloudMotion, weight);

@@ -5371,7 +5371,7 @@ msgstr "オゾン"
 msgid "Density of ozone layer"
 msgstr "オゾン層の密度"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767 src/dxvk/rtx_render/rtx_numos_ui.cpp:316
 msgid "No Horizon"
 msgstr "地平線なし"
 

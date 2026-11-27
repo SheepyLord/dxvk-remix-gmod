@@ -197,3 +197,28 @@ distance and coloured throughput separately for each compacted path. After depth
 composite integrates that segment through the current air cache, adds the lit ground
 and the cloud dome, and applies the camera-to-mirror air. With haze off the ordinary
 NUMOS sky is used. Indirect sky lighting keeps the library's own ground.
+
+With **No Horizon** selected, the eye-level lower hemisphere uses a 512 × 128
+RGBA16F table. Its texels are the lower rows of NUMOS's 512 × 256 sky view.
+The path length and transmission use the mirrored elevation, while the Sun,
+each moon, zodiacal light and celestial catalogue use the actual sightline.
+The table is baked on first use and whenever the main renderer bakes its sky
+view. The image night gets its usual stellar in-scatter correction. Both
+halves sample their own side of the horizon when filtering the final texel.
+
+Camera misses see a second NUMOS renderer's screen clouds in the opposite
+direction. Both camera rotations are point-reflected about their respective
+eyes, retaining view-space depth and jitter. The renderer starts each frame
+with the main wind, evolution and clocks and the measured ground. It uses
+all-sky depth, with aerial perspective, probes, lightning, secondary dome and
+night assets disabled. Its clouds are converted to the main pre-exposure.
+Motion follows a cloud's positive apparent depth and the previous eye's
+reflection point. Real surfaces use the main depth-clipped clouds and air.
+
+Across the last half degree the camera and dome clouds fade into the shared
+horizon air. The real near field and its local lights give way to mirrored
+far air over two degrees below eye level. At steeper angles the mirrored
+height fog starts at the host volumetric handoff. The night image, meteors,
+catalogue stars and lit moons retain their celestial directions. The Sun and
+its corona set. Secondary rays use the main cloud dome at the antipode.
+Disabling the option releases the second renderer and lower table.

@@ -112,6 +112,9 @@
 #define COMPOSITE_SKY_NIGHT_SAMPLER                                102
 #define COMPOSITE_SKY_GROUND_PATHS                                 103
 #define COMPOSITE_SKY_FROXEL_LIGHTING                              104
+#define COMPOSITE_SKY_LOWER_AIR                                    105
+#define COMPOSITE_SKY_ANTIPODE_CLOUD                               106
+#define COMPOSITE_SKY_ANTIPODE_DEPTH                               107
 
 // Inputs/Outputs
 

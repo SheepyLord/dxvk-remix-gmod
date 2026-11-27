@@ -171,6 +171,7 @@
 #define BINDING_SKY_STARLIGHT_LOW                412
 #define BINDING_SKY_MOON                         413
 #define BINDING_SKY_NIGHT_CONTROLS               414
+#define BINDING_SKY_LOWER_AIR                    415
 
 // Note: Used to represent a non-existent buffer
 #define BINDING_INDEX_INVALID uint16_t(0xFFFF)
@@ -237,6 +238,7 @@
   TEXTURE2D(BINDING_SKY_TRANSMITTANCE_LUT)                          \
   TEXTURE2D(BINDING_SKY_MULTISCATTERING_LUT)                        \
   TEXTURE2D(BINDING_SKY_VIEW_LUT)                                   \
+  TEXTURE2D(BINDING_SKY_LOWER_AIR)                                   \
   SAMPLER(BINDING_SKY_VIEW_SAMPLER)                                 \
   TEXTURE2D(BINDING_SKY_CLOUD_TRANSMITTANCE_LUT)                    \
   TEXTURE3D(BINDING_SKY_CLOUD_SHADOW_MAP)                           \

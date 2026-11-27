@@ -78,16 +78,40 @@ float3 numosVisibleDiscs(float3 view, enhanced_AtmosphereArgs args, float3 airT,
   return light;
 }
 
+// The lower bake stores the lower half of the library LUT at its original
+// texel centres. Wrap azimuth explicitly, including at the seam of the night sky.
+float3 numosHorizonSkyAir(float3 view, enhanced_AtmosphereArgs args) {
+  const float elevation = asin(clamp(view.y, -1.f, 1.f));
+  const float azimuth = frac(atan2(view.z, view.x) / (2.f * enhanced_kPi));
+  if (view.y >= 0.f) {
+    // Exclude the first ground texel from the upper horizon's bilinear footprint.
+    const float v = max(.5f + .5f * sqrt(elevation / (.5f * enhanced_kPi)), .5f + .5f / args.skyViewLutHeight);
+    return enhanced_sampleAzimuthWrappedLut(enhanced_AtmosphereSkyViewLut, enhanced_AtmosphereSkyViewSampler, float2(azimuth, v), 0.f).rgb;
+  }
+  const float2 uv = float2(azimuth, 1.f - sqrt(-elevation / (.5f * enhanced_kPi)));
+  return enhanced_sampleAzimuthWrappedLut(NumosLowerAir, enhanced_AtmosphereSkyViewSampler, uv, 0.f).rgb;
+}
+
+float numosHorizonCloudWeight(float y, float pixelAngle) {
+  // Each cloud march ends at its own planet limb. Taper only the last half
+  // degree into the horizon air, where unrelated distant clouds meet.
+  return smoothstep(0.f, max(.00873f, 2.f * pixelAngle), abs(y));
+}
+
 // Same layers as NUMOS evalSkyRadiance, with one visible-disc evaluation for both
 // camera and PSR. The real atmosphere and stellar footprint also apply inside a disc.
-float3 numosVisibleSky(float3 directionWorld, enhanced_AtmosphereArgs args, bool isZUp, bool reflected, NumosNightArgs night) {
+float3 numosVisibleSky(float3 directionWorld, enhanced_AtmosphereArgs args, bool isZUp, bool reflected, NumosNightArgs night, bool carryDiscs = true) {
   const bool flat = (args.debugSkyBisectFlags & 2u) != 0u;
   if (flat && reflected) return .5f.xxx;
   const float3 view = normalize(enhanced_worldToAtmosphereYUp(directionWorld, isZUp, args.flipUpAxis != 0));
-  float3 sky = flat ? .5f.xxx : enhanced_sampleSkyViewLutForRay(view, enhanced_AtmosphereSkyViewLut,
+  const bool noHorizon = (night.flags & kNumosNoHorizon) != 0u;
+  const bool lower = noHorizon && view.y < 0.f;
+  float3 sky = flat ? .5f.xxx : noHorizon ? numosHorizonSkyAir(view, args) : enhanced_sampleSkyViewLutForRay(view, enhanced_AtmosphereSkyViewLut,
                                 enhanced_AtmosphereSkyViewSampler) + enhanced_evalSkyGroundRadiance(view, args);
   float3 airT;
-  if (enhanced_skyAboveHorizon(view, args, airT)) {
+  const float3 airDir = lower ? float3(view.x, -view.y, view.z) : view;
+  if (lower) night.fullSun = 0.xxx; // the Sun and its corona still set
+  if (enhanced_skyAboveHorizon(airDir, args, airT)) {
     float throughMoons;
     // The exposed photosphere keeps its surface brightness. The lunar silhouette
     // hides it here; only the illumination of the air, clouds and scene was reduced.
@@ -108,15 +132,16 @@ float3 numosVisibleSky(float3 directionWorld, enhanced_AtmosphereArgs args, bool
 #endif
     if (!flat && throughMoons > 0.f)
       sky += airT * numosHostNight(view, args, night) * throughMoons;
-    sky = (reflected ? sky : max(sky, 0.xxx)) + discs;
+    sky = (reflected ? sky : max(sky, 0.xxx)) + (carryDiscs ? discs : 0.xxx);
   }
   // The composite covers the camera sky with its screen clouds. A PSR miss sees
   // the cloud dome's premultiplied light and transmittance, sampled once.
   if (reflected && args.cloudSecondaryLutEnable != 0u) {
-    const float2 uv = enhanced_cloudDomeDirToUv(view);
+    const float2 uv = enhanced_cloudDomeDirToUv(lower ? -view : view);
     const float4 cloud = enhanced_sampleCloudDomeLutSmooth(enhanced_AtmosphereCloudSecondaryLut,
                                                             enhanced_AtmosphereSkyViewSampler, uv, 0.f);
-    sky = sky * cloud.a + cloud.rgb;
+    const float3 over = sky * cloud.a + cloud.rgb;
+    sky = noHorizon ? lerp(sky, over, numosHorizonCloudWeight(view.y, args.skyPixelAngle)) : over;
   }
   return max(sky, 0.xxx);
 }

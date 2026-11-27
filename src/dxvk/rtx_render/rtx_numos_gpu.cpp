@@ -169,6 +169,7 @@ namespace dxvk {
 
   void NumosGpu::beginFrame(const Rc<DxvkContext>& ctx, bool restoreStarAir) {
     m_starAir.beginFrame(restoreStarAir);
+    m_bakedSkyView = false;
     m_ctx = ctx;
     m_constantsOffset = 0;
     for (GpuHandle h : m_retiredConstants) {
@@ -598,6 +599,7 @@ namespace dxvk {
       m_ctx->pushConstants(0, size, push);
     }
     m_ctx->dispatch(desc.groupsX, desc.groupsY, desc.groupsZ);
+    if (desc.pass == uint32_t(numos::PassId::sky_view_lut)) m_bakedSkyView = true;
   }
 
   void NumosGpu::barrier() {

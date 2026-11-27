@@ -701,7 +701,7 @@ void applySkyContribution(
     pixelCoordinate, primaryRayDirections.worldDirection, domeLightRadiance, cameraMiss, cloudCoverage);
   if (cb.skyWriteBiasMask)
   {
-    skyLayer += skyWeight * compositeSkyLayerOverSky(pixelCoordinate, primaryRayDirections.worldDirection) * radianceScale;
+    skyLayer += skyWeight * compositeSkyLayerOverSky(pixelCoordinate, primaryRayDirections.worldDirection, cameraMiss) * radianceScale;
   }
 #else
   if (!cb.domeLightArgs.active)
@@ -1191,7 +1191,7 @@ void main(uint2 threadIndex : SV_DispatchThreadID, uint2 localIndex : SV_GroupTh
     controlMaskTransmittance);
 
 #if COMPOSITE_SKY_PROVIDER
-  applyCloudMotionVectors(pixelCoordinate, cloudCoverage);
+  applyCloudMotionVectors(pixelCoordinate, cloudCoverage, primaryMiss);
   writeSkyBiasMask(pixelCoordinate, finalOutput.rgb, skyLayer);
   if (skyEffects.rays.debugView != 0u) {
     float3 diagnostic = 0.xxx;

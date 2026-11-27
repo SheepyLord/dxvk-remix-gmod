@@ -5371,7 +5371,7 @@ msgstr "오존"
 msgid "Density of ozone layer"
 msgstr "오존층 밀도"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767 src/dxvk/rtx_render/rtx_numos_ui.cpp:316
 msgid "No Horizon"
 msgstr "지평선 없음"
 

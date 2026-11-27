@@ -135,6 +135,7 @@ Texture2D enhanced_AtmosphereMultiscatteringLut;
 
 layout(binding = BINDING_SKY_VIEW_LUT)
 Texture2D enhanced_AtmosphereSkyViewLut;
+layout(binding = BINDING_SKY_LOWER_AIR) Texture2D<float4> NumosLowerAir;
 
 layout(binding = BINDING_SKY_VIEW_SAMPLER)
 SamplerState enhanced_AtmosphereSkyViewSampler;

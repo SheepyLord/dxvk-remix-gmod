@@ -24,6 +24,9 @@
 // The ray tracing passes reach the NUMOS sky only through these functions, see documentation/NumosSky.md.
 
 #include "numos/host/numos_host.slangh"
+#include "rtx/pass/numos/numos_night.h"
+layout(binding = BINDING_SKY_NIGHT_CONTROLS) ConstantBuffer<NumosNightArgs> numosNight;
+#include "rtx/pass/numos/numos_visible_discs.slangh"
 
 // Returns true while NUMOS replaces the rasterized sky.
 bool skyProviderActive()
@@ -36,6 +39,14 @@ bool skyProviderActive()
 // The sun and moon disks belong only on paths that no light sample follows, see "Sky paths" in documentation/NumosSky.md.
 vec3 skyProviderRadiance(vec3 directionWorld, uvec2 pixelCoordinate, bool applySkyIndirectScale, uint skyDisks)
 {
+  if ((numosNight.flags & kNumosNoHorizon) != 0u) {
+    const float3 view = enhanced_worldToAtmosphereYUp(directionWorld, cb.isZUp != 0u, skyArgs.flipUpAxis != 0u);
+    if (view.y < max(.00873f, 2.f * skyArgs.skyPixelAngle)) {
+      const float scale = applySkyIndirectScale ? max(skyArgs.skyIndirectRadianceScale, 0.f) : 1.f;
+      return cb.skyRadianceUnscale * scale * numosVisibleSky(directionWorld, skyArgs, cb.isZUp, true,
+                                                           numosNight, skyDisks == NUMOS_SKY_DISKS_ALL);
+    }
+  }
   const bool isPrimaryRay = false;
 
   // NUMOS pre-exposes its radiance, and the path tracer works in unscaled radiance.

@@ -345,6 +345,7 @@ dxvk_src = files([
   'rtx_render/rtx_fork_numos_night.h',
   'rtx_render/rtx_fork_numos_rays.cpp',
   'rtx_render/rtx_fork_numos_rays.h',
+  'rtx_render/rtx_fork_numos_horizon.h',
   'rtx_render/rtx_fork_numos_rainbow.h',
   'rtx_render/rtx_fork_numos_volume.h',
   'rtx_render/rtx_numos.h',

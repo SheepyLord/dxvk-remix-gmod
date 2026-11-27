@@ -34,6 +34,7 @@
 #include "rtx_numos_ui.h"
 #include "rtx_numos_ui_state.h"
 #include "rtx_numos.h"
+#include "rtx_atmosphere.h"
 #include "rtx_numos_settings.h"
 #include "rtx_numos_weather.h"
 #include "rtx_fork_numos_rays.h"
@@ -43,7 +44,6 @@
 #include "rtx_imgui.h"
 #include "rtx_options.h"
 #include "../dxvk_context.h"
-#include "../dxvk_device.h"
 
 namespace ImGui {
   void TextSeparator(const char* text, float preWidth);
@@ -313,7 +313,7 @@ namespace dxvk {
       }
       void showSkyTab() {
         setting("sunIntensity", "Sun Intensity", 0.01f, 0.0f, 100.0f, "%.2f");
-
+        RemixGui::Checkbox("No Horizon", &RtxAtmosphere::noHorizonObject());
         const bool timeCycle = boolValue("timeCycleEnable");
         ImGui::BeginDisabled(timeCycle);
         setting("sunElevation", "Sun Elevation", 0.01f, -90.0f, 90.0f, "%.2f deg");

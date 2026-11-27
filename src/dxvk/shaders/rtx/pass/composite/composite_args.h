@@ -125,11 +125,14 @@ struct CompositeArgs {
   uint skyHostOverride;
   // The haze replaces the depth based fog while this is set.
   uint skyHazeActive;
-  uint skyCloudsValid;
+  uint skyCloudsValid; // bit 0 main screen clouds, bit 1 antipode screen clouds
   uint skyWriteBiasMask;
   uint skyBiasMaskKeepUnorderedEmissive;
   uint cloudMotionVectors;
   float cloudMotionVectorCoverage;
   // The depth that a primary miss writes, which the depth of clouds never passes.
   float skyMissDepth;
+#if defined(__cplusplus) || COMPOSITE_SKY_PROVIDER
+  float skyAntipodeCloudScale; // opposite screen clouds into the main pre-exposure
+#endif
 };

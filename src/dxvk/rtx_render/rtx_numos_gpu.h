@@ -41,6 +41,7 @@ namespace dxvk {
 
     // Every IGpu call until endFrame records into this context.
     void beginFrame(const Rc<DxvkContext>& ctx, bool restoreStarAir);
+    bool bakedSkyView() const { return m_bakedSkyView; }
 
     // The context holds the device that owns this object, so keeping it past the frame would keep the device alive.
     void endFrame() {
@@ -127,6 +128,7 @@ namespace dxvk {
     numos::GpuHandle m_nextHandle = 1;
     std::vector<Pass> m_passes;
     bool m_shaderLoadFailed = false;
+    bool m_bakedSkyView = false;
 
     // The constants ring is written in the command stream and rewinds every frame.
     // It is never written whole and exceeds DXVK's rename limit, so it is never renamed.

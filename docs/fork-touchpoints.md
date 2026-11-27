@@ -4257,3 +4257,14 @@ The emitted lights and the standalone library shaders keep their physical illumi
   lighting without camera extinction. The composite, rainbow and PSR resolver use this
   surface for hazed misses. The G-buffer and composite binding indices, resource
   manager and `rtx_numos.cpp` carry both reflected-ground records to the post-depth air.
+
+### Enhanced No Horizon
+
+- `rtx_fork_numos_horizon.h` reflects both cameras and selects the second renderer's
+  settings. `rtx_numos.cpp` owns both the renderer and the lower sky-view table.
+  `rtx_numos_gpu.*` reports the main sky-view dispatch and `rtx_numos_ui.cpp`
+  exposes the shared option on the Enhanced Sky page.
+- `numos_horizon_air.comp.slang` keeps the pin's quadrature and night sources with
+  independent march and phase directions. The common/composite bindings, sky
+  provider, visible-disc helper and composite carry the lower atmosphere, clouds,
+  motion and haze to camera misses and specular and indirect gathers.

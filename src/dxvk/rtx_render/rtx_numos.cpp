@@ -30,6 +30,9 @@
 #include "rtx_numos.h"
 #include "rtx_atmosphere.h"
 #include "rtx_fork_numos_night.h"
+#include "rtx_fork_numos_horizon.h"
+#include "rtx/pass/numos/numos_horizon_bindings.h"
+#include <rtx_shaders/numos_horizon_air.h>
 #include "rtx_numos_ui_state.h"
 #include "dxvk_device.h"
 #include "dxvk_scoped_annotation.h"
@@ -108,6 +111,9 @@ namespace dxvk {
         SAMPLERCUBE(COMPOSITE_SKY_PROBE_TEXTURE)
         TEXTURE2D(COMPOSITE_SKY_FOREGROUND_INPUT)
         TEXTURE2DARRAY(COMPOSITE_SKY_GROUND_PATHS)
+        TEXTURE2D(COMPOSITE_SKY_LOWER_AIR)
+        TEXTURE2D(COMPOSITE_SKY_ANTIPODE_CLOUD)
+        TEXTURE2D(COMPOSITE_SKY_ANTIPODE_DEPTH)
         TEXTURE3D(COMPOSITE_SKY_FROXEL_LIGHTING)
         TEXTURE2D(COMPOSITE_SKY_SECONDARY_HIT_DISTANCE_INPUT)
         CONSTANT_BUFFER(COMPOSITE_SKY_ARGS_INPUT)
@@ -185,8 +191,18 @@ namespace dxvk {
       return settings.cloudPerformancePreset == 1 ? numos::PassId::cloud_render_fast : numos::PassId::cloud_render;
     }
 
-    // Binds NUMOS's outputs.
-    // Binds null resources and a valid sampler when there is no GPU adapter.
+    class HorizonAirShader : public ManagedShader {
+      SHADER_SOURCE(HorizonAirShader, VK_SHADER_STAGE_COMPUTE_BIT, numos_horizon_air)
+      BEGIN_PARAMETER()
+        CONSTANT_BUFFER(SKY_VIEW_LUT_ATMOSPHERE_ARGS)
+        TEXTURE2D(SKY_VIEW_LUT_TRANSMITTANCE_INPUT)
+        TEXTURE2D(SKY_VIEW_LUT_MULTISCATTERING_INPUT)
+        SAMPLER(SKY_VIEW_LUT_SAMPLER)
+        RW_TEXTURE2D(SKY_VIEW_LUT_OUTPUT)
+        TEXTURE2D(SKY_VIEW_LUT_STARLIGHT_LOW)
+      END_PARAMETER()
+    };
+
     class OutputBinder {
     public:
       OutputBinder(RtxContext& ctx, const NumosGpu* pGpu)
@@ -219,6 +235,39 @@ namespace dxvk {
   struct RtxNumos::Impl {
     NumosGpu gpu;
     numos::Renderer renderer;
+    std::unique_ptr<numos::Renderer> antipode;
+    Resources::Resource lowerAir;
+    float lastAuthoredTime = -1.f;
+    uint32_t antipodeCutFrame = 0;
+
+    void releaseHorizon() {
+      if (!antipode) return;
+      antipode->releaseGpuResources(gpu);
+      antipode.reset();
+      lowerAir.reset();
+    }
+
+    void bakeLowerAir(RtxContext& ctx, const numos::FrameOutputs& out, bool restoreStars) {
+      if (!lowerAir.isValid()) {
+        const VkExtent3D extent { out.args.skyViewLutWidth, out.args.skyViewLutHeight / 2, 1 };
+        Rc<DxvkContext> dxvkCtx = &ctx;
+        lowerAir = Resources::createImageResource(dxvkCtx, "NUMOS no-horizon air", extent, VK_FORMAT_R16G16B16A16_SFLOAT);
+      }
+      auto args = out.args;
+      if (restoreStars)
+        args.nightGlowInScatter = args.nightGlowInScatter + args.nightSkyIlluminance * numosMissingStarInScatter(args.nightSkyFlags, args.nightSkyGain);
+      const auto slice = gpu.uploadConstants(&args, sizeof(args));
+      const OutputBinder binder(ctx, &gpu);
+      ctx.bindResourceBuffer(SKY_VIEW_LUT_ATMOSPHERE_ARGS, DxvkBufferSlice(gpu.getBuffer(slice.buffer), slice.offset, slice.size));
+      binder.bindView(SKY_VIEW_LUT_TRANSMITTANCE_INPUT, out.transmittanceLut);
+      binder.bindView(SKY_VIEW_LUT_MULTISCATTERING_INPUT, out.multiscatteringLut);
+      binder.bindSampler(SKY_VIEW_LUT_SAMPLER, out.skyViewSampler);
+      ctx.bindResourceView(SKY_VIEW_LUT_OUTPUT, lowerAir.view, nullptr);
+      binder.bindView(SKY_VIEW_LUT_STARLIGHT_LOW, out.nightSkyStarlightLow);
+      ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT, HorizonAirShader::getShader());
+      ctx.dispatch((args.skyViewLutWidth + 15) / 16, (args.skyViewLutHeight / 2 + 15) / 16, 1);
+    }
+
     NumosWeather weather;
     NumosSkyRays rays;
     int rayQuality = 0;
@@ -242,6 +291,7 @@ namespace dxvk {
         if (light != nullptr) { light->markForGarbageCollection(); }
       }
       m_impl->gpu.endFrame();
+      m_impl->releaseHorizon();
       m_impl->renderer.releaseGpuResources(m_impl->gpu);
     }
   }
@@ -467,6 +517,10 @@ namespace dxvk {
     m_hazeActive = false;
     m_postDepthDone = false;
     if (!selected) {
+      m_impl->releaseHorizon();
+      ctx.bindResourceView(COMPOSITE_SKY_LOWER_AIR, nullptr, nullptr);
+      ctx.bindResourceView(COMPOSITE_SKY_ANTIPODE_CLOUD, nullptr, nullptr);
+      ctx.bindResourceView(COMPOSITE_SKY_ANTIPODE_DEPTH, nullptr, nullptr);
       // These composite slots have no consumer in the other sky modes. Drop their
       // references so switching away cannot retain a second set of night textures.
       ctx.bindResourceView(COMPOSITE_SKY_NIGHT_STARS, nullptr, nullptr);
@@ -591,10 +645,29 @@ namespace dxvk {
     inputs.hostLocalLightInjection = false;
     inputs.debugViewActive = ctx.getCommonObjects()->metaDebugView().getDebugViewIndex() != DEBUG_VIEW_DISABLED;
 
+    const bool noHorizon = RtxAtmosphere::noHorizon() && !m_hostSkyOverride;
+    auto before = impl.renderer.simulationState();
+    if (impl.lastAuthoredTime != settings.timeOfDayHours) before.timeOfDayHours = settings.timeOfDayHours;
+    impl.lastAuthoredTime = settings.timeOfDayHours;
     impl.renderer.beginFrame(impl.gpu, inputs);
     ++m_frameIndex;
 
     const numos::FrameOutputs& out = impl.renderer.outputs();
+    if (noHorizon) {
+      const bool first = !impl.antipode;
+      if (first) impl.antipode = std::make_unique<numos::Renderer>();
+      if (first || impl.gpu.bakedSkyView()) impl.bakeLowerAir(ctx, out, imageNight);
+      numos::FrameInputs opposite = inputs;
+      setNumosAntipodeCamera(opposite, shaderCamera);
+      opposite.cameraCut = first || inputs.cameraCut;
+      if (opposite.cameraCut) impl.antipodeCutFrame = inputs.frameIndex;
+      opposite.lastCameraCutFrame = impl.antipodeCutFrame;
+      impl.antipode->setSettings(numosAntipodeSettings(settings, out.groundLevelWorldUnits));
+      impl.antipode->setSimulationState(before);
+      impl.antipode->beginFrame(impl.gpu, opposite);
+    } else {
+      impl.releaseHorizon();
+    }
     if (publishUi) {
       std::lock_guard lock(m_uiMutex);
       if (!m_uiStatus) m_uiStatus = std::make_unique<NumosUiStatus>();
@@ -620,7 +693,8 @@ namespace dxvk {
     auto night = prepareNumosNight(ctx, imageNight, out, eclipse);
     auto& groundPaths = resources.getRaytracingOutput().m_skyGroundPaths;
     const auto& extent = resources.getCompactedStorageExtent();
-    if (m_hazeActive && out.args.apFroxelSizeX > 0u) night.flags |= kNumosFiniteGround;
+    if (noHorizon) night.flags |= kNumosNoHorizon;
+    else if (m_hazeActive && out.args.apFroxelSizeX > 0u) night.flags |= kNumosFiniteGround;
     if ((night.flags & kNumosFiniteGround) && (RtxOptions::enablePSRR() || RtxOptions::enablePSTR())) {
       night.flags |= kNumosGroundRecords;
       if (!groundPaths.isValid() || groundPaths.image->info().extent != extent)
@@ -650,6 +724,8 @@ namespace dxvk {
     Impl& impl = *m_impl;
     const numos::GpuHandle linearViewZ = impl.gpu.setExternalView(kLinearViewZView, rtOutput.m_primaryLinearViewZ.view);
     impl.renderer.dispatchPostDepth(impl.gpu, linearViewZ, rtOutput.m_raytraceArgs.primaryDirectMissLinearViewZ);
+    // Zero is a miss even for a pixel covered by real geometry in the main view.
+    if (impl.antipode) impl.antipode->dispatchPostDepth(impl.gpu, linearViewZ, 0.f);
     m_postDepthDone = true;
 
     // NUMOS updates its args after the cloud pass, and the composite reads those.
@@ -682,6 +758,7 @@ namespace dxvk {
     binder.bindView(BINDING_SKY_TRANSMITTANCE_LUT, out.transmittanceLut);
     binder.bindView(BINDING_SKY_MULTISCATTERING_LUT, out.multiscatteringLut);
     binder.bindView(BINDING_SKY_VIEW_LUT, out.skyViewLut);
+    ctx.bindResourceView(BINDING_SKY_LOWER_AIR, m_rendering ? m_impl->lowerAir.view : nullptr, nullptr);
     binder.bindSampler(BINDING_SKY_VIEW_SAMPLER, out.skyViewSampler);
     binder.bindView(BINDING_SKY_CLOUD_TRANSMITTANCE_LUT, out.cloudSkyTransmittanceLut);
     binder.bindView(BINDING_SKY_CLOUD_SHADOW_MAP, out.cloudShadowMap);
@@ -716,6 +793,12 @@ namespace dxvk {
     args.skyHazeActive = m_hazeActive;
     args.skyCloudsValid = m_postDepthDone && out.args.cloudRenderRTEnable &&
                           gpu.getView(out.cloudRender) != nullptr && gpu.getView(out.cloudDepth) != nullptr;
+    if (args.skyCloudsValid && m_impl->antipode) {
+      const auto& opposite = m_impl->antipode->outputs();
+      args.skyAntipodeCloudScale = args.skyRadianceScale / std::max(opposite.radianceScale, 1e-12f);
+      if (gpu.getView(opposite.cloudRender) != nullptr && gpu.getView(opposite.cloudDepth) != nullptr)
+        args.skyCloudsValid |= 2u;
+    }
     args.cloudMotionVectors = cloudMotionVectors();
     args.cloudMotionVectorCoverage = cloudMotionVectorCoverage();
     args.skyWriteBiasMask = writesUpscalerBiasMask();
@@ -755,6 +838,9 @@ namespace dxvk {
     binder.bindView(COMPOSITE_SKY_TRANSMITTANCE_LUT_INPUT, out.transmittanceLut);
     binder.bindView(COMPOSITE_SKY_MULTISCATTERING_LUT_INPUT, out.multiscatteringLut);
     binder.bindView(COMPOSITE_SKY_VIEW_LUT_INPUT, out.skyViewLut);
+    ctx.bindResourceView(COMPOSITE_SKY_LOWER_AIR, m_impl->lowerAir.view, nullptr);
+    binder.bindView(COMPOSITE_SKY_ANTIPODE_CLOUD, m_impl->antipode ? m_impl->antipode->outputs().cloudRender : 0);
+    binder.bindView(COMPOSITE_SKY_ANTIPODE_DEPTH, m_impl->antipode ? m_impl->antipode->outputs().cloudDepth : 0);
     binder.bindSampler(COMPOSITE_SKY_VIEW_SAMPLER_INPUT, out.skyViewSampler);
     binder.bindView(COMPOSITE_SKY_CLOUD_TRANSMITTANCE_LUT_INPUT, out.cloudSkyTransmittanceLut);
     binder.bindView(COMPOSITE_SKY_CLOUD_SHADOW_MAP_INPUT, out.cloudShadowMap);

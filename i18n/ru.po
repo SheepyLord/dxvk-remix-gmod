@@ -5371,7 +5371,7 @@ msgstr "Озон"
 msgid "Density of ozone layer"
 msgstr "Плотность озонового слоя"
 
-#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:767 src/dxvk/rtx_render/rtx_numos_ui.cpp:316
 msgid "No Horizon"
 msgstr "Без горизонта"
 
