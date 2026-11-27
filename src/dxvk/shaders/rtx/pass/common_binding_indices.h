@@ -172,6 +172,8 @@
 #define BINDING_SKY_MOON                         413
 #define BINDING_SKY_NIGHT_CONTROLS               414
 #define BINDING_SKY_LOWER_AIR                    415
+#define BINDING_SKY_FAR_SCATTER                  416
+#define BINDING_SKY_FAR_TRANSMITTANCE            417
 
 // Note: Used to represent a non-existent buffer
 #define BINDING_INDEX_INVALID uint16_t(0xFFFF)

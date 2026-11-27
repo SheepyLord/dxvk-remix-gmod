@@ -87,8 +87,8 @@
 #define RESOLVE_SKY_LIT_PARTICLES 1
 #include "rtx/algorithm/resolve.slangh"
 #include "rtx/algorithm/sky_provider.slangh"
-#include "rtx/pass/numos/numos_ground.slangh"
 #include "rtx/algorithm/volume_lighting.slangh"
+#include "rtx/pass/numos/numos_psr_sky.slangh"
 #include "rtx/pass/post_fx/post_fx_motion_blur_geometry_flags.slangh"
 #include "rtx/algorithm/nee_cache_light.slangh"
 #include "rtx/utility/gpu_printing.slangh"
@@ -224,13 +224,6 @@ void geometryResolverStoreSkyPsrSurface(uvec2 pixelCoordinate, float hitDistance
   }
 
   SkyForeground foreground = skyForegroundUnpack(SkyForegroundOutput[pixelCoordinate]);
-  if ((numosNight.flags & kNumosGroundRecords) != 0u) {
-    const uint2 slot = loadGBufferStoreCoordinate(pixelCoordinate);
-    if (hasGBufferSlot(slot)) {
-      SkyGroundPathsOutput[uint3(slot, 0)] = uint4(0);
-      SkyGroundPathsOutput[uint3(slot, 1)] = uint4(0);
-    }
-  }
   foreground.depthKm = -max(numosWorldToKm(hitDistance, skyArgs), 1e-5f);
   SkyForegroundOutput[pixelCoordinate] = skyForegroundPack(foreground);
 }
@@ -3108,14 +3101,15 @@ void geometryPSRResolverVertex(
   }
   else
   {
+    const bool enhancedSky = skyProviderActive() && !cb.domeLightArgs.active;
     if (cb.domeLightArgs.active)
     {
       skyRadiance = cb.domeLightArgs.radiance * sampleDomeLightTexture(LinearWrapSampler, ray.direction, cb.domeLightArgs.textureIndex, cb.domeLightArgs.worldToLightTransform);
     }
-    else if (skyProviderActive())
+    else if (enhancedSky)
     {
       // A PSR path is specular from the camera on, so no light sample follows it and it carries the disks.
-      skyRadiance = cb.skyRadianceUnscale * numosVisibleSky(ray.direction, skyArgs, cb.isZUp, true, numosNight);
+      skyRadiance = numosPsrSky(ray);
     }
 #ifdef ATMOSPHERE_AVAILABLE
     else if (cb.skyMode == 1)
@@ -3130,23 +3124,9 @@ void geometryPSRResolverVertex(
       // Output radiance from sky probe
       skyRadiance = cb.skyBrightness * SkyProbe.SampleLevel(ray.direction, 0);
     }
-    skyRadiance *= calcVolumetricAttenuation(cb.volumeArgs, none, true, 0.0f, ray.origin, ray.direction);
-    float skyShare = 1.f;
-    if (skyProviderActive() && (numosNight.flags & kNumosGroundRecords) != 0u && hasGBufferSlot(geometryPSRResolverState.compactedCoordinate)) {
-      const float3 view = enhanced_worldToAtmosphereYUp(ray.direction, skyArgs.isZUp != 0u, skyArgs.flipUpAxis != 0u);
-      const float3 origin = numosWorldToKmYUp(ray.origin - skyArgs.cameraPosition, skyArgs);
-      const NumosGroundHit hit = numosSkyGround(origin, view, skyArgs);
-      if (hit.coverage > 0.f) {
-        const float3 volumeT = calcVolumetricAttenuation(cb.volumeArgs, none, false, numosKmToWorld(hit.km, skyArgs), ray.origin, ray.direction);
-        const float3 weight = geometryPSRResolverState.attenuation * radianceAttenuation * volumeT * hit.coverage;
-        const uint path = geometryPSRResolverState.primarySurface ? 0u : 1u;
-        SkyGroundPathsOutput[uint3(geometryPSRResolverState.compactedCoordinate, path)] = uint4(
-          packFloat2x16(origin.xy), packFloat2x16(float2(origin.z, hit.km)),
-          pack32(u16vec2(round(sphereDirectionToUnsignedOctahedral(ray.direction) * 65535.f))), packAttenuation(weight));
-        skyShare -= hit.coverage;
-      }
-    }
-    emissiveRadiance += skyRadiance * (radianceAttenuation * skyShare);
+    if (!enhancedSky)
+      skyRadiance *= calcVolumetricAttenuation(cb.volumeArgs, none, true, 0.0f, ray.origin, ray.direction);
+    emissiveRadiance += skyRadiance * radianceAttenuation;
   }
 
   // Note: Emissive radiance handled first so objects with opacity do not attenuate themselves.

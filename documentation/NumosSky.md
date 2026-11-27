@@ -191,12 +191,21 @@ that distance using its own units per kilometre, so changing Haze World Scale ch
 the air traversed without moving the ground. Both sides of a partially covered pixel
 are shaded before blending across one traced pixel.
 
-The camera samples the regular finite-surface haze and screen clouds. For a reflected
-or transmitted sky miss, the G-buffer saves its final segment's origin, direction,
-distance and coloured throughput separately for each compacted path. After depth the
-composite integrates that segment through the current air cache, adds the lit ground
-and the cloud dome, and applies the camera-to-mirror air. With haze off the ordinary
-NUMOS sky is used. Indirect sky lighting keeps the library's own ground.
+The cloud shadow map is sampled at the sky's actual ground hit translated into the
+cloud frame. From within two fine shadow texels of ground level, a grazing pixel can
+span many shadow texels. As its footprint grows from half a texel to one and a half,
+the foreground ground shadow limits the direct key light. The diffuse sky light,
+finite path length and one-pixel limb coverage keep their ordinary values.
+
+The camera samples the regular finite-surface haze and screen clouds. A reflected or
+transmitted sky miss shades its final segment in PSR. It samples the existing far-air
+tables for its direction and ground distance, integrates height fog from the ray's
+own altitude, and composites the main premultiplied cloud dome. The ordinary PSR
+throughput carries this light back to the first surface. The composite applies the
+camera-to-surface air there. The outgoing segment uses the atmosphere table baked
+at camera height and omits the post-depth near field's local lamps and scene shadows.
+This path needs no per-pixel ground storage. With haze off the ordinary NUMOS sky
+is used. Indirect sky lighting keeps the library's own ground.
 
 With **No Horizon** selected, the eye-level lower hemisphere uses a 512 × 128
 RGBA16F table. Its texels are the lower rows of NUMOS's 512 × 256 sky view.

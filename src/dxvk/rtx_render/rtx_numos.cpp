@@ -110,11 +110,9 @@ namespace dxvk {
         SAMPLER2D(COMPOSITE_SKY_LIGHT_TEXTURE)
         SAMPLERCUBE(COMPOSITE_SKY_PROBE_TEXTURE)
         TEXTURE2D(COMPOSITE_SKY_FOREGROUND_INPUT)
-        TEXTURE2DARRAY(COMPOSITE_SKY_GROUND_PATHS)
         TEXTURE2D(COMPOSITE_SKY_LOWER_AIR)
         TEXTURE2D(COMPOSITE_SKY_ANTIPODE_CLOUD)
         TEXTURE2D(COMPOSITE_SKY_ANTIPODE_DEPTH)
-        TEXTURE3D(COMPOSITE_SKY_FROXEL_LIGHTING)
         TEXTURE2D(COMPOSITE_SKY_SECONDARY_HIT_DISTANCE_INPUT)
         CONSTANT_BUFFER(COMPOSITE_SKY_ARGS_INPUT)
         CONSTANT_BUFFER(COMPOSITE_SKY_NIGHT_CONTROLS)
@@ -691,18 +689,8 @@ namespace dxvk {
       ui.ready = true;
     }
     auto night = prepareNumosNight(ctx, imageNight, out, eclipse);
-    auto& groundPaths = resources.getRaytracingOutput().m_skyGroundPaths;
-    const auto& extent = resources.getCompactedStorageExtent();
     if (noHorizon) night.flags |= kNumosNoHorizon;
     else if (m_hazeActive && out.args.apFroxelSizeX > 0u) night.flags |= kNumosFiniteGround;
-    if ((night.flags & kNumosFiniteGround) && (RtxOptions::enablePSRR() || RtxOptions::enablePSTR())) {
-      night.flags |= kNumosGroundRecords;
-      if (!groundPaths.isValid() || groundPaths.image->info().extent != extent)
-        groundPaths = Resources::createImageResource(dxvkCtx, "NUMOS reflected ground", extent, VK_FORMAT_R32G32B32A32_UINT,
-                                                    2, VK_IMAGE_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D_ARRAY);
-    } else {
-      groundPaths.reset();
-    }
     ctx.writeToBuffer(m_argsBuffer, kNightArgsOffset, sizeof(night), &night);
     ctx.writeToBuffer(m_argsBuffer, 0, sizeof(numos::AtmosphereArgs), &out.args);
 
@@ -759,6 +747,9 @@ namespace dxvk {
     binder.bindView(BINDING_SKY_MULTISCATTERING_LUT, out.multiscatteringLut);
     binder.bindView(BINDING_SKY_VIEW_LUT, out.skyViewLut);
     ctx.bindResourceView(BINDING_SKY_LOWER_AIR, m_rendering ? m_impl->lowerAir.view : nullptr, nullptr);
+    // The far field is already baked before PSR. Bind the same pair the composite reads.
+    binder.bindView(BINDING_SKY_FAR_SCATTER, out.apFarScatter);
+    binder.bindView(BINDING_SKY_FAR_TRANSMITTANCE, out.apFarTransmittance);
     binder.bindSampler(BINDING_SKY_VIEW_SAMPLER, out.skyViewSampler);
     binder.bindView(BINDING_SKY_CLOUD_TRANSMITTANCE_LUT, out.cloudSkyTransmittanceLut);
     binder.bindView(BINDING_SKY_CLOUD_SHADOW_MAP, out.cloudShadowMap);
@@ -809,7 +800,6 @@ namespace dxvk {
       RtxOptions::isDLSSEnabled() && ctx.getCommonObjects()->metaDLSS().isBiasCurrentColorEnabled();
 
     ctx.bindResourceView(COMPOSITE_SKY_FOREGROUND_INPUT, rtOutput.m_skyForeground.view, nullptr);
-    ctx.bindResourceView(COMPOSITE_SKY_GROUND_PATHS, rtOutput.m_skyGroundPaths.view, nullptr);
     ctx.bindResourceView(COMPOSITE_SKY_SECONDARY_HIT_DISTANCE_INPUT, rtOutput.m_secondaryHitDistance.view, nullptr);
     ctx.bindResourceView(COMPOSITE_SKY_BIAS_MASK_INPUT_OUTPUT, args.skyWriteBiasMask
       ? rtOutput.m_sharedBiasCurrentColorMask.view(Resources::AccessType::ReadWrite)
@@ -831,7 +821,6 @@ namespace dxvk {
     binder.bindView(COMPOSITE_SKY_HAZE_FAR_SCATTER_INPUT, out.apFarScatter);
     binder.bindView(COMPOSITE_SKY_HAZE_FAR_TRANSMITTANCE_INPUT, out.apFarTransmittance);
     binder.bindView(COMPOSITE_SKY_HAZE_FROXEL_AUX_INPUT, out.apFroxelAux);
-    binder.bindView(COMPOSITE_SKY_FROXEL_LIGHTING, out.apFroxelLighting);
     binder.bindBuffer(COMPOSITE_SKY_HAZE_LIGHTS_INPUT, out.apLights);
     binder.bindBuffer(COMPOSITE_SKY_HAZE_LIGHT_CLUSTERS_INPUT, out.apLightClusters);
     binder.bindSampler(COMPOSITE_SKY_HAZE_SAMPLER_INPUT, out.linearClampSampler);

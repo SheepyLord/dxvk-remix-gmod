@@ -89,8 +89,10 @@ RWTexture2D<float> SharedRadianceB;
 // Holds a packed SkyForeground for every pixel, and exists only while the sky provider is selected.
 layout(rg32ui, binding = GBUFFER_BINDING_SKY_FOREGROUND_OUTPUT)
 RWTexture2D<uint2> SkyForegroundOutput;
-layout(rgba32ui, binding = GBUFFER_BINDING_SKY_GROUND_PATHS_OUTPUT)
-RWTexture2DArray<uint4> SkyGroundPathsOutput;
+layout(binding = BINDING_SKY_FAR_SCATTER)
+Texture3D<float4> NumosFarScatter;
+layout(binding = BINDING_SKY_FAR_TRANSMITTANCE)
+Texture3D<float4> NumosFarTransmittance;
 
 layout(r16f, binding = GBUFFER_BINDING_SHARED_INTEGRATION_SURFACE_PDF_OUTPUT)
 RWTexture2D<float> SharedIntegrationSurfacePdf;

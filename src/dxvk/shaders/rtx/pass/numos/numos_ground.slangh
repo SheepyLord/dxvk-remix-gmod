@@ -7,6 +7,7 @@
 struct NumosGroundHit {
   float coverage;
   float km;
+  float originHeightKm;
   float3 ground;
   float3 skyDir;
 };
@@ -20,6 +21,7 @@ NumosGroundHit numosGroundHit(float3 origin, float3 dir, float altitude, float r
   const float mu = dot(up, dir);
   const float width = max(1e-6f, pixelAngle * sqrt(saturate(1.f - limb * limb)));
   NumosGroundHit hit;
+  hit.originHeightKm = h;
   hit.coverage = saturate(.5f + (limb - mu) / width);
   hit.skyDir = dir;
   float3 groundDir = dir;
@@ -40,20 +42,40 @@ NumosGroundHit numosSkyGround(float3 origin, float3 dir, enhanced_AtmosphereArgs
   return numosGroundHit(origin, dir, max(args.cameraAltitudeKm, 0.f), args.planetRadius, args.skyPixelAngle);
 }
 
+// This is the position lookup used for real geometry. The source may be the
+// Sun or the key moon. Cloud density and shadow strength are applied once.
+float numosGroundKeyTransmission(float3 ground, enhanced_AtmosphereArgs args) {
+  const float3 cloudPosition = args.cameraWorldPosYUpKm + ground;
+  const float opticalDepth = enhanced_cloudShadowMapSunOpticalDepth(enhanced_AtmosphereCloudShadowMap,
+    enhanced_AtmosphereCloudNoise3DSampler, cloudPosition, enhanced_getCloudPlanetCenterWorldKm(args), args);
+  return lerp(1.f, exp(-opticalDepth * args.cloudDensity), args.cloudShadowStrength);
+}
+
 // Pinned evalSkyGroundRadiance's Lambertian surface, before view extinction.
 // Ground shadow coordinates use the cloud datum, which can differ from the sky's.
-float3 numosBareGround(float3 origin, float3 dir, NumosGroundHit hit, enhanced_AtmosphereArgs args) {
+float3 numosBareGround(float3 origin, NumosGroundHit hit, enhanced_AtmosphereArgs args) {
   const float3 groundPos = hit.ground;
-  const float3 groundUp = normalize(groundPos + float3(0.f, args.planetRadius + max(args.cameraAltitudeKm, 0.f), 0.f));
+  const float3 planetCenter = float3(0.f, -(args.planetRadius + max(args.cameraAltitudeKm, 0.f)), 0.f);
+  const float3 groundUp = normalize(groundPos - planetCenter);
   float keyLightCloudT = 1.f;
   if (args.cloudEnabled > .5f && args.cloudCoverageMean >= .01f && args.cloudShadowLive != 0u) {
-    const NumosGroundHit cloudHit = numosGroundHit(origin, dir, max(args.cameraWorldPosYUpKm.y, 0.f),
-                                                  args.planetRadius, args.skyPixelAngle);
-    if (cloudHit.coverage > 0.f) {
-      const float opticalDepth = enhanced_cloudShadowMapSunOpticalDepth(enhanced_AtmosphereCloudShadowMap,
-        enhanced_AtmosphereCloudNoise3DSampler, args.cameraWorldPosYUpKm + cloudHit.ground,
-        enhanced_getCloudPlanetCenterWorldKm(args), args);
-      keyLightCloudT = lerp(1.f, exp(-opticalDepth * args.cloudDensity), args.cloudShadowStrength);
+    keyLightCloudT = numosGroundKeyTransmission(groundPos, args);
+    // From a low eye, sunlit gaps on the distant ground collapse into a bright
+    // stripe. Where a traced pixel spans several shadow texels, retain the
+    // shadow of the foreground datum. Resolved shadows and a sunlit foreground
+    // keep their full contrast. Only direct illumination needs this filter.
+    const float texelKm = 2.f * args.cloudShadowHalfU[0].x / float(enhanced_kCloudShadowMapSize);
+    if (texelKm > 0.f && hit.originHeightKm < 2.f * texelKm && hit.km > 0.f) {
+      const float3 ray = (groundPos - origin) / hit.km;
+      const float footprintKm = hit.km * args.skyPixelAngle / max(-dot(ray, groundUp), 1e-6f);
+      const float weight = (1.f - smoothstep(texelKm, 2.f * texelKm, hit.originHeightKm))
+                         * smoothstep(.5f * texelKm, 1.5f * texelKm, footprintKm);
+      if (weight > 0.f) {
+        const float3 eyeUp = normalize(origin - planetCenter);
+        const float3 foreground = origin - eyeUp * hit.originHeightKm;
+        const float foregroundT = numosGroundKeyTransmission(foreground, args);
+        keyLightCloudT = lerp(keyLightCloudT, min(keyLightCloudT, foregroundT), weight);
+      }
     }
   }
 

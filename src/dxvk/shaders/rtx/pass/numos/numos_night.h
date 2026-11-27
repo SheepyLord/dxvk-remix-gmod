@@ -9,7 +9,6 @@ static const uint kNumosNightGalaxy = 4u;
 static const uint kNumosNightNebula = 8u;
 static const uint kNumosNightImage = 16u;
 static const uint kNumosFiniteGround = 32u;
-static const uint kNumosGroundRecords = 64u;
 static const uint kNumosNoHorizon = 128u;
 
 // Solid-angle means in fractions of the reference sun's illuminance per steradian:

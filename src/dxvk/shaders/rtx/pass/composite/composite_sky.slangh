@@ -37,7 +37,6 @@ struct SkyCompositeInput
 {
   // The scene without the parts below and without volumetric in-scatter.
   vec3 radiance;
-  vec3 reflectedGroundLayer;
   // The PSR paths, which are each hazed at their own virtual distance.
   vec3 primaryPathRadiance;
   vec3 secondaryPathRadiance;
@@ -171,41 +170,6 @@ void applySkyHaze(
     pixelCoordinate, primaryMiss, distanceWorld, noVolumeAttenuation, throughput, cloudOverPixel, radiance);
 }
 
-// Reflection and transmission can leave the scene on different rays. Read the
-// current post-depth air along each final segment, then haze the common camera leg.
-void numosReflectedGround(uint2 slot, inout SkyCompositeInput input) {
-  [unroll] for (uint path = 0; path < 2; ++path) {
-    const uint4 record = SkyGroundPaths.Load(int4(slot, path, 0));
-    if (record.w == 0u) continue;
-    const float3 weight = unpackAttenuation(record.w) / cb.skyRadianceScale;
-    const float2 first = unpackFloat2x16(record.x);
-    const float2 second = unpackFloat2x16(record.y);
-    const float3 originKm = float3(first, second.x);
-    const float3 dir = unsignedOctahedralToSphereDirection(float2(unpack16(record.z)) / 65535.f);
-    const float3 view = enhanced_worldToAtmosphereYUp(dir, skyArgs.isZUp != 0u, skyArgs.flipUpAxis != 0u);
-    NumosGroundHit hit = numosSkyGround(originKm, view, skyArgs);
-    hit.km = second.y;
-    hit.ground = originKm + view * hit.km;
-    float3 origin = skyArgs.cameraPosition + numosKmYUpToWorld(originKm, skyArgs);
-    const float distance = numosKmToWorld(hit.km, skyArgs);
-    const float nearLength = min(skyArgs.apFroxelRange, distance);
-    float3 nearT, farT;
-    const float3 nearS = numosAirSegment(cb.camera, skyArgs, origin, dir, nearLength, 8u, .5f,
-      SkyHazeFroxelLighting, SkyHazeFroxelAux, SkyHazeSampler, enhanced_AtmosphereTransmittanceLut,
-      enhanced_AtmosphereMultiscatteringLut, enhanced_AtmosphereCloudShadowMap, enhanced_AtmosphereCloudNoise3DSampler, nearT);
-    const float3 farS = numosAirSegment(cb.camera, skyArgs, origin + dir * nearLength, dir, distance - nearLength, 16u, .5f,
-      SkyHazeFroxelLighting, SkyHazeFroxelAux, SkyHazeSampler, enhanced_AtmosphereTransmittanceLut,
-      enhanced_AtmosphereMultiscatteringLut, enhanced_AtmosphereCloudShadowMap, enhanced_AtmosphereCloudNoise3DSampler, farT);
-    float4 cloud = float4(0.xxx, 1.f);
-    if (skyArgs.cloudSecondaryLutEnable != 0u)
-      cloud = enhanced_sampleCloudDomeLutSmooth(enhanced_AtmosphereCloudSecondaryLut, enhanced_AtmosphereSkyViewSampler,
-                                               enhanced_cloudDomeDirToUv(view), 0.f);
-    const float3 layer = weight * (cloud.rgb + cloud.a * (nearS + nearT * farS));
-    input.reflectedGroundLayer += layer;
-    input.radiance += layer + weight * cloud.a * nearT * farT * numosBareGround(originKm, view, hit, skyArgs);
-  }
-}
-
 // Composites the clouds and haze over a hit pixel, whose inputs and outputs are in NUMOS's scale.
 SkyCompositeResult compositeSkyOverSurfaceInternal(uvec2 pixelCoordinate, SkyCompositeInput input)
 {
@@ -307,7 +271,7 @@ SkyCompositeResult compositeSkyOverSurface(uvec2 pixelCoordinate, SkyCompositeIn
 SkyCompositeResult compositeSkyLayerOverSurface(uvec2 pixelCoordinate, SkyCompositeInput input)
 {
   SkyCompositeInput layerInput = input;
-  layerInput.radiance = input.reflectedGroundLayer;
+  layerInput.radiance = vec3(0.0f);
   layerInput.primaryPathRadiance = vec3(0.0f);
   layerInput.secondaryPathRadiance = vec3(0.0f);
   layerInput.foregroundRadiance = vec3(0.0f);
@@ -390,7 +354,7 @@ float3 numosCompositeSkyPixel(uint2 pixel, float3 direction, float3 dome, bool l
   coverage = upperCloud;
   if (hit.coverage == 0.f) return upper;
 
-  const float3 ground = layerOnly ? 0.xxx : numosBareGround(0.xxx, view, hit, skyArgs);
+  const float3 ground = layerOnly ? 0.xxx : numosBareGround(0.xxx, hit, skyArgs);
   float lowerCloud;
   const float3 lower = compositeOverSkyInternal(pixel, ground, false, numosKmToWorld(hit.km, skyArgs), lowerCloud);
   coverage = lerp(upperCloud, lowerCloud, hit.coverage);

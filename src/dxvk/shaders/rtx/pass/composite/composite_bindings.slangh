@@ -137,8 +137,6 @@ Texture2D<uint2> SkyForegroundInput;
 layout(binding = COMPOSITE_SKY_LOWER_AIR) Texture2D<float4> NumosLowerAir;
 layout(binding = COMPOSITE_SKY_ANTIPODE_CLOUD) Texture2D<float4> SkyAntipodeCloud;
 layout(binding = COMPOSITE_SKY_ANTIPODE_DEPTH) Texture2D<float2> SkyAntipodeDepth;
-layout(binding = COMPOSITE_SKY_GROUND_PATHS) Texture2DArray<uint4> SkyGroundPaths;
-layout(binding = COMPOSITE_SKY_FROXEL_LIGHTING) Texture3D<float4> SkyHazeFroxelLighting;
 
 layout(binding = COMPOSITE_SKY_SECONDARY_HIT_DISTANCE_INPUT)
 Texture2D<float> SecondaryHitDistance;

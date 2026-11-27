@@ -991,8 +991,6 @@ vec4 compositeResult(
     }
     else if (foreground.hasPsrSurface() && pixelIsActive)
     {
-      if ((numosNight.flags & kNumosGroundRecords) != 0u)
-        numosReflectedGround(compactedCoordinate, skyInput);
       // The flags and attenuation of the paths are compacted, so only active pixels can separate them.
       if (primaryLinearViewZ != cb.primaryDirectMissLinearViewZ)
       {
