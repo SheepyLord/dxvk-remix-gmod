@@ -936,11 +936,6 @@ uint32_t RtxAtmosphere::loadNightImage(Rc<DxvkContext> ctx, bool starMap) {
        | (m_starMapNebula.view != nullptr ? kNumosNightNebula : 0u);
 }
 
-float RtxAtmosphere::solarDiscCoverage(const Vector3& sun, float sunRadius, const Vector3& moon, float moonRadius) {
-  const float area = discOverlapArea(sunRadius, moonRadius, angleBetween(sun, moon));
-  return std::clamp(area / (dxvk::kPi * sunRadius * sunRadius), 0.f, 1.f);
-}
-
 void RtxAtmosphere::bindNightImage(RtxContext& ctx, uint32_t stars, uint32_t galaxy, uint32_t nebula,
                                    uint32_t constellations, uint32_t sampler) const {
   ctx.bindResourceView(stars, m_starMap.view != nullptr ? m_starMap.view : m_skyTextureStandInView, nullptr);

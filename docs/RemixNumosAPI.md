@@ -58,6 +58,9 @@ Cloud and near-haze visibility are sampled along the part of the curtain in fron
 
 The host applies `rtx.atmosphere.numos.nightSkyImage` to NUMOS's effective `nightSkyStars` setting
 at frame start. The existing Stars and Milky Way checkbox in Alt+X edits that same source choice.
+The image and shooting stars get six stops above the physical Milky Way calibration. The real stars
+use its original light units. `rtx.atmosphere.eclipseEnable` and `rtx.atmosphere.eclipseTotalityLight`
+also govern the Enhanced sky's sunlight and its light on clouds and surfaces.
 
 In the Alt+X developer menu, Game Setup → Step 2: Parameter Tuning → Sky Tuning uses the same `rtx.skyMode` option as the API.
 Enhanced adds six tabs and a built-in weather selector. Graphics Settings exposes the night, haze and

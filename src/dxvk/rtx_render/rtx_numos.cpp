@@ -60,7 +60,7 @@ namespace dxvk {
 
   namespace {
     constexpr size_t kNightArgsOffset = align(sizeof(numos::AtmosphereArgs), 256);
-    static_assert(sizeof(NumosNightArgs) == 80);
+    static_assert(sizeof(NumosNightArgs) == 96);
 
     numos::Vector3 toNumos(const Vector3& v) {
       return numos::Vector3(v.x, v.y, v.z);
@@ -225,6 +225,7 @@ namespace dxvk {
     numos::EmittedLight emittedLights[numos::kMaxMoons + 2];
     RtLight* lights[numos::kMaxMoons + 2] = {};
     float emittedRadianceScale = 1.0f;
+    float previousDaylight = 1.0f;
 
     explicit Impl(DxvkDevice* pDevice)
       : gpu(pDevice, env::getDllDirectory() + "/numos/spirv") { }
@@ -498,7 +499,8 @@ namespace dxvk {
 
     // The weather reaches NUMOS inside the settings, so FrameInputs::weather stays null.
     const numos::Settings base = NumosSettings::resolved();
-    numos::Settings settings = impl.weather.update(base, GlobalTime::get().deltaTime());
+    const float dt = GlobalTime::get().deltaTime();
+    numos::Settings settings = impl.weather.update(base, dt);
     const bool imageNight = nightSkyImage();
     // The source choice owns the effective catalogue flag, including on the first
     // frame with an older config. NUMOS also uses it for the blurred sky-LUT image.
@@ -518,6 +520,9 @@ namespace dxvk {
     // The haze assumes air between the camera and the surfaces, so a camera inside a medium gets none.
     m_hazeActive = settings.aerialPerspective && !m_hostSkyOverride &&
                    constants.startInMediumMaterialIndex == SURFACE_INDEX_INVALID;
+    const float authoredSunIntensity = settings.sunIntensity;
+    const auto eclipse = applyNumosSolarEclipse(settings, impl.renderer, dt, RtxAtmosphere::eclipseEnable(),
+                                                RtxAtmosphere::eclipseTotalityLight());
     impl.renderer.setSettings(settings);
 
     impl.gpu.beginFrame(dxvkCtx, !settings.nightSkyStars);
@@ -529,8 +534,10 @@ namespace dxvk {
 
     numos::FrameInputs inputs;
     inputs.frameIndex = m_frameIndex;
-    inputs.deltaSeconds = GlobalTime::get().deltaTime();
-    inputs.cameraCut = firstFrame || remixFog.numosPolicyChanged() || cameraManager.getLastCameraCutFrameId() + 1u >= deviceFrame;
+    inputs.deltaSeconds = dt;
+    const bool eclipseCut = std::min(eclipse.daylight, impl.previousDaylight) * 2.f < std::max(eclipse.daylight, impl.previousDaylight);
+    impl.previousDaylight = eclipse.daylight;
+    inputs.cameraCut = firstFrame || eclipseCut || remixFog.numosPolicyChanged() || cameraManager.getLastCameraCutFrameId() + 1u >= deviceFrame;
     if (inputs.cameraCut) {
       m_lastCameraCutFrame = m_frameIndex;
     }
@@ -592,6 +599,7 @@ namespace dxvk {
       auto& ui = *m_uiStatus;
       ui.base = base;
       ui.shown = settings;
+      ui.shown.sunIntensity = authoredSunIntensity; // eclipse attenuation is not a weather override
       ui.shown.fogVisibilityMeters = weatherVisibility;
       ui.shown.aerialPerspective = weatherHaze;
       ui.preset = impl.weather.target();
@@ -607,7 +615,7 @@ namespace dxvk {
       ui.shaderFailure = false;
       ui.ready = true;
     }
-    const auto night = prepareNumosNight(ctx, imageNight, out.args);
+    const auto night = prepareNumosNight(ctx, imageNight, out, eclipse);
     ctx.writeToBuffer(m_argsBuffer, kNightArgsOffset, sizeof(night), &night);
     ctx.writeToBuffer(m_argsBuffer, 0, sizeof(numos::AtmosphereArgs), &out.args);
 

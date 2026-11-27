@@ -97,7 +97,7 @@ use the Night sky editor's weights, colours and master brightness. Choosing the 
 restores the library's ordinary visible night. Shooting stars and the Moon's Gaussian glow work with
 either source. A solar occultation adds the chromosphere and corona around the existing disc.
 
-The 80-byte `NumosNightArgs` slice is ready before the G-buffer. The camera binds it at 97, its four DDS
+The 96-byte `NumosNightArgs` slice is ready before the G-buffer. The camera binds it at 97, its four DDS
 views at 98–101 and its wrap-U sampler at 102. The PSR miss uses 414 and the existing night-image
 slots. The two modes share the texture cache, including zero-weight release and tier-specific filenames.
 
@@ -107,6 +107,15 @@ bake. The DXVK adapter restores the missing scattered light to the sky-view pass
 stellar gain and pre-exposed reference illuminance. The physical airglow, zodiacal light and lunar
 lighting keep their library settings. The full-sphere Milky Way calibration uses the two shipped
 assets before atmospheric extinction, exposure or tone mapping.
+
+The NightSky HD image and shooting stars get another six stops (64×) after this conversion. The
+catalogue and Gaia retain their physical scale. The Night brightness and Starlight controls still
+apply to both sources. At solar contact the host integrates the uncovered limb-darkened photosphere
+and applies the totality floor to the sunlight entering NUMOS. Its sky and cloud bakes and emitted
+distant Sun therefore share one eclipse. The visible part of the Sun and its corona keep their
+unocculted surface radiance behind the lunar mask. At high-Sun totality the host reveals real stars
+using the transmitted daylight and draws their full field, since the daytime LUT contains no blurred
+starlight to subtract.
 
 ### Lights
 

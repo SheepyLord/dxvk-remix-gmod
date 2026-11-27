@@ -12,6 +12,9 @@ static const uint kNumosNightImage = 16u;
 // Solid-angle means in fractions of the reference sun's illuminance per steradian:
 // Gaia 1.1319039114e-9 / the default NightSky HD band 4.0827687348e-4.
 static const float kNumosNightImageScale = 2.772392915e-6f;
+// The NIGHT2 PoC bracket matched Standard's look between +5 and +7 stops.
+// Apply the selected +6 stops to the authored image and its meteors in both star modes.
+static const float kNumosNightLookGain = 64.f;
 
 struct NumosNightArgs {
   vec4 weight;       // stars, constellations, galaxy, nebula
@@ -27,7 +30,9 @@ struct NumosNightArgs {
   float starFade;
   float deepFade;
   float moonFade;
-  float padding;
+  float eclipseStarFade;
+  vec3 fullSun;          // Uneclipsed Sun in NUMOS's current pre-exposure, including at zero daylight.
+  float totalityStarGain;
 };
 
 inline float numosNightFade(float start, float full, float depth) {
@@ -41,6 +46,16 @@ inline vec2 numosNightTwilight(float sunY, float daylight) {
   const float early = numosNightFade(.02f, .15f, -sunY);
   const float deep = numosNightFade(.14f, .30f, -sunY);
   return vec2(early > totality ? early : totality, deep > totality ? deep : totality);
+}
+
+// NUMOS uses 3% of daylight for its ordinary celestial-source gate. Its CPU gate
+// only knows elevation; an eclipsed Sun can cross the same threshold overhead.
+inline float numosEclipseStarFade(float daylight) {
+  return 1.f - numosNightFade(.001f, .03f, daylight);
+}
+
+inline vec3 numosImageAndMeteor(vec3 image, vec3 meteor, float fade, float starGain) {
+  return (image + meteor) * (kNumosNightImageScale * kNumosNightLookGain * fade * starGain);
 }
 
 // NUMOS includes half of 80 S10 in the hemispherical light scattered by the air.

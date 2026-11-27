@@ -202,19 +202,20 @@ vec3 numosSolarCorona(vec3 view, enhanced_AtmosphereArgs sky, NumosNightArgs nig
   float mu = saturate(rho);
   float disc = numosSunDiscCentre(radius) * (.4f + .6f * sqrt(max(1.f - mu * mu, 0.f))) * coverage;
   float peak = max(emission.r, max(emission.g, emission.b));
-  return sky.sunIlluminance * emission * min(1.f, max(0.f, kNumosDiscPeak - disc) / max(peak, 1e-12f));
+  return night.fullSun * emission * min(1.f, max(0.f, kNumosDiscPeak - disc) / max(peak, 1e-12f));
 }
 
 vec3 numosHostNight(vec3 view, enhanced_AtmosphereArgs sky, NumosNightArgs night) {
   vec3 light = numosMoonGlow(view, sky, night) + numosSolarCorona(view, sky, night);
   if (night.starFade > 0.f) {
-    vec3 stars = numosShootingStar(view, sky.timeSeconds, night);
+    const vec3 meteor = numosShootingStar(view, sky.timeSeconds, night);
+    vec3 image = 0.xxx;
     if ((night.flags & kNumosNightImage) != 0u && night.brightness > 0.f && (night.flags & 15u) != 0u) {
       const vec3 equatorial = enhanced_nightSkyLocalToEquatorial(view, sky);
-      stars += numosNightImage(equatorial, max(sky.skyPixelAngle, 1e-6f), night);
+      image = numosNightImage(equatorial, max(sky.skyPixelAngle, 1e-6f), night);
     }
-    // nightSkyIlluminance already carries R. nightSkyGain already combines night and star gains.
-    light += stars * sky.nightSkyIlluminance * (kNumosNightImageScale * night.starFade * sky.nightSkyGain);
+    const float gain = lerp(sky.nightSkyGain, night.totalityStarGain, night.eclipseStarFade);
+    light += sky.nightSkyIlluminance * numosImageAndMeteor(image, meteor, night.starFade, gain);
   }
   return light;
 }

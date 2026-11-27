@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <set>
 #include <string>
+#include "numos/renderer.h"
 #include "../../../src/dxvk/rtx_render/rtx_fork_numos_rainbow.h"
 #include "../../../src/dxvk/rtx_render/rtx_global_volumetrics.h"
 #include "../../../src/dxvk/rtx_render/rtx_fork_numos_rays.h"
@@ -27,10 +28,80 @@ static void check(bool condition, const std::string& message) {
   }
 }
 
+static void checkSolarEclipse() {
+  numos::Renderer renderer;
+  numos::Settings sky;
+  sky.timeCycleEnable = false;
+  sky.realMoonEnabled = false;
+  for (auto& moon : sky.moons) moon.enabled = false;
+  sky.sunElevation = 40.f;
+  sky.sunRotation = 0.f;
+  sky.sunSize = 1.f;
+  auto& moon = sky.moons[0];
+  moon.enabled = true;
+  moon.elevation = 40.f;
+  moon.rotation = 0.f;
+  moon.angularDiameter = 1.6f;
+  moon.color = numos::Vector3(0.f); // a dark game moon still occults the Sun
+  auto sample = [&](float floor = 0.f, bool enabled = true) {
+    auto frame = sky;
+    const auto e = dxvk::applyNumosSolarEclipse(frame, renderer, 0.f, enabled, floor);
+    check(frame.sunIntensity == sky.sunIntensity * e.daylight && e.fullSun == sky.sunIlluminance * sky.sunIntensity,
+          "Scale incident sunlight and retain the full source for visible discs");
+    return e;
+  };
+  check(sample(.0006f).daylight == .0006f && sample().daylight == 0.f && sample().coverage == 1.f, "Totality floor");
+  check(sample(0.f, false).daylight == 1.f && sample(1.f).daylight == 1.f, "Disabled eclipse and full daylight floor");
+  moon.angularDiameter = .5f;
+  const auto annular = sample();
+  const double innerFlux = .5 * (1.25 - std::pow(.75, 1.5));
+  check(std::abs(annular.coverage - .25f) < 1e-5f && std::abs(annular.daylight - (1. - innerFlux)) < 1e-5,
+        "An annular eclipse removes more light than area from the bright centre");
+  moon.angularDiameter = sky.sunSize;
+  float previous = 0.f;
+  for (int step = 0; step <= 100; ++step) {
+    moon.elevation = sky.sunElevation + .01f * step;
+    const auto e = sample();
+    check(e.daylight >= previous && e.daylight - previous < .025f, "Continuous partial eclipse and egress");
+    previous = e.daylight;
+  }
+  moon.elevation = 45.f;
+  check(sample().daylight == 1.f && sample().coverage == 0.f, "Clear of contact");
+  moon.elevation = 40.2f;
+  moon.angularDiameter = .15f;
+  const auto single = sample();
+  sky.moons[1] = moon;
+  check(std::abs(sample().daylight - single.daylight) < 1e-6f, "Coincident moons cast one shadow");
+  sky.moons[1].elevation = 39.8f;
+  check(std::abs(sample().daylight - (2.f * single.daylight - 1.f)) < 1e-4f, "Disjoint silhouettes add");
+  sky.moons[1].enabled = false;
+  moon.angularDiameter = 2.f;
+  moon.elevation = sky.sunElevation = -.25f;
+  check(std::abs(sample().daylight - .5f) < 1e-4f, "Eclipse fades through the setting solar limb");
+  moon.elevation = sky.sunElevation = -2.f;
+  check(sample().daylight == 1.f, "An eclipse below the horizon leaves the night alone");
+
+  // Independent 601x601 integration of the real renderer's exported discs at this
+  // April 2024 clock step, including the observer's parallax and a sized-up lunar disc.
+  moon.enabled = false;
+  sky.realMoonEnabled = sky.timeCycleEnable = true;
+  sky.latitudeDegrees = 32.77f; sky.calendarYear = 2024; sky.dayOfYear = 99;
+  sky.realMoonAngularDiameter = 3.6f; sky.sunSize = .545f;
+  sky.timeOfDayHours = 13.6f; sky.dayLengthMinutes = 1.f;
+  renderer.setSettings(sky);
+  auto clock = renderer.simulationState();
+  clock.timeOfDayHours = 16.048027f;
+  renderer.setSimulationState(clock);
+  const auto real = dxvk::applyNumosSolarEclipse(sky, renderer, .17f, true, 0.f);
+  check(std::abs(real.coverage - .04767f) < .0003f && std::abs(real.daylight - .96342f) < .0003f,
+        "The advancing clock and actual topocentric Moon shade this frame");
+}
+
 int main() {
   using namespace dxvk;
   using namespace enhancedSky;
-  static_assert(sizeof(NumosNightArgs) == 80 && offsetof(NumosNightArgs, flags) == 60);
+  static_assert(sizeof(NumosNightArgs) == 96 && offsetof(NumosNightArgs, flags) == 60 && offsetof(NumosNightArgs, fullSun) == 80);
+  checkSolarEclipse();
   check(RtxNumos::nightSkyImage.getFullName() == "rtx.atmosphere.numos.nightSkyImage" &&
         RtxNumos::nightSkyImage.getDefaultValue(), "Enhanced selects the night image by default");
   const vec2 civil = numosNightTwilight(-.085f, 1.f), nautical = numosNightTwilight(-.22f, 1.f);
@@ -40,6 +111,12 @@ int main() {
   check(numosNightTwilight(.5f, .0006f).y == 1.f, "Totality reveals the stellar layers");
   check(std::abs(4.0827687348e-4 * kNumosNightImageScale / 1.1319039114e-9 - 1.) < 1e-6,
         "Default image band matches Gaia's solid-angle mean in reference-sun units");
+  const auto image = numosImageAndMeteor(vec3(.12f,.12f,.12f), vec3 {}, 1.f, 1.f);
+  const auto meteor = numosImageAndMeteor(vec3 {}, vec3(2.f,1.9f,1.7f), 1.f, 1.f);
+  check(std::abs(image.x / (.12f * kNumosNightImageScale) - 64.f) < 1e-4f &&
+        std::abs(meteor.x / image.x - 2.f/.12f) < 1e-5f, "Six stops for the image and Standard's default meteor/image radiance ratio");
+  check(numosEclipseStarFade(1.f) == 0.f && numosEclipseStarFade(.03f) == 0.f &&
+        numosEclipseStarFade(.01f) > 0.f && numosEclipseStarFade(.0006f) == 1.f, "High-Sun catalogue gate follows transmitted daylight");
   check(numosMissingStarInScatter(11u, 4.f) == 0.f && numosMissingStarInScatter(1u, 4.f) == 0.f &&
         numosMissingStarInScatter(8u, 4.f) == 0.f &&
         std::abs(numosMissingStarInScatter(9u, 4.f) - 4.f * 40.f * 6.61e-12f) < 1e-15f,

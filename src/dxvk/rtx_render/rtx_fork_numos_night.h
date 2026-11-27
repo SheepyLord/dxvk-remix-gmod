@@ -6,6 +6,9 @@
 #include "numos/shaders.h"
 #include "numos/lib/atmosphere_args.h"
 #include "rtx/pass/numos/numos_night.h"
+#include "rtx_fork_numos_eclipse.h"
+
+namespace numos { struct FrameOutputs; }
 
 namespace dxvk {
   // IGpu receives opaque uniform bytes before the pass is identified. Remember only
@@ -47,5 +50,5 @@ namespace dxvk {
   };
 
   class RtxContext;
-  NumosNightArgs prepareNumosNight(RtxContext& ctx, bool image, const numos::AtmosphereArgs& sky);
+  NumosNightArgs prepareNumosNight(RtxContext& ctx, bool image, const numos::FrameOutputs& out, const NumosSolarEclipse& eclipse);
 }

@@ -61,7 +61,7 @@ float numosVisibleSun(float3 view, float3 sunDir, enhanced_AtmosphereArgs args) 
   return numosSunDiscCentre(radius) * limb * coverage;
 }
 
-float3 numosVisibleDiscs(float3 view, enhanced_AtmosphereArgs args, float3 airT, out float throughMoons) {
+float3 numosVisibleDiscs(float3 view, enhanced_AtmosphereArgs args, float3 airT, float3 fullSun, out float throughMoons) {
   const float3 sunDir = normalize(args.sunDirection);
   throughMoons = 1.f;
   float3 light = 0.xxx;
@@ -71,7 +71,7 @@ float3 numosVisibleDiscs(float3 view, enhanced_AtmosphereArgs args, float3 airT,
     light += moon * coverage;
     throughMoons *= 1.f - coverage;
   }
-  light += args.sunIlluminance * (numosVisibleSun(view, sunDir, args) * throughMoons);
+  light += fullSun * (numosVisibleSun(view, sunDir, args) * throughMoons);
   light *= airT;
   const float peak = max(light.r, max(light.g, light.b));
   if (peak > 6e4f) light *= 6e4f / peak; // respect NUMOS's FP16 ceiling in the same hue
@@ -89,10 +89,22 @@ float3 numosVisibleSky(float3 directionWorld, enhanced_AtmosphereArgs args, bool
   float3 airT;
   if (enhanced_skyAboveHorizon(view, args, airT)) {
     float throughMoons;
-    const float3 discs = numosVisibleDiscs(view, args, airT, throughMoons);
+    // The exposed photosphere keeps its surface brightness. The lunar silhouette
+    // hides it here; only the illumination of the air, clouds and scene was reduced.
+    const float3 discs = numosVisibleDiscs(view, args, airT, night.fullSun, throughMoons);
 #ifdef enhanced_NIGHT_SKY_AVAILABLE
-    if (!flat && (night.flags & kNumosNightImage) == 0u && (args.nightSkyFlags & 11u) == 11u)
-      sky += airT * enhanced_evalNightSkyBeyondAir(view, args, enhanced_AtmosphereSkyViewSampler) * throughMoons;
+    if (!flat && throughMoons > 0.f && (night.flags & kNumosNightImage) == 0u && (args.nightSkyFlags & 3u) == 3u) {
+      if ((args.nightSkyFlags & 8u) != 0u) {
+        sky += airT * enhanced_evalNightSkyBeyondAir(view, args, enhanced_AtmosphereSkyViewSampler) * throughMoons;
+      } else if (night.eclipseStarFade > 0.f) {
+        // High Sun: the baked sky has no low-resolution stellar field to subtract.
+        const float3 eq = enhanced_nightSkyLocalToEquatorial(view, args);
+        const float3 catalogue = enhanced_evalNightSkyStars(view, args) + enhanced_sampleNightSkyMilkyWay(eq, args);
+        const float gain = lerp(args.nightSkyGain, night.totalityStarGain, night.eclipseStarFade);
+        sky += airT * throughMoons * catalogue * args.nightSkyIlluminance
+             * (night.eclipseStarFade * gain / enhanced_kNightSkyAssetScale);
+      }
+    }
 #endif
     if (!flat && throughMoons > 0.f)
       sky += airT * numosHostNight(view, args, night) * throughMoons;
