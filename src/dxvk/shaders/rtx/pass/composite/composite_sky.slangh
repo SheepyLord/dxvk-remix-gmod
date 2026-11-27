@@ -268,7 +268,7 @@ vec3 compositePrimarySky(uvec2 pixelCoordinate, vec3 direction, vec3 domeLightRa
   else
   {
     // The clouds cover the disks by their own transmittance, so the disks go in before them.
-    background = numosVisibleSky(direction, skyArgs, skyArgs.isZUp, false);
+    background = numosVisibleSky(direction, skyArgs, skyArgs.isZUp, false, numosNight);
   }
 
   float3 sky = compositeOverSkyInternal(pixelCoordinate, background, cloudCoverage);

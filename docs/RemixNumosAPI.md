@@ -11,6 +11,7 @@ The Enhanced mist policy below controls how the two fog renderers share the view
 
 | Additional option below `rtx.atmosphere.numos.` | Use |
 |---|---|
+| `nightSkyImage` | True by default. Show the Night sky editor's four image layers. False selects the physical NUMOS stars and Milky Way. |
 | `worldChangeCount` | Change the counter when the map or world changes to invalidate ground measurements. |
 | `cloudMotionVectors` | Use the cloud's depth and motion where it covers a surface. |
 | `cloudMotionVectorCoverage` | Opacity threshold for choosing the cloud depth. |
@@ -54,6 +55,9 @@ The primary and secondary are centred on the antisolar direction. Ground sunligh
 Cloud and near-haze visibility are sampled along the part of the curtain in front of the camera surface.
 
 ## Editing a live sky
+
+The host applies `rtx.atmosphere.numos.nightSkyImage` to NUMOS's effective `nightSkyStars` setting
+at frame start. The existing Stars and Milky Way checkbox in Alt+X edits that same source choice.
 
 In the Alt+X developer menu, Game Setup → Step 2: Parameter Tuning → Sky Tuning uses the same `rtx.skyMode` option as the API.
 Enhanced adds six tabs and a built-in weather selector. Graphics Settings exposes the night, haze and

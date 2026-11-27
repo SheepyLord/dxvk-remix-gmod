@@ -1252,6 +1252,12 @@ public:
                "glow stays around the sun, and the stars and moons show where they are. The sun still sets: "
                "below the horizon it is night.");
 
+  // Shared NightSky HD texture cache. Enhanced can bind just the image, without starting Standard's renderer.
+  uint32_t loadNightImage(Rc<DxvkContext> ctx, bool enabled);
+  void bindNightImage(RtxContext& ctx, uint32_t stars, uint32_t galaxy, uint32_t nebula,
+                      uint32_t constellations, uint32_t sampler) const;
+  static float solarDiscCoverage(const Vector3& sun, float sunRadius, const Vector3& moon, float moonRadius);
+
 private:
   struct ChromaticityUiState {
     Vector3 chromaticity { 1.0f, 1.0f, 1.0f };

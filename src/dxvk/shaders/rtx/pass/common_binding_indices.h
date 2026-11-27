@@ -170,6 +170,7 @@
 #define BINDING_SKY_MILKY_WAY                    411
 #define BINDING_SKY_STARLIGHT_LOW                412
 #define BINDING_SKY_MOON                         413
+#define BINDING_SKY_NIGHT_CONTROLS               414
 
 // Note: Used to represent a non-existent buffer
 #define BINDING_INDEX_INVALID uint16_t(0xFFFF)
@@ -245,6 +246,7 @@
   STRUCTURED_BUFFER(BINDING_SKY_STARS)                              \
   STRUCTURED_BUFFER(BINDING_SKY_MILKY_WAY)                          \
   TEXTURE2D(BINDING_SKY_STARLIGHT_LOW)                              \
-  TEXTURE2D(BINDING_SKY_MOON)
+  TEXTURE2D(BINDING_SKY_MOON)                                       \
+  CONSTANT_BUFFER(BINDING_SKY_NIGHT_CONTROLS)
 
 #endif

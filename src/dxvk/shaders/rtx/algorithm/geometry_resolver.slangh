@@ -87,6 +87,8 @@
 #define RESOLVE_SKY_LIT_PARTICLES 1
 #include "rtx/algorithm/resolve.slangh"
 #include "rtx/algorithm/sky_provider.slangh"
+#include "rtx/pass/numos/numos_night.h"
+layout(binding = BINDING_SKY_NIGHT_CONTROLS) ConstantBuffer<NumosNightArgs> numosNight;
 #include "rtx/pass/numos/numos_visible_discs.slangh"
 #include "rtx/algorithm/volume_lighting.slangh"
 #include "rtx/pass/post_fx/post_fx_motion_blur_geometry_flags.slangh"
@@ -3108,7 +3110,7 @@ void geometryPSRResolverVertex(
     else if (skyProviderActive())
     {
       // A PSR path is specular from the camera on, so no light sample follows it and it carries the disks.
-      skyRadiance = cb.skyRadianceUnscale * numosVisibleSky(ray.direction, skyArgs, cb.isZUp, true);
+      skyRadiance = cb.skyRadianceUnscale * numosVisibleSky(ray.direction, skyArgs, cb.isZUp, true, numosNight);
     }
 #ifdef ATMOSPHERE_AVAILABLE
     else if (cb.skyMode == 1)

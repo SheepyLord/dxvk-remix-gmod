@@ -104,6 +104,12 @@
 #define COMPOSITE_SKY_MOON_INPUT                                    94
 #define COMPOSITE_SKY_RAY_CONTROLS                                  95
 #define COMPOSITE_SKY_RAY_HISTORY                                   96
+#define COMPOSITE_SKY_NIGHT_CONTROLS                                97
+#define COMPOSITE_SKY_NIGHT_STARS                                   98
+#define COMPOSITE_SKY_NIGHT_GALAXY                                  99
+#define COMPOSITE_SKY_NIGHT_NEBULA                                 100
+#define COMPOSITE_SKY_NIGHT_CONSTELLATIONS                         101
+#define COMPOSITE_SKY_NIGHT_SAMPLER                                102
 
 // Inputs/Outputs
 

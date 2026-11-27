@@ -7,6 +7,8 @@
 #include "../../../src/dxvk/rtx_render/rtx_global_volumetrics.h"
 #include "../../../src/dxvk/rtx_render/rtx_fork_numos_rays.h"
 #include "../../../src/dxvk/shaders/rtx/pass/numos/numos_disc.h"
+#include "../../../src/dxvk/rtx_render/rtx_fork_numos_night.h"
+#include "../../../src/dxvk/rtx_render/rtx_numos.h"
 
 #include "../../../src/dxvk/rtx_render/rtx_numos_policy.h"
 #include "../../../src/dxvk/rtx_render/rtx_numos_settings.h"
@@ -28,6 +30,44 @@ static void check(bool condition, const std::string& message) {
 int main() {
   using namespace dxvk;
   using namespace enhancedSky;
+  static_assert(sizeof(NumosNightArgs) == 80 && offsetof(NumosNightArgs, flags) == 60);
+  check(RtxNumos::nightSkyImage.getFullName() == "rtx.atmosphere.numos.nightSkyImage" &&
+        RtxNumos::nightSkyImage.getDefaultValue(), "Enhanced selects the night image by default");
+  const vec2 civil = numosNightTwilight(-.085f, 1.f), nautical = numosNightTwilight(-.22f, 1.f);
+  check(numosNightTwilight(.5f, 1.f).x == 0.f && std::abs(civil.x - .5f) < 1e-6f && civil.y == 0.f &&
+        nautical.x == 1.f && std::abs(nautical.y - .5f) < 1e-6f && numosNightTwilight(-.31f, 1.f).y == 1.f,
+        "Constellations fade with stars, nebulae with the Milky Way");
+  check(numosNightTwilight(.5f, .0006f).y == 1.f, "Totality reveals the stellar layers");
+  check(std::abs(4.0827687348e-4 * kNumosNightImageScale / 1.1319039114e-9 - 1.) < 1e-6,
+        "Default image band matches Gaia's solid-angle mean in reference-sun units");
+  check(numosMissingStarInScatter(11u, 4.f) == 0.f && numosMissingStarInScatter(1u, 4.f) == 0.f &&
+        numosMissingStarInScatter(8u, 4.f) == 0.f &&
+        std::abs(numosMissingStarInScatter(9u, 4.f) - 4.f * 40.f * 6.61e-12f) < 1e-15f,
+        "Only a missing stellar contribution to night air is restored");
+  NumosNightAir starAir;
+  numos::AtmosphereArgs inputAir {};
+  inputAir.nightSkyFlags = 9u;
+  inputAir.nightSkyGain = 5.f;
+  inputAir.nightGlowInScatter = numos::vec3(1e-7f, 2e-7f, 3e-7f);
+  inputAir.nightSkyIlluminance = numos::vec3(11.f, 13.f, 17.f);
+  const NumosNightAir::Region region {7, 256, sizeof(inputAir)};
+  numos::Binding binding {};
+  binding.kind = numos::BindingKind::ConstantBuffer;
+  binding.resource = region.buffer; binding.offset = region.offset; binding.size = region.size;
+  starAir.beginFrame(true);
+  starAir.uploaded(region, &inputAir);
+  numos::vec3 corrected {};
+  const uint32_t skyBake = uint32_t(numos::PassId::sky_view_lut);
+  check(starAir.forSkyView(skyBake, binding, corrected) &&
+        std::abs(corrected.z - (3e-7f + 17.f * 5.f * 40.f * 6.61e-12f)) < 1e-13f,
+        "Restore the gained, pre-exposed stellar illumination in the sky-view bake");
+  check(!starAir.forSkyView(uint32_t(numos::PassId::transmittance_lut), binding, corrected), "Other passes keep their constants");
+  ++binding.offset;
+  check(!starAir.forSkyView(skyBake, binding, corrected), "A different upload is left alone");
+  --binding.offset;
+  starAir.beginFrame(false);
+  starAir.uploaded(region, &inputAir);
+  check(!starAir.forSkyView(skyBake, binding, corrected), "Real-star mode keeps its own scattered light");
   const float sunRadius = .545f * .5f * 3.14159265f / 180.f;
   const float pixelAngle = .0003f;
   check(numosSunDiscCentre(sunRadius) == 48.f && numosSunDiscCentre(.0001f) == 48.f,

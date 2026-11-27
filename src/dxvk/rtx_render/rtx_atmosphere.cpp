@@ -20,6 +20,7 @@
 * DEALINGS IN THE SOFTWARE.
 */
 #include "rtx_atmosphere.h"
+#include "rtx/pass/numos/numos_night.h"
 #include "rtx_weather.h"  // WeatherSnapshot — weather override pointer
 #include "rtx_utils.h"
 #include "dxvk_device.h"
@@ -908,7 +909,11 @@ void RtxAtmosphere::loadSkyTextures(Rc<DxvkContext> ctx) {
   const bool moonTextures = RtxAtmosphere::moonTextureEnable();
   loadSkyTexture(ctx, m_moonAlbedo, moonTextures ? RtxAtmosphere::moonAlbedoTexture() : std::string(), "Moon albedo");
   loadSkyTexture(ctx, m_moonNormal, moonTextures ? RtxAtmosphere::moonNormalTexture() : std::string(), "Moon relief");
-  const bool starMap = RtxAtmosphere::starMapEnable();
+  loadNightImage(ctx, RtxAtmosphere::starMapEnable());
+}
+
+uint32_t RtxAtmosphere::loadNightImage(Rc<DxvkContext> ctx, bool starMap) {
+  ensureSkyTextureStandIn(ctx);
   // The night sky editor (fork — ADR 0227): a layer turned down to 0 is neither drawn nor kept. Turning
   // it up again loads its file again.
   const auto layer = [starMap](float brightness, const std::string& path) {
@@ -925,6 +930,25 @@ void RtxAtmosphere::loadSkyTextures(Rc<DxvkContext> ctx) {
                  layer(RtxAtmosphere::starMapConstellationBrightness(),
                        nightsky::constellationTexturePath(RtxAtmosphere::starMapNebulaTexture())),
                  "night sky constellations");
+  return (m_starMap.view != nullptr ? kNumosNightStars : 0u)
+       | (m_starMapConstellations.view != nullptr ? kNumosNightConstellations : 0u)
+       | (m_starMapGalaxy.view != nullptr ? kNumosNightGalaxy : 0u)
+       | (m_starMapNebula.view != nullptr ? kNumosNightNebula : 0u);
+}
+
+float RtxAtmosphere::solarDiscCoverage(const Vector3& sun, float sunRadius, const Vector3& moon, float moonRadius) {
+  const float area = discOverlapArea(sunRadius, moonRadius, angleBetween(sun, moon));
+  return std::clamp(area / (dxvk::kPi * sunRadius * sunRadius), 0.f, 1.f);
+}
+
+void RtxAtmosphere::bindNightImage(RtxContext& ctx, uint32_t stars, uint32_t galaxy, uint32_t nebula,
+                                   uint32_t constellations, uint32_t sampler) const {
+  ctx.bindResourceView(stars, m_starMap.view != nullptr ? m_starMap.view : m_skyTextureStandInView, nullptr);
+  ctx.bindResourceView(galaxy, m_starMapGalaxy.view != nullptr ? m_starMapGalaxy.view : m_skyTextureStandInView, nullptr);
+  ctx.bindResourceView(nebula, m_starMapNebula.view != nullptr ? m_starMapNebula.view : m_skyTextureStandInView, nullptr);
+  ctx.bindResourceView(constellations, m_starMapConstellations.view != nullptr ? m_starMapConstellations.view : m_skyTextureStandInView, nullptr);
+  ctx.bindResourceSampler(sampler, ctx.getResourceManager().getSampler(VK_FILTER_LINEAR, VK_SAMPLER_MIPMAP_MODE_NEAREST,
+    VK_SAMPLER_ADDRESS_MODE_REPEAT, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE));
 }
 
 AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {

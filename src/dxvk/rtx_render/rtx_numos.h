@@ -53,6 +53,9 @@ namespace dxvk {
                     "The cloud opacity from which a pixel takes the cloud's depth. The motion vector blends to the cloud's within 0.15 of this opacity.",
                     args.minValue = 0.0f, args.maxValue = 1.0f);
 
+    RTX_OPTION("rtx.atmosphere.numos", bool, nightSkyImage, true,
+               "Show the Night sky editor's image in the Enhanced sky. Turn off to use the library's real stars and Milky Way.");
+
     explicit RtxNumos(DxvkDevice* device);
     ~RtxNumos();
 

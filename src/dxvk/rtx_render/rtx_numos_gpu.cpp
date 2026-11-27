@@ -167,7 +167,8 @@ namespace dxvk {
 
   NumosGpu::~NumosGpu() = default;
 
-  void NumosGpu::beginFrame(const Rc<DxvkContext>& ctx) {
+  void NumosGpu::beginFrame(const Rc<DxvkContext>& ctx, bool restoreStarAir) {
+    m_starAir.beginFrame(restoreStarAir);
     m_ctx = ctx;
     m_constantsOffset = 0;
     for (GpuHandle h : m_retiredConstants) {
@@ -342,7 +343,9 @@ namespace dxvk {
     }
     m_ctx->writeToBuffer(m_constants, offset, size, pData);
     m_constantsOffset = offset + size;
-    return { m_constantsHandle, offset, size };
+    const ConstantsRegion region { m_constantsHandle, offset, size };
+    m_starAir.uploaded(region, pData);
+    return region;
   }
 
   void NumosGpu::updateBuffer(GpuHandle handle, size_t offset, size_t size, const void* pData) {
@@ -523,6 +526,14 @@ namespace dxvk {
         const size_t total = pResource->buffer.desc.size;
         const size_t offset = std::min(b.offset, total);
         const size_t size = b.size == ~size_t(0) ? total - offset : std::min(b.size, total - offset);
+        // At the pin only sky_view_lut integrates nightGlowInScatter. With catalogue
+        // stars off, NUMOS also removed 40 S10 of indirect stellar illumination. Restore
+        // that one RGB term in this dispatch's constants; the direct star field stays off.
+        numos::vec3 air;
+        if (m_starAir.forSkyView(desc.pass, b, air)) {
+          m_ctx->writeToBuffer(pResource->buffer.buffer, offset + offsetof(numos::AtmosphereArgs, nightGlowInScatter),
+                               sizeof(air), &air);
+        }
         m_ctx->bindResourceBuffer(b.slot, DxvkBufferSlice(pResource->buffer.buffer, offset, size));
         break;
       }

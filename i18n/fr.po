@@ -11546,6 +11546,11 @@ msgstr ""
 msgid "The cloud opacity from which a pixel takes the cloud's depth. The motion vector blends to the cloud's within 0.15 of this opacity."
 msgstr "Opacité à partir de laquelle le pixel prend la profondeur du nuage. Dans une plage de 0.15 autour de cette valeur, le vecteur de mouvement tend vers celui du nuage."
 
+#. option rtx.atmosphere.numos.nightSkyImage
+#: src/dxvk/rtx_render/rtx_numos.h:56
+msgid "Show the Night sky editor's image in the Enhanced sky. Turn off to use the library's real stars and Milky Way."
+msgstr "Affiche l’image de l’éditeur du ciel nocturne dans le ciel amélioré. Désactivez cette option pour afficher les étoiles réelles et la Voie lactée de la bibliothèque."
+
 #: src/dxvk/rtx_render/rtx_numos_ui.cpp:129
 msgid "Clear sky"
 msgstr "Ciel dégagé"

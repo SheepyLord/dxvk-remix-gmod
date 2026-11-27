@@ -149,7 +149,7 @@ namespace dxvk {
         ctx->getCommonObjects()->metaNumos().readUiStatus(status);
       }
       NumosUiStatus status;
-
+      void drawBoolean(const NumosSettings::Entry& e, bool weather, const char* label, const char* help, bool shown);
       enum class Kind { Auto, Color, SpeedMetersPerSecond };
 
       void weatherNote() const {
@@ -205,8 +205,8 @@ namespace dxvk {
         const bool weather = overriddenByWeather(e);
         ImGui::PushID(e.option());
         if (auto* o = e.pBoolOption) {
-          widget(weather, o, weather ? shownValue<bool>(e) : o->get(), help,
-                 [&](bool& v) { return RemixGui::Checkbox(label, &v); });
+          drawBoolean(e, weather, label, help,
+                      weather ? shownValue<bool>(e) : o->get());
         } else if (auto* o = e.pFloatOption) {
           const bool ms = kind == Kind::SpeedMetersPerSecond;
           const bool bounded = hasMin && hasMax && mn < mx;
@@ -1056,5 +1056,22 @@ namespace dxvk {
       }
     }
     ImGui::End();
+  }
+  namespace {
+    // This checkbox means "show the catalogue". It and the companion edit one
+    // source choice, so an old weather setting cannot leave both skies off.
+    void Pages::drawBoolean(const NumosSettings::Entry& e, bool weather, const char* label, const char* help, bool shown) {
+      if (e.pInfo->key != "rtx.atmosphere.nightSkyStars") {
+        widget(weather, e.pBoolOption, shown, help, [&](bool& v) { return RemixGui::Checkbox(label, &v); });
+        return;
+      }
+      auto& image = RtxNumos::nightSkyImageObject();
+      widget(false, &image, image.get(), help, [&](bool& useImage) {
+        bool catalogue = !useImage;
+        if (!RemixGui::Checkbox(label, &catalogue)) return false;
+        useImage = !catalogue;
+        return true;
+      });
+    }
   }
 } // namespace dxvk

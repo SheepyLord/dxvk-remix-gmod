@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "numos/gpu.h"
+#include "rtx_fork_numos_night.h"
 #include "numos/shaders.h"
 
 #include "../dxvk_context.h"
@@ -39,7 +40,7 @@ namespace dxvk {
     ~NumosGpu() override;
 
     // Every IGpu call until endFrame records into this context.
-    void beginFrame(const Rc<DxvkContext>& ctx);
+    void beginFrame(const Rc<DxvkContext>& ctx, bool restoreStarAir);
 
     // The context holds the device that owns this object, so keeping it past the frame would keep the device alive.
     void endFrame() {
@@ -129,6 +130,7 @@ namespace dxvk {
 
     // The constants ring is written in the command stream and rewinds every frame.
     // It is never written whole and exceeds DXVK's rename limit, so it is never renamed.
+    NumosNightAir m_starAir;
     Rc<DxvkBuffer> m_constants;
     size_t m_constantsOffset = 0;
     size_t m_constantsAlign = 256;

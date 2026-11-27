@@ -28,6 +28,8 @@
 #include "numos/renderer.h"
 
 #include "rtx_numos.h"
+#include "rtx_atmosphere.h"
+#include "rtx_fork_numos_night.h"
 #include "rtx_numos_ui_state.h"
 #include "dxvk_device.h"
 #include "dxvk_scoped_annotation.h"
@@ -57,6 +59,9 @@
 namespace dxvk {
 
   namespace {
+    constexpr size_t kNightArgsOffset = align(sizeof(numos::AtmosphereArgs), 256);
+    static_assert(sizeof(NumosNightArgs) == 80);
+
     numos::Vector3 toNumos(const Vector3& v) {
       return numos::Vector3(v.x, v.y, v.z);
     }
@@ -104,6 +109,12 @@ namespace dxvk {
         TEXTURE2D(COMPOSITE_SKY_FOREGROUND_INPUT)
         TEXTURE2D(COMPOSITE_SKY_SECONDARY_HIT_DISTANCE_INPUT)
         CONSTANT_BUFFER(COMPOSITE_SKY_ARGS_INPUT)
+        CONSTANT_BUFFER(COMPOSITE_SKY_NIGHT_CONTROLS)
+        TEXTURE2D(COMPOSITE_SKY_NIGHT_STARS)
+        TEXTURE2D(COMPOSITE_SKY_NIGHT_GALAXY)
+        TEXTURE2D(COMPOSITE_SKY_NIGHT_NEBULA)
+        TEXTURE2D(COMPOSITE_SKY_NIGHT_CONSTELLATIONS)
+        SAMPLER(COMPOSITE_SKY_NIGHT_SAMPLER)
         CONSTANT_BUFFER(COMPOSITE_SKY_RAY_CONTROLS)
         TEXTURE2D(COMPOSITE_SKY_RAY_HISTORY)
         TEXTURE2D(COMPOSITE_SKY_CLOUD_RENDER_INPUT)
@@ -240,7 +251,7 @@ namespace dxvk {
 
       DxvkBufferCreateInfo info;
       // The padding keeps writes partial, so DXVK updates the buffer in the command stream instead of renaming it.
-      info.size = align(sizeof(numos::AtmosphereArgs) + 256, 256);
+      info.size = kNightArgsOffset + 256;
       info.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
       info.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
                     VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
@@ -453,6 +464,14 @@ namespace dxvk {
     m_hazeActive = false;
     m_postDepthDone = false;
     if (!selected) {
+      // These composite slots have no consumer in the other sky modes. Drop their
+      // references so switching away cannot retain a second set of night textures.
+      ctx.bindResourceView(COMPOSITE_SKY_NIGHT_STARS, nullptr, nullptr);
+      ctx.bindResourceView(COMPOSITE_SKY_NIGHT_GALAXY, nullptr, nullptr);
+      ctx.bindResourceView(COMPOSITE_SKY_NIGHT_NEBULA, nullptr, nullptr);
+      ctx.bindResourceView(COMPOSITE_SKY_NIGHT_CONSTELLATIONS, nullptr, nullptr);
+      if (constants.skyMode == static_cast<uint32_t>(SkyMode::SkyboxRasterization))
+        ctx.getCommonObjects()->metaAtmosphere().loadNightImage(&ctx, false);
       m_impl->gpu.endFrame();
       return;
     }
@@ -480,6 +499,10 @@ namespace dxvk {
     // The weather reaches NUMOS inside the settings, so FrameInputs::weather stays null.
     const numos::Settings base = NumosSettings::resolved();
     numos::Settings settings = impl.weather.update(base, GlobalTime::get().deltaTime());
+    const bool imageNight = nightSkyImage();
+    // The source choice owns the effective catalogue flag, including on the first
+    // frame with an older config. NUMOS also uses it for the blurred sky-LUT image.
+    settings.nightSkyStars = !imageNight;
     const float weatherVisibility = settings.fogVisibilityMeters;
     const bool weatherHaze = settings.aerialPerspective;
 
@@ -497,7 +520,7 @@ namespace dxvk {
                    constants.startInMediumMaterialIndex == SURFACE_INDEX_INVALID;
     impl.renderer.setSettings(settings);
 
-    impl.gpu.beginFrame(dxvkCtx);
+    impl.gpu.beginFrame(dxvkCtx, !settings.nightSkyStars);
 
     const uint32_t deviceFrame = ctx.getDevice()->getCurrentFrameId();
     const CameraManager& cameraManager = sceneManager.getCameraManager();
@@ -584,6 +607,8 @@ namespace dxvk {
       ui.shaderFailure = false;
       ui.ready = true;
     }
+    const auto night = prepareNumosNight(ctx, imageNight, out.args);
+    ctx.writeToBuffer(m_argsBuffer, kNightArgsOffset, sizeof(night), &night);
     ctx.writeToBuffer(m_argsBuffer, 0, sizeof(numos::AtmosphereArgs), &out.args);
 
     impl.emittedRadianceScale = out.radianceScale > 0.0f ? out.radianceScale : 1.0f;
@@ -626,6 +651,13 @@ namespace dxvk {
 
     ctx.bindResourceBuffer(BINDING_SKY_ARGS,
                            m_rendering ? DxvkBufferSlice(m_argsBuffer, 0, sizeof(numos::AtmosphereArgs)) : DxvkBufferSlice());
+    ctx.bindResourceBuffer(BINDING_SKY_NIGHT_CONTROLS, m_rendering
+      ? DxvkBufferSlice(m_argsBuffer, kNightArgsOffset, sizeof(NumosNightArgs)) : DxvkBufferSlice());
+    if (m_rendering) {
+      ctx.getCommonObjects()->metaAtmosphere().bindNightImage(ctx, BINDING_ATMOSPHERE_STAR_MAP,
+        BINDING_ATMOSPHERE_STAR_MAP_GALAXY, BINDING_ATMOSPHERE_STAR_MAP_NEBULA,
+        BINDING_ATMOSPHERE_STAR_MAP_CONSTELLATIONS, BINDING_ATMOSPHERE_SKY_VIEW_SAMPLER);
+    }
     binder.bindView(BINDING_SKY_TRANSMITTANCE_LUT, out.transmittanceLut);
     binder.bindView(BINDING_SKY_MULTISCATTERING_LUT, out.multiscatteringLut);
     binder.bindView(BINDING_SKY_VIEW_LUT, out.skyViewLut);
@@ -655,6 +687,9 @@ namespace dxvk {
 
     args.skyProviderActive = true;
     m_impl->rays.bindComposite(ctx);
+    ctx.bindResourceBuffer(COMPOSITE_SKY_NIGHT_CONTROLS, DxvkBufferSlice(m_argsBuffer, kNightArgsOffset, sizeof(NumosNightArgs)));
+    ctx.getCommonObjects()->metaAtmosphere().bindNightImage(ctx, COMPOSITE_SKY_NIGHT_STARS, COMPOSITE_SKY_NIGHT_GALAXY,
+      COMPOSITE_SKY_NIGHT_NEBULA, COMPOSITE_SKY_NIGHT_CONSTELLATIONS, COMPOSITE_SKY_NIGHT_SAMPLER);
     args.skyRadianceScale = out.radianceScale > 0.0f ? out.radianceScale : 1.0f;
     args.skyHostOverride = m_hostSkyOverride;
     args.skyHazeActive = m_hazeActive;

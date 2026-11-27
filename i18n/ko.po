@@ -11546,6 +11546,11 @@ msgstr ""
 msgid "The cloud opacity from which a pixel takes the cloud's depth. The motion vector blends to the cloud's within 0.15 of this opacity."
 msgstr "픽셀이 구름 깊이를 쓰기 시작하는 불투명도입니다. 이 값에서 0.15 이내에서는 모션 벡터가 구름 벡터로 혼합됩니다."
 
+#. option rtx.atmosphere.numos.nightSkyImage
+#: src/dxvk/rtx_render/rtx_numos.h:56
+msgid "Show the Night sky editor's image in the Enhanced sky. Turn off to use the library's real stars and Milky Way."
+msgstr "향상된 하늘에 밤하늘 편집기의 이미지를 표시합니다. 끄면 라이브러리의 실제 별과 은하수가 표시됩니다."
+
 #: src/dxvk/rtx_render/rtx_numos_ui.cpp:129
 msgid "Clear sky"
 msgstr "맑은 하늘"

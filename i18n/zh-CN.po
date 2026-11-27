@@ -11546,6 +11546,11 @@ msgstr ""
 msgid "The cloud opacity from which a pixel takes the cloud's depth. The motion vector blends to the cloud's within 0.15 of this opacity."
 msgstr "像素开始使用云层深度时的云不透明度。在距此值 0.15 的范围内，运动矢量渐变为云层的运动矢量。"
 
+#. option rtx.atmosphere.numos.nightSkyImage
+#: src/dxvk/rtx_render/rtx_numos.h:56
+msgid "Show the Night sky editor's image in the Enhanced sky. Turn off to use the library's real stars and Milky Way."
+msgstr "在增强天空中显示夜空编辑器的图像。关闭后将显示天空库中的真实恒星和银河。"
+
 #: src/dxvk/rtx_render/rtx_numos_ui.cpp:129
 msgid "Clear sky"
 msgstr "晴朗天空"

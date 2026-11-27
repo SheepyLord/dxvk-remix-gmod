@@ -33,6 +33,7 @@
 #if COMPOSITE_SKY_PROVIDER
 #include "numos/lib/atmosphere_args.h"
 #include "rtx/pass/numos/numos_rainbow.h"
+#include "rtx/pass/numos/numos_night.h"
 #include "numos/lib/aerial_perspective_light.h"
 #endif
 
@@ -139,6 +140,13 @@ Texture2D<float> SecondaryHitDistance;
 
 layout(binding = COMPOSITE_SKY_ARGS_INPUT)
 ConstantBuffer<enhanced_AtmosphereArgs> skyArgs;
+
+layout(binding = COMPOSITE_SKY_NIGHT_CONTROLS) ConstantBuffer<NumosNightArgs> numosNight;
+layout(binding = COMPOSITE_SKY_NIGHT_STARS) Texture2D<float4> AtmosphereStarMap;
+layout(binding = COMPOSITE_SKY_NIGHT_GALAXY) Texture2D<float4> AtmosphereStarMapGalaxy;
+layout(binding = COMPOSITE_SKY_NIGHT_NEBULA) Texture2D<float4> AtmosphereStarMapNebula;
+layout(binding = COMPOSITE_SKY_NIGHT_CONSTELLATIONS) Texture2D<float4> AtmosphereStarMapConstellations;
+layout(binding = COMPOSITE_SKY_NIGHT_SAMPLER) SamplerState AtmosphereSkyViewSampler;
 
 layout(binding = COMPOSITE_SKY_RAY_CONTROLS) ConstantBuffer<NumosSkyEffectsArgs> skyEffects;
 layout(binding = COMPOSITE_SKY_RAY_HISTORY) Texture2D<float4> rayHistory;

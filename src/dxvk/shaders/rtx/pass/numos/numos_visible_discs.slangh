@@ -3,6 +3,7 @@
 
 #include "numos/host/numos_host.slangh"
 #include "rtx/pass/numos/numos_disc.h"
+#include "rtx/pass/numos/numos_night.slangh"
 
 // Keep NUMOS's lunar material, phase, earthshine, texture footprint and disc gain.
 // Coverage belongs to the real silhouette; surface shading belongs to its covered part.
@@ -79,7 +80,7 @@ float3 numosVisibleDiscs(float3 view, enhanced_AtmosphereArgs args, float3 airT,
 
 // Same layers as NUMOS evalSkyRadiance, with one visible-disc evaluation for both
 // camera and PSR. The real atmosphere and stellar footprint also apply inside a disc.
-float3 numosVisibleSky(float3 directionWorld, enhanced_AtmosphereArgs args, bool isZUp, bool reflected) {
+float3 numosVisibleSky(float3 directionWorld, enhanced_AtmosphereArgs args, bool isZUp, bool reflected, NumosNightArgs night) {
   const bool flat = (args.debugSkyBisectFlags & 2u) != 0u;
   if (flat && reflected) return .5f.xxx;
   const float3 view = normalize(enhanced_worldToAtmosphereYUp(directionWorld, isZUp, args.flipUpAxis != 0));
@@ -90,9 +91,11 @@ float3 numosVisibleSky(float3 directionWorld, enhanced_AtmosphereArgs args, bool
     float throughMoons;
     const float3 discs = numosVisibleDiscs(view, args, airT, throughMoons);
 #ifdef enhanced_NIGHT_SKY_AVAILABLE
-    if (!flat && (args.nightSkyFlags & 11u) == 11u)
+    if (!flat && (night.flags & kNumosNightImage) == 0u && (args.nightSkyFlags & 11u) == 11u)
       sky += airT * enhanced_evalNightSkyBeyondAir(view, args, enhanced_AtmosphereSkyViewSampler) * throughMoons;
 #endif
+    if (!flat && throughMoons > 0.f)
+      sky += airT * numosHostNight(view, args, night) * throughMoons;
     sky = (reflected ? sky : max(sky, 0.xxx)) + discs;
   }
   // The composite covers the camera sky with its screen clouds. A PSR miss sees

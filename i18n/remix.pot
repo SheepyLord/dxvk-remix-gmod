@@ -11063,6 +11063,11 @@ msgstr ""
 msgid "The cloud opacity from which a pixel takes the cloud's depth. The motion vector blends to the cloud's within 0.15 of this opacity."
 msgstr ""
 
+#. option rtx.atmosphere.numos.nightSkyImage
+#: src/dxvk/rtx_render/rtx_numos.h:56
+msgid "Show the Night sky editor's image in the Enhanced sky. Turn off to use the library's real stars and Milky Way."
+msgstr ""
+
 #: src/dxvk/rtx_render/rtx_numos_ui.cpp:129
 msgid "Clear sky"
 msgstr ""

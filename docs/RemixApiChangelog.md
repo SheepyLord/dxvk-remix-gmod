@@ -161,3 +161,7 @@ a `0.1000.2` client is written only the interface it knows (the 43 functions up 
 
 - `rtx.atmosphere.numos.rays.strength` uses a shared RGB limit that retains at least a quarter of each
   sky channel. Its default and range remain 1 and 0–4.
+
+### Added on 2026-11-27
+
+- `rtx.atmosphere.numos.nightSkyImage` selects the Night sky editor's image or the NUMOS catalogue for the Enhanced camera sky and perfect reflections. [Enhanced sky options](RemixNumosAPI.md)
