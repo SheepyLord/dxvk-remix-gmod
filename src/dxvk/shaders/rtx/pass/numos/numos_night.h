@@ -8,6 +8,8 @@ static const uint kNumosNightConstellations = 2u;
 static const uint kNumosNightGalaxy = 4u;
 static const uint kNumosNightNebula = 8u;
 static const uint kNumosNightImage = 16u;
+static const uint kNumosFiniteGround = 32u;
+static const uint kNumosGroundRecords = 64u;
 
 // Solid-angle means in fractions of the reference sun's illuminance per steradian:
 // Gaia 1.1319039114e-9 / the default NightSky HD band 4.0827687348e-4.

@@ -134,6 +134,8 @@ SamplerCube<float3> SkyProbe;
 #if COMPOSITE_SKY_PROVIDER
 layout(binding = COMPOSITE_SKY_FOREGROUND_INPUT)
 Texture2D<uint2> SkyForegroundInput;
+layout(binding = COMPOSITE_SKY_GROUND_PATHS) Texture2DArray<uint4> SkyGroundPaths;
+layout(binding = COMPOSITE_SKY_FROXEL_LIGHTING) Texture3D<float4> SkyHazeFroxelLighting;
 
 layout(binding = COMPOSITE_SKY_SECONDARY_HIT_DISTANCE_INPUT)
 Texture2D<float> SecondaryHitDistance;

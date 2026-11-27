@@ -740,6 +740,7 @@ namespace dxvk {
       }
     } else {
       m_raytracingOutput.m_skyForeground.reset();
+      m_raytracingOutput.m_skyGroundPaths.reset();
     }
 
     // Alloc / free images based on RtxOption

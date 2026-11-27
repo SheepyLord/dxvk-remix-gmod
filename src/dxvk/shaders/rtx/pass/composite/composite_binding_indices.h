@@ -110,6 +110,8 @@
 #define COMPOSITE_SKY_NIGHT_NEBULA                                 100
 #define COMPOSITE_SKY_NIGHT_CONSTELLATIONS                         101
 #define COMPOSITE_SKY_NIGHT_SAMPLER                                102
+#define COMPOSITE_SKY_GROUND_PATHS                                 103
+#define COMPOSITE_SKY_FROXEL_LIGHTING                              104
 
 // Inputs/Outputs
 

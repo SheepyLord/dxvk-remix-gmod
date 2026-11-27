@@ -32,6 +32,8 @@ float3 numosRainBow(uint2 pixel, CameraDirections ray, bool miss, float hitDista
   const float thickness = numosAirKmToWorld(.001f * bow.depthMeters, skyArgs);
   const SkyForeground front = skyForegroundUnpack(SkyForegroundInput.Load(int3(pixel,0)));
   float end = start + thickness;
+  NumosGroundHit groundHit = {};
+  if (miss && (numosNight.flags & kNumosFiniteGround) != 0u) groundHit = numosSkyGround(0.xxx, dir, skyArgs);
   if (!miss) end = min(end, hitDistance);
   if (front.hasPsrSurface()) end = min(end, numosKmToWorld(-front.depthKm, skyArgs));
   if (end <= start) return radiance;
@@ -63,6 +65,8 @@ float3 numosRainBow(uint2 pixel, CameraDirections ray, bool miss, float hitDista
     if (front.hasSeparateLayers() && distanceKm > front.depthKm) visible *= front.attenuation;
     if (alphaDistance > 0.f && distance > alphaDistance) visible *= alphaTransmission;
     visible *= 1.f - cloudAlpha * numosCloudDepthVisibility(cloudDepth.x, cloudDepth.y, distanceKm, cloudAlpha);
+    if (groundHit.coverage > 0.f && distance > numosKmToWorld(groundHit.km, skyArgs))
+      visible *= 1.f - groundHit.coverage;
     float3 viewT = cb.skyHazeActive ? enhanced_apNearTransmittance(dir, distance, skyArgs) : 1.xxx;
     if (cb.volumeArgs.enable) {
       viewT *= calcVolumetricAttenuation(cb.volumeArgs, none, false, distance, skyArgs.cameraPosition, ray.worldDirection);

@@ -26,6 +26,7 @@
 
 #include "rtx/pass/numos/numos_visible_discs.slangh"
 #include "rtx/utility/sky_foreground.slangh"
+#include "rtx/pass/numos/numos_ground.slangh"
 #include "rtx/pass/numos/numos_rainbow.slangh"
 
 // Half the width of the opacity band over which a cloud's motion vector takes over from the surface's.
@@ -36,6 +37,7 @@ struct SkyCompositeInput
 {
   // The scene without the parts below and without volumetric in-scatter.
   vec3 radiance;
+  vec3 reflectedGroundLayer;
   // The PSR paths, which are each hazed at their own virtual distance.
   vec3 primaryPathRadiance;
   vec3 secondaryPathRadiance;
@@ -97,6 +99,41 @@ void applySkyHaze(
     SkyHazeNearScatter, SkyHazeFarScatter, SkyHazeFarTransmittance, SkyHazeFroxelAux,
     SkyHazeLights, SkyHazeLightClusters, SkyHazeSampler,
     pixelCoordinate, primaryMiss, distanceWorld, noVolumeAttenuation, throughput, cloudOverPixel, radiance);
+}
+
+// Reflection and transmission can leave the scene on different rays. Read the
+// current post-depth air along each final segment, then haze the common camera leg.
+void numosReflectedGround(uint2 slot, inout SkyCompositeInput input) {
+  [unroll] for (uint path = 0; path < 2; ++path) {
+    const uint4 record = SkyGroundPaths.Load(int4(slot, path, 0));
+    if (record.w == 0u) continue;
+    const float3 weight = unpackAttenuation(record.w) / cb.skyRadianceScale;
+    const float2 first = unpackFloat2x16(record.x);
+    const float2 second = unpackFloat2x16(record.y);
+    const float3 originKm = float3(first, second.x);
+    const float3 dir = unsignedOctahedralToSphereDirection(float2(unpack16(record.z)) / 65535.f);
+    const float3 view = enhanced_worldToAtmosphereYUp(dir, skyArgs.isZUp != 0u, skyArgs.flipUpAxis != 0u);
+    NumosGroundHit hit = numosSkyGround(originKm, view, skyArgs);
+    hit.km = second.y;
+    hit.ground = originKm + view * hit.km;
+    float3 origin = skyArgs.cameraPosition + numosKmYUpToWorld(originKm, skyArgs);
+    const float distance = numosKmToWorld(hit.km, skyArgs);
+    const float nearLength = min(skyArgs.apFroxelRange, distance);
+    float3 nearT, farT;
+    const float3 nearS = numosAirSegment(cb.camera, skyArgs, origin, dir, nearLength, 8u, .5f,
+      SkyHazeFroxelLighting, SkyHazeFroxelAux, SkyHazeSampler, enhanced_AtmosphereTransmittanceLut,
+      enhanced_AtmosphereMultiscatteringLut, enhanced_AtmosphereCloudShadowMap, enhanced_AtmosphereCloudNoise3DSampler, nearT);
+    const float3 farS = numosAirSegment(cb.camera, skyArgs, origin + dir * nearLength, dir, distance - nearLength, 16u, .5f,
+      SkyHazeFroxelLighting, SkyHazeFroxelAux, SkyHazeSampler, enhanced_AtmosphereTransmittanceLut,
+      enhanced_AtmosphereMultiscatteringLut, enhanced_AtmosphereCloudShadowMap, enhanced_AtmosphereCloudNoise3DSampler, farT);
+    float4 cloud = float4(0.xxx, 1.f);
+    if (skyArgs.cloudSecondaryLutEnable != 0u)
+      cloud = enhanced_sampleCloudDomeLutSmooth(enhanced_AtmosphereCloudSecondaryLut, enhanced_AtmosphereSkyViewSampler,
+                                               enhanced_cloudDomeDirToUv(view), 0.f);
+    const float3 layer = weight * (cloud.rgb + cloud.a * (nearS + nearT * farS));
+    input.reflectedGroundLayer += layer;
+    input.radiance += layer + weight * cloud.a * nearT * farT * numosBareGround(originKm, view, hit, skyArgs);
+  }
 }
 
 // Composites the clouds and haze over a hit pixel, whose inputs and outputs are in NUMOS's scale.
@@ -200,7 +237,7 @@ SkyCompositeResult compositeSkyOverSurface(uvec2 pixelCoordinate, SkyCompositeIn
 SkyCompositeResult compositeSkyLayerOverSurface(uvec2 pixelCoordinate, SkyCompositeInput input)
 {
   SkyCompositeInput layerInput = input;
-  layerInput.radiance = vec3(0.0f);
+  layerInput.radiance = input.reflectedGroundLayer;
   layerInput.primaryPathRadiance = vec3(0.0f);
   layerInput.secondaryPathRadiance = vec3(0.0f);
   layerInput.foregroundRadiance = vec3(0.0f);
@@ -210,7 +247,7 @@ SkyCompositeResult compositeSkyLayerOverSurface(uvec2 pixelCoordinate, SkyCompos
 }
 
 // Composites the clouds and haze over the sky behind a pixel, in NUMOS's scale.
-vec3 compositeOverSkyInternal(uvec2 pixelCoordinate, vec3 background, out float cloudCoverage)
+vec3 compositeOverSkyInternal(uvec2 pixelCoordinate, vec3 background, bool miss, float distanceWorld, out float cloudCoverage)
 {
   vec3 radiance = background;
   vec3 noAlphaBlend = vec3(0.0f);
@@ -221,10 +258,16 @@ vec3 compositeOverSkyInternal(uvec2 pixelCoordinate, vec3 background, out float 
   {
     numosApplyCloudComposite(
       cb.camera, numosAirForPixel(pixelCoordinate), SkyCloudRender, SkyCloudDepth, SkyHazeFarScatter, SkyHazeFarTransmittance, SkyHazeSampler,
-      pixelCoordinate, true, 0.0f, 1.0f, vec3(1.0f),
+      pixelCoordinate, miss, distanceWorld, 1.0f, vec3(1.0f),
       radiance, noAlphaBlend, false, 0.0f, noForeground, 0.0f, false, cloudOverPixel);
+    if (!miss && cloudOverPixel.a > 0.f) {
+      const float2 depths = SkyCloudDepth.Load(int3(pixelCoordinate, 0)).xy;
+      const float visibility = numosCloudDepthVisibility(depths.x, depths.y, numosWorldToKm(distanceWorld, skyArgs), cloudOverPixel.a);
+      radiance = lerp(background, radiance, visibility);
+      cloudOverPixel *= visibility;
+    }
   }
-  applySkyHaze(pixelCoordinate, true, 0.0f, vec3(1.0f), cloudOverPixel, radiance);
+  applySkyHaze(pixelCoordinate, miss, distanceWorld, vec3(1.0f), cloudOverPixel, radiance);
 
   cloudCoverage = cloudOverPixel.a;
 
@@ -256,22 +299,35 @@ float3 numosRayFill(uint2 pixel, float3 direction) {
   return sum * (coverage / max(total, 1e-6f));
 }
 
+float3 numosCompositeSkyPixel(uint2 pixel, float3 direction, float3 dome, bool layerOnly, out float coverage) {
+  const float3 view = normalize(enhanced_worldToAtmosphereYUp(direction, skyArgs.isZUp != 0u, skyArgs.flipUpAxis != 0u));
+  NumosGroundHit hit = {};
+  if ((numosNight.flags & kNumosFiniteGround) != 0u)
+    hit = numosSkyGround(0.xxx, view, skyArgs);
+
+  float3 upper = 0.xxx;
+  float upperCloud = 0.f;
+  if (hit.coverage < 1.f) {
+    const float3 skyWorld = hit.coverage > 0.f ? normalize(numosKmYUpToWorld(hit.skyDir, skyArgs)) : direction;
+    const float3 background = layerOnly ? 0.xxx : (cb.skyHostOverride ? dome * cb.skyRadianceScale
+      : numosVisibleSky(skyWorld, skyArgs, skyArgs.isZUp, false, numosNight));
+    upper = compositeOverSkyInternal(pixel, background, true, 0.f, upperCloud);
+  }
+  coverage = upperCloud;
+  if (hit.coverage == 0.f) return upper;
+
+  const float3 ground = layerOnly ? 0.xxx : numosBareGround(0.xxx, view, hit, skyArgs);
+  float lowerCloud;
+  const float3 lower = compositeOverSkyInternal(pixel, ground, false, numosKmToWorld(hit.km, skyArgs), lowerCloud);
+  coverage = lerp(upperCloud, lowerCloud, hit.coverage);
+  return lerp(upper, lower, hit.coverage);
+}
+
 // Returns the sky along a camera ray with its disks, clouds and haze.
 // A dome light replaces the sky behind the clouds.
 vec3 compositePrimarySky(uvec2 pixelCoordinate, vec3 direction, vec3 domeLightRadiance, bool cameraMiss, out float cloudCoverage)
 {
-  vec3 background;
-  if (cb.skyHostOverride)
-  {
-    background = domeLightRadiance * cb.skyRadianceScale;
-  }
-  else
-  {
-    // The clouds cover the disks by their own transmittance, so the disks go in before them.
-    background = numosVisibleSky(direction, skyArgs, skyArgs.isZUp, false, numosNight);
-  }
-
-  float3 sky = compositeOverSkyInternal(pixelCoordinate, background, cloudCoverage);
+  float3 sky = numosCompositeSkyPixel(pixelCoordinate, direction, domeLightRadiance, false, cloudCoverage);
   if (cameraMiss && skyEffects.rays.active && skyEffects.rays.debugView == 0u) {
     float3 loss = numosRayFill(pixelCoordinate, direction) * skyArgs.sunIlluminance;
     const float3 requested = loss * ((1.f - cloudCoverage) * skyEffects.rays.strength);
@@ -282,10 +338,10 @@ vec3 compositePrimarySky(uvec2 pixelCoordinate, vec3 direction, vec3 domeLightRa
 }
 
 // Returns what the clouds and haze add to the sky.
-vec3 compositeSkyLayerOverSky(uvec2 pixelCoordinate)
+vec3 compositeSkyLayerOverSky(uvec2 pixelCoordinate, float3 direction)
 {
   float cloudCoverage;
-  return compositeOverSkyInternal(pixelCoordinate, vec3(0.0f), cloudCoverage) / cb.skyRadianceScale;
+  return numosCompositeSkyPixel(pixelCoordinate, direction, 0.xxx, true, cloudCoverage) / cb.skyRadianceScale;
 }
 
 // Returns the opacity of the clouds at a pixel that gets no sky, such as an inactive sparse miss.
@@ -296,7 +352,12 @@ float getSkyCloudCoverage(uvec2 pixelCoordinate)
     return 0.0f;
   }
 
-  return 1.0f - SkyCloudRender.Load(ivec3(pixelCoordinate, 0)).a;
+  const float alpha = 1.f - SkyCloudRender.Load(ivec3(pixelCoordinate, 0)).a;
+  if ((numosNight.flags & kNumosFiniteGround) == 0u || alpha <= 0.f) return alpha;
+  const float3 dir = cameraPixelCoordinateToDirection(cb.camera, pixelCoordinate, false).worldDirection;
+  const NumosGroundHit hit = numosSkyGround(0.xxx, enhanced_worldToAtmosphereYUp(dir, skyArgs.isZUp != 0u, skyArgs.flipUpAxis != 0u), skyArgs);
+  const float2 depths = SkyCloudDepth.Load(int3(pixelCoordinate, 0)).xy;
+  return alpha * lerp(1.f, numosCloudDepthVisibility(depths.x, depths.y, hit.km, alpha), hit.coverage);
 }
 
 // Gives a pixel the depth and screen space motion vector of the cloud over it, as upscalers take one layer per pixel.

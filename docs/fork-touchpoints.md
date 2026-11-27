@@ -4250,3 +4250,10 @@ The emitted lights and the standalone library shaders keep their physical illumi
   `numos_night.h`, `numos_night.slangh` and `numos_visible_discs.slangh` apply the measured
   image gain to the artwork and meteors and reveal the catalogue during a daytime eclipse.
   The enhanced-sky unit covers partial, annular and total eclipses, overlapping moons and the clock.
+
+### Enhanced ground at the horizon
+
+- `pass/numos/numos_ground.slangh` owns the sphere intersection and the pinned ground
+  lighting without camera extinction. The composite, rainbow and PSR resolver use this
+  surface for hazed misses. The G-buffer and composite binding indices, resource
+  manager and `rtx_numos.cpp` carry both reflected-ground records to the post-depth air.

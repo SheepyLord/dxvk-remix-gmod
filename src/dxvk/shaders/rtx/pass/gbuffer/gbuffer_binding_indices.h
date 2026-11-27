@@ -147,6 +147,7 @@
 
 #define GBUFFER_BINDING_WATER_SIM_HEIGHT                                        157
 #define GBUFFER_BINDING_SKY_FOREGROUND_OUTPUT                                   158
+#define GBUFFER_BINDING_SKY_GROUND_PATHS_OUTPUT                                 159
 
 #define GBUFFER_MIN_BINDING                         GBUFFER_BINDING_LINEAR_WRAP_SAMPLER
 

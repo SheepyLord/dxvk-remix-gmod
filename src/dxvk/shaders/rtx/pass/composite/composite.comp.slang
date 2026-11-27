@@ -701,7 +701,7 @@ void applySkyContribution(
     pixelCoordinate, primaryRayDirections.worldDirection, domeLightRadiance, cameraMiss, cloudCoverage);
   if (cb.skyWriteBiasMask)
   {
-    skyLayer += skyWeight * compositeSkyLayerOverSky(pixelCoordinate) * radianceScale;
+    skyLayer += skyWeight * compositeSkyLayerOverSky(pixelCoordinate, primaryRayDirections.worldDirection) * radianceScale;
   }
 #else
   if (!cb.domeLightArgs.active)
@@ -991,6 +991,8 @@ vec4 compositeResult(
     }
     else if (foreground.hasPsrSurface() && pixelIsActive)
     {
+      if ((numosNight.flags & kNumosGroundRecords) != 0u)
+        numosReflectedGround(compactedCoordinate, skyInput);
       // The flags and attenuation of the paths are compacted, so only active pixels can separate them.
       if (primaryLinearViewZ != cb.primaryDirectMissLinearViewZ)
       {
