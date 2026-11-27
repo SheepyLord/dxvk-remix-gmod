@@ -4216,3 +4216,11 @@ channel, zero radiance channels and the horizon of an elevated camera.
   `rtx_gui_widgets.h` and `rtx_imgui.*` let a widget supply translated help while retaining the option
   key, layer and reset menu. The sky unit case checks library coverage and option-layer selection.
 - `i18n/tools/update_strings.py` extracts menu text and the per-field table into the six catalogs.
+
+## Enhanced solar and lunar disc edges
+
+`src/dxvk/shaders/rtx/pass/numos/numos_visible_discs.slangh` assembles the visible sky with the pinned
+NUMOS air, moon surface, stars and cloud LUTs. The camera composite and the PSR miss in
+`algorithm/geometry_resolver.slangh` use it. Diffuse and glossy gathers use the ordinary disk-free sky.
+`pass/numos/numos_disc.h` holds the rim and peak equations also checked by `test_enhanced_sky.cpp`.
+The emitted lights and the standalone library shaders keep their physical illuminance.

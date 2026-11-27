@@ -24,7 +24,7 @@
 // The composite of the NUMOS sky, clouds and haze, see "Composite" in documentation/NumosSky.md.
 // NUMOS works in its pre-exposed scale, cb.skyRadianceScale, which these functions convert to and from.
 
-#include "numos/host/numos_host.slangh"
+#include "rtx/pass/numos/numos_visible_discs.slangh"
 #include "rtx/utility/sky_foreground.slangh"
 #include "rtx/pass/numos/numos_rainbow.slangh"
 
@@ -267,13 +267,8 @@ vec3 compositePrimarySky(uvec2 pixelCoordinate, vec3 direction, vec3 domeLightRa
   }
   else
   {
-    const bool isPrimaryRay = true;
-    const bool applySkyIndirectScale = false;
-    background = enhanced_evalSkyRadiance(
-      direction, skyArgs, pixelCoordinate, cb.frameIdx, skyArgs.isZUp, isPrimaryRay, applySkyIndirectScale,
-      NUMOS_SKY_DISKS_NONE);
     // The clouds cover the disks by their own transmittance, so the disks go in before them.
-    background += numosSkyDisks(direction, skyArgs, skyArgs.isZUp);
+    background = numosVisibleSky(direction, skyArgs, skyArgs.isZUp, false);
   }
 
   float3 sky = compositeOverSkyInternal(pixelCoordinate, background, cloudCoverage);

@@ -72,6 +72,13 @@ A miss skips the depth-based fog. In the paused policy, surface consumers see em
 
 The sun and moons are distant lights, so their disks appear only on paths that no light sample follows.
 
+The visible Sun and Moon use the same disc evaluator in the camera and a perfect mirror. Its rim spans
+two traced pixels, with NUMOS's two-percent angular floor at high magnification. The solar centre
+reaches at most 48 times the solar illuminance before atmospheric attenuation. Each moon has its own
+limit relative to its phase-dependent illuminance. The pinned lunar shader still samples the lunar
+surface at the real pixel footprint. Both the translucent lunar limb and the solid disc mask the
+Sun and stars behind them. The screen clouds cover the camera sky and the cloud dome covers a PSR miss.
+
 | Path | Disks | Indirect scale |
 |---|---|---|
 | Primary ray, drawn in the composite | Yes | No |
