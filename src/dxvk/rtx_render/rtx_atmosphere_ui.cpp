@@ -8,6 +8,8 @@
 #include "imgui/imgui.h"
 
 #include "rtx_atmosphere.h"
+#include "rtx_numos_ui.h"
+#include "dxvk_device.h"
 #include "rtx_imgui.h"
 #include "rtx_options.h"
 #include "rtx_precipitation.h"
@@ -101,7 +103,8 @@ namespace {
     "Sky Mode",
     RemixGui::ComboWithKey<SkyMode>::ComboEntries { {
         {SkyMode::SkyboxRasterization, "Skybox Rasterization"},
-        {SkyMode::Numos, "Numos"}
+        {SkyMode::Numos, "Standard"},
+        {SkyMode::Enhanced, "Enhanced"}
     } }
   };
 
@@ -565,7 +568,7 @@ void RtxAtmosphere::renderChromaticityWidget(const char* colorLabel,
 }
 
 
-void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
+void RtxAtmosphere::showImguiSettings(DxvkContext* ctx, WeatherBlender* blender) {
   constexpr ImGuiSliderFlags sliderFlags = ImGuiSliderFlags_AlwaysClamp;
 
   const WeatherSnapshot* weatherSnapshot =
@@ -575,11 +578,20 @@ void RtxAtmosphere::showImguiSettings(WeatherBlender* blender) {
   ((weatherSnapshot && weatherSnapshot->ownership.field) ? &weatherSnapshot->field : nullptr)
 
   // Sky mode selection
-  if (RtxOptions::skyMode() == SkyMode::Enhanced) { return; }
-  skyModeCombo.getKey(&RtxOptions::skyModeObject());
-  RemixGui::SetTooltipToLastWidgetOnHover("Skybox Rasterization: Traditional skybox rendering\nNumos: Hillaire atmospheric scattering");
+  {
+    RtxOptionLayerTarget target(RtxOptionEditTarget::RuntimeApi);
+    skyModeCombo.getKey(&RtxOptions::skyModeObject());
+  }
+  const SkyMode effective = device()->getCommon()->skyMode();
+  if (RtxOptions::skyMode() == SkyMode::Enhanced && effective == SkyMode::Numos) {
+    ImGui::TextDisabled("VR uses the Standard sky.");
+  }
+  if (effective == SkyMode::Enhanced) {
+    showNumosDeveloperPages(ctx);
+    return;
+  }
 
-  if (RtxOptions::skyMode() == SkyMode::SkyboxRasterization) {
+  if (effective == SkyMode::SkyboxRasterization) {
     RemixGui::DragFloat("Sky Brightness", &RtxOptions::skyBrightnessObject(), 0.01f, 0.01f, FLT_MAX, "%.3f", sliderFlags);
   } else {
     // Atmosphere Presets

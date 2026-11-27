@@ -134,3 +134,15 @@ For a library update, check the following files.
 - `numos_host.slangh`, its transitive headers in the Meson dependency list, and the resource names it expects.
 - The NUMOS section of `ThirdPartyLicenses.txt`.
 - `RtxOptions.md`, which has to be regenerated.
+
+### Remix menus
+
+Sky Tuning exposes Sky, Clouds, Haze, Night, Weather and Setup for an effective Enhanced sky. On Setup,
+All settings searches the translated names, descriptions and option keys of the 221 live library fields.
+The graphics settings window offers a shorter selection. The Weather presets window applies the library's
+eleven built-in weathers or returns to the editable Custom settings. To tune fields controlled by a game
+preset, select Custom settings and turn off Follow game weather.
+
+The present thread requests a copy of the render thread's effective weather and diagnostics while a sky
+page is open. Menu edits use deferred RTX option writes. The game can apply its weather and look again
+on a map start or a change of weather.

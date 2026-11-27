@@ -235,3 +235,16 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | candidates (neighbour search) | кандидаты |
 | Running / Not running (status) | Работает / Не работает |
 | spawn distribution; By Triangle / By Surface Area | распределение появления; По треугольникам / По площади поверхности |
+
+## NUMOS Enhanced sky menu
+
+| English | ru |
+|---|---|
+| cirrus | перистые облака |
+| altostratus | высокослоистые облака |
+| cloud billow | облачный клуб |
+| sun shafts | солнечные лучи |
+| motion vectors | векторы движения |
+| optical depth | оптическая толщина |
+| preset transition | переход погоды |
+| moon disc | лунный диск |

@@ -76,6 +76,7 @@ namespace RemixGui {
   // This is a non-template function to avoid code bloat from template instantiations.
   // Declared here, implemented in rtx_imgui.cpp.
   IMGUI_API std::string BuildRtxOptionTooltip(dxvk::RtxOptionImpl* impl);
+  IMGUI_API std::string BuildRtxOptionTooltip(dxvk::RtxOptionImpl* impl, const char* menuDescription);
 
   // Macro for the common body of RtxOption widget wrappers.
   // widgetCall: the widget call expression using 'value' variable (e.g., DragFloat(label, &value, args...))

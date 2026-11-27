@@ -195,3 +195,16 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | reservoir | リザーバー |
 | candidates (neighbour search) | 候補 (labels: 候補数) |
 | spawn distribution; By Triangle / By Surface Area | 生成の分布; 三角形ごと / 表面積に比例 |
+
+## NUMOS Enhanced sky menu
+
+| English | ja |
+|---|---|
+| cirrus | 巻雲 |
+| altostratus | 高層雲 |
+| cloud billow | 雲のこぶ |
+| sun shafts | 太陽光の筋 |
+| motion vectors | モーションベクトル |
+| optical depth | 光学的厚さ |
+| preset transition | 天候の遷移 |
+| moon disc | 月の円盤 |

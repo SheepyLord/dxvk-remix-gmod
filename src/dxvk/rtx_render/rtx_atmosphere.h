@@ -62,7 +62,7 @@ public:
 
   // Sky Tuning UI. Weather-owned controls display the effective snapshot value
   // read-only while authored RtxOptions remain untouched.
-  void showImguiSettings(WeatherBlender* blender);
+  void showImguiSettings(DxvkContext* ctx, WeatherBlender* blender);
 
   bool needsLutRecompute() const;
 

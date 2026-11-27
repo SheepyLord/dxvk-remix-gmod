@@ -330,3 +330,16 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | bind pose | pose de liaison (bind pose) |
 | Running / Not running (status) | En cours / À l'arrêt |
 | spawn distribution; By Triangle / By Surface Area | répartition des apparitions ; Par triangle / Par aire de la surface |
+
+## NUMOS Enhanced sky menu
+
+| English | fr |
+|---|---|
+| cirrus | cirrus |
+| altostratus | altostratus |
+| cloud billow | volute nuageuse |
+| sun shafts | rayons du soleil |
+| motion vectors | vecteurs de mouvement |
+| optical depth | épaisseur optique |
+| preset transition | transition météo |
+| moon disc | disque lunaire |

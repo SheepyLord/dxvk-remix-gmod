@@ -111,3 +111,12 @@ conversions. A language change rebuilds the font atlas with that language's glyp
 
 Weather preset names are localized for display, including the current/target/previous status.
 Preset keys passed to the weather system and exported to configuration files remain unchanged.
+
+### Enhanced sky labels and help
+
+`src/dxvk/rtx_render/rtx_numos_ui_fields.inl` maps library setting suffixes to the English labels and
+tooltips shown in All settings. The four game moons share six entries and keep distinct option keys.
+`update_strings.py` extracts the text in this table and the additional labels and help in the two menu
+views. Built-in weather names in the selector are display text. The option stores the library's stable
+preset identifier. When changing a label or help, regenerate the catalogs and run the font and format
+checks above.

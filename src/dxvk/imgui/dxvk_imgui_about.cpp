@@ -110,7 +110,8 @@ namespace dxvk {
           "David 'King David' Wiltos",
           "Dayton 'watbulb'",
           "Basil 'EliteCombineSoldier'",
-          "TheGreatHMMMM"}},
+          "TheGreatHMMMM",
+          "'softsoundd'"}},
       { "Engineering",
         { "Riley Alston",
           "Carlos Anguiano",
@@ -218,6 +219,11 @@ namespace dxvk {
       }
       ImGui::Unindent();
     }
+    ImGui::TextUnformatted("Sky and clouds");
+    ImGui::Indent();
+    constexpr const char* author = "Kim2091 (Sparkles)";
+    ImGui::Text("NUMOS by %s", author);
+    ImGui::Unindent();
   }
 
   void ImGuiAbout::Secrets::update(const Rc<DxvkContext>& ctx) {

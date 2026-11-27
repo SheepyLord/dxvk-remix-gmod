@@ -251,3 +251,16 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | colour inversion / negative | 颜色反转 / 负片 | display-value negative: 显示值负片 |
 | candidates (neighbour search) | 候选数 (labels) / 候选项 (sentences) | |
 | spawn distribution | 生成分布 | By Triangle / By Surface Area: 按三角形 / 按表面积 |
+
+## NUMOS Enhanced sky menu
+
+| English | zh-CN |
+|---|---|
+| cirrus | 卷云 |
+| altostratus | 高层云 |
+| cloud billow | 云团起伏 |
+| sun shafts | 太阳光束 |
+| motion vectors | 运动矢量 |
+| optical depth | 光学厚度 |
+| preset transition | 天气过渡 |
+| moon disc | 月面 |

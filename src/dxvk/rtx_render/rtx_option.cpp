@@ -989,6 +989,7 @@ namespace dxvk {
     const bool hasUserSettingsFlag = (flags & RtxOptionFlags::UserSetting) != 0;
     
     // User-driven changes (UI edit target)
+    if (editTarget == RtxOptionEditTarget::RuntimeApi) { return RtxOptionLayer::getUserLayer(); }
     if (editTarget == RtxOptionEditTarget::User) {
       // Options with UserSettings flag go to User Settings layer
       if (hasUserSettingsFlag) {

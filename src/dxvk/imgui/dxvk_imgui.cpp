@@ -72,6 +72,7 @@
 #include "rtx_render/rtx_opacity_micromap_manager.h"
 #include "rtx_render/rtx_bridge_message_channel.h"
 #include "dxvk_imgui_about.h"
+#include "rtx_render/rtx_numos_ui.h"
 #include "dxvk_imgui_first_use_guide.h"
 #include "dxvk_imgui_splash.h"
 #include "dxvk_imgui_capture.h"
@@ -888,6 +889,8 @@ namespace dxvk {
     if (showUI == UIType::Advanced && m_reflexLatencyStatsOpen) {
       showReflexLatencyStats();
     }
+
+    showNumosPresetWindow(ctx.ptr(), showUI == UIType::Advanced);
 
     if (showUI == UIType::None) {
       ImGui::CloseCurrentPopup();
@@ -2714,7 +2717,7 @@ namespace dxvk {
       if (RemixGui::CollapsingHeader("Sky Tuning", collapsingHeaderClosedFlags)) {
         ImGui::Indent();
         // NV-DXVK start: Numos native atmosphere UI
-        ctx->getCommonObjects()->metaAtmosphere().showImguiSettings(
+        ctx->getCommonObjects()->metaAtmosphere().showImguiSettings(ctx.ptr(),
           ctx->getCommonObjects()->getSceneManager().getWeatherBlender());
         // NV-DXVK end
         RemixGui::InputInt("First N Untextured Draw Calls", &RtxOptions::skyDrawcallIdThresholdObject(), 1, 1, 0);

@@ -257,6 +257,16 @@ class Extractor:
             msg["notes"].append(note)
 
     def scan_file(self, path, rel):
+        if rel == "src/dxvk/rtx_render/rtx_numos_ui_fields.inl":
+            with open(path, encoding="utf-8") as source:
+                for line, row in enumerate(source, 1):
+                    if row.startswith("NUMOS_UI_FIELD("):
+                        texts = [decode_literal(m.group()) for m in TOKEN_RE.finditer(row) if m.lastgroup == "str"]
+                        if len(texts) != 3:
+                            raise ValueError(f"{rel}:{line}: expected key, label and help")
+                        for text in texts[1:]:
+                            self.add(text, f"{rel}:{line}")
+            return
         toks = tokenize(path)
         is_ui = any(t.kind == "ident" and (t.value.startswith(("ImGui", "ImPlot", "RemixGui")) or t.value == "ImGUI")
                     for t in toks)
@@ -276,10 +286,13 @@ class Extractor:
             if t.kind == "ident" and t.value in OPTION_MACROS and i + 1 < len(toks) and toks[i + 1].value == "(":
                 args, j = self.split_args(toks, i + 1)
                 index = OPTION_MACROS[t.value]
-                if len(args) > index and args[0] and args[0][0].kind == "str" and len(args[2]) == 1:
+                category = args[0][0].value if args and args[0] and args[0][0].kind == "str" else None
+                if args and rel.endswith("/rtx_numos_weather.h") and "".join(t.value for t in args[0]) == "enhancedSky::weatherCategory":
+                    category = "rtx.atmosphere.numos.weather"
+                if category and len(args) > index and len(args[2]) == 1:
                     desc = [a for a in args[index] if a.kind == "str"]
                     if len(desc) == 1 and len(args[index]) == 1:
-                        full = f"{args[0][0].value}.{args[2][0].value}"
+                        full = f"{category}.{args[2][0].value}"
                         self.options.append((full, args[2][0].value, desc[0].value, f"{rel}:{t.line}"))
                 i = j
             i += 1
@@ -359,6 +372,10 @@ class Extractor:
                         break
                 if name is None:
                     return
+            if rel == "src/dxvk/rtx_render/rtx_numos_ui.cpp" and name in ("setting", "color", "speedMs", "choice", "userSetting", "userChoice"):
+                if top.arg == 1 or (top.arg == 2 and name in ("userSetting", "userChoice")):
+                    self.add(text, ref)
+                return
             if name in ID_FUNCS or name in LOG_FUNCS:
                 return
             if name in FORMAT_FUNCS:

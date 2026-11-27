@@ -4201,3 +4201,18 @@ The ray pass binds the existing blue-noise array in `rtx_fork_numos_rays.cpp`. T
 common spectral gain and the planet tangent in both its normal and diagnostic fills. Its base variant and the
 mist and rainbow implementations keep their previous paths. `test_enhanced_sky.cpp` checks the limiting
 channel, zero radiance channels and the horizon of an elevated camera.
+
+## Translated Enhanced sky menus
+
+- `src/dxvk/imgui/dxvk_imgui.cpp`, `rtx_user_menu.cpp` and `rtx_render/rtx_atmosphere_ui.cpp`
+  enter the Enhanced controls from the existing Sky Mode selector and Graphics Settings. The same
+  effective device mode handles VR. `dxvk_imgui_about.cpp` credits the sky author and integration contributor.
+- `rtx_render/rtx_numos_ui.cpp` and its header adapt the MIT integration's tabs and in-memory weather
+  selector. `rtx_numos_settings.*` resolves the pinned fields, and `rtx_numos_ui_fields.inl` supplies their
+  labels and help. `src/dxvk/meson.build` includes the new sources.
+- `rtx_numos.*`, `rtx_numos_ui_state.h`, `rtx_numos_policy.h` and `rtx_numos_weather.h` expose a
+  requested snapshot of resolved weather, ground height and renderer diagnostics across the two threads.
+- `rtx_option_layer.h` and `rtx_option.cpp` scope the existing user option layer to a live menu edit.
+  `rtx_gui_widgets.h` and `rtx_imgui.*` let a widget supply translated help while retaining the option
+  key, layer and reset menu. The sky unit case checks library coverage and option-layer selection.
+- `i18n/tools/update_strings.py` extracts menu text and the per-field table into the six catalogs.

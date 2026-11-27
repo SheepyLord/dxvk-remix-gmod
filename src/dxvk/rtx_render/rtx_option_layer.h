@@ -53,7 +53,8 @@ namespace dxvk {
   //   - No flag → Derived layer
   enum class RtxOptionEditTarget {
     User,    // User-driven changes from any UI (User Graphics Menu or Dev Menu)
-    Derived  // Code-driven changes (quality presets, OnChange callbacks, automation)
+    Derived, // Code-driven changes (quality presets, OnChange callbacks, automation)
+    RuntimeApi // Edit the same in-memory layer as SetConfigVariable.
   };
 
   // Represents an RTX option layer that can override rendering settings.

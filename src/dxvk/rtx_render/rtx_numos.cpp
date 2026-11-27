@@ -28,6 +28,7 @@
 #include "numos/renderer.h"
 
 #include "rtx_numos.h"
+#include "rtx_numos_ui_state.h"
 #include "dxvk_device.h"
 #include "dxvk_scoped_annotation.h"
 #include "rtx_dlss.h"
@@ -250,6 +251,12 @@ namespace dxvk {
     return *m_impl;
   }
 
+  void RtxNumos::readUiStatus(NumosUiStatus& status) {
+    std::lock_guard lock(m_uiMutex);
+    if (m_uiStatus) { status = *m_uiStatus; }
+    m_uiRequested.store(true, std::memory_order_relaxed);
+  }
+
   bool RtxNumos::enabled() const {
     return device()->getCommon()->skyMode() == SkyMode::Enhanced;
   }
@@ -452,8 +459,15 @@ namespace dxvk {
 
     prewarmShaders();
     Impl& impl = getImpl();
+    const bool publishUi = m_uiRequested.exchange(false, std::memory_order_relaxed);
     m_shaderLoadFailed = !impl.gpu.areShadersValid();
     if (m_shaderLoadFailed) {
+      if (publishUi) {
+        std::lock_guard lock(m_uiMutex);
+        if (!m_uiStatus) m_uiStatus = std::make_unique<NumosUiStatus>();
+        m_uiStatus->shaderFailure = true;
+        m_uiStatus->ready = false;
+      }
       ONCE(Logger::err("[NUMOS] The shaders did not load, so the sky falls back to the game's sky."));
       return;
     }
@@ -464,7 +478,10 @@ namespace dxvk {
     loadNightSky();
 
     // The weather reaches NUMOS inside the settings, so FrameInputs::weather stays null.
-    numos::Settings settings = impl.weather.update(NumosSettings::resolved(), GlobalTime::get().deltaTime());
+    const numos::Settings base = NumosSettings::resolved();
+    numos::Settings settings = impl.weather.update(base, GlobalTime::get().deltaTime());
+    const float weatherVisibility = settings.fogVisibilityMeters;
+    const bool weatherHaze = settings.aerialPerspective;
 
     SceneManager& sceneManager = ctx.getSceneManager();
     m_hostSkyOverride = sceneManager.getLightManager().getDomeLightArgs().active;
@@ -546,6 +563,27 @@ namespace dxvk {
     ++m_frameIndex;
 
     const numos::FrameOutputs& out = impl.renderer.outputs();
+    if (publishUi) {
+      std::lock_guard lock(m_uiMutex);
+      if (!m_uiStatus) m_uiStatus = std::make_unique<NumosUiStatus>();
+      auto& ui = *m_uiStatus;
+      ui.base = base;
+      ui.shown = settings;
+      ui.shown.fogVisibilityMeters = weatherVisibility;
+      ui.shown.aerialPerspective = weatherHaze;
+      ui.preset = impl.weather.target();
+      ui.unitsPerMeter = settings.unitsPerMeter > 0.f ? settings.unitsPerMeter : inputs.hostUnitsPerMeter;
+      ui.viewerHeight = inputs.zUp ? inputs.cameraPositionGame.z : inputs.cameraPositionGame.y;
+      ui.groundLevel = out.groundLevelWorldUnits;
+      ui.measuredGround = out.groundLevelMeasured;
+      ui.cloudMarchStride = out.cloudMarchStride;
+      ui.nightGain = out.nightGain;
+      ui.starGain = out.starGain;
+      ui.moonlightGain = out.moonlightGain;
+      ui.moonDiscGain = out.moonDiscGain;
+      ui.shaderFailure = false;
+      ui.ready = true;
+    }
     ctx.writeToBuffer(m_argsBuffer, 0, sizeof(numos::AtmosphereArgs), &out.args);
 
     impl.emittedRadianceScale = out.radianceScale > 0.0f ? out.radianceScale : 1.0f;

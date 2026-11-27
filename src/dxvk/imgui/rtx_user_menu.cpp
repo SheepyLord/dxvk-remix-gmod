@@ -39,6 +39,7 @@
 #include "rtx_render/rtx_neural_radiance_cache.h"
 #include "rtx_render/rtx_spatially_hashed_radiance_cache.h"
 #include "rtx_render/rtx_global_volumetrics.h"
+#include "rtx_render/rtx_numos_ui.h"
 #include "rtx_render/rtx_option_layer_gui.h"
 #include "rtx_render/rtx_scene_manager.h"
 #include "../util/util_string.h"
@@ -611,6 +612,8 @@ namespace dxvk {
       ImGui::EndDisabled();
       ImGui::Unindent(static_cast<float>(subItemIndent));
     }
+
+    if (common->skyMode() == SkyMode::Enhanced) { showNumosGraphicsSettings(ctx.ptr()); }
 
     // Post Effect Settings
 

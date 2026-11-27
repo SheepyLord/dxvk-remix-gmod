@@ -182,3 +182,16 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | colour inversion / negative | 색 반전 / 네거티브 |
 | fallback (candidates) / override (a budget) | 대체 / 재정의 |
 | spawn distribution; By Triangle / By Surface Area | 생성 분포; 삼각형 기준 / 표면적 기준 |
+
+## NUMOS Enhanced sky menu
+
+| English | ko |
+|---|---|
+| cirrus | 권운 |
+| altostratus | 고층운 |
+| cloud billow | 구름 굴곡 |
+| sun shafts | 태양 광선 |
+| motion vectors | 모션 벡터 |
+| optical depth | 광학 두께 |
+| preset transition | 날씨 전환 |
+| moon disc | 달 원반 |

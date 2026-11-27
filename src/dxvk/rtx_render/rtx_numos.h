@@ -21,7 +21,9 @@
 */
 #pragma once
 
+#include <atomic>
 #include <memory>
+#include <mutex>
 
 #include "rtx_common_object.h"
 #include "rtx_option.h"
@@ -34,6 +36,7 @@ struct RaytraceArgs;
 namespace dxvk {
 
   class RtxContext;
+  struct NumosUiStatus;
 
   // Hosts the NUMOS sky, see documentation/NumosSky.md.
   class RtxNumos : public CommonDeviceObject {
@@ -54,6 +57,7 @@ namespace dxvk {
     ~RtxNumos();
 
     bool enabled() const;
+    void readUiStatus(NumosUiStatus& status);
 
     // Returns true while the game's sky gives way, which needs NUMOS's shaders to have loaded.
     bool replacesGameSky() const {
@@ -85,6 +89,9 @@ namespace dxvk {
     void gatherLocalLights(RtxContext& ctx);
 
     std::unique_ptr<Impl> m_impl;
+    std::atomic<bool> m_uiRequested {false};
+    std::mutex m_uiMutex;
+    std::unique_ptr<NumosUiStatus> m_uiStatus;
     Rc<DxvkBuffer> m_argsBuffer;
 
     uint32_t m_frameIndex = 0;

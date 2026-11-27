@@ -10,6 +10,7 @@
 #include "../../../src/dxvk/rtx_render/rtx_numos_policy.h"
 #include "../../../src/dxvk/rtx_render/rtx_numos_settings.h"
 #include "../../../src/dxvk/rtx_render/rtx_numos_weather.h"
+#include "../../../src/dxvk/rtx_render/rtx_option_manager.h"
 #include "../../../src/dxvk/rtx_render/rtx_sky_mode.h"
 
 namespace dxvk {
@@ -83,6 +84,38 @@ int main() {
   check(primaryRed > 41.f && primaryRed < 43.f && secondaryRed > 50.f && secondaryRed < 52.f, "Bow radii");
   check(numosBowRadiusDegrees(.430f, 1) < primaryRed && numosBowRadiusDegrees(.430f, 2) > secondaryRed,
         "Opposite colour order in the two bows");
+  RtxOptionLayer::initializeSystemLayers();
+  RtxOptionImpl::setInitialized(true);
+  auto& rayStrength = NumosSkyRays::strengthObject();
+  const auto* apiLayer = RtxOptionLayer::getUserLayer();
+  rayStrength.setDeferred(2.f, apiLayer);
+  dxvk::RtxOptionManager::applyPendingValues(nullptr, false);
+  check(rayStrength.get() == 2.f, "Companion value before opening the menu");
+  {
+    RtxOptionLayerTarget menu(RtxOptionEditTarget::RuntimeApi);
+    check(NumosWeather::preset.getTargetLayer() == RtxOptionLayer::getUserLayer() &&
+          NumosSkyRays::strength.getTargetLayer() == RtxOptionLayer::getUserLayer(),
+          "Alt+X sky edits reach the companion's option layer");
+    check(NumosWeather::gameWeather.getTargetLayer() == RtxOptionLayer::getDerivedLayer(),
+          "Transient game weather stays in the derived layer");
+    rayStrength.setDeferred(.75f);
+  }
+  dxvk::RtxOptionManager::applyPendingValues(nullptr, false);
+  check(rayStrength.get() == .75f, "Menu edit replaces the companion value at frame resolution");
+  rayStrength.setDeferred(1.f, apiLayer);
+  dxvk::RtxOptionManager::applyPendingValues(nullptr, false);
+  check(rayStrength.get() == 1.f, "A later companion look replaces the menu edit");
+  struct MenuField { const char* key; const char* label; const char* help; };
+  constexpr MenuField fields[] = {
+#define NUMOS_UI_FIELD(key, label, help) {key, label, help},
+#include "../../../src/dxvk/rtx_render/rtx_numos_ui_fields.inl"
+#undef NUMOS_UI_FIELD
+  };
+  std::set<std::string> missingFields;
+  for (const auto& f : fields) {
+    check(*f.key && *f.label && *f.help && missingFields.insert(f.key).second, "Unique UI field with label and help");
+  }
+  auto fieldKeys = missingFields;
   std::set<std::string> keys;
   for (size_t i = 0; i < NumosSettings::count(); ++i) {
     const auto& info = *NumosSettings::entry(i).pInfo;
@@ -95,8 +128,13 @@ int main() {
       check(!registered, key);
     } else {
       check(registered && registered->getFullName() == key && keys.insert(key).second, key);
+      auto menuKey = suffix;
+      if (menuKey.size() > 6 && menuKey.compare(0, 4, "moon") == 0 && menuKey[5] == '.') menuKey.erase(4, 1);
+      check(fieldKeys.count(menuKey) && NumosSettings::findBySuffix(suffix.c_str())->option() == registered, key);
+      missingFields.erase(menuKey);
     }
   }
+  check(missingFields.empty(), "No menu metadata for a stale or deprecated field");
   check(keys.size() == 221, "Expected all settings of the pinned NUMOS library");
   check(!RtxOptionImpl::getOptionByFullName(std::string(weatherCategory) + ".presetDirectory"), "Preset path");
   check(NumosWeather::preset.getFullName() == "rtx.atmosphere.numos.weather.preset", "Weather namespace");

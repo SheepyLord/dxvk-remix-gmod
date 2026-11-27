@@ -36,6 +36,7 @@ namespace dxvk {
     // Exactly one option pointer is set, selected by the setting's type.
     // All are null for a deprecated setting.
     struct Entry {
+      RtxOptionImpl* option() const;
       const numos::SettingInfo* pInfo = nullptr;
       RtxOption<bool>* pBoolOption = nullptr;
       RtxOption<int32_t>* pIntOption = nullptr;
@@ -48,6 +49,7 @@ namespace dxvk {
     size_t count();
     const Entry& entry(size_t index);
     const Entry* find(const char* key);
+    const Entry* findBySuffix(const char* name);
 
     numos::Settings resolved();
 

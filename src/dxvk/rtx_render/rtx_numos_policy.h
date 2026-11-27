@@ -37,6 +37,8 @@ namespace dxvk::enhancedSky {
 
   class Weather {
   public:
+    numos::WeatherPreset target() const { return m_target; }
+
     numos::Settings update(numos::Settings base, std::string_view manual, bool follow,
                            std::string_view incoming, std::string_view outgoing, float gameBlend,
                            float seconds, float deltaSeconds) {

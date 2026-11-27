@@ -148,6 +148,18 @@ namespace dxvk {
 
     }
 
+    RtxOptionImpl* Entry::option() const {
+      if (pBoolOption) return pBoolOption;
+      if (pFloatOption) return pFloatOption;
+      if (pIntOption) return pIntOption;
+      if (pUintOption) return pUintOption;
+      return pVec3Option;
+    }
+
+    const Entry* findBySuffix(const char* name) {
+      return find((std::string("rtx.atmosphere.") + name).c_str());
+    }
+
     size_t count() {
       return registry().entries.size();
     }

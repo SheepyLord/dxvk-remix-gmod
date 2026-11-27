@@ -45,6 +45,7 @@ namespace dxvk {
       "The game's own blend from rtx.atmosphere.numos.weather.gameWeatherOutgoing to rtx.atmosphere.numos.weather.gameWeather, from 0 to 1, set by a game integration. "
       "When negative, the runtime blends over the preset's transition time.");
 
+    numos::WeatherPreset target() const { return m_weather.target(); }
     numos::Settings update(const numos::Settings& base, float deltaSeconds);
 
   private:

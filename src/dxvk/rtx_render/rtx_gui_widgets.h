@@ -33,6 +33,7 @@
 namespace RemixGui {
   // Forward declaration
   std::string BuildRtxOptionTooltip(dxvk::RtxOptionImpl* impl);
+  std::string BuildRtxOptionTooltip(dxvk::RtxOptionImpl* impl, const char* menuDescription);
   void SetTooltipUnformatted(const char* text);
 
   // RAII wrapper for per-row UX around an RtxOption<T>.
@@ -40,6 +41,7 @@ namespace RemixGui {
   template <typename T>
   struct RtxOptionUxWrapper {
     dxvk::RtxOption<T>* option = nullptr;
+    const char* menuDescription = nullptr;
     ImGuiWindow* window = nullptr;
     const ImGuiStyle* style = nullptr;
 
@@ -56,8 +58,8 @@ namespace RemixGui {
     bool clipPushed = false;
     bool channelsSplit = false;
 
-    explicit RtxOptionUxWrapper(dxvk::RtxOption<T>* rtxOption)
-      : option(rtxOption) {
+    explicit RtxOptionUxWrapper(dxvk::RtxOption<T>* rtxOption, const char* help = nullptr)
+      : option(rtxOption), menuDescription(help) {
       window = ImGui::GetCurrentWindow();
       if (!window || window->SkipItems) {
         return;
@@ -202,7 +204,7 @@ namespace RemixGui {
 
           if (!tooltipAlreadyShown) {
             // Only build the tooltip when actually hovering (BuildRtxOptionTooltip is expensive)
-            std::string tooltipText = RemixGui::BuildRtxOptionTooltip(option);
+            std::string tooltipText = RemixGui::BuildRtxOptionTooltip(option, menuDescription);
             RemixGui::SetTooltipUnformatted(tooltipText.c_str());
           }
         }

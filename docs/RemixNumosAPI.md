@@ -52,3 +52,11 @@ fog histories across a policy change. VR uses the Standard sky policy.
 `rainbow.depthMeters` (600) describe the start and thickness of the sunlit rain in haze metres.
 The primary and secondary are centred on the antisolar direction. Ground sunlight supplies their colour.
 Cloud and near-haze visibility are sampled along the part of the curtain in front of the camera surface.
+
+## Editing a live sky
+
+In the Alt+X developer menu, Game Setup → Step 2: Parameter Tuning → Sky Tuning uses the same `rtx.skyMode` option as the API.
+Enhanced adds six tabs and a built-in weather selector. Graphics Settings exposes the night, haze and
+cloud controls. These widgets set the live option layer used by `SetConfigVariable`. A later companion
+write takes effect there too. The preset window shows the game's incoming and outgoing weather and blend.
+Recognized built-in names use the menu language. Other game identifiers are shown verbatim.
