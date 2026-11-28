@@ -45,6 +45,7 @@ namespace dxvk {
       BEGIN_PARAMETER()
         TEXTURE2DARRAY(SRGB_DITHER_BLUE_NOISE_TEXTURE_INPUT)
         RW_TEXTURE2D(SRGB_DITHER_COLOR_INPUT_OUTPUT)
+        TEXTURE2D(SRGB_DITHER_INTERMEDIATE_INPUT)
       END_PARAMETER()
     };
     PREWARM_SHADER_PIPELINE(SRGBDitherShader);
@@ -66,12 +67,14 @@ namespace dxvk {
 
     ctx->setPushConstantBank(DxvkPushConstantBank::RTX);
 
-    const Resources::Resource& inoutColorBuffer = rtOutput.m_finalOutput.resource(Resources::AccessType::ReadWrite);
+    const Resources::Resource& inoutColorBuffer = rtOutput.m_finalOutput.resource(
+      rtOutput.m_postFxInIntermediate ? Resources::AccessType::Write : Resources::AccessType::ReadWrite);
 
     const VkExtent3D workgroups = util::computeBlockCount(inoutColorBuffer.view->imageInfo().extent, VkExtent3D{ 16, 16, 1 });
 
     SRGBDitherArgs pushArgs = {};
     pushArgs.performSRGBConversion = performSRGBConversion;
+    pushArgs.readIntermediate = rtOutput.m_postFxInIntermediate;
     switch (ditherMode()) {
     case DitherMode::None: pushArgs.ditherMode = ditherModeNone; break;
     case DitherMode::Spatial: pushArgs.ditherMode = ditherModeSpatialOnly; break;
@@ -86,6 +89,8 @@ namespace dxvk {
 
     ctx->bindResourceView(SRGB_DITHER_BLUE_NOISE_TEXTURE_INPUT, ctx->getResourceManager().getBlueNoiseTexture(ctx), nullptr);
     ctx->bindResourceView(SRGB_DITHER_COLOR_INPUT_OUTPUT, inoutColorBuffer.view, nullptr);
+    ctx->bindResourceView(SRGB_DITHER_INTERMEDIATE_INPUT,
+      rtOutput.m_postFxInIntermediate ? rtOutput.postFxColor().view(Resources::AccessType::Read) : nullptr, nullptr);
 
     ctx->bindShader(VK_SHADER_STAGE_COMPUTE_BIT, SRGBDitherShader::getShader());
     ctx->pushConstants(0, sizeof(pushArgs), &pushArgs);

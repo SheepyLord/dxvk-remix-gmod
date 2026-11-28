@@ -429,7 +429,6 @@ namespace dxvk
       // DLSSNR Data
       AliasedResource m_neuralRenderingOutput;
       Resource m_controlMask;
-      AliasedResource m_neuralRenderingInput;
 
       Resource m_bsdfFactor;
 
@@ -440,6 +439,13 @@ namespace dxvk
       AliasedResource m_finalOutput;
 
       AliasedResource m_postFxIntermediateTexture;
+
+      // Upscaling starts each eye in the public final image. Out-of-place filters exchange roles;
+      // the final sRGB pass writes the public image before capture, overlays and presentation.
+      bool m_postFxInIntermediate = false;
+      const AliasedResource& postFxColor() const { return m_postFxInIntermediate ? m_postFxIntermediateTexture : m_finalOutput; }
+      const AliasedResource& postFxScratch() const { return m_postFxInIntermediate ? m_finalOutput : m_postFxIntermediateTexture; }
+      void advancePostFxColor() { m_postFxInIntermediate = !m_postFxInIntermediate; }
 
       Resource m_gbufferLast;
       Resource m_reprojectionConfidence;

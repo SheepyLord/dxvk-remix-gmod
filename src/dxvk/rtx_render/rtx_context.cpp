@@ -880,6 +880,7 @@ namespace dxvk {
             { 0, 0, 0 },
             rtOutput.m_compositeOutputExtent);
         }
+        rtOutput.m_postFxInIntermediate = false;
         fork_hooks::dispatchRcasSharpening(*this, rtOutput);
         m_previousUpscaler = m_currentUpscaler;
         if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::PostBegin); }
@@ -909,6 +910,7 @@ namespace dxvk {
         // for 16bit float formats).
         const bool performSRGBConversion = !captureScreenImage && g_allowSrgbConversionForOutput;
         dispatchSRGBDither(rtOutput, performSRGBConversion);
+        rtOutput.m_postFxInIntermediate = false;
 
         // Composite screen overlay (from external C API) after tone mapping, before screenshot capture.
         dispatchScreenOverlay(rtOutput);
@@ -2310,7 +2312,7 @@ namespace dxvk {
 
     bloom.dispatch(this,
       getResourceManager().getSampler(VK_FILTER_LINEAR, VK_SAMPLER_MIPMAP_MODE_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE),
-      rtOutput.m_finalOutput.resource(Resources::AccessType::ReadWrite));
+      rtOutput.postFxColor().resource(Resources::AccessType::ReadWrite));
   }
 
   void RtxContext::dispatchPostFxMotionBlur(Resources::RaytracingOutput& rtOutput) {

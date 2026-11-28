@@ -25,6 +25,7 @@
 
 #define SRGB_DITHER_BLUE_NOISE_TEXTURE_INPUT 0
 #define SRGB_DITHER_COLOR_INPUT_OUTPUT       1
+#define SRGB_DITHER_INTERMEDIATE_INPUT       2
 
 static const uint32_t inversionModeInvert = 0;
 static const uint32_t inversionModeThresholdInvert = 1;
@@ -37,6 +38,6 @@ struct SRGBDitherArgs {
 
   uint inversionMode;
   float inversionThreshold;
-  uint pad0;
+  uint readIntermediate;
   uint pad1;
 };

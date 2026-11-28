@@ -117,7 +117,7 @@ namespace dxvk {
       float motionVectorScale[2] = { 1.f, 1.f };
 
       std::vector<Rc<DxvkImageView>> pInputs = {
-        rtOutput.m_neuralRenderingInput.view(Resources::AccessType::Read),
+        rtOutput.postFxScratch().view(Resources::AccessType::Read),
         pMotionVectorInput->view,
         pDepthInput->view,
         rtOutput.m_controlMask.view,
@@ -167,7 +167,7 @@ namespace dxvk {
 
       // Note: Add texture inputs added here to the pInputs array above to properly access the images.
       NGXNeuralRenderingContext::NGXNeuralRenderingBuffers buffers;
-      buffers.pInColor = &rtOutput.m_neuralRenderingInput.resource(Resources::AccessType::Read);
+      buffers.pInColor = &rtOutput.postFxScratch().resource(Resources::AccessType::Read);
       buffers.pOutColor = &rtOutput.m_neuralRenderingOutput.resource(Resources::AccessType::Write);
       buffers.pMotionVectors = pMotionVectorInput;
       buffers.pDepth = pDepthInput;

@@ -470,7 +470,7 @@ namespace dxvk {
     // not sharpen internally (DLSS / DLSS-RR / XeSS / TAA-U).
     // Requires friend access to RtxContext::m_currentUpscaler.
     // Implementation in rtx_fork_rcas.cpp.
-    void dispatchRcasSharpening(RtxContext& ctx, const Resources::RaytracingOutput& rtOutput);
+    void dispatchRcasSharpening(RtxContext& ctx, Resources::RaytracingOutput& rtOutput);
 
     // Configures and prepares FSR frame generation for the current frame.
     // No-ops unless FSR frame generation is the selected, enabled and supported

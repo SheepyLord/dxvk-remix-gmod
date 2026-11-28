@@ -81,7 +81,7 @@ namespace dxvk {
 
   namespace fork_hooks {
 
-    void dispatchRcasSharpening(RtxContext& ctx, const Resources::RaytracingOutput& rtOutput) {
+    void dispatchRcasSharpening(RtxContext& ctx, Resources::RaytracingOutput& rtOutput) {
       // FSR runs RCAS inside its own upscale dispatch, and NIS has its own
       // sharpening stage, so the standalone pass is only for the upscalers that
       // do not sharpen at all.
@@ -104,19 +104,12 @@ namespace dxvk {
 
       ctx.getCommonObjects()->metaRCAS().dispatch(
         &ctx,
-        rtOutput.m_finalOutput.resource(Resources::AccessType::Read),
-        rtOutput.m_postFxIntermediateTexture.resource(Resources::AccessType::Write),
+        rtOutput.postFxColor().resource(Resources::AccessType::Read),
+        rtOutput.postFxScratch().resource(Resources::AccessType::Write),
         ctx.getResourceManager().getSampler(VK_FILTER_LINEAR, VK_SAMPLER_MIPMAP_MODE_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE),
         sharpness);
 
-      ctx.copyImage(
-        rtOutput.m_finalOutput.resource(Resources::AccessType::Write).image,
-        { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-        { 0, 0, 0 },
-        rtOutput.m_postFxIntermediateTexture.image(Resources::AccessType::Read),
-        { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-        { 0, 0, 0 },
-        rtOutput.m_finalOutputExtent);
+      rtOutput.advancePostFxColor();
     }
 
   } // namespace fork_hooks

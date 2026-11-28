@@ -431,6 +431,9 @@ tests += exe
 if get_option('camera_gpu_tests')
   test('camera_resource_identity_gpu', exe, args : ['--gpu-resource-identity'],
     env : test_env, suite : 'gpu', timeout : 120)
+  test('renderer_outputs_gpu', python_interpreter,
+    args : [files('test_renderer_outputs_gpu.py'), meson.project_build_root()],
+    suite : 'gpu', timeout : 120)
   test('camera_transport_gpu', python_interpreter,
     args : files('test_camera_transport_gpu.py'),
     suite : 'gpu', timeout : 120)

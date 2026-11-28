@@ -266,7 +266,7 @@ namespace dxvk {
     Rc<DxvkSampler> linearSampler,
     const uvec2& mainCameraResolution,
     const uint32_t frameIdx,
-    const Resources::RaytracingOutput& rtOutput,
+    Resources::RaytracingOutput& rtOutput,
     const bool cameraCutDetected)
   {
     if (!enable()) {
@@ -281,7 +281,7 @@ namespace dxvk {
     ScopedGpuProfileZone(ctx, "PostFx Motion Blur");
     ctx->setFramePassStage(RtxFramePassStage::PostFX);
 
-    const Resources::Resource& inOutColorTexture = rtOutput.m_finalOutput.resource(Resources::AccessType::ReadWrite);
+    const Resources::Resource& inOutColorTexture = rtOutput.postFxColor().resource(Resources::AccessType::Read);
     const VkExtent3D& inputSize = inOutColorTexture.image->info().extent;
     const VkExtent3D workgroups = util::computeBlockCount(inputSize, VkExtent3D { POST_FX_TILE_SIZE , POST_FX_TILE_SIZE, 1 } );
 
@@ -305,7 +305,7 @@ namespace dxvk {
     ctx->setPushConstantBank(DxvkPushConstantBank::RTX);
 
     const Resources::Resource& postFxIntermediateTexture =
-      rtOutput.m_postFxIntermediateTexture.resource(Resources::AccessType::Write);
+      rtOutput.postFxScratch().resource(Resources::AccessType::Write);
     dispatchMotionBlurInternal(
       ctx,
       nearestSampler, linearSampler,
@@ -314,15 +314,7 @@ namespace dxvk {
       rtOutput,
       inOutColorTexture, postFxIntermediateTexture);
 
-    // Copy the blurred result back into the final output so downstream passes can read it.
-    ctx->copyImage(
-      inOutColorTexture.image,
-      { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-      { 0, 0, 0 },
-      rtOutput.m_postFxIntermediateTexture.image(Resources::AccessType::Read),
-      { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-      { 0, 0, 0 },
-      inputSize);
+    rtOutput.advancePostFxColor();
   }
 
   void DxvkPostFx::dispatchLensEffects(
@@ -330,7 +322,7 @@ namespace dxvk {
     Rc<DxvkSampler> linearSampler,
     const uvec2& mainCameraResolution,
     const uint32_t frameIdx,
-    const Resources::RaytracingOutput& rtOutput)
+    Resources::RaytracingOutput& rtOutput)
   {
     if (!enable()) {
       return;
@@ -342,7 +334,7 @@ namespace dxvk {
     ScopedGpuProfileZone(ctx, "PostFx Lens Effects");
     ctx->setFramePassStage(RtxFramePassStage::PostFX);
 
-    const Resources::Resource& inOutColorTexture = rtOutput.m_finalOutput.resource(Resources::AccessType::ReadWrite);
+    const Resources::Resource& inOutColorTexture = rtOutput.postFxColor().resource(Resources::AccessType::Read);
     const VkExtent3D& inputSize = inOutColorTexture.image->info().extent;
     const VkExtent3D workgroups = util::computeBlockCount(inputSize, VkExtent3D { POST_FX_TILE_SIZE , POST_FX_TILE_SIZE, 1 } );
 
@@ -361,21 +353,11 @@ namespace dxvk {
     ctx->setPushConstantBank(DxvkPushConstantBank::RTX);
 
     const Resources::Resource& postFxIntermediateTexture =
-      rtOutput.m_postFxIntermediateTexture.resource(Resources::AccessType::Write);
+      rtOutput.postFxScratch().resource(Resources::AccessType::Write);
     dispatchPostLensEffects(ctx, linearSampler, postFxArgs, workgroups,
                             inOutColorTexture, postFxIntermediateTexture);
 
-    // The lens-effect shader uses a Sampler2D input and an RWTexture2D output. To keep the
-    // input/output decoupled (and avoid sampling-while-writing hazards) we write into the
-    // intermediate texture and copy it back into the final output.
-    ctx->copyImage(
-      inOutColorTexture.image,
-      { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-      { 0, 0, 0 },
-      rtOutput.m_postFxIntermediateTexture.image(Resources::AccessType::Read),
-      { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
-      { 0, 0, 0 },
-      inputSize);
+    rtOutput.advancePostFxColor();
   }
 
   namespace {

@@ -238,7 +238,7 @@ namespace dxvk {
       ctx->pushConstants(0, sizeof(pushArgs), &pushArgs);
 
       ctx->bindResourceView(AUTO_EXPOSURE_HISTOGRAM_INPUT_OUTPUT, m_exposureHistogram.view, nullptr);
-      ctx->bindResourceView(AUTO_EXPOSURE_COLOR_INPUT, rtOutput.m_finalOutput.view(Resources::AccessType::Read), nullptr);
+      ctx->bindResourceView(AUTO_EXPOSURE_COLOR_INPUT, rtOutput.postFxColor().view(Resources::AccessType::Read), nullptr);
 
       ctx->bindShader(VK_SHADER_STAGE_COMPUTE_BIT, AutoExposureHistogramShader::getShader());
       const VkExtent3D workgroups = util::computeBlockCount(rtOutput.m_finalOutputExtent, VkExtent3D { 16, 16, 1 });

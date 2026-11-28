@@ -30,6 +30,9 @@ Texture2DArray BlueNoise;
 [[vk::binding(SRGB_DITHER_COLOR_INPUT_OUTPUT)]]
 RWTexture2D<float4> InOutColorBuffer;
 
+[[vk::binding(SRGB_DITHER_INTERMEDIATE_INPUT)]]
+Texture2D<float4> IntermediateColor;
+
 layout(push_constant)
 ConstantBuffer<SRGBDitherArgs> cb;
 
@@ -42,7 +45,15 @@ void main(uint2 threadId : SV_DispatchThreadID)
     return;
   }
 
-  const float3 inputColor = imageLoad(InOutColorBuffer, threadId).xyz;
+  float3 inputColor;
+  if (cb.readIntermediate != 0)
+  {
+    inputColor = IntermediateColor.Load(int3(threadId, 0)).rgb;
+  }
+  else
+  {
+    inputColor = imageLoad(InOutColorBuffer, threadId).rgb;
+  }
   float3 gammaColor = 0;
   if (cb.inversionAmount > 0.0f)
   {

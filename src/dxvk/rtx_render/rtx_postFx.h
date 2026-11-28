@@ -53,7 +53,7 @@ namespace dxvk {
       Rc<DxvkSampler> linearSampler,
       const uvec2& mainCameraResolution,
       const uint32_t frameIdx,
-      const Resources::RaytracingOutput& rtOutput,
+      Resources::RaytracingOutput& rtOutput,
       const bool cameraCutDetected);
 
     // Lens effects phase (chromatic aberration + vignette). Runs after tonemapping
@@ -64,7 +64,7 @@ namespace dxvk {
       Rc<DxvkSampler> linearSampler,
       const uvec2& mainCameraResolution,
       const uint32_t frameIdx,
-      const Resources::RaytracingOutput& rtOutput);
+      Resources::RaytracingOutput& rtOutput);
 
     void dispatchHighlighting(
       Rc<RtxContext> ctx,
