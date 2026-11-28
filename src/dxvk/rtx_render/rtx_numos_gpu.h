@@ -41,10 +41,12 @@ namespace dxvk {
 
     // Every IGpu call until endFrame records into this context.
     void beginFrame(const Rc<DxvkContext>& ctx, bool restoreStarAir);
+    void setLowerCloudTiles(const Rc<DxvkImageView>& mask) { m_lowerCloudTiles = mask; }
     bool bakedSkyView() const { return m_bakedSkyView; }
 
     // The context holds the device that owns this object, so keeping it past the frame would keep the device alive.
     void endFrame() {
+      m_lowerCloudTiles = nullptr;
       m_ctx = nullptr;
     }
 
@@ -65,7 +67,7 @@ namespace dxvk {
 
     // Registers the shader of every pass that the settings can dispatch, so their pipelines compile asynchronously.
     // Only the selected variant of the cloud render passes is registered.
-    void prewarmShaders(numos::PassId cloudRender);
+    void prewarmShaders(numos::PassId cloudRender, bool lowerClouds);
 
     // numos::IGpu
     numos::GpuHandle createTexture(const numos::TextureDesc& desc) override;
@@ -111,9 +113,10 @@ namespace dxvk {
     struct Pass {
       bool loaded = false;
       Rc<DxvkShader> shader;
+      Rc<DxvkShader> lowerShader;
     };
 
-    Rc<DxvkShader> getShader(uint32_t pass);
+    Rc<DxvkShader> getShader(uint32_t pass, bool lower = false);
     Resource* find(numos::GpuHandle handle);
     const Resource* find(numos::GpuHandle handle) const;
     numos::GpuHandle add(Resource&& resource);
@@ -123,6 +126,7 @@ namespace dxvk {
     DxvkDevice* m_pDevice;
     std::string m_spirvDirectory;
     Rc<DxvkContext> m_ctx;
+    Rc<DxvkImageView> m_lowerCloudTiles;
 
     std::unordered_map<numos::GpuHandle, Resource> m_resources;
     numos::GpuHandle m_nextHandle = 1;

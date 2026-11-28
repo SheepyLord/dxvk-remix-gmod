@@ -33,6 +33,8 @@
 #include "rtx_fork_numos_horizon.h"
 #include "rtx/pass/numos/numos_horizon_bindings.h"
 #include <rtx_shaders/numos_horizon_air.h>
+#include <rtx_shaders/numos_lower_tiles.h>
+#include "rtx/pass/numos/numos_lower_tiles.h"
 #include "rtx_numos_ui_state.h"
 #include "dxvk_device.h"
 #include "dxvk_scoped_annotation.h"
@@ -189,6 +191,17 @@ namespace dxvk {
       return settings.cloudPerformancePreset == 1 ? numos::PassId::cloud_render_fast : numos::PassId::cloud_render;
     }
 
+    class LowerCloudTilesShader : public ManagedShader {
+      SHADER_SOURCE(LowerCloudTilesShader, VK_SHADER_STAGE_COMPUTE_BIT, numos_lower_tiles)
+      BEGIN_PARAMETER()
+        CONSTANT_BUFFER(NUMOS_LOWER_FRAME)
+        TEXTURE2D(NUMOS_LOWER_DEPTH)
+        RW_TEXTURE2D(NUMOS_LOWER_TILE_OUTPUT)
+        CONSTANT_BUFFER(NUMOS_LOWER_SKY)
+      END_PARAMETER()
+    };
+    PREWARM_SHADER_PIPELINE(LowerCloudTilesShader);
+
     class HorizonAirShader : public ManagedShader {
       SHADER_SOURCE(HorizonAirShader, VK_SHADER_STAGE_COMPUTE_BIT, numos_horizon_air)
       BEGIN_PARAMETER()
@@ -238,11 +251,34 @@ namespace dxvk {
     float lastAuthoredTime = -1.f;
     uint32_t antipodeCutFrame = 0;
 
+    Resources::Resource lowerTiles;
+
+    void classifyLowerClouds(RtxContext& ctx, const Resources::RaytracingOutput& scene, const Rc<DxvkBuffer>& skyBuffer) {
+      ScopedGpuProfileZone(&ctx, "Lower cloud visibility");
+      const auto& depth = scene.m_primaryLinearViewZ.view;
+      const VkExtent3D extent = util::computeBlockCount(depth->imageInfo().extent,
+        VkExtent3D { NUMOS_LOWER_TILE_PIXELS, NUMOS_LOWER_TILE_PIXELS, 1 });
+      if (!lowerTiles.isValid() || lowerTiles.image->info().extent != extent) {
+        Rc<DxvkContext> context = &ctx;
+        lowerTiles = Resources::createImageResource(context, "NUMOS lower cloud tiles", extent, VK_FORMAT_R32_UINT);
+      }
+      ctx.clearColorImage(lowerTiles.image, VkClearColorValue {}, lowerTiles.view->imageSubresources());
+      ctx.bindResourceBuffer(NUMOS_LOWER_FRAME, DxvkBufferSlice(ctx.getResourceManager().getConstantsBuffer()));
+      ctx.bindResourceBuffer(NUMOS_LOWER_SKY, DxvkBufferSlice(skyBuffer, 0, sizeof(numos::AtmosphereArgs)));
+      ctx.bindResourceView(NUMOS_LOWER_DEPTH, depth, nullptr);
+      ctx.bindResourceView(NUMOS_LOWER_TILE_OUTPUT, lowerTiles.view, nullptr);
+      ctx.bindShader(VK_SHADER_STAGE_COMPUTE_BIT, LowerCloudTilesShader::getShader());
+      ctx.dispatch(extent.width, extent.height, 1);
+      gpu.barrier();
+      gpu.setLowerCloudTiles(lowerTiles.view);
+    }
+
     void releaseHorizon() {
       if (!antipode) return;
       antipode->releaseGpuResources(gpu);
       antipode.reset();
       lowerAir.reset();
+      lowerTiles.reset();
     }
 
     void bakeLowerAir(RtxContext& ctx, const numos::FrameOutputs& out, bool restoreStars) {
@@ -337,7 +373,7 @@ namespace dxvk {
     m_shadersPrewarmed = true;
 
     Impl& impl = getImpl();
-    impl.gpu.prewarmShaders(getCloudRenderPass(NumosSettings::resolved()));
+    impl.gpu.prewarmShaders(getCloudRenderPass(NumosSettings::resolved()), RtxAtmosphere::noHorizon());
     m_shaderLoadFailed = !impl.gpu.areShadersValid();
     if (!m_shaderLoadFailed) {
       compositeShader();
@@ -713,7 +749,15 @@ namespace dxvk {
     const numos::GpuHandle linearViewZ = impl.gpu.setExternalView(kLinearViewZView, rtOutput.m_primaryLinearViewZ.view);
     impl.renderer.dispatchPostDepth(impl.gpu, linearViewZ, rtOutput.m_raytraceArgs.primaryDirectMissLinearViewZ);
     // Zero is a miss even for a pixel covered by real geometry in the main view.
-    if (impl.antipode) impl.antipode->dispatchPostDepth(impl.gpu, linearViewZ, 0.f);
+    if (impl.antipode) {
+      const auto cloud = impl.gpu.getView(impl.antipode->outputs().cloudRender);
+      if (cloud != nullptr && cloud->imageInfo().extent == rtOutput.m_primaryLinearViewZ.image->info().extent &&
+          !rtOutput.m_raytraceArgs.debugView) {
+        impl.classifyLowerClouds(ctx, rtOutput, m_argsBuffer);
+      }
+      impl.antipode->dispatchPostDepth(impl.gpu, linearViewZ, 0.f);
+      impl.gpu.setLowerCloudTiles(nullptr);
+    }
     m_postDepthDone = true;
 
     // NUMOS updates its args after the cloud pass, and the composite reads those.

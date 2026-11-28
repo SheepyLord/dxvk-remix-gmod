@@ -23,6 +23,8 @@
 #include <cstring>
 
 #include "rtx_numos_gpu.h"
+#include "numos_lower_shaders.h"
+#include "rtx/pass/numos/numos_lower_tiles.h"
 #include "../dxvk_device.h"
 #include "../dxvk_shader.h"
 #include "../../util/log/log.h"
@@ -451,15 +453,19 @@ namespace dxvk {
     return v;
   }
 
-  Rc<DxvkShader> NumosGpu::getShader(uint32_t pass) {
+  Rc<DxvkShader> NumosGpu::getShader(uint32_t pass, bool lower) {
     Pass& p = m_passes[pass];
-    if (p.loaded) {
-      return p.shader;
+    Rc<DxvkShader>& shader = lower ? p.lowerShader : p.shader;
+    if (shader != nullptr || (!lower && p.loaded)) {
+      return shader;
     }
-    p.loaded = true;
+    if (!lower) {
+      p.loaded = true;
+    }
     const numos::PassInfo& info = numos::passInfo(pass);
-    const std::vector<uint32_t> words = numos::loadPassSpirv(numos::PassId(pass), m_spirvDirectory);
-    if (words.empty()) {
+    const LowerCloudCode embedded = lower ? lowerCloudCode(numos::PassId(pass)) : LowerCloudCode {};
+    const auto words = lower ? std::vector<uint32_t>() : numos::loadPassSpirv(numos::PassId(pass), m_spirvDirectory);
+    if (embedded.data == nullptr && words.empty()) {
       // loadPassSpirv logs the reason.
       Logger::err(str::format("[NUMOS] pass ", info.name, " has no valid SPIR-V in ", m_spirvDirectory));
       m_shaderLoadFailed = true;
@@ -470,23 +476,29 @@ namespace dxvk {
     for (uint32_t i = 0; i < info.bindingCount; ++i) {
       slots.push_back(toSlot(info.bindings[i]));
     }
-    p.shader = new DxvkShader(VK_SHADER_STAGE_COMPUTE_BIT, uint32_t(slots.size()), slots.data(),
+    if (lower) {
+      slots.push_back({ NUMOS_LOWER_TILE_INPUT, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_IMAGE_VIEW_TYPE_2D });
+    }
+    shader = new DxvkShader(VK_SHADER_STAGE_COMPUTE_BIT, uint32_t(slots.size()), slots.data(),
                               { 0u, 0u, 0u, info.pushConstantSize },
-                              SpirvCodeBuffer(uint32_t(words.size()), words.data()),
+                              SpirvCodeBuffer(lower ? uint32_t(embedded.words) : uint32_t(words.size()), lower ? embedded.data : words.data()),
                               DxvkShaderOptions(), DxvkShaderConstData());
-    p.shader->setDebugName(info.name);
-    p.shader->generateShaderKey();
-    m_pDevice->registerShader(p.shader, true);
-    return p.shader;
+    shader->setDebugName(info.name);
+    shader->generateShaderKey();
+    m_pDevice->registerShader(shader, true);
+    return shader;
   }
 
-  void NumosGpu::prewarmShaders(numos::PassId cloudRender) {
+  void NumosGpu::prewarmShaders(numos::PassId cloudRender, bool lowerClouds) {
     for (uint32_t pass = 0; pass < numos::passCount(); ++pass) {
       const numos::PassId id = numos::PassId(pass);
       const bool cloudRenderVariant = id == numos::PassId::cloud_render || id == numos::PassId::cloud_render_fast ||
                                       id == numos::PassId::cloud_render_reference;
       if (!cloudRenderVariant || id == cloudRender) {
         getShader(pass);
+        if (lowerClouds && lowerCloudCode(id).data != nullptr) {
+          getShader(pass, true);
+        }
       }
     }
   }
@@ -495,7 +507,8 @@ namespace dxvk {
     if (desc.pass >= numos::passCount()) {
       return;
     }
-    const Rc<DxvkShader> shader = getShader(desc.pass);
+    const bool lower = m_lowerCloudTiles != nullptr && lowerCloudCode(numos::PassId(desc.pass)).data != nullptr;
+    const Rc<DxvkShader> shader = getShader(desc.pass, lower);
     if (shader == nullptr) {
       return;
     }
@@ -587,6 +600,9 @@ namespace dxvk {
       }
     }
 
+    if (lower) {
+      m_ctx->bindResourceView(NUMOS_LOWER_TILE_INPUT, m_lowerCloudTiles, nullptr);
+    }
     m_ctx->bindShader(VK_SHADER_STAGE_COMPUTE_BIT, shader);
     if (info.pushConstantSize > 0) {
       // The other push constant bank holds the render state of D3D9.

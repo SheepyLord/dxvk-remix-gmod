@@ -648,6 +648,18 @@ numos_shaders = custom_target(
   command: [ python_interpreter, numos_shader_script, 'build', numos_root, slang_compiler.full_path(), numos_spirv_dir, '@OUTPUT@' ]
 )
 
+numos_lower_shaders = custom_target(
+  'numos_lower_shaders',
+  input: files('shaders/numos_lower/lower_cloud.slangh'),
+  output: 'numos_lower_shaders.h',
+  depends: numos_shaders,
+  depend_files: files('../../scripts-common/numos_lower_shaders.py', 'shaders/rtx/pass/numos/numos_lower_tiles.h',
+    '../../submodules/numos/src/generated/passes.inc', '../../submodules/numos/tools/gen_pass_table.py',
+    '../../submodules/numos/tools/build_shaders.py', '../../submodules/numos/shaders/numos/passes/cloud_render.comp.slang',
+    '../../submodules/numos/shaders/numos/passes/cloud_denoise.comp.slang', '../../submodules/numos/shaders/numos/passes/cloud_cirrus_composite.comp.slang'),
+  command: [python_interpreter, files('../../scripts-common/numos_lower_shaders.py'), numos_root,
+    slang_compiler.full_path(), '@INPUT@', '@OUTPUT@', numos_spirv_dir])
+
 numos_lib = static_library('numos', files([
     '../../submodules/numos/src/celestial.cpp',
     '../../submodules/numos/src/ground_field.cpp',
@@ -736,7 +748,7 @@ delayimp_dep = declare_dependency(
 	dependencies : [ lib_delayimp])
 dxvk_deps += delayimp_dep
 
-dxvk_lib = static_library('dxvk', dxvk_src, dxvk_version, [generated_dxvk_shaders, rtx_shaders, numos_shaders, dxvk_generated_embedded_files],
+dxvk_lib = static_library('dxvk', dxvk_src, dxvk_version, [generated_dxvk_shaders, rtx_shaders, numos_shaders, numos_lower_shaders, dxvk_generated_embedded_files],
   link_with           : [ util_lib, spirv_lib, usd_plugins ], 
   dependencies        : [ dxvk_deps ],
   include_directories : [ dxvk_include_path, dxvk_shader_include_path, remix_api_include_path, rtxcr_include_path, submodules_include_path ],
