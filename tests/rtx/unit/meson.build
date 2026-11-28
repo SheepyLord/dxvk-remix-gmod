@@ -303,6 +303,12 @@ exe = executable('test_splash_message', files('test_splash_message.cpp'),
 test('test_splash_message', exe, env: test_env, args: [meson.current_build_dir() / 'splash-fixture'])
 tests += exe
 
+exe = executable('test_repeated_mesh_blas', files('test_repeated_mesh_blas.cpp'),
+  include_directories: test_include_path,
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_repeated_mesh_blas', exe)
+tests += exe
+
 exe = executable('test_memory_stats_data', files('test_memory_stats_data.cpp', '../../../src/dxvk/rtx_render/rtx_memory_stats_data.cpp'),
   win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_memory_stats_data', exe, args: [meson.current_build_dir() / 'memory-fixture'])

@@ -1165,6 +1165,9 @@ struct BlasEntry {
   // Frame when the vertex data of this geometry was last updated, used to detect static geometries
   uint32_t frameLastUpdated = kInvalidFrameIndex;
 
+  // Scratch for counting actual merged GPU work. Reset after each individual BLAS submission pass.
+  uint32_t mergedBuildCopies = 0;
+
   Rc<PooledBlas> dynamicBlas = nullptr;
 
   std::vector<VkAccelerationStructureGeometryKHR> buildGeometries;

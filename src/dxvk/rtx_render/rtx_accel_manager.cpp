@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <assert.h>
 #include <cstring>
+#include <utility>
 #include <mutex>
 #include <vector>
 
@@ -69,6 +70,7 @@ namespace dxvk {
     m_blasPool.clear();
 
     // Invalidate incremental rebuild cache
+    m_repeatedBlases.clear();
     m_cachedBuckets.clear();
     m_instanceBucketIndex.clear();
     m_cachedDynamicBlasEntries.clear();
@@ -119,11 +121,15 @@ namespace dxvk {
     }
   }
   
+  // The pool keeps a structure alive while a previous TLAS can still reference it.
+  static void returnDynamicBlasToPool(BlasEntry& mesh, std::vector<Rc<PooledBlas>>& pool) {
+    if (mesh.dynamicBlas != nullptr)
+      pool.push_back(std::move(mesh.dynamicBlas));
+  }
+
   void AccelManager::retireDynamicBlas(BlasEntry& blasEntry) {
-    if (blasEntry.dynamicBlas != nullptr) {
-      m_blasPool.push_back(std::move(blasEntry.dynamicBlas));
-      blasEntry.dynamicBlas = nullptr;
-    }
+    m_repeatedBlases.erase(&blasEntry);
+    returnDynamicBlasToPool(blasEntry, m_blasPool);
   }
 
   PooledBlas::PooledBlas() {
@@ -464,6 +470,74 @@ namespace dxvk {
     }
   }
 
+  bool AccelManager::usesRepeatedBlas(BlasEntry* mesh) const {
+    auto it = m_repeatedBlases.find(mesh);
+    return it != m_repeatedBlases.end() && it->second.history.shared();
+  }
+
+  bool AccelManager::selectRepeatedBlases(const InstanceManager& instanceManager, uint32_t frame,
+                                         uint32_t minimum, bool ommsActive) {
+    bool evaluate = false;
+    for (auto it = m_repeatedBlases.begin(); it != m_repeatedBlases.end(); ) {
+      auto& candidate = it->second;
+      if (!candidate.history.shared() && !candidate.history.recent(frame)) {
+        it = m_repeatedBlases.erase(it);
+      } else {
+        candidate.visible = {};
+        evaluate |= candidate.history.considered(frame);
+        ++it;
+      }
+    }
+    if (!evaluate)
+      return false;
+
+    // Count the live TLAS inputs, including renderer-created instances absent from the linked set.
+    // The micromap manager looks up an unsplit request by source hash and checks its format and triangle count.
+    // Every member here has the same BlasEntry and triangle count. Compare the actual requests for this pass.
+    for (const RtInstance* instance : instanceManager.getInstanceTable()) {
+      if (instance->isHidden() || instance->isMarkedForGC() || instance->getVkInstance().mask == 0)
+        continue;
+      auto it = m_repeatedBlases.find(instance->getBlas());
+      if (it == m_repeatedBlases.end() || !it->second.history.considered(frame))
+        continue;
+      const bool compatible = instance->surface.instancesToObject == nullptr && instance->getBillboardCount() == 0;
+      if (compatible && ommsActive && OpacityMicromapManager::usesOpacityMicromap(*instance) &&
+          instance->surface.alphaBlendDissolve == AlphaBlendDissolve::None) {
+        const OmmRequest request(*instance, instanceManager);
+        it->second.visible.add(instance->getGeometryFlags(), true, request.ommSrcHash, int32_t(request.ommFormat));
+      } else {
+        it->second.visible.add(instance->getGeometryFlags(), compatible);
+      }
+    }
+
+    bool newlyShared = false;
+    for (auto& item : m_repeatedBlases) {
+      auto& candidate = item.second;
+      if (!candidate.history.considered(frame))
+        continue;
+      if (!candidate.visible.count) {
+        // There is no visible placement to retire the shared BLAS in the merged-instance loop.
+        if (candidate.history.shared())
+          returnDynamicBlasToPool(*item.first, m_blasPool);
+        candidate.lastBuild.owner = nullptr;
+        candidate.history.select(frame, 0, minimum, candidate.visible, false);
+        continue;
+      }
+      const BlasEntry& mesh = *item.first;
+      const bool wasShared = candidate.history.shared();
+      const uint32_t triangles = mesh.modifiedGeometryData.calculatePrimitiveCount();
+      const bool rigid = mesh.input.getSkinningState().numBones == 0 && mesh.frameLastUpdated != frame;
+      candidate.history.select(frame, triangles, minimum, candidate.visible, rigid);
+      if (wasShared != candidate.history.shared()) {
+        candidate.lastBuild.owner = nullptr;
+        newlyShared |= candidate.history.shared();
+        Logger::debug(str::format("Repeated mesh BLAS ", candidate.history.shared() ? "shared" : "released",
+          ": ", triangles, " triangles, ", candidate.visible.count, " visible instances"));
+      }
+    }
+    return newlyShared;
+  }
+
   void AccelManager::mergeInstancesIntoBlas(Rc<DxvkContext> ctx, 
                                             DxvkBarrierSet& execBarriers, 
                                             const std::vector<TextureRef>& textures,
@@ -474,6 +548,16 @@ namespace dxvk {
 
     auto& instances = instanceManager.getInstanceTable();
     const uint32_t currentFrame = m_device->getCurrentFrameId();
+
+    const uint32_t minimum = std::max(RtxOptions::minPrimsInDynamicBLAS(), 100u);
+    const uint32_t maximum = RtxOptions::maxPrimsInMergedBLAS();
+    const bool forceMerge = RtxOptions::forceMergeAllMeshes();
+    const bool minimizeMerging = RtxOptions::minimizeBlasMerging();
+    const auto groupingOptions = std::make_tuple(minimum, maximum, forceMerge, minimizeMerging);
+    const bool groupingChanged = m_lastGroupingOptions != groupingOptions;
+    m_lastGroupingOptions = groupingOptions;
+    static const uint32_t defaultMinimum = RtxOptions::minPrimsInDynamicBLASObject().getDefaultValue();
+    const bool adaptive = !forceMerge && !minimizeMerging && minimum == defaultMinimum;
 
     // --- Full-skip fast path ---
     // If no scene changes occurred since the last build, we can reuse all cached
@@ -486,7 +570,7 @@ namespace dxvk {
       const uint64_t currentGeneration = instanceManager.getSceneGeneration();
       const bool sceneUnchanged = (currentGeneration == m_lastProcessedGeneration);
 
-      if (sceneUnchanged && !m_ommBindPending && !m_reorderedSurfaces.empty()) {
+      if (sceneUnchanged && !groupingChanged && !m_ommBindPending && !m_reorderedSurfaces.empty()) {
         m_sceneUnchangedThisFrame = true;
         // Touch only the merged BLASes the cached scene uses.
         // Replaced BLASes then age out of the pool, and release the micromaps they hold.
@@ -547,6 +631,29 @@ namespace dxvk {
       m_sceneUnchangedThisFrame = false;
     }
 
+    const bool rebuildCachedBuckets = m_ommBindPending || groupingChanged;
+    m_ommBindPending = false;
+    if (opacityMicromapManager) {
+      opacityMicromapManager->onFrameStart(ctx);
+      // If OMM options changed in a way that requires BLAS rebuilds (e.g. binding
+      // toggled off/on), force all buckets dirty next iteration.
+      if (opacityMicromapManager->consumeNeedsBlasRebuild()) {
+        m_ommBindPending = true;
+      }
+
+      // usesOpacityMicromap() depends on candidate processing for the current
+      // OMM generation. Run it before BLAS routing so OMM binding decisions are
+      // made with current-frame eligibility.
+      if (opacityMicromapManager->isActive()) {
+        opacityMicromapManager->processOmmCandidates(instanceManager, textures);
+      }
+    }
+
+    if (!adaptive)
+      m_repeatedBlases.clear();
+    const bool newlyShared = adaptive && selectRepeatedBlases(instanceManager, currentFrame, minimum,
+      opacityMicromapManager && opacityMicromapManager->isActive());
+
     // --- Per-bucket dirty detection ---
     // Build a validity set of current instances for removal detection, then scan
     // each cached bucket.  A bucket is dirty if any of its instances was removed,
@@ -559,10 +666,9 @@ namespace dxvk {
     if (hasValidBucketCache) {
       // When newly built OMMs need binding, force all buckets dirty so that
       // tryBindOpacityMicromap runs on every instance's BLAS rebuild.
-      if (m_ommBindPending) {
+      if (rebuildCachedBuckets) {
         bucketDirty.resize(m_cachedBuckets.size(), true);
         anyBucketDirty = true;
-        m_ommBindPending = false;
       } else {
         std::unordered_set<RtInstance*> currentInstanceSet(instances.begin(), instances.end());
         bucketDirty.resize(m_cachedBuckets.size(), false);
@@ -605,7 +711,8 @@ namespace dxvk {
               inst->usesUnorderedApproximations() != cachedBucket.isUnordered ||
               inst->isSubsurface() != cachedBucket.hasSssInstances;
 
-            if (inst->isBlasDirty() ||
+            if (inst->isMarkedForGC() || inst->isHidden() || inst->isBlasDirty() ||
+                (newlyShared && usesRepeatedBlas(inst->getBlas())) ||
                 inst->getBlas()->frameLastUpdated == currentFrame ||
                 bucketKeyChanged) {
               bucketDirty[bi] = true;
@@ -615,10 +722,6 @@ namespace dxvk {
           }
         }
       }
-    } else {
-      // With no cached buckets, every bucket is built from scratch below, so
-      // pending OMM binding invalidation is naturally consumed by the full pass.
-      m_ommBindPending = false;
     }
 
     // Allocate the transform buffer
@@ -658,22 +761,6 @@ namespace dxvk {
         ") exceeds the maximum surface index (", CUSTOM_INDEX_SURFACE_MASK,
         ") representable in ", SURFACE_INDEX_BIT_COUNT, "-bit instanceCustomIndex field. "
         "Surfaces beyond the limit will alias index 0.")));
-    }
-
-    if (opacityMicromapManager) {
-      opacityMicromapManager->onFrameStart(ctx);
-      // If OMM options changed in a way that requires BLAS rebuilds (e.g. binding
-      // toggled off/on), force all buckets dirty next iteration.
-      if (opacityMicromapManager->consumeNeedsBlasRebuild()) {
-        m_ommBindPending = true;
-      }
-
-      // usesOpacityMicromap() depends on candidate processing for the current
-      // OMM generation. Run it before BLAS routing so OMM binding decisions are
-      // made with current-frame eligibility.
-      if (opacityMicromapManager->isActive()) {
-        opacityMicromapManager->processOmmCandidates(instanceManager, textures);
-      }
     }
 
     std::vector<std::unique_ptr<BlasBucket>> blasBuckets;
@@ -767,21 +854,21 @@ namespace dxvk {
         fillGeometryInfoFromBlasEntry(*blasEntry, *instance, opacityMicromapManager);
       }
 
-      const uint32_t minPrimsInDynamicBLAS = std::max(RtxOptions::minPrimsInDynamicBLAS(), 100u);
-      const uint32_t maxPrimsForMergedBLAS = RtxOptions::maxPrimsInMergedBLAS();
       const uint32_t blasPrims = blasEntry->modifiedGeometryData.calculatePrimitiveCount();
 
+      const bool shareRepeated = adaptive && blasPrims < minimum && usesRepeatedBlas(blasEntry);
+
       // Figure out if this blas should be a dynamic one
-      const bool requestDynamicBlas = instance->surface.instancesToObject != nullptr ||    // Point instancer geometry is replicated many times in a scene, we want to reuse the BLAS memory for these objects
+      const bool requestDynamicBlas = shareRepeated || instance->surface.instancesToObject != nullptr ||    // Point instancer geometry is replicated many times in a scene, we want to reuse the BLAS memory for these objects
                                       blasEntry->input.getSkinningState().numBones != 0 || // Skinned meshes are always desirable to give a dynamic BLAS, since we'll want to make use of BVH update for performance reasons
                                       blasEntry->getLinkedInstances().size() > 1  ||       // Meshes that are used in instances multiple times should benefit from BLAS reuse
                                       blasEntry->dynamicBlas != nullptr ||                 // If we already have a dynamic BLAS, keep using it.
-                                      blasPrims > maxPrimsForMergedBLAS ||                 // Avoid large meshes ending up in the merged BLAS which is built every frame.  # prims is proportional to build cost.
-                                      RtxOptions::minimizeBlasMerging();                   // Option to attempt putting as many objects into dynamic BLAS as possible.
+                                      blasPrims > maximum ||                 // Avoid large meshes ending up in the merged BLAS which is built every frame.  # prims is proportional to build cost.
+                                      minimizeMerging;                   // Option to attempt putting as many objects into dynamic BLAS as possible.
 
       const bool forceMergedBlas = (blasEntry->buildGeometries.size() > 1 ||                                       // Currently we use multiple build geometries for particle billboards, which we prefer to merge into large BLAS
-                                    (!RtxOptions::minimizeBlasMerging() && blasPrims < minPrimsInDynamicBLAS) ||   // Avoid creating lots of small dynamic BLAS
-                                    RtxOptions::forceMergeAllMeshes()) &&                                          // Setting to force all meshes into the merged BLAS
+                                    (!minimizeMerging && !shareRepeated && blasPrims < minimum) ||   // Avoid creating lots of small dynamic BLAS
+                                    forceMerge) &&                                          // Setting to force all meshes into the merged BLAS
                                       instance->surface.instancesToObject == nullptr;                              // Never merge point instancer geometry
 
       if (requestDynamicBlas && !forceMergedBlas) {
@@ -804,12 +891,7 @@ namespace dxvk {
         // TODO (REMIX-3996) will break the assumptions we make here about all instances in a BlasEntry having the same instancesToObject array
         assert(m_uniqueDynamicBlasIndex.find(blasEntry) == m_uniqueDynamicBlasIndex.end());
 
-        if (blasEntry->dynamicBlas != nullptr) {
-          // Move the BLAS used by this geometry to the common pool.
-          // This also ensures the dynamic blas resource that's still being used by previous TLAS is properly tracked for the next frame
-          m_blasPool.push_back(std::move(blasEntry->dynamicBlas));
-          blasEntry->dynamicBlas = nullptr;
-        }
+        returnDynamicBlasToPool(*blasEntry, m_blasPool);
 
         // Calculate the device address for the current instance's transform and write the transform data
         // TODO: only do this for non-identity transforms
@@ -856,6 +938,10 @@ namespace dxvk {
       assert(blasEntry->buildGeometries.size() == 1); // dynamic BLAS should always have this
       assert(blasEntry->buildRanges.size() == 1); // dynamic BLAS should always have this
 
+      auto repeatedIt = m_repeatedBlases.find(blasEntry);
+      RepeatedBlasCandidate* repeated = repeatedIt != m_repeatedBlases.end() && repeatedIt->second.history.shared()
+        ? &repeatedIt->second : nullptr;
+
       // Shared geometry must run any-hit for every instance that needs alpha testing.
       VkGeometryFlagsKHR combinedFlags = VK_GEOMETRY_OPAQUE_BIT_KHR;
       for (const RtInstance* instance : uniqueBlasEntry.instances) {
@@ -871,19 +957,9 @@ namespace dxvk {
       XXH64_hash_t boundOpacityMicromapHash = kEmptyHash;
       Rc<DxvkOpacityMicromap> boundOmmBuffer;
       if (opacityMicromapManager) {
-        // Check validity of a built BLAS, only if:
-        // We can only support OMM on dynamic BLAS whos surface is unique to that BLAS.  This is so we can benefit from instancing BLAS memory.  
-        // In cases where there are multiple linked instances each with different surfaces OMM would break.
-        bool ommsCompatible = uniqueBlasEntry.instances.size() == 1;
-        const XXH64_hash_t firstOmmHash = OpacityMicromapManager::getOpacityMicromapHash(*uniqueBlasEntry.instances[0]);
-        for (uint32_t i = 1; i < uniqueBlasEntry.instances.size(); i++) {
-          const XXH64_hash_t thisOmmHash = OpacityMicromapManager::getOpacityMicromapHash(*uniqueBlasEntry.instances[i]);
-          if (thisOmmHash != firstOmmHash) {
-            ommsCompatible = false;
-            break;
-          }
-        }
-
+        // The adaptive path already compared every active instance's exact unsplit OMM request.
+        // Ordinary multi-instance dynamic meshes retain their existing unbound any-hit path.
+        const bool ommsCompatible = uniqueBlasEntry.instances.size() == 1 || repeated;
         if (ommsCompatible) {
           RtInstance* exemplarInstance = uniqueBlasEntry.instances[0];
 
@@ -897,10 +973,9 @@ namespace dxvk {
             // A previously built BLAS needs to be rebuild if a corresponding Opacity Micromap availability has changed
             forceRebuild = boundOpacityMicromapHash != blasEntry->dynamicBlas->opacityMicromapSourceHash;
           }
-        } else if (blasEntry->dynamicBlas.ptr() && blasEntry->dynamicBlas->opacityMicromapSourceHash != kEmptyHash) {
-          // If we had a OMM bound at some point, but now that OMM is invalid, force a rebuild
-          forceRebuild = true;
-          // Clear stale OMM binding from cached geometry data
+        } else {
+          forceRebuild = blasEntry->dynamicBlas.ptr() && blasEntry->dynamicBlas->opacityMicromapSourceHash != kEmptyHash;
+          // An incompatible group never inherits a cached geometry binding.
           blasEntry->buildGeometries[0].geometry.triangles.pNext = nullptr;
         }
       } else {
@@ -926,23 +1001,38 @@ namespace dxvk {
       buildInfo.geometryCount = 1;
       buildInfo.pGeometries = blasEntry->buildGeometries.data();
 
-      // Calculate the build sizes for this bucket
+      Rc<PooledBlas>& selectedBlas = blasEntry->dynamicBlas;
+      std::optional<RepeatedMeshInputs> inputs;
+      if (repeated) {
+        const auto& mesh = blasEntry->modifiedGeometryData;
+        const auto& geometry = blasEntry->buildGeometries.front();
+        const auto& triangles = geometry.geometry.triangles;
+        // Only the native, pinned OMM descriptor is understood here. Fall back for any other extension.
+        if (!buildInfo.pNext && !geometry.pNext && geometry.geometryType == VK_GEOMETRY_TYPE_TRIANGLES_KHR &&
+            (!triangles.pNext || (boundOmmBuffer.ptr() && triangles.pNext == &boundOmmBuffer->blasDesc))) {
+          inputs = RepeatedMeshInputs {
+            blasEntry->frameLastUpdated, mesh.hashes[HashComponents::VertexPosition], mesh.hashes[HashComponents::Indices],
+            mesh.lastBoneHash, mesh.hashes[HashComponents::VertexShader], boundOpacityMicromapHash, boundOmmBuffer.ptr(),
+            buildInfo.flags, geometry.flags,
+            triangles, blasEntry->buildRanges.front()
+          };
+        }
+      }
+      // A retained structure issues no AS command. An OMM-bearing AS must still never receive an UPDATE.
+      const bool retainBuild = inputs && !forceRebuild && blasEntry->frameLastUpdated != currentFrame &&
+                               repeated->lastBuild.matches(selectedBlas.ptr(), *inputs);
       VkAccelerationStructureBuildSizesInfoKHR sizeInfo {};
       sizeInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
-      m_device->vkd()->vkGetAccelerationStructureBuildSizesKHR(m_device->handle(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
-                                                               &buildInfo, &blasEntry->buildRanges[0].primitiveCount, &sizeInfo);
-
-      // Try to reuse our dynamic BLAS if it exists
-      Rc<PooledBlas>& selectedBlas = blasEntry->dynamicBlas;
-
-      bool build = forceRebuild || !selectedBlas.ptr() || selectedBlas->accelStructure->info().size != sizeInfo.accelerationStructureSize;
-
-      // Validate that the selected blas is compatible with the current build info for update purposes
-      bool update = blasEntry->frameLastUpdated == currentFrame;
-      if (!build && !validateUpdateMode(selectedBlas->buildInfo, buildInfo)) {
-        // If an update is requested but the BLAS is not compatible with the current build info then force a rebuild
-        update = false;
-        build = true;
+      bool build = false;
+      bool update = false;
+      if (!retainBuild) {
+        m_device->vkd()->vkGetAccelerationStructureBuildSizesKHR(m_device->handle(), VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
+                                                                 &buildInfo, &blasEntry->buildRanges[0].primitiveCount, &sizeInfo);
+        // A changed input to an adaptive mesh gets a full build, including a change to the pinned OMM object.
+        build = repeated || forceRebuild || !selectedBlas.ptr() || selectedBlas->accelStructure->info().size != sizeInfo.accelerationStructureSize;
+        if (!build && !validateUpdateMode(selectedBlas->buildInfo, buildInfo))
+          build = true;
+        update = !build && blasEntry->frameLastUpdated == currentFrame;
       }
 
       // There is no such BLAS - create one
@@ -990,6 +1080,12 @@ namespace dxvk {
 
         copyAccelerationStructureBuildGeometryInfo(buildInfo, selectedBlas->buildInfo);
         selectedBlas->hasOmmAttachments = boundOpacityMicromapHash != kEmptyHash;
+        if (repeated) {
+          if (inputs)
+            repeated->lastBuild = { selectedBlas.ptr(), *inputs };
+          else
+            repeated->lastBuild.owner = nullptr;
+        }
       }
 
       for (RtInstance* rtInstance : uniqueBlasEntry.instances) {
@@ -1148,6 +1244,7 @@ namespace dxvk {
         }
       }
 
+      std::vector<BlasEntry*> meshesInMergedBuild;
       // Add newly-built dirty buckets from this frame.  The PooledBlas was
       // recorded on each bucket by createBlasBuffersAndInstances.
       for (const auto& bucket : blasBuckets) {
@@ -1156,6 +1253,17 @@ namespace dxvk {
         // Deduplicate instances list (billboard instances may repeat per build-geometry)
         for (RtInstance* inst : bucket->originalInstances) {
           if (cached.instances.empty() || cached.instances.back() != inst) {
+            if (adaptive && bucket->submittedBuild && inst->getBillboardCount() == 0) {
+              BlasEntry* mesh = inst->getBlas();
+              const uint32_t triangles = mesh->modifiedGeometryData.calculatePrimitiveCount();
+              // The instance table also contains unlinked clones. Count actual submitted geometry,
+              // keeping one pointer per distinct small mesh for this pass.
+              if (triangles >= 100 && triangles < minimum) {
+                if (mesh->mergedBuildCopies == 0)
+                  meshesInMergedBuild.push_back(mesh);
+                ++mesh->mergedBuildCopies;
+              }
+            }
             cached.instances.push_back(inst);
             cached.instanceCacheIdentities.push_back(inst->getCacheIdentity());
           }
@@ -1199,6 +1307,18 @@ namespace dxvk {
         newCachedBuckets.push_back(std::move(cached));
       }
 
+      for (BlasEntry* mesh : meshesInMergedBuild) {
+        const uint32_t copies = std::exchange(mesh->mergedBuildCopies, 0u);
+        const uint32_t triangles = mesh->modifiedGeometryData.calculatePrimitiveCount();
+        if (!RepeatedMeshBuilds::enoughCopies(triangles, copies, minimum))
+          continue;
+        auto& history = m_repeatedBlases[mesh].history;
+        const bool wasConsidered = history.considered(currentFrame);
+        history.recordBuild(currentFrame, triangles, copies, minimum);
+        if (!wasConsidered && history.considered(currentFrame))
+          Logger::debug(str::format("Repeated mesh BLAS qualified: ", triangles, " triangles, ", copies,
+            " copies in the merged build, bones=", mesh->input.getSkinningState().numBones, ", vertex update=", mesh->frameLastUpdated == currentFrame));
+      }
       m_cachedBuckets = std::move(newCachedBuckets);
 
       // Update the dynamic BlasEntry set for the full-skip path
@@ -1381,6 +1501,7 @@ namespace dxvk {
                                  (selectedBlas->contentHash == newContentHash) &&
                                  (newContentHash != kEmptyHash);
       selectedBlas->contentHash = newContentHash;
+      bucket->submittedBuild = !canSkipBuild;
 
       if (!canSkipBuild) {
         // Use the selected BLAS for the build

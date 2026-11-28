@@ -31,6 +31,8 @@
 #include "rtx_gpu_crash_recorder.h"
 #include "rtx_staging.h"
 #include "rtx_point_instancer_system.h"
+#include "rtx_repeated_mesh_blas.h"
+#include <tuple>
 #include "../util/util_vector.h"
 #include "../util/util_matrix.h"
 #include "../util/util_struct_hash.h"
@@ -60,6 +62,7 @@ class AccelManager : public CommonDeviceObject {
     bool usesUnorderedApproximations = false;
     uint32_t reorderedSurfacesOffset = UINT32_MAX;
     bool hasOmmInstances = false;
+    bool submittedBuild = false;
     bool hasSssInstances = false;
 
     // OMM buffers bound into this bucket's geometries (see tryBindOpacityMicromap).
@@ -243,6 +246,17 @@ private:
   // instances in each TLAS type.  These slots are NOT stored in m_mergedInstances —
   // the GPU culling shader fills them directly in the instance buffer.
   uint32_t m_pointInstancerSlotsPerType[Tlas::Count] = {};
+
+  struct RepeatedBlasCandidate {
+    RepeatedMeshBuilds history;
+    RepeatedMeshCopies visible;
+    RepeatedMeshBuildRecord lastBuild;
+  };
+  std::unordered_map<BlasEntry*, RepeatedBlasCandidate> m_repeatedBlases;
+  // The two triangle cutoffs and both manual grouping switches invalidate any cached routing.
+  std::tuple<uint32_t, uint32_t, bool, bool> m_lastGroupingOptions {};
+  bool selectRepeatedBlases(const InstanceManager& instanceManager, uint32_t frame, uint32_t minimum, bool ommsActive);
+  bool usesRepeatedBlas(BlasEntry* mesh) const;
 
   // --- Incremental BLAS build caching ---
   // Scene generation from InstanceManager when the BLAS was last built.
