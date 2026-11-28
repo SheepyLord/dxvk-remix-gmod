@@ -63,6 +63,7 @@ tests/rtx/*
 tests/rtx/unit/*
 !tests/rtx/unit/test_translucent_material.cpp
 !tests/rtx/unit/test_texture_upload_generation.cpp
+!tests/rtx/unit/test_memory_stats_data.cpp
 !tests/rtx/unit/test_d3d9_texture_hash.cpp
 !tests/rtx/unit/test_mmd_alpha.cpp
 
