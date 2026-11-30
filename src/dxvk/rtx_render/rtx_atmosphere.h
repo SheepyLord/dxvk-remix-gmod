@@ -51,6 +51,7 @@ public:
   ~RtxAtmosphere();
 
   void initialize(Rc<DxvkContext> ctx);
+  void releaseResources(RtxContext& ctx);
   void computeLuts(Rc<DxvkContext> ctx);
 
   // Advances Numos atmosphere state once for the current frame and returns the
@@ -159,6 +160,8 @@ public:
   // Inject/update sun+moon distant lights when Numos is active; drop them otherwise. Call after getAtmosphereArgs.
   void syncDistantLights(LightManager& lm, const AtmosphereArgs& args);
 
+    RTX_OPTION("rtx.atmosphere", bool, releaseInactiveSky, true,
+               "Free unused sky targets after ten seconds of rendering and rebuild them on return. Turn off to keep both skies' main targets after use.");
     RTX_OPTION("rtx.atmosphere", float, sunSize, 0.545f, "Size of sun disc in degrees.");
     RTX_OPTION("rtx.atmosphere", bool, aerialPerspective, true,
                "Apply the atmosphere's in-scatter and extinction to scene geometry through a camera-fitted froxel "
@@ -1283,6 +1286,7 @@ private:
     const Vector3* weatherOverride = nullptr);
 
   void createLutResources(Rc<DxvkContext> ctx);
+  void createConstantsBuffer();
   void dispatchTransmittanceLut(Rc<DxvkContext> ctx);
   void dispatchMultiscatteringLut(Rc<DxvkContext> ctx);
   void dispatchSkyViewLut(Rc<DxvkContext> ctx);

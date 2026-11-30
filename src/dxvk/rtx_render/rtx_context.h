@@ -32,6 +32,7 @@
 #include <optional>
 #include "rtx_options.h"
 #include "rtx_capture_termination_guard.h"
+#include "rtx_fork_sky_residency.h"
 
 struct VolumeArgs;
 struct RaytraceArgs;
@@ -111,6 +112,7 @@ namespace dxvk {
     void endFrame(std::uint64_t cachedReflexFrameId, Rc<DxvkImage> targetImage = nullptr, bool callInjectRtx = true);
 
     void onPresent(Rc<DxvkImage> targetImage = nullptr);
+    void unbindSkyResource(const DxvkResource* pResource);
 
     /**
       * \brief Set D3D9 specific constant buffers
@@ -241,6 +243,7 @@ namespace dxvk {
     void updateMetrics(const float gpuIdleTimeMilliseconds, const bool raytracedThisFrame);
     void rasterizeToSkyMatte(const DrawParameters& params, const DrawCallState& drawCallState);
     void initSkyProbe();
+    void updateSkyResidency();
     void rasterizeToSkyProbe(const DrawParameters& params, const DrawCallState& drawCallState);
     void rasterizeSky(const DrawParameters& params, const DrawCallState& drawCallState);
     enum class TryHandleSkyResult {
@@ -274,6 +277,7 @@ namespace dxvk {
     VkClearValue m_skyClearValue;
     bool m_skyClearDirty = false;
     SkyMode m_lastSkyMode = SkyMode::SkyboxRasterization;
+    SkyResidency m_skyResidency;
 
     bool shouldUseDLSS() const;
     bool shouldUseRayReconstruction() const;

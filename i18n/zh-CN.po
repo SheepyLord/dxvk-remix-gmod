@@ -4170,6 +4170,11 @@ msgstr ""
 "因极高的值引发精度问题，导致极低的值无法产生任何影响。\n"
 "因此，为尽量减少精度问题，默认累积模式设为 fp32。"
 
+#. option rtx.atmosphere.releaseInactiveSky
+#: src/dxvk/rtx_render/rtx_atmosphere.h:163
+msgid "Free unused sky targets after ten seconds of rendering and rebuild them on return. Turn off to keep both skies' main targets after use."
+msgstr "渲染十秒后释放未使用的天空渲染目标，切换回该天空时重新创建。关闭后，两种天空的主要渲染目标在使用后都会保留。"
+
 #. option rtx.atmosphere.sunSize
 #: src/dxvk/rtx_render/rtx_atmosphere.h:161
 msgid "Size of sun disc in degrees."
@@ -5263,6 +5268,10 @@ msgstr "光晕亮度"
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:464
 msgid "Halo-only trim under the Halo Glow master: scales the disk halo Gaussian WITHOUT touching the cloud airglow - sets the halo : airglow ratio. Default 15 is the FNV tonemapper calibration (1 = physically pure)."
 msgstr "“光晕辉光”总控下仅针对光晕的微调：缩放月盘光晕高斯项，但“不”影响云层气辉——用于设置光晕 : 气辉的比例。默认值 15 是针对 FNV 色调映射器的校准值（1 = 纯物理值）。"
+
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:584
+msgid "Release inactive sky resources"
+msgstr "释放未使用的天空资源"
 
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:587
 #, c-format

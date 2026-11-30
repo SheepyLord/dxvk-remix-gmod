@@ -577,10 +577,11 @@ void RtxAtmosphere::showImguiSettings(DxvkContext* ctx, WeatherBlender* blender)
 #define WEATHER_OVERRIDE_PTR(field) \
   ((weatherSnapshot && weatherSnapshot->ownership.field) ? &weatherSnapshot->field : nullptr)
 
-  // Sky mode selection
+  // A game integration can already have set either option on the runtime API layer.
   {
     RtxOptionLayerTarget target(RtxOptionEditTarget::RuntimeApi);
     skyModeCombo.getKey(&RtxOptions::skyModeObject());
+    RemixGui::Checkbox("Release inactive sky resources", &releaseInactiveSkyObject());
   }
   const SkyMode effective = device()->getCommon()->skyMode();
   if (RtxOptions::skyMode() == SkyMode::Enhanced && effective == SkyMode::Numos) {

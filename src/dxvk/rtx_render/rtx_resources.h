@@ -36,6 +36,7 @@ namespace dxvk
 {
   class DxvkContext;
   class DxvkDevice;
+  class RtxContext;
   class SceneManager;
   class RtxTextureManager;
   struct FrameBeginContext;
@@ -529,6 +530,8 @@ namespace dxvk
     Rc<DxvkImageView> getWhiteTexture(Rc<DxvkContext> ctx);
     Resources::Resource getSkyProbe(Rc<DxvkContext> ctx, VkFormat format = VK_FORMAT_UNDEFINED);
     Resources::Resource getSkyMatte(Rc<DxvkContext> ctx, VkFormat format = VK_FORMAT_UNDEFINED);
+    void releaseRasterSky(RtxContext& ctx);
+    void releaseSkyForeground(RtxContext& ctx);
     Resources::Resource getAtmosphereTransmittanceLut(Rc<DxvkContext> ctx);
     Resources::Resource getAtmosphereMultiscatteringLut(Rc<DxvkContext> ctx);
     Resources::Resource getAtmosphereSkyViewLut(Rc<DxvkContext> ctx);
@@ -646,6 +649,7 @@ namespace dxvk
 
     Resources::Resource m_skyProbe;
     Resources::Resource m_skyMatte;
+    Resource m_inactiveSkyForeground;
 
     Resources::Resource m_atmosphereTransmittanceLut;
     Resources::Resource m_atmosphereMultiscatteringLut;

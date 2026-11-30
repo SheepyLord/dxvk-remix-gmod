@@ -21,6 +21,8 @@
 */
 #include <random>
 #include "rtx_resources.h"
+#include "rtx_atmosphere.h"
+#include "rtx_context.h"
 #include "dxvk_device.h"
 #include "dxvk_context.h"
 #include "../util/util_blueNoise_128x128x64.h"
@@ -733,13 +735,18 @@ namespace dxvk {
       }
     }
 
-    if (m_device->getCommon()->skyMode() == SkyMode::Enhanced) {
-      Resource& skyForeground = m_raytracingOutput.m_skyForeground;
+    const bool enhanced = m_device->getCommon()->skyMode() == SkyMode::Enhanced;
+    Resource& skyForeground = m_raytracingOutput.m_skyForeground;
+    // beginFrame uses the public view's presence to guard a VR mode change during view setup.
+    if (enhanced != skyForeground.isValid()) {
+      std::swap(skyForeground, m_inactiveSkyForeground);
+    }
+    if (enhanced) {
       if (!skyForeground.isValid() || skyForeground.image->info().extent != m_downscaledExtent) {
         skyForeground = createImageResource(ctx, "sky foreground", m_downscaledExtent, VK_FORMAT_R32G32_UINT);
       }
-    } else {
-      m_raytracingOutput.m_skyForeground.reset();
+    } else if (!RtxAtmosphere::releaseInactiveSky()) {
+      m_inactiveSkyForeground.reset();
     }
 
     // Alloc / free images based on RtxOption
@@ -1129,6 +1136,30 @@ namespace dxvk {
     assert(m_skyProbe.isValid());
 
     return m_skyProbe;
+  }
+
+  void Resources::releaseSkyForeground(RtxContext& ctx) {
+    for (auto* pForeground : { &m_raytracingOutput.m_skyForeground, &m_inactiveSkyForeground }) {
+      ctx.unbindSkyResource(pForeground->image.ptr());
+      pForeground->reset();
+    }
+  }
+
+  void Resources::releaseRasterSky(RtxContext& ctx) {
+    if (!m_skyProbe.isValid() && !m_skyMatte.isValid()) {
+      return;
+    }
+    ctx.unbindSkyResource(m_skyProbe.image.ptr());
+    ctx.unbindSkyResource(m_skyMatte.image.ptr());
+    // Only raster sky mattes use compatible views, including ones cached before a resize.
+    for (const auto& [key, entry] : m_viewCache) {
+      if (entry.first != nullptr) {
+        ctx.unbindSkyResource(entry.first->image().ptr());
+      }
+    }
+    m_viewCache.clear();
+    m_skyProbe.reset();
+    m_skyMatte.reset();
   }
 
   Resources::Resource Resources::getAtmosphereTransmittanceLut(Rc<DxvkContext> ctx) {

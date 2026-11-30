@@ -4,6 +4,7 @@
 #include <set>
 #include <string>
 #include "numos/renderer.h"
+#include "../../../src/dxvk/rtx_render/rtx_atmosphere.h"
 #include "../../../src/dxvk/rtx_render/rtx_fork_numos_rainbow.h"
 #include "../../../src/dxvk/rtx_render/rtx_global_volumetrics.h"
 #include "../../../src/dxvk/rtx_render/rtx_fork_numos_rays.h"
@@ -229,6 +230,13 @@ int main() {
   RtxOptionImpl::setInitialized(true);
   auto& rayStrength = NumosSkyRays::strengthObject();
   const auto* apiLayer = RtxOptionLayer::getUserLayer();
+  auto& release = RtxAtmosphere::releaseInactiveSkyObject();
+  check(release.getFullName() == "rtx.atmosphere.releaseInactiveSky" && release.getDefaultValue(), "Inactive sky release defaults on");
+  for (bool enabled : { false, true }) {
+    release.setDeferred(enabled, apiLayer);
+    dxvk::RtxOptionManager::applyPendingValues(nullptr, false);
+    check(RtxAtmosphere::releaseInactiveSky() == enabled, "Inactive sky release follows live edits");
+  }
   rayStrength.setDeferred(2.f, apiLayer);
   dxvk::RtxOptionManager::applyPendingValues(nullptr, false);
   check(rayStrength.get() == 2.f, "Companion value before opening the menu");

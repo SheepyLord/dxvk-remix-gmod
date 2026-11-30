@@ -40,6 +40,7 @@ namespace dxvk {
     void dispatch(RtxContext& ctx, const Resources::RaytracingOutput& scene, const numos::FrameOutputs& sky,
                   const NumosGpu& gpu, const Rc<DxvkBuffer>& skyBuffer, int skyQuality, bool eligible, bool haze, bool reset);
     void bindComposite(RtxContext& ctx) const;
+    void releaseResources(RtxContext& ctx);
 
   private:
     Rc<DxvkBuffer> m_controls;

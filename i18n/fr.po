@@ -4170,6 +4170,11 @@ msgstr ""
 "aux valeurs très élevées qui causent des problèmes de précision empêchant les valeurs très faibles d'avoir un effet.\n"
 "C'est pourquoi, pour limiter les problèmes de précision, le mode d'accumulation par défaut est fp32."
 
+#. option rtx.atmosphere.releaseInactiveSky
+#: src/dxvk/rtx_render/rtx_atmosphere.h:163
+msgid "Free unused sky targets after ten seconds of rendering and rebuild them on return. Turn off to keep both skies' main targets after use."
+msgstr "Libère les cibles de rendu du ciel inutilisé après dix secondes de rendu et les recrée au retour à ce ciel. Désactivez cette option pour conserver les principales cibles de chaque ciel après utilisation."
+
 #. option rtx.atmosphere.sunSize
 #: src/dxvk/rtx_render/rtx_atmosphere.h:161
 msgid "Size of sun disc in degrees."
@@ -5263,6 +5268,10 @@ msgstr "Luminosité du halo"
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:464
 msgid "Halo-only trim under the Halo Glow master: scales the disk halo Gaussian WITHOUT touching the cloud airglow - sets the halo : airglow ratio. Default 15 is the FNV tonemapper calibration (1 = physically pure)."
 msgstr "Ajustement du halo seul, sous le réglage principal « Lueur du halo » : met à l'échelle la gaussienne du halo du disque SANS toucher à la luminescence atmosphérique des nuages - définit le rapport halo : luminescence. La valeur par défaut 15 correspond à l'étalonnage de l'opérateur de tone mapping FNV (1 = physiquement pur)."
+
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:584
+msgid "Release inactive sky resources"
+msgstr "Libérer les ressources du ciel inactif"
 
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:587
 #, c-format

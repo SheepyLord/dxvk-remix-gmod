@@ -250,12 +250,18 @@ namespace dxvk {
 
 RtxAtmosphere::RtxAtmosphere(DxvkDevice* device)
   : CommonDeviceObject(device) {
+  if (!releaseInactiveSky()) {
+    createConstantsBuffer();
+  }
+}
+
+void RtxAtmosphere::createConstantsBuffer() {
   DxvkBufferCreateInfo info;
   info.usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
   info.stages = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
   info.access = VK_ACCESS_UNIFORM_READ_BIT;
   info.size = sizeof(AtmosphereArgs);
-  m_constantsBuffer = device->createBuffer(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::RTXBuffer, "Atmosphere constants buffer");
+  m_constantsBuffer = device()->createBuffer(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::RTXBuffer, "Atmosphere constants buffer");
 }
 
 RtxAtmosphere::~RtxAtmosphere() {
@@ -266,6 +272,9 @@ void RtxAtmosphere::initialize(Rc<DxvkContext> ctx) {
     return;
   }
 
+  if (m_constantsBuffer == nullptr) {
+    createConstantsBuffer();
+  }
   createLutResources(ctx);
   dispatchCloudPlacementMapBake(ctx);
   cacheCloudPlacementBakeInputs();
@@ -276,6 +285,52 @@ void RtxAtmosphere::initialize(Rc<DxvkContext> ctx) {
   cacheCloudNvdfBakeInputs();
   m_initialized = true;
   m_lutsNeedRecompute = true;
+}
+
+void RtxAtmosphere::releaseResources(RtxContext& ctx) {
+  if (m_constantsBuffer == nullptr) {
+    return;
+  }
+
+  const auto release = [&](auto& resource) {
+    ctx.unbindSkyResource(resource.image.ptr());
+    resource.reset();
+  };
+  release(m_transmittanceLut);
+  release(m_multiscatteringLut);
+  release(m_skyViewLut);
+  release(m_aerialPerspectiveLut);
+  release(m_cloudSkyTransmittanceLut);
+  release(m_cloudDSun);
+  release(m_cloudDAmbient);
+  release(m_cloudNvdfOccupancy);
+  release(m_cloudDetailNoise3D);
+  release(m_cloudRenderRT);
+  release(m_cloudSecondaryLut);
+  release(m_cloudPlacementMap);
+  for (size_t i = 0; i < 2; ++i) {
+    release(m_cloudNvdfJfa[i]);
+    release(m_cloudNvdfSdf[i]);
+    for (size_t eye = 0; eye < 2; ++eye) {
+      release(m_cloudHistory[eye][i]);
+      release(m_cloudHistoryFrameId[eye][i]);
+    }
+  }
+  // Both skies load and bind the four night layers and their stand-in.
+  ctx.unbindSkyResource(m_moonAlbedo.image.ptr());
+  ctx.unbindSkyResource(m_moonNormal.image.ptr());
+  m_moonAlbedo = {};
+  m_moonNormal = {};
+  ctx.unbindSkyResource(m_constantsBuffer.ptr());
+  m_constantsBuffer = nullptr;
+
+  m_cloudRenderExtent = {};
+  m_cloudRenderFullExtent = {};
+  m_weatherOverride = nullptr;
+  m_cloudHistorySwap = false;
+  m_cloudHistoryLastFrameId = UINT32_MAX;
+  m_cachedVoxelGridKey = {};
+  m_initialized = false;
 }
 
 namespace {
@@ -3223,6 +3278,11 @@ AtmosphereArgs RtxAtmosphere::updateFrame(RtxContext& ctx,
 }
 
 void RtxAtmosphere::bindResources(RtxContext& ctx) {
+  if (releaseInactiveSky() && device()->getCommon()->skyMode() == SkyMode::SkyboxRasterization) {
+    bindNightImage(ctx, BINDING_ATMOSPHERE_STAR_MAP, BINDING_ATMOSPHERE_STAR_MAP_GALAXY,
+      BINDING_ATMOSPHERE_STAR_MAP_NEBULA, BINDING_ATMOSPHERE_STAR_MAP_CONSTELLATIONS, BINDING_ATMOSPHERE_SKY_VIEW_SAMPLER);
+    return;
+  }
   initialize(&ctx);
 
   if (m_transmittanceLut.isValid()) {

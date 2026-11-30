@@ -105,4 +105,14 @@ namespace dxvk {
     ctx.bindResourceBuffer(COMPOSITE_SKY_RAY_CONTROLS, DxvkBufferSlice(m_controls, 0, sizeof(NumosSkyEffectsArgs)));
     ctx.bindResourceView(COMPOSITE_SKY_RAY_HISTORY, m_last.active ? m_history[m_index].view : nullptr, nullptr);
   }
+
+  void NumosSkyRays::releaseResources(RtxContext& ctx) {
+    for (auto& image : m_history) {
+      ctx.unbindSkyResource(image.image.ptr());
+      image.reset();
+    }
+    ctx.unbindSkyResource(m_controls.ptr());
+    m_controls = nullptr;
+    m_last = {};
+  }
 }

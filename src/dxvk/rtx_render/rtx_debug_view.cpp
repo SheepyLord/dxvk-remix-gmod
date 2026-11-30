@@ -1184,6 +1184,21 @@ namespace dxvk {
     return debugViewIdx();
   }
 
+  bool DebugView::usesStandardSky() const {
+    switch (getDebugViewIndex()) {
+    case DEBUG_VIEW_CLOUD_SKY_TRANSMITTANCE_LUT:
+    case DEBUG_VIEW_CLOUD_D_SUN:
+    case DEBUG_VIEW_CLOUD_D_AMBIENT:
+    case DEBUG_VIEW_CLOUD_NVDF_SDF:
+    case DEBUG_VIEW_CLOUD_GROUND_SHADOW_PRODSHAPE:
+    case DEBUG_VIEW_CLOUD_GROUND_SHADOW_RAW_OD:
+    case DEBUG_VIEW_CLOUD_RENDER_RT:
+      return true;
+    default:
+      return false;
+    }
+  }
+
   uint32_t DebugView::getCompositeDebugViewIndex() const {
     return m_composite.compositeViewIdx();
   }
@@ -1474,7 +1489,9 @@ namespace dxvk {
     // Numos atmosphere diagnostics. Initialize once so all lazily-created
     // resources are valid before exposing them to the debug view.
     RtxAtmosphere& atmosphere = common.metaAtmosphere();
-    atmosphere.initialize(ctx);
+    if (!RtxAtmosphere::releaseInactiveSky() || usesStandardSky()) {
+      atmosphere.initialize(ctx);
+    }
 
     Resources::Resource cloudSkyTransLut = atmosphere.getCloudSkyTransmittanceLut();
     if (cloudSkyTransLut.isValid()) {

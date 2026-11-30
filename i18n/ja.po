@@ -4170,6 +4170,11 @@ msgstr ""
 "非常に小さな値が影響しなくなる、という状況は起こりにくくなっています。\n"
 "そのため、精度の問題を最小限に抑えるために、デフォルトの蓄積モードは fp32 に設定されています。"
 
+#. option rtx.atmosphere.releaseInactiveSky
+#: src/dxvk/rtx_render/rtx_atmosphere.h:163
+msgid "Free unused sky targets after ten seconds of rendering and rebuild them on return. Turn off to keep both skies' main targets after use."
+msgstr "描画が 10 秒続くと、使用していない空のレンダーターゲットを解放します。その空に戻すと再作成します。オフにすると、どちらの空も使用後に主なレンダーターゲットを保持します。"
+
 #. option rtx.atmosphere.sunSize
 #: src/dxvk/rtx_render/rtx_atmosphere.h:161
 msgid "Size of sun disc in degrees."
@@ -5263,6 +5268,10 @@ msgstr "ハローの明るさ"
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:464
 msgid "Halo-only trim under the Halo Glow master: scales the disk halo Gaussian WITHOUT touching the cloud airglow - sets the halo : airglow ratio. Default 15 is the FNV tonemapper calibration (1 = physically pure)."
 msgstr "マスターの「ハローの光」の下にあるハローのみの微調整: 雲の大気光に触れ「ずに」円盤のハローのガウス光をスケーリングし、ハロー : 大気光の比率を設定します。デフォルトの 15 は FNV トーンマッパーに合わせた調整値です (1 = 物理的に純粋)。"
+
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:584
+msgid "Release inactive sky resources"
+msgstr "未使用の空のリソースを解放"
 
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:587
 #, c-format

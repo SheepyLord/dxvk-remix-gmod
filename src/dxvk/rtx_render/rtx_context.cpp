@@ -1093,6 +1093,7 @@ namespace dxvk {
 
   // Called right before D3D9 present
   void RtxContext::onPresent(Rc<DxvkImage> targetImage) {
+    updateSkyResidency();
     if (m_common->metaVr().hasWork()) {
       m_common->metaVr().present(*this, targetImage != nullptr ? targetImage : m_state.om.renderTargets.color[0].view->image());
     }
@@ -1735,21 +1736,22 @@ namespace dxvk {
       weatherSnapshot ? weatherSnapshot->precipitationSkyLight : PrecipitationSystem::skyLight(),
       0.0f);
 
-    if (currentSkyMode != m_lastSkyMode) {
-      if (currentSkyMode == SkyMode::Numos) {
-        auto skyProbe = getResourceManager().getSkyProbe(this, m_skyColorFormat);
-        auto skyMatte = getResourceManager().getSkyMatte(this, m_skyRtColorFormat);
-
-        VkClearValue clearValue = {};
-        if (skyProbe.view != nullptr) {
-          DxvkContext::clearRenderTarget(skyProbe.view, VK_IMAGE_ASPECT_COLOR_BIT, clearValue);
+    if (currentSkyMode == SkyMode::Numos) {
+      const bool allocate = !RtxAtmosphere::releaseInactiveSky();
+      auto& resources = getResourceManager();
+      if (currentSkyMode != m_lastSkyMode || (allocate && !resources.getSkyProbe(this).isValid())) {
+        auto probe = resources.getSkyProbe(this, allocate ? m_skyColorFormat : VK_FORMAT_UNDEFINED);
+        auto matte = resources.getSkyMatte(this, allocate ? m_skyRtColorFormat : VK_FORMAT_UNDEFINED);
+        VkClearValue black = {};
+        if (probe.isValid()) {
+          DxvkContext::clearRenderTarget(probe.view, VK_IMAGE_ASPECT_COLOR_BIT, black);
         }
-        if (skyMatte.view != nullptr) {
-          DxvkContext::clearRenderTarget(skyMatte.view, VK_IMAGE_ASPECT_COLOR_BIT, clearValue);
+        if (matte.isValid()) {
+          DxvkContext::clearRenderTarget(matte.view, VK_IMAGE_ASPECT_COLOR_BIT, black);
         }
       }
-      m_lastSkyMode = currentSkyMode;
     }
+    m_lastSkyMode = currentSkyMode;
 
     RtxAtmosphere& atmosphere = getCommonObjects()->metaAtmosphere();
     // NV-DXVK start: VR true stereo

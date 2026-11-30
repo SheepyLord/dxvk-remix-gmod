@@ -4342,3 +4342,26 @@ The emitted lights and the standalone library shaders keep their physical illumi
 - `d3d9_rtx.cpp`, swapchain presentation, depth resolves, attachment layouts, image views and Remix capture all reach initialized images. `rtx_fork_api_entry.cpp` returns the reserved hash without allocating. `rtx_remix_api.cpp` prepares raw handles and rendering-output destinations. The ImGui texture catalog reserves both hashes in creation order. Metadata and filters work before allocation. A thumbnail asks for its view only after passing the filters. Released, never-viewed targets unregister without allocating unless the developer has since requested retention for tagging.
 - Swapchain and implicit depth surfaces, internal allocations, shared handles, volume textures, conversion formats and targets with additional usage bits keep their creation behavior. Autogen can change the exposed description on fallback. NULL surfaces keep their image-free behavior. Memory-tracking tests and preserve-for-tagging mode retain eager allocations.
 - A pending target has no Vulkan allocation census entry, contributes zero to total used and application texture bytes in `GetVramStats`, and has `imageBytes=0` in its own use row. Once backed, it is an `AppTexture` named `D3D9 texture primary`. Allocator reservations and driver usage have different granularity.
+
+## Inactive sky resources
+
+- `rtx_fork_sky_residency.{h,cpp}` and `rtx_context.{h,cpp}` age Standard, Enhanced and the
+  game sky independently at present. VR uses the effective sky mode. Releasing a resource
+  removes its cached shader bindings while recorded commands retain their own references.
+- `rtx_atmosphere.{h,cpp}` owns the live `rtx.atmosphere.releaseInactiveSky` option and rebuilds
+  Standard's LUTs, cloud volumes, render target, per-eye histories and Moon textures on demand.
+  The four night-editor DDS layers and black stand-in serve both skies under their existing
+  daylight and eclipse rules. `rtx_atmosphere_ui.cpp` exposes the option in Sky Tuning.
+  `i18n/remix.pot` and the six language catalogs include its label and tooltip.
+- `rtx_numos.{h,cpp}`, `rtx_numos_gpu.{h,cpp}` and `rtx_fork_numos_rays.{h,cpp}` release the
+  Enhanced renderers' GPU resources, upload buffers, borrowed scene references and ray history. The compiled
+  shaders, CPU night catalogue, weather blend and public simulation state survive eviction.
+- `rtx_resources.{h,cpp}` and `rtx_sky.h` manage the Enhanced foreground and the raster matte,
+  cubemap, face views and cached format views. Game-sky draws and shader fallback can still
+  allocate the raster targets. `rtx_asset_exporter.cpp` exports a cleared image at the requested
+  probe resolution when a procedural sky has no raster probe.
+- `rtx_debug_view.{h,cpp}` keeps the Standard cloud resources available to the debug views that
+  sample them. `src/dxvk/meson.build` registers the residency code, and
+  `tests/rtx/unit/meson.build` registers the timer and mode tests in `test_sky_residency.cpp`.
+  `test_enhanced_sky.cpp` checks the default and live edits. The generated option reference
+  is in `RtxOptions.md`.

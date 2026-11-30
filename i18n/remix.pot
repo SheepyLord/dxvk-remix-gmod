@@ -4056,6 +4056,11 @@ msgid ""
 "Therefore, to minimize precision issues the default accumulation mode is set to fp32."
 msgstr ""
 
+#. option rtx.atmosphere.releaseInactiveSky
+#: src/dxvk/rtx_render/rtx_atmosphere.h:163
+msgid "Free unused sky targets after ten seconds of rendering and rebuild them on return. Turn off to keep both skies' main targets after use."
+msgstr ""
+
 #. option rtx.atmosphere.sunSize
 #: src/dxvk/rtx_render/rtx_atmosphere.h:161
 msgid "Size of sun disc in degrees."
@@ -5120,6 +5125,10 @@ msgstr ""
 
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:464
 msgid "Halo-only trim under the Halo Glow master: scales the disk halo Gaussian WITHOUT touching the cloud airglow - sets the halo : airglow ratio. Default 15 is the FNV tonemapper calibration (1 = physically pure)."
+msgstr ""
+
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:584
+msgid "Release inactive sky resources"
 msgstr ""
 
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:587

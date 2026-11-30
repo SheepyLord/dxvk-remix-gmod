@@ -4170,6 +4170,11 @@ msgstr ""
 "정밀도 문제를 일으켜 매우 작은 값이 영향을 미치지 못하게 되는 일이 덜 발생합니다.\n"
 "따라서 정밀도 문제를 최소화하기 위해 기본 누적 모드는 fp32로 설정되어 있습니다."
 
+#. option rtx.atmosphere.releaseInactiveSky
+#: src/dxvk/rtx_render/rtx_atmosphere.h:163
+msgid "Free unused sky targets after ten seconds of rendering and rebuild them on return. Turn off to keep both skies' main targets after use."
+msgstr "렌더링이 10초 동안 진행되면 사용하지 않는 하늘의 렌더 타깃을 해제하고, 해당 하늘로 돌아가면 다시 생성합니다. 끄면 두 하늘 모두 사용 후에도 주요 렌더 타깃을 유지합니다."
+
 #. option rtx.atmosphere.sunSize
 #: src/dxvk/rtx_render/rtx_atmosphere.h:161
 msgid "Size of sun disc in degrees."
@@ -5263,6 +5268,10 @@ msgstr "헤일로 밝기"
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:464
 msgid "Halo-only trim under the Halo Glow master: scales the disk halo Gaussian WITHOUT touching the cloud airglow - sets the halo : airglow ratio. Default 15 is the FNV tonemapper calibration (1 = physically pure)."
 msgstr "'헤일로 광채' 마스터 아래의 헤일로 전용 미세 조정: 구름 대기광은 건드리지 않고 원반 헤일로 가우시안만 조정하여 헤일로 : 대기광 비율을 정합니다. 기본값 15는 FNV 톤 매퍼 보정값입니다(1 = 물리적으로 순수한 값)."
+
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:584
+msgid "Release inactive sky resources"
+msgstr "사용하지 않는 하늘 리소스 해제"
 
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:587
 #, c-format

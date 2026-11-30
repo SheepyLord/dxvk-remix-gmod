@@ -75,6 +75,7 @@ namespace dxvk {
     void updateLights(RtxContext& ctx);
 
     void beginFrame(RtxContext& ctx, RaytraceArgs& constants);
+    void releaseResources(RtxContext& ctx);
     void dispatchPostDepth(RtxContext& ctx, const Resources::RaytracingOutput& rtOutput);
     void bindCommonResources(RtxContext& ctx);
     static Rc<DxvkShader> compositeShader();

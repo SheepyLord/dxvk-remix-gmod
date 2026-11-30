@@ -33,6 +33,8 @@
 
 namespace dxvk {
 
+  class RtxContext;
+
   // Implements the GPU interface of NUMOS on DXVK.
   class NumosGpu final : public numos::IGpu {
   public:
@@ -41,6 +43,8 @@ namespace dxvk {
 
     // Every IGpu call until endFrame records into this context.
     void beginFrame(const Rc<DxvkContext>& ctx, bool restoreStarAir);
+    void unbindResources(RtxContext& ctx) const;
+    void releaseResources();
     void setLowerCloudTiles(const Rc<DxvkImageView>& mask) { m_lowerCloudTiles = mask; }
     bool bakedSkyView() const { return m_bakedSkyView; }
 

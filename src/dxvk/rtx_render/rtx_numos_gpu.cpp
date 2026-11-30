@@ -23,6 +23,7 @@
 #include <cstring>
 
 #include "rtx_numos_gpu.h"
+#include "rtx_context.h"
 #include "numos_lower_shaders.h"
 #include "rtx/pass/numos/numos_lower_tiles.h"
 #include "../dxvk_device.h"
@@ -168,6 +169,32 @@ namespace dxvk {
   }
 
   NumosGpu::~NumosGpu() = default;
+
+  void NumosGpu::unbindResources(RtxContext& ctx) const {
+    for (const auto& [handle, resource] : m_resources) {
+      if (resource.kind == Resource::Kind::Texture) {
+        ctx.unbindSkyResource(resource.texture.image.ptr());
+      } else if (resource.kind == Resource::Kind::Buffer) {
+        ctx.unbindSkyResource(resource.buffer.buffer.ptr());
+      }
+    }
+    for (const auto& [key, view] : m_placeholders) {
+      ctx.unbindSkyResource(view->image().ptr());
+    }
+    ctx.unbindSkyResource(m_placeholderBuffer.ptr());
+  }
+
+  void NumosGpu::releaseResources() {
+    endFrame();
+    // The renderer has returned its handles. Drop the upload ring, placeholders and borrowed scene inputs too.
+    m_resources.clear();
+    m_constants = nullptr;
+    m_constantsHandle = 0;
+    m_retiredConstants.clear();
+    m_placeholders.clear();
+    m_placeholderBuffer = nullptr;
+    m_defaultSampler = nullptr;
+  }
 
   void NumosGpu::beginFrame(const Rc<DxvkContext>& ctx, bool restoreStarAir) {
     m_starAir.beginFrame(restoreStarAir);

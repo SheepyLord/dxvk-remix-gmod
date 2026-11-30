@@ -383,15 +383,17 @@ namespace dxvk {
 
     auto skyprobeView = resourceManager.getSkyProbe(ctx);
 
-    const auto skyprobeExt = skyprobeView.image->info().extent;
-    const uint32_t equatorLength = std::min(skyprobeExt.width * 4, 16384u);
+    const uint32_t side = skyprobeView.isValid() ? skyprobeView.image->info().extent.width : RtxOptions::skyProbeSide();
+    const uint32_t equatorLength = std::min(side * 4, 16384u);
     const VkExtent3D latlongExt { equatorLength, equatorLength / 2, 1 };
 
     auto latlong = resourceManager.createImageResource(ctx, "sky probe latlong", latlongExt, VK_FORMAT_R16G16B16A16_SFLOAT);
 
-    const auto transform = RtxOptions::zUp() ? RtxImageUtils::LatLongTransform::ZUp2OpenEXR : RtxImageUtils::LatLongTransform::None;
-
-    ctx->getCommonObjects()->metaImageUtils().cubemapToLatLong(ctx, skyprobeView.view, latlong.view, transform);
+    // A procedural sky has no raster capture. The cleared export still has the requested resolution.
+    if (skyprobeView.isValid()) {
+      const auto transform = RtxOptions::zUp() ? RtxImageUtils::LatLongTransform::ZUp2OpenEXR : RtxImageUtils::LatLongTransform::None;
+      ctx->getCommonObjects()->metaImageUtils().cubemapToLatLong(ctx, skyprobeView.view, latlong.view, transform);
+    }
 
     dumpImageToFile(ctx, dir, filename, latlong.image);
   }

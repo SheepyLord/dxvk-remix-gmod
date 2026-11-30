@@ -24,6 +24,7 @@
 #include "../../d3d9/rtx_fork_buffer_lock_options.h"
 
 #include "dxvk_device.h"
+#include "rtx_atmosphere.h"
 #include "rtx_numos.h"
 #include "rtx_resources.h"
 #include "rtx_scene_manager.h"
@@ -102,10 +103,12 @@ dxvk::RtxContext::TryHandleSkyResult dxvk::RtxContext::tryHandleSky(const DrawPa
         m_skyRtColorFormat = m_skyColorFormat = VK_FORMAT_B10G11R11_UFLOAT_PACK32;
       }
 
-      getResourceManager().getCompatibleViewForView(
-        getResourceManager().getSkyMatte(this, m_skyColorFormat).view,
-        m_skyRtColorFormat);
-      initSkyProbe();
+      if (!RtxAtmosphere::releaseInactiveSky() || !getCommonObjects()->metaNumos().replacesGameSky()) {
+        getResourceManager().getCompatibleViewForView(
+          getResourceManager().getSkyMatte(this, m_skyColorFormat).view,
+          m_skyRtColorFormat);
+        initSkyProbe();
+      }
     }
 
     auto l_forceRaster = [&]() {

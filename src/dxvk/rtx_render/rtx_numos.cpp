@@ -335,7 +335,8 @@ namespace dxvk {
     if (m_impl == nullptr) {
       NumosSettings::installLog();
       m_impl = std::make_unique<Impl>(device());
-
+    }
+    if (m_argsBuffer == nullptr) {
       DxvkBufferCreateInfo info;
       // The padding keeps writes partial, so DXVK updates the buffer in the command stream instead of renaming it.
       info.size = kNightArgsOffset + 256;
@@ -347,6 +348,32 @@ namespace dxvk {
                                             DxvkMemoryStats::Category::RTXBuffer, "NUMOS AtmosphereArgs");
     }
     return *m_impl;
+  }
+
+  void RtxNumos::releaseResources(RtxContext& ctx) {
+    if (m_argsBuffer == nullptr) {
+      return;
+    }
+    Impl& impl = *m_impl;
+    impl.gpu.unbindResources(ctx);
+    ctx.unbindSkyResource(impl.lowerAir.image.ptr());
+    ctx.unbindSkyResource(impl.lowerTiles.image.ptr());
+    impl.releaseHorizon();
+    // Restore the running clock and cloud drift across NUMOS's GPU reset.
+    const auto simulation = impl.renderer.simulationState();
+    impl.renderer.releaseGpuResources(impl.gpu);
+    if (m_nightSkyLoaded) {
+      impl.renderer.setSimulationState(simulation);
+    }
+    impl.gpu.releaseResources();
+    impl.rays.releaseResources(ctx);
+    ctx.unbindSkyResource(m_argsBuffer.ptr());
+    m_argsBuffer = nullptr;
+    m_rendering = false;
+    m_hazeActive = false;
+    m_postDepthDone = false;
+    std::lock_guard lock(m_uiMutex);
+    m_uiStatus.reset();
   }
 
   void RtxNumos::readUiStatus(NumosUiStatus& status) {
@@ -542,6 +569,9 @@ namespace dxvk {
     // VR can change between resource allocation and constant setup. Never dispatch into a missing foreground target.
     const bool selected = constants.skyMode == static_cast<uint32_t>(SkyMode::Enhanced) &&
       ctx.getResourceManager().getRaytracingOutput().m_skyForeground.isValid();
+    if (!selected && m_impl && !RtxAtmosphere::releaseInactiveSky()) {
+      m_impl->releaseHorizon();
+    }
     if (!selected && !m_rendering) {
       return;
     }
@@ -551,7 +581,6 @@ namespace dxvk {
     m_hazeActive = false;
     m_postDepthDone = false;
     if (!selected) {
-      m_impl->releaseHorizon();
       ctx.bindResourceView(COMPOSITE_SKY_LOWER_AIR, nullptr, nullptr);
       ctx.bindResourceView(COMPOSITE_SKY_ANTIPODE_CLOUD, nullptr, nullptr);
       ctx.bindResourceView(COMPOSITE_SKY_ANTIPODE_DEPTH, nullptr, nullptr);

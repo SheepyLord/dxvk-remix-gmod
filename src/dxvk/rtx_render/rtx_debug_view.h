@@ -63,6 +63,7 @@ namespace dxvk {
     const Rc<DxvkImageView>& getInstrumentation();
 
     uint32_t getDebugViewIndex() const;
+    bool usesStandardSky() const;
     uint32_t getCompositeDebugViewIndex() const;
     void setDebugViewIndex(uint32_t debugViewIndex);
 

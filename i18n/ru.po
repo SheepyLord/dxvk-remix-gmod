@@ -4170,6 +4170,11 @@ msgstr ""
 "проблемам точности, когда очень большие значения не дают очень малым значениям повлиять на результат.\n"
 "Поэтому, чтобы свести проблемы точности к минимуму, по умолчанию используется накопление в fp32."
 
+#. option rtx.atmosphere.releaseInactiveSky
+#: src/dxvk/rtx_render/rtx_atmosphere.h:163
+msgid "Free unused sky targets after ten seconds of rendering and rebuild them on return. Turn off to keep both skies' main targets after use."
+msgstr "После десяти секунд рендеринга освобождает цели рендеринга неиспользуемого неба и создаёт их заново при возврате к нему. Отключите, чтобы сохранять основные цели рендеринга обоих вариантов неба после использования."
+
 #. option rtx.atmosphere.sunSize
 #: src/dxvk/rtx_render/rtx_atmosphere.h:161
 msgid "Size of sun disc in degrees."
@@ -5263,6 +5268,10 @@ msgstr "Яркость ореола"
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:464
 msgid "Halo-only trim under the Halo Glow master: scales the disk halo Gaussian WITHOUT touching the cloud airglow - sets the halo : airglow ratio. Default 15 is the FNV tonemapper calibration (1 = physically pure)."
 msgstr "Подстройка только ореола под главным регулятором «Свечение ореола»: масштабирует гауссов ореол диска, НЕ затрагивая свечение облаков, — задаёт соотношение ореол : свечение. Значение по умолчанию 15 — калибровка под оператор тональной компрессии FNV (1 = физически точно)."
+
+#: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:584
+msgid "Release inactive sky resources"
+msgstr "Освобождать ресурсы неактивного неба"
 
 #: src/dxvk/rtx_render/rtx_atmosphere_ui.cpp:587
 #, c-format

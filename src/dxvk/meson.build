@@ -260,6 +260,8 @@ dxvk_src = files([
   'rtx_render/rtx_fork_overlay.cpp',
   'rtx_render/rtx_fork_rcas.cpp',
   'rtx_render/rtx_fork_rcas.h',
+  'rtx_render/rtx_fork_sky_residency.cpp',
+  'rtx_render/rtx_fork_sky_residency.h',
   'rtx_render/rtx_fork_submit.cpp',
   'rtx_render/rtx_fork_upscaler_ui.cpp',
   'rtx_render/rtx_fork_tonemap.cpp',
