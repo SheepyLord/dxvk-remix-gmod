@@ -13,7 +13,7 @@ namespace dxvk {
   enum class GameTargetUse {
     BindColor, BindDepth, SetTexture, StretchSrc, StretchDst, ReadbackSrc, ReadbackDst,
     ColorFill, Clear, UpdateSurface, UpdateTexture, Lock, ResolveDepthSrc, ResolveDepthDst,
-    RaytracedTarget, RaytracedMaterial, CaptureColor, CaptureDepth, RenderingOutput, VkImage,
+    RaytracedTarget, RaytracedMaterial, CaptureColor, CaptureDepth, RenderingOutput, VkImage, Preview,
     Count
   };
 

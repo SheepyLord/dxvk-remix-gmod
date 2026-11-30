@@ -951,6 +951,11 @@ namespace dxvk {
 
     void BindIndices();
 
+    // NV-DXVK start: On-demand game render target backing.
+    bool CanInitializeTextures() const { return m_initializer != nullptr; }
+    void InitGameRenderTarget(const Rc<DxvkImage>& image);
+    // NV-DXVK end
+
     // NV-DXVK start: Game render target use census.
     GameTargetLog& GetGameTargetLog() { return m_gameTargetLog; }
     void LogGameRenderTargets(bool final = false);

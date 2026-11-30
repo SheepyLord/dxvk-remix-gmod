@@ -10,10 +10,13 @@ namespace dxvk {
           D3D9DeviceEx*             pDevice,
     const D3D9_COMMON_TEXTURE_DESC* pDesc,
           IUnknown*                 pContainer,
-          HANDLE*                   pSharedHandle)
+  // NV-DXVK start: On-demand game render target backing.
+          HANDLE*                   pSharedHandle,
+          D3D9TargetBacking         backing)
     : D3D9SurfaceBase(
         pDevice,
-        new D3D9CommonTexture( pDevice, pDesc, D3DRTYPE_SURFACE, pSharedHandle),
+        new D3D9CommonTexture(pDevice, pDesc, D3DRTYPE_SURFACE, pSharedHandle, backing),
+  // NV-DXVK end
         0, 0,
         nullptr,
         pContainer) { }

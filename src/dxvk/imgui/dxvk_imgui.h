@@ -97,6 +97,14 @@ namespace dxvk {
      */
     void render(const Rc<DxvkContext>&  ctx,  VkExtent2D surfaceSize);
     
+    struct RenderTargetPreview {
+      virtual const DxvkImageCreateInfo& info() const = 0;
+      virtual Rc<DxvkImageView> view() = 0;
+      virtual ~RenderTargetPreview() = default;
+    };
+    static void AddRenderTargetPreview(XXH64_hash_t hash, XXH64_hash_t descriptorHash,
+      const std::shared_ptr<RenderTargetPreview>& preview);
+
     static void AddTexture(const XXH64_hash_t hash, const Rc<DxvkImageView>& imageView, uint32_t textureFeatureFlags);
     static void ReleaseTexture(const XXH64_hash_t hash);
     // NV-DXVK start: R13 drop the entry only if it holds this image (textures may share a hash)

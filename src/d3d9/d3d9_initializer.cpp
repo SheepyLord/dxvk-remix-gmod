@@ -25,6 +25,15 @@ namespace dxvk {
   }
 
 
+  // NV-DXVK start: On-demand game render target backing.
+  void D3D9Initializer::InitRenderTarget(const Rc<DxvkImage>& image) {
+    std::lock_guard<dxvk::mutex> lock(m_mutex);
+    InitImage(m_context.ptr(), image);
+    // A presenter task may consume the view on another context as soon as it is published.
+    FlushInternal();
+  }
+  // NV-DXVK end
+
   void D3D9Initializer::InitBuffer(
           D3D9CommonBuffer*  pBuffer) {
     VkMemoryPropertyFlags memFlags = pBuffer->GetBuffer<D3D9_COMMON_BUFFER_TYPE_REAL>()->memFlags();
@@ -41,6 +50,12 @@ namespace dxvk {
   void D3D9Initializer::InitTexture(
           D3D9CommonTexture* pTexture,
           void*              pInitialData) {    
+    // NV-DXVK start: On-demand game render target backing.
+    if (pTexture->IsTargetPending()) {
+      return;
+    }
+    // NV-DXVK end
+
     if (pTexture->GetMapMode() == D3D9_COMMON_TEXTURE_MAP_MODE_NONE)
       return;
 

@@ -96,6 +96,7 @@ d3d9_src = [
   'rtx_fork_buffer_lock_options.h',
   # NV-DXVK end
   # NV-DXVK start: Game render target use census.
+  'rtx_fork_render_target.h',
   'rtx_fork_render_target_options.h',
   # NV-DXVK end
 ]

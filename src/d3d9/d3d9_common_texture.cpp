@@ -19,11 +19,54 @@
 #include <charconv>
 
 namespace dxvk {
+  // NV-DXVK start: On-demand game render target backing.
+  struct D3D9CommonTexture::DeferredTarget : ImGUI::RenderTargetPreview {
+    DeferredTarget(D3D9CommonTexture* pOwner, const DxvkImageCreateInfo& info)
+    : imageInfo(info), pTexture(pOwner) {
+      // The tagging catalog can retain the descriptor after the D3D9 object is gone.
+      if (info.viewFormatCount) {
+        std::copy_n(info.viewFormats, info.viewFormatCount, viewFormats.begin());
+        imageInfo.viewFormats = viewFormats.data();
+      }
+    }
+
+    const DxvkImageCreateInfo& info() const override { return imageInfo; }
+
+    Rc<DxvkImageView> view() override {
+      std::lock_guard lock(mutex);
+      if (pTexture && pTexture->IsTargetPending()) {
+        pTexture->TryMaterializeTarget();
+      }
+      return preview;
+    }
+
+    DxvkImageCreateInfo imageInfo;
+    std::array<VkFormat, 2> viewFormats = {};
+    D3D9CommonTexture* pTexture;
+    Rc<DxvkImageView> preview;
+    std::recursive_mutex mutex;
+    std::once_flag interopReady;
+    bool registeredPreview = false;
+  };
+
+  namespace {
+    XXH64_hash_t reserveRenderTargetHash(const VkExtent3D& extent) {
+      // Existing replacements depend on the process-wide creation ordinal, including never-used targets.
+      static std::atomic<uint32_t> nextOrdinal { 0 };
+      const uint32_t ordinal = nextOrdinal.fetch_add(1, std::memory_order_relaxed);
+      return XXH3_64bits_withSeed(&ordinal, sizeof(ordinal), XXH3_64bits(&extent, sizeof(extent)));
+    }
+  }
+  // NV-DXVK end
+
   D3D9CommonTexture::D3D9CommonTexture(
           D3D9DeviceEx*             pDevice,
     const D3D9_COMMON_TEXTURE_DESC* pDesc,
           D3DRESOURCETYPE           ResourceType,
-          HANDLE*                   pSharedHandle)
+  // NV-DXVK start: On-demand game render target backing.
+          HANDLE*                   pSharedHandle,
+          D3D9TargetBacking         backing)
+  // NV-DXVK end
     : m_device(pDevice), m_desc(*pDesc), m_type(ResourceType) {
     if (m_desc.Format == D3D9Format::Unknown)
       m_desc.Format = (m_desc.Usage & D3DUSAGE_DEPTHSTENCIL)
@@ -50,6 +93,24 @@ namespace dxvk {
     m_shadow         = DetermineShadowState();
     m_supportsFetch4 = DetermineFetch4Compatibility();
 
+    // NV-DXVK start: On-demand game render target backing.
+    if (canDeferGameTarget(backing, m_type, m_desc.Pool, m_desc.Usage, m_desc.IsBackBuffer, pSharedHandle != nullptr) &&
+        m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED && m_mapping.FormatColor != VK_FORMAT_UNDEFINED &&
+        m_mapping.ConversionFormatInfo.FormatType == D3D9ConversionFormat_None &&
+        !m_device->GetOptions()->memoryTrackTest && !RtxOptions::keepTexturesForTagging() &&
+        D3D9RenderTargetOptions::deferGameRenderTargetMemory()) {
+      try {
+        m_deferredTarget = std::make_shared<DeferredTarget>(this, GetPrimaryImageInfo(m_type, false, nullptr));
+      } catch (const std::bad_alloc&) {
+        throw DxvkError("D3D9: Out of memory creating a render target descriptor");
+      }
+      if (IsRenderTarget()) {
+        m_stableHash.store(reserveRenderTargetHash(m_deferredTarget->imageInfo.extent), std::memory_order_relaxed);
+      }
+      m_targetPending.store(true, std::memory_order_relaxed);
+    }
+    // NV-DXVK end
+
     // NV-DXVK start: keep the existing CPU backing; allocate static managed 2D images on demand
     // R13: the same class of textures has its memory managed (one copy, idle image release).
     const bool staticManaged2D =
@@ -60,7 +121,7 @@ namespace dxvk {
     const bool deferImage = m_device->GetOptions()->deferManagedTextures && staticManaged2D;
     m_memoryManaged = staticManaged2D && m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED &&
       m_device->GetManagedMemoryPolicy().active();
-    if (m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED && !deferImage) {
+    if (m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_BACKED && !deferImage && !IsDeferredGameTarget()) {
       // NV-DXVK end
       bool plainSurface = m_type == D3DRTYPE_SURFACE &&
                           !(m_desc.Usage & (D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL));
@@ -103,8 +164,65 @@ namespace dxvk {
       m_exposedMipLevels = 1;
   }
 
+  // NV-DXVK start: On-demand game render target backing.
+  bool D3D9CommonTexture::TryMaterializeTarget() {
+    try {
+      MaterializeTarget();
+      return true;
+    } catch (const DxvkError& error) {
+      Logger::err(error.message());
+    } catch (const std::bad_alloc&) {
+      Logger::err("D3D9: Out of memory allocating a game render target");
+    }
+    return false;
+  }
+
+  bool D3D9CommonTexture::PrepareInteropImage() {
+    if (!PrepareGameTarget(GameTargetUse::VkImage) || m_image == nullptr) {
+      return false;
+    }
+    if (IsDeferredGameTarget()) {
+      // The raw handle can be submitted outside DXVK's queues.
+      std::call_once(m_deferredTarget->interopReady, [this] {
+        m_device->GetDXVKDevice()->waitForResource(m_image, DxvkAccess::Write);
+      });
+    }
+    return true;
+  }
+
+  void D3D9CommonTexture::MaterializeTarget() {
+    ScopedCpuProfileZone();
+    std::lock_guard lock(m_deferredTarget->mutex);
+    if (!IsTargetPending()) {
+      return;
+    }
+
+    const auto image = AllocatePrimaryImage(m_deferredTarget->imageInfo);
+    auto views = CreateSampleViews(image, m_sampleLod);
+    m_device->InitGameRenderTarget(image);
+    if (m_gameTargetRecord) {
+      image->setGameTargetRecord(m_gameTargetRecord);
+    }
+    if (IsRenderTarget()) {
+      m_deferredTarget->preview = views.Color;
+    }
+    m_size = image->memSize();
+    m_device->ChangeReportedMemory(-m_size);
+    m_image = image;
+    m_sampleView = std::move(views);
+    if (m_gameTargetRecord) {
+      m_gameTargetRecord->setImageBytes(m_size);
+    }
+    m_targetPending.store(false, std::memory_order_release);
+  }
+  // NV-DXVK end
+
   // NV-DXVK start: initialize on the same ordered command stream as the first use/upload
   void D3D9CommonTexture::EnsureImage(ImageCause cause) {
+    if (unlikely(IsTargetPending())) {
+      MaterializeTarget();
+      return;
+    }
     if (m_image != nullptr || m_mapMode != D3D9_COMMON_TEXTURE_MAP_MODE_BACKED) {
       return;
     }
@@ -153,35 +271,45 @@ namespace dxvk {
 
   // NV-DXVK start: Game render target use census.
   void D3D9CommonTexture::TrackGameRenderTarget() {
-    if (!(IsRenderTarget() || IsDepthStencil()) || !D3D9RenderTargetOptions::logGameRenderTargetUse()) {
+    if (!(IsRenderTarget() || IsDepthStencil())) {
       return;
     }
-
-    VkSampleCountFlagBits samples;
-    DecodeMultiSampleType(m_desc.MultiSample, m_desc.MultisampleQuality, &samples);
-    GameTargetSnapshot data;
-    data.created = m_device->GetDXVKDevice()->getPresentCount();
-    data.width = m_desc.Width;
-    data.height = m_desc.Height;
-    data.depth = m_desc.Depth;
-    data.layers = m_desc.ArraySize;
-    data.levels = m_desc.MipLevels;
-    data.samples = samples;
-    data.usage = m_desc.Usage;
-    data.format = uint32_t(m_desc.Format);
-    data.type = uint32_t(m_type);
-    const VkFormat format = m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED
-      ? m_mapping.ConversionFormatInfo.FormatColor
-      : m_mapping.FormatColor;
-    if (format != VK_FORMAT_UNDEFINED) {
-      for (uint32_t level = 0; level < data.levels; ++level) {
-        data.bytes += util::computeImageDataSize(format, GetExtentMip(level)) * data.layers * data.samples;
+    if (D3D9RenderTargetOptions::logGameRenderTargetUse()) {
+      GameTargetSnapshot data;
+      data.created = m_device->GetDXVKDevice()->getPresentCount();
+      data.width = m_desc.Width;
+      data.height = m_desc.Height;
+      data.depth = m_desc.Depth;
+      data.layers = m_desc.ArraySize;
+      data.levels = m_desc.MipLevels;
+      data.samples = GetSampleCount();
+      data.usage = m_desc.Usage;
+      data.format = uint32_t(m_desc.Format);
+      data.type = uint32_t(m_type);
+      const VkFormat format = GetImageFormat();
+      if (format != VK_FORMAT_UNDEFINED) {
+        for (uint32_t level = 0; level < data.levels; ++level) {
+          data.bytes += util::computeImageDataSize(format, GetExtentMip(level)) * data.layers * data.samples;
+        }
+      }
+      data.imageBytes = m_image != nullptr ? m_image->memSize() : 0;
+      try {
+        m_gameTargetRecord = m_device->GetGameTargetLog().add(data);
+        if (m_image != nullptr) {
+          m_image->setGameTargetRecord(m_gameTargetRecord);
+        }
+      } catch (const std::bad_alloc&) {
+        Logger::warn("D3D9: Out of memory recording game render target use");
       }
     }
-    data.imageBytes = m_image != nullptr ? m_image->memSize() : 0;
-    m_gameTargetRecord = m_device->GetGameTargetLog().add(data);
-    if (m_image != nullptr) {
-      m_image->setGameTargetRecord(m_gameTargetRecord);
+    if (IsDeferredGameTarget() && IsRenderTarget()) {
+      // Reserve both GUI keys in creation order, including duplicate descriptor hashes.
+      try {
+        ImGUI::AddRenderTargetPreview(GetStableHash(), m_desc.CalculateHash(), m_deferredTarget);
+        m_deferredTarget->registeredPreview = true;
+      } catch (const std::bad_alloc&) {
+        throw DxvkError("D3D9: Out of memory registering a render target preview");
+      }
     }
   }
 
@@ -194,6 +322,19 @@ namespace dxvk {
 
   D3D9CommonTexture::~D3D9CommonTexture() {
     // NV-DXVK start: Game render target use census.
+    if (IsDeferredGameTarget() && IsRenderTarget()) {
+      std::lock_guard lock(m_deferredTarget->mutex);
+      // A developer can turn on retention after this texture was created.
+      if (IsTargetPending() && m_deferredTarget->registeredPreview &&
+          m_device->CanInitializeTextures() && RtxOptions::keepTexturesForTagging()) {
+        PrepareGameTarget(GameTargetUse::Preview);
+      }
+      m_deferredTarget->pTexture = nullptr;
+      if (IsTargetPending() && m_deferredTarget->registeredPreview) {
+        ImGUI::ReleaseTexture(GetStableHash());
+        ImGUI::ReleaseTexture(m_desc.CalculateHash());
+      }
+    }
     if (m_gameTargetRecord) {
       m_gameTargetRecord->release();
     }
@@ -355,12 +496,18 @@ namespace dxvk {
   }
 
 
+  // NV-DXVK start: On-demand game render target backing.
   Rc<DxvkImage> D3D9CommonTexture::CreatePrimaryImage(D3DRESOURCETYPE ResourceType, bool TryOffscreenRT, HANDLE* pSharedHandle) const {
+    return AllocatePrimaryImage(GetPrimaryImageInfo(ResourceType, TryOffscreenRT, pSharedHandle));
+  }
+
+  DxvkImageCreateInfo D3D9CommonTexture::GetPrimaryImageInfo(D3DRESOURCETYPE ResourceType, bool TryOffscreenRT, HANDLE* pSharedHandle) const {
+  // NV-DXVK end
     DxvkImageCreateInfo imageInfo;
     imageInfo.type            = GetImageTypeFromResourceType(ResourceType);
-    imageInfo.format          = m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED
-                              ? m_mapping.ConversionFormatInfo.FormatColor
-                              : m_mapping.FormatColor;
+    // NV-DXVK start: On-demand game render target backing.
+    imageInfo.format          = GetImageFormat();
+    // NV-DXVK end
     imageInfo.flags           = 0;
     imageInfo.sampleCount     = VK_SAMPLE_COUNT_1_BIT;
     imageInfo.extent.width    = m_desc.Width;
@@ -396,7 +543,9 @@ namespace dxvk {
       imageInfo.stages |= VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
     }
 
-    DecodeMultiSampleType(m_desc.MultiSample, m_desc.MultisampleQuality, &imageInfo.sampleCount);
+    // NV-DXVK start: On-demand game render target backing.
+    imageInfo.sampleCount = GetSampleCount();
+    // NV-DXVK end
 
     // The image must be marked as mutable if it can be reinterpreted
     // by a view with a different format. Depth-stencil formats cannot
@@ -464,16 +613,20 @@ namespace dxvk {
         "\n  Pool:    ", std::hex, m_desc.Pool));
     }
     
+  // NV-DXVK start: On-demand game render target backing.
+    return imageInfo;
+  }
+
+  Rc<DxvkImage> D3D9CommonTexture::AllocatePrimaryImage(const DxvkImageCreateInfo& imageInfo) const {
+  // NV-DXVK end
     // NV-DXVK start: add debug names to VkImage objects
     auto image = m_device->GetDXVKDevice()->createImage(imageInfo, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, DxvkMemoryStats::Category::AppTexture, "D3D9 texture primary");
     image->setD3D9MemoryInfo(m_desc.Pool, uint32_t(m_desc.Format), m_desc.MipLevels);
     // Calculate hash for the render target textures
     if (image->getHash() == kEmptyHash && IsRenderTarget()) {
-      static uint32_t renderTargetHashCounter = 0;
-      auto newHash = XXH3_64bits(&image->info().extent, sizeof(image->info().extent));
-      newHash = XXH3_64bits_withSeed(&renderTargetHashCounter, sizeof(uint32_t), newHash);
-      ++renderTargetHashCounter;
-      image->setHash(newHash);
+      image->setHash(IsDeferredGameTarget()
+        ? m_stableHash.load(std::memory_order_relaxed)
+        : reserveRenderTargetHash(imageInfo.extent));
 
       // Generate descriptor hash from the image properties (not including actual pixel data)
       XXH64_hash_t descriptorHash = m_desc.CalculateHash();
@@ -699,6 +852,11 @@ namespace dxvk {
           bool                   Srgb) {
     // NV-DXVK start: subresource views also require GPU backing
     EnsureImage(ImageCause::View);
+    return CreateViewForImage(m_image, Layer, Lod, UsageFlags, Srgb);
+  }
+
+  Rc<DxvkImageView> D3D9CommonTexture::CreateViewForImage(const Rc<DxvkImage>& image, UINT Layer, UINT Lod,
+                                                          VkImageUsageFlags UsageFlags, bool Srgb) {
     // NV-DXVK end
     DxvkImageViewCreateInfo viewInfo;
     viewInfo.format    = m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED
@@ -728,7 +886,9 @@ namespace dxvk {
                            VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY };
 
     // Create the underlying image view object
-    return m_device->GetDXVKDevice()->createImageView(GetImage(), viewInfo);
+    // NV-DXVK start: Views can be prepared before first use publishes the primary image.
+    return m_device->GetDXVKDevice()->createImageView(image, viewInfo);
+    // NV-DXVK end
   }
 
 
@@ -761,6 +921,11 @@ namespace dxvk {
 
   void D3D9CommonTexture::CreateSampleView(UINT Lod) {
     // NV-DXVK start: SetLOD does not preload a managed resource
+    // SetLOD may precede first use or race an interop request for backing.
+    std::unique_lock<std::recursive_mutex> targetLock;
+    if (IsDeferredGameTarget()) {
+      targetLock = std::unique_lock<std::recursive_mutex>(m_deferredTarget->mutex);
+    }
     m_sampleLod = Lod;
     if (m_image == nullptr) {
       return;
@@ -771,17 +936,29 @@ namespace dxvk {
     if (unlikely(m_mapMode == D3D9_COMMON_TEXTURE_MAP_MODE_SYSTEMMEM))
       return;
 
-    m_sampleView.Color = CreateView(AllLayers, Lod, VK_IMAGE_USAGE_SAMPLED_BIT, false);
+  // NV-DXVK start: On-demand game render target backing.
+    m_sampleView = CreateSampleViews(m_image, Lod);
+    RegisterTargetViews(m_image, m_sampleView);
+  }
 
-    if (IsSrgbCompatible())
-      m_sampleView.Srgb = CreateView(AllLayers, Lod, VK_IMAGE_USAGE_SAMPLED_BIT, true);
+  D3D9ColorView D3D9CommonTexture::CreateSampleViews(const Rc<DxvkImage>& image, UINT lod) {
+    D3D9ColorView views;
+    views.Color = CreateViewForImage(image, AllLayers, lod, VK_IMAGE_USAGE_SAMPLED_BIT, false);
+    if (IsSrgbCompatible()) {
+      views.Srgb = CreateViewForImage(image, AllLayers, lod, VK_IMAGE_USAGE_SAMPLED_BIT, true);
+    }
+    return views;
+  }
 
-    // Add render target texture to GUI
+  void D3D9CommonTexture::RegisterTargetViews(const Rc<DxvkImage>& image, const D3D9ColorView& views) {
+  // NV-DXVK end
     if (IsRenderTarget()) {
       // Assumption: All image hashes are created before creating sample view. Put assert here to track hash bugs.
-      assert(m_image->getHash() != kEmptyHash);
-      ImGUI::AddTexture(m_image->getHash(), m_sampleView.Color, ImGUI::kTextureFlagsDefault);
-      ImGUI::AddTexture(m_image->getDescriptorHash(), m_sampleView.Color, ImGUI::kTextureFlagsRenderTarget);
+      // NV-DXVK start: On-demand game render target backing.
+      assert(image->getHash() != kEmptyHash);
+      ImGUI::AddTexture(image->getHash(), views.Color, ImGUI::kTextureFlagsDefault);
+      ImGUI::AddTexture(image->getDescriptorHash(), views.Color, ImGUI::kTextureFlagsRenderTarget);
+      // NV-DXVK end
     }
   }
 

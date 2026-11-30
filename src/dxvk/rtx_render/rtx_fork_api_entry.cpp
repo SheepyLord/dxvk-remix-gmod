@@ -427,7 +427,7 @@ namespace fork_hooks {
     // R13: callers such as ToPBR run on other threads than the device's, whose pass may release a
     // memory-managed texture's image at any time. Read only its atomic stable hash: the image's
     // hash, or the one it had while released (empty before the first upload, as before).
-    if (commonTexture->IsMemoryManaged()) {
+    if (commonTexture->IsMemoryManaged() || commonTexture->IsDeferredGameTarget()) {
       *out_hash = commonTexture->GetStableHash();
       return REMIXAPI_ERROR_CODE_SUCCESS;
     }

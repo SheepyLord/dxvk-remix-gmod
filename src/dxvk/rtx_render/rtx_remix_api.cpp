@@ -2518,8 +2518,7 @@ namespace {
 
     dxvk::D3D9Surface* surface = static_cast<dxvk::D3D9Surface*>(source);
     dxvk::D3D9CommonTexture* texInfo = surface ? surface->GetCommonTexture() : nullptr;
-    if (texInfo) {
-      texInfo->RecordGameTargetUse(dxvk::GameTargetUse::VkImage);
+    if (texInfo && texInfo->PrepareInteropImage()) {
       *out_vkImage = reinterpret_cast<uint64_t>(texInfo->GetImage()->handle());
       return REMIXAPI_ERROR_CODE_SUCCESS;
     }
@@ -2539,9 +2538,6 @@ namespace {
     }
     dxvk::D3D9Surface* destSurface = static_cast<dxvk::D3D9Surface*>(destination);
     dxvk::D3D9CommonTexture* destTexInfo = destSurface ? destSurface->GetCommonTexture() : nullptr;
-    dxvk::Rc<dxvk::DxvkImage> destImage = destTexInfo->GetImage();
-    dxvk::Rc<dxvk::DxvkImageView> destImageView = destTexInfo->GetSampleView(false);
-
     if (!destTexInfo) {
       return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
     }
@@ -2577,6 +2573,16 @@ namespace {
     }
 
     std::lock_guard lock { s_mutex };
+
+    auto deviceLock = remixDevice->LockDevice();
+    if (!destTexInfo->PrepareGameTarget(dxvk::GameTargetUse::RenderingOutput)) {
+      return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+    }
+    dxvk::Rc<dxvk::DxvkImage> destImage = destTexInfo->GetImage();
+    dxvk::Rc<dxvk::DxvkImageView> destImageView = destTexInfo->GetSampleView(false);
+    if (destImage == nullptr || destImageView == nullptr) {
+      return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+    }
 
     // Pass in the backbuffer incase we need it
     IDirect3DSurface9* pSurface = nullptr;
@@ -2641,7 +2647,6 @@ namespace {
       }
     };
 
-    destTexInfo->RecordGameTargetUse(dxvk::GameTargetUse::RenderingOutput);
     auto* presenter = remixDevice->GetExternalPresenter();
     if (copyOnPresent && presenter) {
       presenter->queuePresentTask(std::move(copyTask));

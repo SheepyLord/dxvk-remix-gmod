@@ -3,6 +3,9 @@
 // NV-DXVK start: Game render target use census.
 #include "../dxvk/rtx_render/rtx_game_render_target.h"
 // NV-DXVK end
+// NV-DXVK start: On-demand game render target backing.
+#include "rtx_fork_render_target.h"
+// NV-DXVK end
 #include "d3d9_format.h"
 #include "d3d9_util.h"
 #include "d3d9_caps.h"
@@ -90,7 +93,10 @@ namespace dxvk {
             D3D9DeviceEx*             pDevice,
       const D3D9_COMMON_TEXTURE_DESC* pDesc,
             D3DRESOURCETYPE           ResourceType,
-            HANDLE*                   pSharedHandle);
+    // NV-DXVK start: On-demand game render target backing.
+            HANDLE*                   pSharedHandle,
+            D3D9TargetBacking         backing = D3D9TargetBacking::Immediate);
+    // NV-DXVK end
 
     ~D3D9CommonTexture();
 
@@ -147,15 +153,39 @@ namespace dxvk {
       return m_mapMode;
     }
 
-    // NV-DXVK start: a metadata query may observe deferred backing
-    /**
-     * \brief The DXVK image
-     * Note, this may be nullptr for system memory or a deferred managed image.
-     * GPU consumers must ensure backing; metadata queries must not allocate it.
-     * \returns The DXVK image
-     */
+    // NV-DXVK start: On-demand game render target backing.
     const Rc<DxvkImage>& GetImage() const {
+      if (unlikely(IsTargetPending())) {
+        const_cast<D3D9CommonTexture*>(this)->MaterializeTarget();
+      }
       return m_image;
+    }
+
+    bool IsTargetPending() const {
+      return m_targetPending.load(std::memory_order_acquire);
+    }
+
+    bool IsDeferredGameTarget() const { return m_deferredTarget != nullptr; }
+    bool PrepareGameTarget(GameTargetUse use) {
+      if (unlikely(IsTargetPending()) && !TryMaterializeTarget()) {
+        return false;
+      }
+      RecordGameTargetUse(use);
+      return true;
+    }
+
+    bool PrepareInteropImage();
+
+    VkFormat GetImageFormat() const {
+      return m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED
+        ? m_mapping.ConversionFormatInfo.FormatColor
+        : m_mapping.FormatColor;
+    }
+
+    VkSampleCountFlagBits GetSampleCount() const {
+      VkSampleCountFlagBits samples;
+      DecodeMultiSampleType(m_desc.MultiSample, m_desc.MultisampleQuality, &samples);
+      return samples;
     }
     // NV-DXVK end
 
@@ -174,7 +204,7 @@ namespace dxvk {
       // NV-DXVK start: R13 the device's pass may release a memory-managed texture's image on the
       // render thread at any time, while the API reads the hash from other threads (ToPBR from Lua):
       // for those textures read only the atomic copy, never m_image.
-      if (m_memoryManaged) {
+      if (m_memoryManaged || IsDeferredGameTarget()) {
         return m_stableHash.load(std::memory_order_acquire);
       }
       return m_image != nullptr ? m_image->getHash() : XXH64_hash_t(0);
@@ -210,6 +240,9 @@ namespace dxvk {
      * \returns An image with identical info, but 1 sample
      */
     const Rc<DxvkImage>& GetResolveImage() {
+      // NV-DXVK start: On-demand game render target backing.
+      GetImage();
+      // NV-DXVK end
       if (unlikely(m_resolveImage == nullptr))
         m_resolveImage = CreateResolveImage();
 
@@ -420,7 +453,7 @@ namespace dxvk {
 
     const Rc<DxvkImageView>& GetSampleView(bool srgb) const {
       // NV-DXVK start: a sampling view is a real GPU use
-      if (unlikely(m_image == nullptr)) {
+      if (unlikely(GetImage() == nullptr)) {
         const_cast<D3D9CommonTexture*>(this)->EnsureImage(ImageCause::Sample);
       }
       // NV-DXVK end
@@ -428,8 +461,11 @@ namespace dxvk {
     }
 
     VkImageLayout DetermineRenderTargetLayout() const {
-      return m_image != nullptr &&
-             m_image->info().tiling == VK_IMAGE_TILING_OPTIMAL &&
+      // NV-DXVK start: Attachment layout queries require backing.
+      const auto& image = GetImage();
+      // NV-DXVK end
+      return image != nullptr &&
+             image->info().tiling == VK_IMAGE_TILING_OPTIMAL &&
             !m_hazardous
         ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
         : VK_IMAGE_LAYOUT_GENERAL;
@@ -444,8 +480,11 @@ namespace dxvk {
           : VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL;
       }
 
-      if (unlikely(m_image->info().tiling != VK_IMAGE_TILING_OPTIMAL))
+      // NV-DXVK start: On-demand game render target backing.
+      if (unlikely(GetImage()->info().tiling != VK_IMAGE_TILING_OPTIMAL)) {
         layout = VK_IMAGE_LAYOUT_GENERAL;
+      }
+      // NV-DXVK end
 
       return layout;
     }
@@ -556,6 +595,20 @@ namespace dxvk {
     // NV-DXVK start: Game render target use census.
     void RecordTrackedUse(GameTargetUse use) const;
     std::shared_ptr<GameTargetRecord> m_gameTargetRecord;
+    // NV-DXVK end
+
+    // NV-DXVK start: On-demand game render target backing.
+    struct DeferredTarget;
+    std::shared_ptr<DeferredTarget> m_deferredTarget;
+    std::atomic<bool> m_targetPending { false };
+
+    bool TryMaterializeTarget();
+    void MaterializeTarget();
+    DxvkImageCreateInfo GetPrimaryImageInfo(D3DRESOURCETYPE type, bool tryOffscreenRT, HANDLE* pSharedHandle) const;
+    Rc<DxvkImage> AllocatePrimaryImage(const DxvkImageCreateInfo& info) const;
+    Rc<DxvkImageView> CreateViewForImage(const Rc<DxvkImage>& image, UINT layer, UINT lod, VkImageUsageFlags usage, bool srgb);
+    D3D9ColorView CreateSampleViews(const Rc<DxvkImage>& image, UINT lod);
+    void RegisterTargetViews(const Rc<DxvkImage>& image, const D3D9ColorView& views);
     // NV-DXVK end
 
     D3D9DeviceEx*                 m_device;

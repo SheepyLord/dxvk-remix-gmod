@@ -185,7 +185,9 @@ namespace dxvk {
     Flush();
     SynchronizeCsThread();
 
-    delete m_initializer;
+    // NV-DXVK start: Stop creating retained tagging views during device teardown.
+    delete std::exchange(m_initializer, nullptr);
+    // NV-DXVK end
     delete m_converter;
 
     m_dxvkDevice->waitForIdle(); // Sync Device
@@ -539,7 +541,9 @@ namespace dxvk {
       if (pSharedHandle != nullptr && Pool != D3DPOOL_DEFAULT)
         return D3DERR_INVALIDCALL;
 
-      const Com<D3D9Texture2D> texture = new D3D9Texture2D(this, &desc, pSharedHandle);
+      // NV-DXVK start: On-demand game render target backing.
+      const Com<D3D9Texture2D> texture = new D3D9Texture2D(this, &desc, pSharedHandle, D3D9TargetBacking::AllowDeferral);
+      // NV-DXVK end
 
       m_initializer->InitTexture(texture->GetCommonTexture(), initialData);
       // NV-DXVK start: Game render target use census.
@@ -646,7 +650,10 @@ namespace dxvk {
       return D3DERR_INVALIDCALL;
 
     try {
-      const Com<D3D9TextureCube> texture = new D3D9TextureCube(this, &desc);
+      // NV-DXVK start: On-demand game render target backing.
+      const auto backing = pSharedHandle ? D3D9TargetBacking::Immediate : D3D9TargetBacking::AllowDeferral;
+      const Com<D3D9TextureCube> texture = new D3D9TextureCube(this, &desc, backing);
+      // NV-DXVK end
       m_initializer->InitTexture(texture->GetCommonTexture());
       // NV-DXVK start: Game render target use census.
       texture->GetCommonTexture()->TrackGameRenderTarget();
@@ -874,7 +881,9 @@ namespace dxvk {
       pitch, pitch * texLevelBlockCount.height);
 
     // NV-DXVK start: Game render target use census.
-    dstTextureInfo->RecordGameTargetUse(GameTargetUse::UpdateSurface);
+    if (!dstTextureInfo->PrepareGameTarget(GameTargetUse::UpdateSurface)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     // NV-DXVK end
     Rc<DxvkImage>  dstImage  = dstTextureInfo->GetImage();
 
@@ -920,7 +929,6 @@ namespace dxvk {
     if (unlikely(srcTexInfo->Desc()->Pool != D3DPOOL_SYSTEMMEM || dstTexInfo->Desc()->Pool != D3DPOOL_DEFAULT))
       return D3DERR_INVALIDCALL;
 
-    const Rc<DxvkImage> dstImage  = dstTexInfo->GetImage();
     const DxvkFormatInfo* formatInfo = imageFormatInfo(dstTexInfo->GetFormatMapping().FormatColor);
     uint32_t mipLevels   = std::min(srcTexInfo->Desc()->MipLevels, dstTexInfo->Desc()->MipLevels);
     uint32_t arraySlices = std::min(srcTexInfo->Desc()->ArraySize, dstTexInfo->Desc()->ArraySize);
@@ -932,9 +940,14 @@ namespace dxvk {
       mipLevels = 1;
 
     // NV-DXVK start: Game render target use census.
-    dstTexInfo->RecordGameTargetUse(GameTargetUse::UpdateTexture);
+    if (!dstTexInfo->PrepareGameTarget(GameTargetUse::UpdateTexture)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     // NV-DXVK end
 
+    // NV-DXVK start: On-demand game render target backing.
+    const Rc<DxvkImage> dstImage = dstTexInfo->GetImage();
+    // NV-DXVK end
     // Set up the destination texture from the source texture for RTX use
     dstTexInfo->SetupForRtxFrom(srcTexInfo);
 
@@ -1032,12 +1045,18 @@ namespace dxvk {
       return D3DERR_INVALIDCALL;
 
     // NV-DXVK start: Game render target use census.
-    srcTexInfo->RecordGameTargetUse(GameTargetUse::ReadbackSrc);
-    dstTexInfo->RecordGameTargetUse(GameTargetUse::ReadbackDst);
+    if (dstTexInfo->Desc()->Pool == D3DPOOL_DEFAULT) {
+      const HRESULT hr = StretchRect(pRenderTarget, nullptr, pDestSurface, nullptr, D3DTEXF_NONE);
+      if (SUCCEEDED(hr)) {
+        srcTexInfo->RecordGameTargetUse(GameTargetUse::ReadbackSrc);
+        dstTexInfo->RecordGameTargetUse(GameTargetUse::ReadbackDst);
+      }
+      return hr;
+    }
+    if (!srcTexInfo->PrepareGameTarget(GameTargetUse::ReadbackSrc)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     // NV-DXVK end
-
-    if (dstTexInfo->Desc()->Pool == D3DPOOL_DEFAULT)
-      return this->StretchRect(pRenderTarget, nullptr, pDestSurface, nullptr, D3DTEXF_NONE);
 
     // NV-DXVK start: Flush RTX compositing before reading the back buffer.
     // Games (e.g. Source Engine) may read the back buffer for screenshots
@@ -1125,20 +1144,22 @@ namespace dxvk {
                  srcTextureInfo->Desc()->Pool != D3DPOOL_DEFAULT))
       return D3DERR_INVALIDCALL;
 
-    Rc<DxvkImage> dstImage = dstTextureInfo->GetImage();
-    Rc<DxvkImage> srcImage = srcTextureInfo->GetImage();
-
     // NV-DXVK start: Flush RTX compositing before reading the back buffer.
     if (m_implicitSwapchain != nullptr && !m_rtx.IsCompositingDone()) {
       D3D9Surface* backBuffer = m_implicitSwapchain->GetBackBuffer(0);
-      if (backBuffer != nullptr && srcImage == backBuffer->GetCommonTexture()->GetImage()) {
-        m_rtx.FlushCompositing(srcImage);
+      if (backBuffer != nullptr && srcTextureInfo == backBuffer->GetCommonTexture()) {
+        m_rtx.FlushCompositing(srcTextureInfo->GetImage());
       }
     }
     // NV-DXVK end
 
-    const DxvkFormatInfo* dstFormatInfo = imageFormatInfo(dstImage->info().format);
-    const DxvkFormatInfo* srcFormatInfo = imageFormatInfo(srcImage->info().format);
+    // NV-DXVK start: On-demand game render target backing.
+    if (dstTextureInfo->IsNull() || srcTextureInfo->IsNull()) {
+      return D3DERR_INVALIDCALL;
+    }
+    const DxvkFormatInfo* dstFormatInfo = imageFormatInfo(dstTextureInfo->GetImageFormat());
+    const DxvkFormatInfo* srcFormatInfo = imageFormatInfo(srcTextureInfo->GetImageFormat());
+    // NV-DXVK end
 
     const VkImageSubresource dstSubresource = dstTextureInfo->GetSubresourceFromIndex(dstFormatInfo->aspectMask, dst->GetSubresource());
     const VkImageSubresource srcSubresource = srcTextureInfo->GetSubresourceFromIndex(srcFormatInfo->aspectMask, src->GetSubresource());
@@ -1146,8 +1167,10 @@ namespace dxvk {
     if (unlikely((srcSubresource.aspectMask & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT)) && m_flags.test(D3D9DeviceFlag::InScene)))
       return D3DERR_INVALIDCALL;
 
-    VkExtent3D srcExtent = srcImage->mipLevelExtent(srcSubresource.mipLevel);
-    VkExtent3D dstExtent = dstImage->mipLevelExtent(dstSubresource.mipLevel);
+    // NV-DXVK start: On-demand game render target backing.
+    VkExtent3D srcExtent = srcTextureInfo->GetExtentMip(srcSubresource.mipLevel);
+    VkExtent3D dstExtent = dstTextureInfo->GetExtentMip(dstSubresource.mipLevel);
+    // NV-DXVK end
 
     D3D9Format srcFormat = srcTextureInfo->Desc()->Format;
     D3D9Format dstFormat = dstTextureInfo->Desc()->Format;
@@ -1161,8 +1184,10 @@ namespace dxvk {
 
     // Copies are only supported if the sample count matches,
     // otherwise we need to resolve.
-    bool needsResolve = srcImage->info().sampleCount != VK_SAMPLE_COUNT_1_BIT;
-    bool fbBlit       = dstImage->info().sampleCount != VK_SAMPLE_COUNT_1_BIT;
+    // NV-DXVK start: On-demand game render target backing.
+    bool needsResolve = srcTextureInfo->GetSampleCount() != VK_SAMPLE_COUNT_1_BIT;
+    bool fbBlit       = dstTextureInfo->GetSampleCount() != VK_SAMPLE_COUNT_1_BIT;
+    // NV-DXVK end
     fastPath &= !fbBlit;
 
     // Copies would only work if we are block aligned.
@@ -1235,8 +1260,12 @@ namespace dxvk {
     }
 
     // NV-DXVK start: Game render target use census.
-    srcTextureInfo->RecordGameTargetUse(GameTargetUse::StretchSrc);
-    dstTextureInfo->RecordGameTargetUse(GameTargetUse::StretchDst);
+    if (!srcTextureInfo->PrepareGameTarget(GameTargetUse::StretchSrc) ||
+        !dstTextureInfo->PrepareGameTarget(GameTargetUse::StretchDst)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
+    Rc<DxvkImage> dstImage = dstTextureInfo->GetImage();
+    Rc<DxvkImage> srcImage = srcTextureInfo->GetImage();
     // NV-DXVK end
 
     auto EmitResolveCS = [&](const Rc<DxvkImage>& resolveDst, bool intermediate) {
@@ -1352,7 +1381,9 @@ namespace dxvk {
     }
 
     // NV-DXVK start: Game render target use census.
-    dstTextureInfo->RecordGameTargetUse(GameTargetUse::ColorFill);
+    if (!dstTextureInfo->PrepareGameTarget(GameTargetUse::ColorFill)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     // NV-DXVK end
     Rc<DxvkImageView> rtView = dst->GetRenderTargetView(false);
 
@@ -1438,8 +1469,8 @@ namespace dxvk {
       return D3DERR_INVALIDCALL;
 
     // NV-DXVK start: Game render target use census.
-    if (texInfo != nullptr) {
-      texInfo->RecordGameTargetUse(GameTargetUse::BindColor);
+    if (texInfo != nullptr && !texInfo->PrepareGameTarget(GameTargetUse::BindColor)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
     }
     // NV-DXVK end
 
@@ -1574,8 +1605,8 @@ namespace dxvk {
       return D3DERR_INVALIDCALL;
 
     // NV-DXVK start: Game render target use census.
-    if (ds != nullptr) {
-      ds->GetCommonTexture()->RecordGameTargetUse(GameTargetUse::BindDepth);
+    if (ds != nullptr && !ds->GetCommonTexture()->PrepareGameTarget(GameTargetUse::BindDepth)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
     }
     // NV-DXVK end
 
@@ -3942,7 +3973,9 @@ namespace dxvk {
       return D3DERR_INVALIDCALL;
 
     try {
-      const Com<D3D9Surface> surface = new D3D9Surface(this, &desc, nullptr, pSharedHandle);
+      // NV-DXVK start: On-demand game render target backing.
+      const Com<D3D9Surface> surface = new D3D9Surface(this, &desc, nullptr, pSharedHandle, D3D9TargetBacking::AllowDeferral);
+      // NV-DXVK end
       m_initializer->InitTexture(surface->GetCommonTexture());
       // NV-DXVK start: Game render target use census.
       surface->GetCommonTexture()->TrackGameRenderTarget();
@@ -3993,7 +4026,9 @@ namespace dxvk {
       return D3DERR_INVALIDCALL;
 
     try {
-      const Com<D3D9Surface> surface = new D3D9Surface(this, &desc, nullptr, pSharedHandle);
+      // NV-DXVK start: On-demand game render target backing.
+      const Com<D3D9Surface> surface = new D3D9Surface(this, &desc, nullptr, pSharedHandle, D3D9TargetBacking::AllowDeferral);
+      // NV-DXVK end
       m_initializer->InitTexture(surface->GetCommonTexture());
       // NV-DXVK start: Game render target use census.
       surface->GetCommonTexture()->TrackGameRenderTarget();
@@ -4043,7 +4078,9 @@ namespace dxvk {
       return D3DERR_INVALIDCALL;
 
     try {
-      const Com<D3D9Surface> surface = new D3D9Surface(this, &desc, nullptr, pSharedHandle);
+      // NV-DXVK start: On-demand game render target backing.
+      const Com<D3D9Surface> surface = new D3D9Surface(this, &desc, nullptr, pSharedHandle, D3D9TargetBacking::AllowDeferral);
+      // NV-DXVK end
       m_initializer->InitTexture(surface->GetCommonTexture());
       // NV-DXVK start: Game render target use census.
       surface->GetCommonTexture()->TrackGameRenderTarget();
@@ -4192,8 +4229,8 @@ namespace dxvk {
 
     // NV-DXVK start: Game render target use census.
     auto newTexture = GetCommonTexture(pTexture);
-    if (newTexture != nullptr) {
-      newTexture->RecordGameTargetUse(GameTargetUse::SetTexture);
+    if (newTexture != nullptr && !newTexture->PrepareGameTarget(GameTargetUse::SetTexture)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
     }
     // NV-DXVK end
 
@@ -4769,7 +4806,10 @@ namespace dxvk {
     // NV-DXVK end
 
     // NV-DXVK start: Game render target use census.
-    pResource->RecordGameTargetUse(GameTargetUse::Lock);
+    if (!pResource->PrepareGameTarget(GameTargetUse::Lock)) {
+      *pLockedBox = {};
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     // NV-DXVK end
 
     bool alloced = pResource->CreateBufferSubresource(Subresource);
@@ -6193,6 +6233,12 @@ namespace dxvk {
     pResource->ClearDirtyBoxes();
     pResource->ClearNeedsUpload();
   }
+
+  // NV-DXVK start: On-demand game render target backing.
+  void D3D9DeviceEx::InitGameRenderTarget(const Rc<DxvkImage>& image) {
+    m_initializer->InitRenderTarget(image);
+  }
+  // NV-DXVK end
 
   // NV-DXVK start: preserve clear-before-upload ordering without an extra queue submission
   void D3D9DeviceEx::InitDeferredTexture(D3D9CommonTexture* pResource) {
@@ -8796,7 +8842,7 @@ namespace dxvk {
     static constexpr const char* kUses[] = {
       "bindRT", "bindDS", "setTexture", "stretchSrc", "stretchDst", "readbackSrc", "readbackDst",
       "colorFill", "clear", "updateSurface", "updateTexture", "lock", "resolveDepthSrc", "resolveDepthDst",
-      "raytracedTarget", "raytracedMaterial", "captureColor", "captureDepth", "renderingOutput", "vkImage"
+      "raytracedTarget", "raytracedMaterial", "captureColor", "captureDepth", "renderingOutput", "vkImage", "preview"
     };
     static_assert(std::size(kUses) == size_t(GameTargetUse::Count));
     const auto rows = m_gameTargetLog.snapshot();

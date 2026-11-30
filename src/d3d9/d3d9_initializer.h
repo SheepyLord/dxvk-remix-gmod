@@ -24,6 +24,10 @@ namespace dxvk {
 
     void Flush();
 
+    // NV-DXVK start: On-demand game render target backing.
+    void InitRenderTarget(const Rc<DxvkImage>& image);
+    // NV-DXVK end
+
     void InitBuffer(
             D3D9CommonBuffer*  pBuffer);
     

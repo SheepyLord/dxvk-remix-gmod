@@ -43,6 +43,7 @@
 #include "imgui_impl_win32.h"
 #include "implot.h"
 #include "imgui_remix_exports.h"
+#include "../rtx_render/rtx_game_render_target.h"
 #include "dxvk_imgui.h"
 #include "rtx_render/rtx_imgui.h"
 #include "dxvk_device.h"
@@ -167,6 +168,7 @@ namespace ImGui {
 
 namespace dxvk {
   struct ImGuiTexture {
+    std::shared_ptr<ImGUI::RenderTargetPreview> preview;
     Rc<DxvkImageView> imageView = VK_NULL_HANDLE;
     ImTextureID texID = VK_NULL_HANDLE;
     uint32_t textureFeatureFlags = 0;
@@ -588,6 +590,23 @@ namespace dxvk {
     ImGui::DestroyContext(m_context);
   }
   
+  void ImGUI::AddRenderTargetPreview(XXH64_hash_t hash, XXH64_hash_t descriptorHash,
+                                      const std::shared_ptr<RenderTargetPreview>& preview) {
+    ImGuiTexture entry;
+    entry.preview = preview;
+    entry.textureFeatureFlags = kTextureFlagsDefault;
+    const bool inserted = g_imguiTextureMap.emplace(hash, entry).second;
+    try {
+      entry.textureFeatureFlags = kTextureFlagsRenderTarget;
+      g_imguiTextureMap.emplace(descriptorHash, entry);
+    } catch (...) {
+      if (inserted) {
+        g_imguiTextureMap.erase(hash);
+      }
+      throw;
+    }
+  }
+
   void ImGUI::AddTexture(const XXH64_hash_t hash, const Rc<DxvkImageView>& imageView, uint32_t textureFeatureFlags) {
     if (g_imguiTextureMap.find(hash) == g_imguiTextureMap.end()) {
       ImGuiTexture texture;
@@ -1443,7 +1462,8 @@ namespace dxvk {
       if (iter == g_imguiTextureMap.end()) {
         return {};
       }
-      const auto& imageInfo = iter->second.imageView->imageInfo();
+      const auto& entry = iter->second;
+      const auto& imageInfo = entry.preview ? entry.preview->info() : entry.imageView->imageInfo();
 
       const auto isRT = (imageInfo.usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
 
@@ -2004,6 +2024,11 @@ namespace dxvk {
         }
       }
 
+      const auto imageView = texImgui.preview ? texImgui.preview->view() : texImgui.imageView;
+      if (imageView == nullptr) {
+        continue;
+      }
+
       if (texHash == textureInPopup || texHash == g_jumpto.load()) {
         const auto blueColor = ImGui::GetStyleColorVec4(ImGuiCol_Button);
         const auto nvidiaColor = ImVec4(0.462745f, 0.725490f, 0.f, 1.f);
@@ -2022,14 +2047,15 @@ namespace dxvk {
       // Nearest magnification keeps small textures legible, and linear minification keeps large textures smooth.
       const Rc<DxvkSampler> thumbnailSampler = common->getResources().getSampler(VK_FILTER_NEAREST, VK_FILTER_LINEAR, VK_SAMPLER_MIPMAP_MODE_NEAREST,
         VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-      texImgui.texID = ImGui_ImplDxvk::AddTexture(thumbnailSampler, texImgui.imageView);
+      imageView->image()->recordGameTargetUse(GameTargetUse::Preview);
+      texImgui.texID = ImGui_ImplDxvk::AddTexture(thumbnailSampler, imageView);
 
       if (texImgui.texID == VK_NULL_HANDLE) {
         ONCE(Logger::err("Failed to allocate ImGUI handle for texture, likely because we're trying to render more textures than VkDescriptorPoolCreateInfo::maxSets.  As such, we will truncate the texture list to show only what we can."));
         return;
       }
 
-      const auto& imageInfo = texImgui.imageView->imageInfo();
+      const auto& imageInfo = imageView->imageInfo();
 
       // Calculate thumbnail extent with respect to image aspect
       const float aspect = static_cast<float>(imageInfo.extent.width) / imageInfo.extent.height;

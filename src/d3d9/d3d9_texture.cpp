@@ -9,8 +9,11 @@ namespace dxvk {
   D3D9Texture2D::D3D9Texture2D(
           D3D9DeviceEx*             pDevice,
     const D3D9_COMMON_TEXTURE_DESC* pDesc,
-          HANDLE*                   pSharedHandle)
-    : D3D9Texture2DBase( pDevice, pDesc, D3DRTYPE_TEXTURE, pSharedHandle ) { }
+  // NV-DXVK start: On-demand game render target backing.
+          HANDLE*                   pSharedHandle,
+          D3D9TargetBacking         backing)
+    : D3D9Texture2DBase(pDevice, pDesc, D3DRTYPE_TEXTURE, pSharedHandle, backing) { }
+  // NV-DXVK end
 
 
   HRESULT STDMETHODCALLTYPE D3D9Texture2D::QueryInterface(REFIID riid, void** ppvObject) {
@@ -200,10 +203,13 @@ namespace dxvk {
   // Direct3DCubeTexture9
 
 
+  // NV-DXVK start: On-demand game render target backing.
   D3D9TextureCube::D3D9TextureCube(
           D3D9DeviceEx*             pDevice,
-    const D3D9_COMMON_TEXTURE_DESC* pDesc)
-    : D3D9TextureCubeBase( pDevice, pDesc, D3DRTYPE_CUBETEXTURE, nullptr ) { }
+    const D3D9_COMMON_TEXTURE_DESC* pDesc,
+          D3D9TargetBacking         backing)
+    : D3D9TextureCubeBase(pDevice, pDesc, D3DRTYPE_CUBETEXTURE, nullptr, backing) { }
+  // NV-DXVK end
 
 
   HRESULT STDMETHODCALLTYPE D3D9TextureCube::QueryInterface(REFIID riid, void** ppvObject) {
