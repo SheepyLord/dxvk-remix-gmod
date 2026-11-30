@@ -420,6 +420,13 @@ test('test_worker_idle', exe)
 tests += exe
 # NV-DXVK end
 
+# NV-DXVK start: Per-buffer lock synchronization.
+exe = executable('test_buffer_lock', files('test_buffer_lock.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_buffer_lock', exe)
+tests += exe
+# NV-DXVK end
+
 # NV-DXVK start: Raytraced camera material packing coverage.
 exe = executable('test_attenuation', files('test_attenuation.cpp'),
   include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])

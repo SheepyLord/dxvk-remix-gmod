@@ -89,6 +89,7 @@ namespace dxvk {
       SignalFrameLatency();
       m_parent->Flush();
       clearPresentTasks();
+      m_parent->FinishBufferLockFrame();
       return D3DERR_DEVICEREMOVED;
     }
   }
@@ -159,6 +160,7 @@ namespace dxvk {
     m_device->submitCommandList(m_context->endRecording(), VK_NULL_HANDLE, VK_NULL_HANDLE);
 
     m_parent->GetDXVKDevice()->incrementPresentCount();
+    m_parent->FinishBufferLockFrame();
 
     // Wait on the next frame before resuming rendering
     m_parent->EmitCs([this](DxvkContext* ctx) {

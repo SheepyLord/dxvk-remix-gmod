@@ -21,6 +21,7 @@
 */
 
 #include "rtx_game_capturer.h"
+#include "../../d3d9/rtx_fork_buffer_lock_options.h"
 
 #include "rtx_context.h"
 #include "rtx_types.h"
@@ -128,6 +129,9 @@ namespace dxvk {
     if (!captureOnFrame.empty()) {
       Logger::info(str::format("[GameCapturer] DXVK_RTX_CAPTURE_ENABLE_ON_FRAME: ", captureOnFrame));
       m_scheduledCaptureFrameId = static_cast<uint32_t>(std::stoul(captureOnFrame));
+      if (D3D9BufferLockOptions::usePerBufferLockWait()) {
+        trackScheduledSourceRead();
+      }
     }
     env::createDirectory(BASE_DIR);
     env::createDirectory(BASE_DIR + lss::commonDirName::texDir);
@@ -172,6 +176,9 @@ namespace dxvk {
     if (m_scheduledCaptureFrameId.has_value() && frameId >= *m_scheduledCaptureFrameId) {
       m_scheduledCaptureFrameId.reset();
       triggerNewCapture();
+      if (D3D9BufferLockOptions::usePerBufferLockWait()) {
+        trackScheduledSourceRead();
+      }
     }
   }
 
@@ -202,7 +209,18 @@ namespace dxvk {
   }
 
   void GameCapturer::trigger(const Rc<DxvkContext> ctx) {
+    const bool scoped = D3D9BufferLockOptions::usePerBufferLockWait();
+    if (scoped) {
+      if (!hasPendingCapture()) {
+        return;
+      }
+      // Keep the bind-pose request visible across the transfer from pending to initializing.
+      m_claimingSourceRead.store(true);
+    }
     if (!m_bTriggerCapture.exchange(false)) {
+      if (scoped) {
+        m_claimingSourceRead.store(false);
+      }
       return;
     }
     m_loggedCaptureBlockedReasons.clear();
@@ -213,6 +231,9 @@ namespace dxvk {
       Logger::warn("[GameCapturer] Cannot begin capture while replacement assets are enabled.");
     } else {
       m_state.set<State::Initializing, true>();
+    }
+    if (scoped) {
+      m_claimingSourceRead.store(false);
     }
   }
 

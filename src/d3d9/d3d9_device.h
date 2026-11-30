@@ -12,6 +12,9 @@
 #include "d3d9_constant_set.h"
 
 #include "d3d9_state.h"
+// NV-DXVK start: Per-device buffer lock tracking.
+#include "rtx_fork_buffer_lock.h"
+// NV-DXVK end
 
 #include "d3d9_options.h"
 
@@ -684,9 +687,14 @@ namespace dxvk {
     const DxvkFormatInfo* UnsupportedFormatInfo(
       D3D9Format            Format) const;
 
+    // NV-DXVK start: Scope buffer lock waits to the last mapping use.
     bool WaitForResource(
       const Rc<DxvkResource>&                 Resource,
-            DWORD                             MapFlags);
+            DWORD                             MapFlags,
+            uint64_t                          sequence = DxvkCsThread::SynchronizeAll,
+            BufferLockWaits*                  pWaits = nullptr,
+            bool                              flushMayRead = false);
+    // NV-DXVK end
 
     /**
      * \brief Locks a subresource of an image
@@ -755,7 +763,9 @@ namespace dxvk {
 
     void CreateConstantBuffers();
 
-    void SynchronizeCsThread();
+    // NV-DXVK start: Keep a full drain for callers without a resource sequence.
+    void SynchronizeCsThread(uint64_t sequence = DxvkCsThread::SynchronizeAll, bool* pWaited = nullptr);
+    // NV-DXVK end
 
     void Flush();
 
@@ -1236,6 +1246,12 @@ namespace dxvk {
     void TrackBufferMappingBufferSequenceNumber(
       D3D9CommonBuffer* pResource);
 
+    // NV-DXVK start: A direct mapping also backs the raster input assembler.
+    uint64_t TrackDrawBuffers(bool indexed, uint32_t borrowedStreams = 0, bool skinned = false);
+    void FinishBufferLockFrame();
+    bool PreserveBufferMapping(D3D9CommonBuffer* pResource, const Rc<DxvkBuffer>& buffer, DxvkBufferSliceHandle& slice);
+    // NV-DXVK end
+
     void TrackTextureMappingBufferSequenceNumber(
       D3D9CommonTexture* pResource,
       UINT Subresource);
@@ -1396,6 +1412,10 @@ namespace dxvk {
     DxvkCsThread                    m_csThread;
     DxvkCsChunkRef                  m_csChunk;
     uint64_t                        m_csSeqNum = 0ull;
+    // NV-DXVK start: Frame boundaries and optional lock diagnostics belong to the D3D9 device.
+    BufferLockFrames                m_bufferLockFrames;
+    BufferLockCounts                m_bufferLockStats;
+    // NV-DXVK end
     
     Rc<sync::Fence>                 m_submissionFence;
     uint64_t                        m_submissionId = 0ull;

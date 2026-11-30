@@ -410,7 +410,9 @@ namespace dxvk {
      * for all pending chunks to complete execution.
      * \param [in] seq Sequence number to wait for.
      */
-    void synchronize(uint64_t seq);
+    // NV-DXVK start: Optionally report a lock that actually waited for a chunk.
+    void synchronize(uint64_t seq, bool* pWaited = nullptr);
+    // NV-DXVK end
     
     /**
      * \brief Retrieves last executed sequence number

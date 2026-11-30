@@ -184,6 +184,10 @@ public:
   bool hasPendingCapture() const {
     return m_bTriggerCapture;
   }
+  bool mayReadRetainedGeometry() const {
+    return m_scheduledSourceRead.load() || hasPendingCapture() || m_claimingSourceRead.load() || !isIdle();
+  }
+  void trackScheduledSourceRead() { m_scheduledSourceRead.store(m_scheduledCaptureFrameId.has_value()); }
 
   struct CompletedCapture {
     std::string stageName;
@@ -346,6 +350,8 @@ private:
 
   // State
   std::atomic<bool> m_bTriggerCapture { false };
+  std::atomic<bool> m_scheduledSourceRead { false };
+  std::atomic<bool> m_claimingSourceRead { false };
   std::optional<uint32_t> m_scheduledCaptureFrameId;
   std::vector<const char*> m_loggedCaptureBlockedReasons;
   State m_state;

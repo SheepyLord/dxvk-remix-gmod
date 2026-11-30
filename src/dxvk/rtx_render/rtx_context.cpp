@@ -61,6 +61,7 @@
 #include "rtx_sparse_rendering.h"
 
 #include "../d3d9/d3d9_state.h"
+#include "../../d3d9/rtx_fork_buffer_lock_options.h"
 #include "../d3d9/d3d9_spec_constants.h"
 
 #include "../util/log/metrics.h"
@@ -1205,6 +1206,30 @@ namespace dxvk {
   void RtxContext::addLights(const D3DLIGHT9* pLights, const uint32_t numLights) {
     for (uint32_t i = 0; i < numLights; i++) {
       getSceneManager().addLight(pLights[i]);
+    }
+  }
+
+  void RtxContext::trackRetainedMappings() {
+    if (!D3D9BufferLockOptions::usePerBufferLockWait()) {
+      return;
+    }
+    getCommonObjects()->capturer()->trackScheduledSourceRead();
+    for (const auto& sky : m_delayedRayTracedSky) {
+      sky.getGeometryData().markMappingReaders(DxvkBuffer::MappingReader::Replay);
+    }
+    for (const auto* pInstance : getSceneManager().getInstanceTable()) {
+      const auto* pBlas = pInstance->getBlas();
+      if (pBlas == nullptr) {
+        continue;
+      }
+      const auto& geometry = pBlas->input.getGeometryData();
+      geometry.markMappingReaders(DxvkBuffer::MappingReader::Cached);
+      if (pInstance->getMaterialType() == MaterialDataType::RayPortal && geometry.positionBuffer.defined()) {
+        geometry.positionBuffer.buffer()->markMappingReader(DxvkBuffer::MappingReader::Replay);
+      }
+      if (pBlas->input.getSkinningState().numBones) {
+        geometry.markMappingReaders(DxvkBuffer::MappingReader::BindPose);
+      }
     }
   }
 

@@ -7,6 +7,7 @@
 #include "d3d9_buffer.h"
 
 #include "d3d9_rtx.h"
+#include "rtx_fork_buffer_lock_options.h"
 #include "d3d9_device.h"
 
 #include "../util/util_fastops.h"
@@ -329,8 +330,11 @@ namespace dxvk {
     return true;
   }
 
-  void D3D9Rtx::processVertices(const VertexContext vertexContext[caps::MaxStreams], int vertexIndexOffset, RasterGeometry& geoData) {
+  void D3D9Rtx::processVertices(const VertexContext vertexContext[caps::MaxStreams], int vertexIndexOffset, RasterGeometry& geoData, bool track) {
     DxvkBufferSlice streamCopies[caps::MaxStreams] {};
+    if (track) {
+      m_borrowedVertexStreams = 0;
+    }
 
     // Process vertex buffers from CPU
     for (const auto& element : d3d9State().vertexDecl->GetElements()) {
@@ -365,6 +369,11 @@ namespace dxvk {
           const bool isOrphan = !(ctx.buffer.getSliceHandle() == ctx.mappedSlice);
           const bool canUseBuffer = ctx.canUseBuffer && m_forceGeometryCopy == false;
 
+          if (track && ctx.pVBO && canUseBuffer && (!isOrphan || numVertexBytes > kMinSizeToClone)) {
+            m_borrowedVertexStreams |= 1u << element.Stream;
+            // A constant attribute can read a mapping even when its stream has zero stride.
+            ctx.pVBO->mappingReadRange().Conjoin(D3D9Range(uint32_t(vertexOffset), uint32_t(ctx.mappedSlice.length)));
+          }
           if (canUseBuffer && !isOrphan) {
             // Use the buffer directly if it is not an orphan
             if (ctx.pVBO != nullptr && ctx.pVBO->NeedsUpload())
@@ -373,6 +382,9 @@ namespace dxvk {
             streamCopies[element.Stream] = ctx.buffer.subSlice(vertexOffset, numVertexBytes);
           } else if (canUseBuffer && numVertexBytes > kMinSizeToClone) {
             // Create a clone for the orphaned physical slice
+            if (track && ctx.pVBO) {
+              ctx.pVBO->trackClonedMapping();
+            }
             auto clone = ctx.buffer.buffer()->clone();
             clone->rename(ctx.mappedSlice);
             streamCopies[element.Stream] = DxvkBufferSlice(clone, ctx.buffer.offset() + vertexOffset, numVertexBytes);
@@ -807,20 +819,31 @@ namespace dxvk {
     }
     const int vertexIndexOffset = static_cast<int>(firstVertex);
 
-    // Copy all the vertices into a staging buffer.  Assign fields of the geoData structure.
-    processVertices(vertexContext, vertexIndexOffset, geoData);
-    geoData.futureGeometryHashes = computeHash(geoData, maxOffsetedIndex);
-    geoData.futureBoundingBox = computeAxisAlignedBoundingBox(geoData);
-    
-    // Process skinning data
-    m_activeDrawCallState.futureSkinningData = processSkinning(geoData);
+    const bool scoped = D3D9BufferLockOptions::usePerBufferLockWait();
+    // Render-target sky classification ignores the draw's skinning and can reject it before any workers start.
+    const bool deferGeometry = scoped && m_activeDrawCallState.isDrawingToRaytracedRenderTarget;
+    auto prepareGeometry = [&] {
+      processVertices(vertexContext, vertexIndexOffset, geoData, scoped);
+      geoData.futureGeometryHashes = computeHash(geoData, maxOffsetedIndex);
+      if (!scoped || geoData.futureGeometryHashes.valid()) {
+        geoData.futureBoundingBox = computeAxisAlignedBoundingBox(geoData);
+        m_activeDrawCallState.futureSkinningData = processSkinning(geoData);
+      } else {
+        m_activeDrawCallState.futureSkinningData = {};
+      }
+    };
+    if (deferGeometry) {
+      m_activeDrawCallState.futureSkinningData = {};
+    } else {
+      prepareGeometry();
+    }
 
     // Hash material data
     m_activeDrawCallState.materialData.updateCachedHash();
 
     // For shader based drawcalls we also want to capture the vertex shader output
     const bool needVertexCapture = m_parent->UseProgrammableVS() && useVertexCapture();
-    if (needVertexCapture) {
+    if (needVertexCapture && !deferGeometry) {
       prepareVertexCapture(vertexIndexOffset);
     }
 
@@ -858,6 +881,12 @@ namespace dxvk {
       return prepareFlagsForIgnoredDraws;
     }
 
+    if (deferGeometry) {
+      prepareGeometry();
+      if (needVertexCapture) {
+        prepareVertexCapture(vertexIndexOffset);
+      }
+    }
     assert(status == RtxGeometryStatus::RayTraced);
 
     const bool preserveOriginalDraw = needVertexCapture;
@@ -876,6 +905,9 @@ namespace dxvk {
     m_parent->EmitCs([cReflexFrameId = GetReflexFrameId()](DxvkContext* ctx) {
       static_cast<RtxContext*>(ctx)->injectRTX(cReflexFrameId);
     });
+    if (D3D9BufferLockOptions::usePerBufferLockWait()) {
+      m_parent->m_bufferLockFrames.inject(m_parent->GetCurrentSequenceNumber());
+    }
   }
 
   void D3D9Rtx::CommitGeometryToRT(const DrawContext& drawContext) {
@@ -893,6 +925,8 @@ namespace dxvk {
       params.vertexCount = drawInfo.vertexCount;
     }
 
+    const bool track = D3D9BufferLockOptions::usePerBufferLockWait();
+    const bool skinned = track && m_borrowedVertexStreams && m_activeDrawCallState.futureSkinningData.valid();
     submitActiveDrawCallState();
 
     m_parent->EmitCs([params, this](DxvkContext* ctx) {
@@ -902,6 +936,11 @@ namespace dxvk {
         static_cast<RtxContext*>(ctx)->commitGeometryToRT(params, drawCallState);
       }
     });
+
+    if (track) {
+      const uint64_t sequence = m_parent->TrackDrawBuffers(drawContext.Indexed, m_borrowedVertexStreams, skinned);
+      m_parent->m_bufferLockFrames.draw(sequence);
+    }
   }
 
   void D3D9Rtx::submitActiveDrawCallState() {
@@ -1560,11 +1599,16 @@ namespace dxvk {
     m_parent->EmitCs([cReflexFrameId = GetReflexFrameId(), targetImage](DxvkContext* ctx) {
       static_cast<RtxContext*>(ctx)->injectRTX(cReflexFrameId, targetImage);
     });
+    if (D3D9BufferLockOptions::usePerBufferLockWait()) {
+      m_parent->m_bufferLockFrames.inject(m_parent->GetCurrentSequenceNumber());
+    }
 
     m_rtxInjectTriggered = true;
   }
 
   void D3D9Rtx::EndFrame(const Rc<DxvkImage>& targetImage, bool callInjectRtx) {
+    const bool track = D3D9BufferLockOptions::usePerBufferLockWait();
+    D3D9DeviceLock frameLock = track ? m_parent->LockDevice() : D3D9DeviceLock();
     const auto currentReflexFrameId = GetReflexFrameId();
     
     // Flush any pending game and RTX work
@@ -1574,6 +1618,9 @@ namespace dxvk {
     m_parent->EmitCs([currentReflexFrameId, targetImage, callInjectRtx](DxvkContext* ctx) { 
       static_cast<RtxContext*>(ctx)->endFrame(currentReflexFrameId, targetImage, callInjectRtx); 
     });
+    if (callInjectRtx && track) {
+      m_parent->m_bufferLockFrames.inject(m_parent->GetCurrentSequenceNumber());
+    }
 
     // Reset for the next frame
     m_rtxInjectTriggered = false;

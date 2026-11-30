@@ -223,6 +223,7 @@ namespace dxvk {
     AtomicQueue<DrawCallState, kMaxConcurrentDraws> m_drawCallStateQueue;
 
     DrawCallState m_activeDrawCallState;
+    uint32_t m_borrowedVertexStreams = 0;
 
     // Refreshed at the start of each draw's preparation.
     TextureCategorySets m_textureCategories;
@@ -295,7 +296,7 @@ namespace dxvk {
     // Returns true when the bound vertex streams hold every vertex in the range.
     bool validateVertexRange(const VertexContext vertexContext[caps::MaxStreams], int64_t firstVertex, uint32_t vertexCount);
 
-    void processVertices(const VertexContext vertexContext[caps::MaxStreams], int vertexIndexOffset, RasterGeometry& geoData);
+    void processVertices(const VertexContext vertexContext[caps::MaxStreams], int vertexIndexOffset, RasterGeometry& geoData, bool track);
 
     bool processRenderState();
 

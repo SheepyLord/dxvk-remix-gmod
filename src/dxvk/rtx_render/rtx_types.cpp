@@ -283,6 +283,14 @@ namespace dxvk {
     }
   }
 
+  void RasterGeometry::markMappingReaders(DxvkBuffer::MappingReader reader) const {
+    for (const auto* pField : {&positionBuffer, &normalBuffer, &texcoordBuffer, &color0Buffer, &blendWeightBuffer, &blendIndicesBuffer}) {
+      if (pField->defined() && (pField->buffer()->info().access & VK_ACCESS_HOST_WRITE_BIT)) {
+        pField->buffer()->markMappingReader(reader);
+      }
+    }
+  }
+
   bool DrawCallState::finalizePendingFutures(const RtCamera* pLastCamera) {
     ScopedCpuProfileZone();
     // Geometry hashes are vital, and cannot be disabled, so its important we get valid data (hence the return type)

@@ -152,6 +152,27 @@ namespace dxvk {
      */
     inline D3D9Range& GPUReadingRange() { return m_gpuReadingRange; }
 
+    // NV-DXVK start: RT capture can borrow bytes outside the last upload.
+    D3D9Range& mappingReadRange() { return m_mappingReadRange; }
+    void trackCapture(uint64_t sequence, bool skinned) {
+      m_lastCapture = sequence;
+      m_capturedBindPose |= skinned;
+    }
+    uint64_t lastCapture() const { return m_lastCapture; }
+    bool hasCapturedBindPose() const { return m_capturedBindPose; }
+    void trackClonedMapping() { m_captureUsedClone = true; }
+    bool captureUsedClone() const { return m_captureUsedClone; }
+    void discardMappingReads() {
+      m_captureUsedClone = false;
+      m_mappingReadRange.Clear();
+    }
+    void releaseMappingReads() {
+      m_lastCapture = 0;
+      m_capturedBindPose = false;
+      discardMappingReads();
+    }
+    // NV-DXVK end
+
     /**
     * \brief Whether or not the buffer was written to by the GPU (in IDirect3DDevice9::ProcessVertices)
     */
@@ -248,6 +269,12 @@ namespace dxvk {
 
     D3D9Range                   m_dirtyRange;
     D3D9Range                   m_gpuReadingRange;
+    // NV-DXVK start: Actual upload and capture reads survive read-only locks.
+    D3D9Range                   m_mappingReadRange;
+    uint64_t                    m_lastCapture = 0;
+    bool                        m_captureUsedClone = false;
+    bool                        m_capturedBindPose = false;
+    // NV-DXVK end
 
     uint32_t                    m_lockCount = 0;
 

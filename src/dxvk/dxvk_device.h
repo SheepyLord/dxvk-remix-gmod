@@ -618,7 +618,9 @@ namespace dxvk {
      * \param [in] resource Resource to wait for
      * \param [in] access Access mode to check
      */
-    void waitForResource(const Rc<DxvkResource>& resource, DxvkAccess access);
+    // NV-DXVK start: Optionally report an actual resource wait to the mapping caller.
+    void waitForResource(const Rc<DxvkResource>& resource, DxvkAccess access, bool* pWaited = nullptr);
+    // NV-DXVK end
     
     /**
      * \brief Waits until the device becomes idle

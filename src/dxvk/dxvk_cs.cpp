@@ -139,7 +139,9 @@ namespace dxvk {
   }
   
   
-  void DxvkCsThread::synchronize(uint64_t seq) {
+  // NV-DXVK start: Optionally report a lock that actually waited for a chunk.
+  void DxvkCsThread::synchronize(uint64_t seq, bool* pWaited) {
+  // NV-DXVK end
     ScopedCpuProfileZone();
 
     // Avoid locking if we know the sync is a no-op, may
@@ -150,6 +152,11 @@ namespace dxvk {
       if (seq == SynchronizeAll)
         seq = m_chunksDispatched.load();
 
+      // NV-DXVK start: The worker publishes completion under this mutex.
+      if (pWaited && m_chunksExecuted.load(std::memory_order_relaxed) < seq) {
+        *pWaited = true;
+      }
+      // NV-DXVK end
       auto t0 = dxvk::high_resolution_clock::now();
       m_condOnSync.wait(lock, [this, seq] {
         return m_chunksExecuted.load() >= seq;

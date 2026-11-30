@@ -50,6 +50,20 @@ namespace dxvk {
       return m_elements;
     }
 
+    // NV-DXVK start: Only scoped draw tracking needs the declared stream mask.
+    uint32_t GetStreamMask() {
+      if (m_streamMask == UINT32_MAX) {
+        m_streamMask = 0;
+        for (const auto& element : m_elements) {
+          if (element.Stream < caps::MaxStreams && element.Type != D3DDECLTYPE_UNUSED) {
+            m_streamMask |= 1u << element.Stream;
+          }
+        }
+      }
+      return m_streamMask;
+    }
+    // NV-DXVK end
+
     UINT GetSize() const {
       return m_size;
     }
@@ -77,6 +91,9 @@ namespace dxvk {
     DWORD                          m_fvf;
 
     uint32_t                       m_texcoordMask = 0;
+    // NV-DXVK start: Computed on the first tracked draw, including declarations created with tracking off.
+    uint32_t                       m_streamMask = UINT32_MAX;
+    // NV-DXVK end
 
     // The size of Stream 0. That's all we care about.
     uint32_t                       m_size = 0;

@@ -472,13 +472,21 @@ namespace dxvk {
   }
 
 
-  void DxvkDevice::waitForResource(const Rc<DxvkResource>& resource, DxvkAccess access) {
+  // NV-DXVK start: Optionally report an actual resource wait to the mapping caller.
+  void DxvkDevice::waitForResource(const Rc<DxvkResource>& resource, DxvkAccess access, bool* pWaited) {
+  // NV-DXVK end
     if (resource->isInUse(access)) {
       auto t0 = dxvk::high_resolution_clock::now();
 
-      m_submissionQueue.synchronizeUntil([resource, access] {
-        return !resource->isInUse(access);
+      // NV-DXVK start: The resource can retire between the busy probe and the blocking wait.
+      m_submissionQueue.synchronizeUntil([resource, access, pWaited] {
+        const bool idle = !resource->isInUse(access);
+        if (pWaited && !idle) {
+          *pWaited = true;
+        }
+        return idle;
       });
+      // NV-DXVK end
 
       auto t1 = dxvk::high_resolution_clock::now();
       auto us = std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0);

@@ -612,12 +612,12 @@ namespace dxvk {
       // 99% of D3D9 games don't handle this properly and
       // just end up crashing (like with alt-tab loss)
       
-      // NV-DXVK start: DLFG integration
-      if (!GetPresenter()->hasSwapChain())
+      // NV-DXVK start: The fallback endFrame was queued even if the window has no swap chain.
+      if (GetPresenter()->hasSwapChain()) {
+        PresentImage(presentInterval);
+      }
+      m_parent->FinishBufferLockFrame();
       // NV-DXVK end
-        return D3D_OK;
-
-      PresentImage(presentInterval);
       return D3D_OK;
     } catch (const DxvkError& e) {
       Logger::err(e.message());
@@ -626,6 +626,7 @@ namespace dxvk {
       // Pending barriers can reference resources that were released during unwinding.
       m_context->discardRecording();
       SignalFrameLatency();
+      m_parent->FinishBufferLockFrame();
       // NV-DXVK end
 
       return D3DERR_DEVICEREMOVED;

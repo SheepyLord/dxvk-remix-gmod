@@ -4295,3 +4295,35 @@ The emitted lights and the standalone library shaders keep their physical illumi
 - `pass/atmosphere/night_sky_visibility.h` shares the two fade boundaries with `atmosphere_sky.slangh` and
   `pass/numos/numos_night.h`. `src/dxvk/meson.build` registers the header. `test_night_sky_layers.cpp` checks
   twilight, eclipses, clock jumps, sustained daylight and live option changes.
+
+## D3D9 buffer lock waits
+
+- `src/d3d9/d3d9_device.cpp` and its header record mapping uses on uploads, raster draws and
+  software vertex processing. `d3d9_rtx.cpp` and its header record borrowed streams after the RT
+  commit and track early scene injection. Off-screen sky rejected from a ray-traced render target
+  can be classified before its geometry jobs start. `d3d9_common_buffer.h` holds the buffer's
+  captured range and last capture. `d3d9_vertex_declaration.h` caches its stream mask on first use.
+- `d3d9_swapchain.cpp` and `d3d9_swapchain_external.cpp` close the buffer-lock frame after present
+  work, including skipped and failed presents. A window event that queues endFrame without injection
+  stays in the open frame. The device keeps unfinished frame ends until the CS publishes them.
+  After a live re-enable, the legacy decision covers untracked work until a resumption fence retires.
+- A later matching draw can read the first BLAS input for billboards or opacity, and sky can await
+  a main camera beyond its original frame. Off-screen portals and USD bind-pose export can also use
+  a retained source. An overlapping in-place write with a retained mapping and an outstanding
+  candidate reader preserves the buffer once at lock and queues its rename after that work. The
+  lock waits through the candidate chunk if a nested pointer or clone needs the existing address,
+  or if allocating the extra slice fails. The probe is conservative until the CS matches queued geometry.
+- `dxvk_buffer.h` identifies mappings used by retained scene readers, including the allocation behind
+  a clone. `rtx_sky.h` and `rtx_ray_portal_manager.cpp` mark actual sky and portal inputs.
+  `rtx_types.{h,cpp}` visits the captured vertex streams. `rtx_context.{h,cpp}` restores retained-reader
+  information once when tracking resumes. `rtx_game_capturer.{h,cpp}` makes pending, scheduled and
+  active capture requests visible to the lock. `src/util/rc/util_rc.h` supplies the reference count
+  used after the owning chunk has published its readers.
+- `dxvk_cs.{h,cpp}` and `dxvk_device.{h,cpp}` can report whether a CS or GPU wait actually blocked.
+  With `rtx.logBufferLockStats` enabled, the runtime log combines all devices' deltas at most once
+  every ten seconds. A lock may count in both wait columns. A nonblocking refusal counts according
+  to the waits it actually took. Staging transitions count once per buffer. `preservedMappings`
+  counts lock-time preservation copies separately.
+- `src/d3d9/rtx_fork_buffer_lock.h` holds the frame, lock and reporting decisions exercised by
+  `tests/rtx/unit/test_buffer_lock.cpp`. `rtx_fork_buffer_lock_options.h` owns the live options.
+  The D3D9 and unit Meson lists register these files.

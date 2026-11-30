@@ -21,6 +21,7 @@
 */
 
 #include "rtx_context.h"
+#include "../../d3d9/rtx_fork_buffer_lock_options.h"
 
 #include "dxvk_device.h"
 #include "rtx_numos.h"
@@ -136,6 +137,9 @@ dxvk::RtxContext::TryHandleSkyResult dxvk::RtxContext::tryHandleSky(const DrawPa
     // But for 3D skybox (i.e. the objects that are rendered in sky camera space),
     // we would need to know the main camera to be able to reproject from sky to main camera space,
     // so delay ray traced logic until then
+    if (D3D9BufferLockOptions::usePerBufferLockWait()) {
+      originalDrawCallState->getGeometryData().markMappingReaders(DxvkBuffer::MappingReader::Replay);
+    }
     m_delayedRayTracedSky.push_back(std::move(*originalDrawCallState));
     return TryHandleSkyResult::SkipSubmit;
   }

@@ -24,6 +24,7 @@
 #include <assert.h>
 
 #include "rtx_ray_portal_manager.h"
+#include "../../d3d9/rtx_fork_buffer_lock_options.h"
 
 #include "rtx_context.h"
 #include "../d3d9/d3d9_state.h"
@@ -103,6 +104,10 @@ namespace dxvk {
       return;
     }
     auto& rayPortalInfo = m_rayPortalInfos[rayPortalIndex];
+    if (D3D9BufferLockOptions::usePerBufferLockWait() && originalGeometryData.indexCount <= 6 && originalGeometryData.positionBuffer.defined()) {
+      // Off-screen preservation can revisit this portal even if another instance won its slot this frame.
+      originalGeometryData.positionBuffer.buffer()->markMappingReader(DxvkBuffer::MappingReader::Replay);
+    }
 
     // Note: Ignore duplicate Ray Portals if the index has already been set
     if (rayPortalInfo.has_value()) {

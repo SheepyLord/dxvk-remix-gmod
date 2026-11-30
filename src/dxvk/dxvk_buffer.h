@@ -170,6 +170,23 @@ namespace dxvk {
     VkMemoryPropertyFlags memFlags() const {
       return m_memFlags;
     }
+
+    // NV-DXVK start: Delayed scene reads can retain the physical mapping through a clone.
+    enum class MappingReader : uint32_t { Replay = 1, BindPose = 2, Clone = 4, Cached = 8 };
+
+    void markMappingReader(MappingReader reader) {
+      DxvkBuffer* pOwner = m_parent != nullptr ? m_parent.ptr() : this;
+      const uint32_t flags = uint32_t(reader) | (m_parent != nullptr ? uint32_t(MappingReader::Clone) : 0u);
+      if ((pOwner->m_mappingReaders.load(std::memory_order_relaxed) & flags) != flags) {
+        pOwner->m_mappingReaders.fetch_or(flags, std::memory_order_relaxed);
+      }
+    }
+
+    bool hasMappingReader(MappingReader reader) const {
+      return (m_mappingReaders.load(std::memory_order_relaxed) & uint32_t(reader)) != 0;
+    }
+    bool hasMarkedMappingReaders() const { return m_mappingReaders.load(std::memory_order_relaxed) != 0; }
+    // NV-DXVK end
     
     /**
      * \brief Map pointer
@@ -419,6 +436,9 @@ namespace dxvk {
      */
     Rc<DxvkBuffer> m_parent;
   // NV-DXVK end
+    // NV-DXVK start: Set only for inputs that the scene can replay in a later frame.
+    std::atomic<uint32_t> m_mappingReaders { 0 };
+    // NV-DXVK end
   };
   
   

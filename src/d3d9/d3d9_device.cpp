@@ -35,6 +35,9 @@
 #include "d3d9_spec_constants.h"
 #include "d3d9_names.h"
 #include "d3d9_format_helpers.h"
+// NV-DXVK start: Live buffer-lock options.
+#include "rtx_fork_buffer_lock_options.h"
+// NV-DXVK end
 
 #include "../dxvk/dxvk_adapter.h"
 #include "../dxvk/dxvk_instance.h"
@@ -45,6 +48,10 @@
 #include "../util/util_string.h"
 
 #include "../dxvk/rtx_render/rtx_context.h"
+// NV-DXVK start: A USD scene capture can request a retained bind pose.
+#include "../dxvk/rtx_render/rtx_game_capturer.h"
+#include "../dxvk/rtx_render/rtx_geometry_utils.h"
+// NV-DXVK end
 #include "../dxvk/rtx_render/rtx_options.h"
 #include "../dxvk/rtx_render/rtx_terrain_baker.h"
 
@@ -89,6 +96,9 @@ namespace dxvk {
     , m_isSWVP         ( (BehaviorFlags & D3DCREATE_SOFTWARE_VERTEXPROCESSING) ? true : false )
     , m_csThread       ( dxvkDevice, dxvkDevice->createRtxContext() )
     , m_csChunk        ( AllocCsChunk() )
+// NV-DXVK start: Tracking starts with the options active when the device is created.
+    , m_bufferLockFrames(D3D9BufferLockOptions::trackingRevision().value_or(UINT64_MAX))
+// NV-DXVK end
     , m_submissionFence (new sync::Fence())
 // NV-DXVK start: unbound light indices
     , m_state          ( Direct3DState9 { D3D9CapturableState{ static_cast<uint32_t>(std::max(m_d3d9Options.maxEnabledLights, 0)) } } )
@@ -2677,6 +2687,8 @@ namespace dxvk {
 
     if (drawPrepare & PrepareDrawFlag::CommitToRayTracing) {
       m_rtx.CommitGeometryToRT(drawContext);
+    } else if ((drawPrepare & PrepareDrawFlag::OriginalDrawCall) && D3D9BufferLockOptions::usePerBufferLockWait()) {
+      TrackDrawBuffers(false);
     }
     // NV-DXVK end
 
@@ -2733,6 +2745,8 @@ namespace dxvk {
 
     if (drawPrepare & PrepareDrawFlag::CommitToRayTracing) {
       m_rtx.CommitGeometryToRT(drawContext);
+    } else if ((drawPrepare & PrepareDrawFlag::OriginalDrawCall) && D3D9BufferLockOptions::usePerBufferLockWait()) {
+      TrackDrawBuffers(true);
     }
     // NV-DXVK end
 
@@ -2798,6 +2812,8 @@ namespace dxvk {
 
     if (drawPrepare & PrepareDrawFlag::CommitToRayTracing) {
       m_rtx.CommitGeometryToRT(drawContext);
+    } else if ((drawPrepare & PrepareDrawFlag::OriginalDrawCall) && D3D9BufferLockOptions::usePerBufferLockWait()) {
+      TrackDrawBuffers(false);
     }
     // NV-DXVK end
 
@@ -2879,6 +2895,8 @@ namespace dxvk {
 
     if (drawPrepare & PrepareDrawFlag::CommitToRayTracing) {
       m_rtx.CommitGeometryToRT(drawContext);
+    } else if ((drawPrepare & PrepareDrawFlag::OriginalDrawCall) && D3D9BufferLockOptions::usePerBufferLockWait()) {
+      TrackDrawBuffers(true);
     }
     // NV-DXVK end
 
@@ -2968,6 +2986,18 @@ namespace dxvk {
       ctx->bindShader(VK_SHADER_STAGE_GEOMETRY_BIT, nullptr);
     });
 
+    // NV-DXVK start: ProcessVertices consumes the currently bound source streams.
+    const bool trackMapping = D3D9BufferLockOptions::usePerBufferLockWait();
+    if (trackMapping) {
+      if (m_state.vertexDecl != nullptr) {
+        TrackDrawBuffers(false);
+      }
+      if (dst->GetMapMode() == D3D9_COMMON_BUFFER_MAP_MODE_DIRECT) {
+        TrackBufferMappingBufferSequenceNumber(dst);
+      }
+    }
+    // NV-DXVK end
+
     // We unbound the pixel shader before,
     // let's make sure that gets rebound.
     m_flags.set(D3D9DeviceFlag::DirtyFFPixelShader);
@@ -2992,7 +3022,11 @@ namespace dxvk {
     }
 
     dst->SetWrittenByGPU(true);
-    TrackBufferMappingBufferSequenceNumber(dst);
+    // NV-DXVK start: A backed destination's final command is the mapping writeback.
+    if (!trackMapping || dst->GetMapMode() == D3D9_COMMON_BUFFER_MAP_MODE_BUFFER) {
+      TrackBufferMappingBufferSequenceNumber(dst);
+    }
+    // NV-DXVK end
 
     return D3D_OK;
   }
@@ -4539,21 +4573,30 @@ namespace dxvk {
     return m_adapter->GetUnsupportedFormatInfo(Format);
   }
 
+  // NV-DXVK start: Limit publication and submission waits to the resource's last use.
   bool D3D9DeviceEx::WaitForResource(
   const Rc<DxvkResource>&                 Resource,
-        DWORD                             MapFlags) {
+        DWORD                             MapFlags,
+        uint64_t                          sequence,
+        BufferLockWaits*                  pWaits,
+        bool                              flushMayRead) {
     ScopedCpuProfileZone();
-    // Wait for the any pending D3D9 command to be executed
-    // on the CS thread so that we can determine whether the
-    // resource is currently in use or not.
 
     // Determine access type to wait for based on map mode
     DxvkAccess access = (MapFlags & D3DLOCK_READONLY)
       ? DxvkAccess::Write
       : DxvkAccess::Read;
 
-    if (!Resource->isInUse(access))
-      SynchronizeCsThread();
+    // A worker or an older GPU read can finish before the last CS use starts.
+    if (flushMayRead) {
+      sequence = std::max(sequence, m_flushSeqNum);
+    }
+    const bool waitForCs = sequence == DxvkCsThread::SynchronizeAll
+      ? !Resource->isInUse(access)
+      : sequence > m_csThread.lastSequenceNumber();
+    if (waitForCs) {
+      SynchronizeCsThread(sequence, pWaits ? &pWaits->cs : nullptr);
+    }
 
     if (Resource->isInUse(access)) {
       if (MapFlags & D3DLOCK_DONOTWAIT) {
@@ -4567,14 +4610,17 @@ namespace dxvk {
         // Make sure pending commands using the resource get
         // executed on the the GPU if we have to wait for it
         Flush();
-        SynchronizeCsThread();
+        if (sequence == DxvkCsThread::SynchronizeAll || flushMayRead) {
+          SynchronizeCsThread(flushMayRead ? m_flushSeqNum : sequence, pWaits ? &pWaits->cs : nullptr);
+        }
 
-        m_dxvkDevice->waitForResource(Resource, access);
+        m_dxvkDevice->waitForResource(Resource, access, pWaits ? &pWaits->gpu : nullptr);
       }
     }
 
     return true;
   }
+  // NV-DXVK end
 
 
   uint32_t D3D9DeviceEx::CalcImageLockOffset(
@@ -5153,6 +5199,11 @@ namespace dxvk {
     if (unlikely(ppbData == nullptr))
       return D3DERR_INVALIDCALL;
 
+    // NV-DXVK start: Count each lock once across its probe and blocking wait.
+    BufferLockWaits waits;
+    BufferLockWaits* pWaits = D3D9BufferLockOptions::logBufferLockStats() ? &waits : nullptr;
+    // NV-DXVK end
+
     if (!m_d3d9Options.allowDiscard)
       Flags &= ~D3DLOCK_DISCARD;
 
@@ -5208,6 +5259,12 @@ namespace dxvk {
       pResource->SetWrittenByGPU(false);
       pResource->GPUReadingRange().Clear();
 
+      // NV-DXVK start: No capture borrows the newly allocated slice.
+      if (D3D9BufferLockOptions::usePerBufferLockWait()) {
+        pResource->discardMappingReads();
+      }
+      // NV-DXVK end
+
       // NV-DXVK start: Implement memoization for some expensive CPU operations
       pResource->remixMemoization.invalidateAll();
       // NV-DXVK end
@@ -5224,23 +5281,83 @@ namespace dxvk {
 
       // If we are respecting the bounds ie. (MANAGED) we can test overlap
       // of our bounds, otherwise we just ignore this and go for it all the time.
-      const bool wasWrittenByGPU = pResource->WasWrittenByGPU();
       const bool readOnly = Flags & D3DLOCK_READONLY;
-      const bool noOverlap = !pResource->GPUReadingRange().Overlaps(lockRange);
+      // NV-DXVK start: Uploads and ray tracing can borrow different parts of a mapping.
+      const auto revision = D3D9BufferLockOptions::trackingRevision();
+      const bool scoped = revision && m_bufferLockFrames.ready(*revision,
+        m_bufferLockFrames.resumeSubmission() ? m_submissionFence->value() : 0);
       const bool noOverwrite = Flags & D3DLOCK_NOOVERWRITE;
-      const bool usesStagingBuffer = pResource->DoesStagingBufferUploads();
-      const bool directMapping = pResource->GetMapMode() == D3D9_COMMON_BUFFER_MAP_MODE_DIRECT;
-      const bool skipWait = (!wasWrittenByGPU && (usesStagingBuffer || readOnly || (noOverlap && !directMapping))) || noOverwrite;
-      if (!skipWait) {
-        if (!(Flags & D3DLOCK_DONOTWAIT) && !WaitForResource(mappingBuffer, D3DLOCK_DONOTWAIT))
-          pResource->EnableStagingBufferUploads();
-
-        if (!WaitForResource(mappingBuffer, Flags))
+      const BufferLockHazards hazards = {
+        pResource->WasWrittenByGPU(), pResource->GetMapMode() == D3D9_COMMON_BUFFER_MAP_MODE_DIRECT,
+        pResource->DoesStagingBufferUploads(), pResource->GPUReadingRange().Overlaps(lockRange),
+        scoped && (pResource->mappingReadRange().Overlaps(lockRange) || mappingBuffer->hasMarkedMappingReaders())
+      };
+      if (hazards.needsProbe(scoped, readOnly, noOverwrite)) {
+        static_assert(DxvkCsThread::SynchronizeAll == UINT64_MAX);
+        const auto probeAccess = readOnly && (Flags & D3DLOCK_DONOTWAIT) ? DxvkAccess::Write : DxvkAccess::Read;
+        uint64_t sequence = 0;
+        uint64_t executed = 0;
+        uint64_t preserveThrough = 0;
+        bool flushMayRead = false;
+        if (scoped) {
+          sequence = m_bufferLockFrames.waitTarget(pResource->GetMappingBufferSequenceNumber(), pResource->lastCapture());
+          executed = m_csThread.lastSequenceNumber();
+          if (sequence > executed) {
+            SynchronizeCsThread(sequence, pWaits ? &pWaits->cs : nullptr);
+            executed = m_csThread.lastSequenceNumber();
+          }
+          if (!readOnly && hazards.mappingOverlap && (pResource->lastCapture() || mappingBuffer->hasMarkedMappingReaders())) {
+            const uint32_t references = mappingBuffer->refCount();
+            flushMayRead = references > 2 && mappingBuffer->hasMappingReader(DxvkBuffer::MappingReader::Replay);
+            bool mayExport = false;
+            if (references > 2 && (pResource->hasCapturedBindPose() || mappingBuffer->hasMappingReader(DxvkBuffer::MappingReader::BindPose)) &&
+                std::max(m_bufferLockFrames.lastFrameEnd(), m_bufferLockFrames.injection()) > executed) {
+              const auto capturer = m_dxvkDevice->getCommon()->capturer();
+              mayExport = capturer->mayReadRetainedGeometry();
+            }
+            const uint64_t lastReader = m_bufferLockFrames.queuedReader(pResource->lastCapture(), m_flushSeqNum, flushMayRead, mayExport);
+            // An outstanding application pointer or clone cannot follow a virtual buffer rename.
+            const bool fixedAddress = pResource->GetLockCount() || pResource->captureUsedClone() ||
+              mappingBuffer->hasMappingReader(DxvkBuffer::MappingReader::Clone);
+            const auto write = planMappingWrite(sequence, lastReader, executed, references, fixedAddress);
+            sequence = write.sequence;
+            preserveThrough = write.preserve ? lastReader : 0;
+          }
+        }
+        const auto target = bufferLockWaitTarget(scoped, sequence,
+          executed, scoped && mappingBuffer->isInUse(probeAccess));
+        auto waitForMapping = [&](uint64_t through, bool mayReplay) {
+          if (!(Flags & D3DLOCK_DONOTWAIT) && !WaitForResource(mappingBuffer, D3DLOCK_DONOTWAIT, through, pWaits, mayReplay)) {
+            if (pWaits && !hazards.direct && !pResource->DoesStagingBufferUploads()) {
+              pWaits->staged = true;
+            }
+            pResource->EnableStagingBufferUploads();
+          }
+          return WaitForResource(mappingBuffer, Flags, through, pWaits, mayReplay);
+        };
+        bool ready = !target || waitForMapping(*target, flushMayRead && !preserveThrough);
+        if (ready && preserveThrough) {
+          if (PreserveBufferMapping(pResource, mappingBuffer, physSlice)) {
+            if (pWaits) {
+              pWaits->preserved = true;
+            }
+          } else {
+            ready = waitForMapping(preserveThrough, flushMayRead);
+          }
+        }
+        if (!ready) {
+          if (pWaits) {
+            m_bufferLockStats.record(*pWaits);
+          }
           return D3DERR_WASSTILLDRAWING;
-
+        }
+        if (scoped && !readOnly && (!pResource->lastCapture() || mappingBuffer->refCount() == 2)) {
+          pResource->releaseMappingReads();
+        }
         pResource->SetWrittenByGPU(false);
         pResource->GPUReadingRange().Clear();
       }
+      // NV-DXVK end
 
       // NV-DXVK start: Implement memoization for some expensive CPU operations
       if (!readOnly) {
@@ -5264,6 +5381,12 @@ namespace dxvk {
 
     pResource->SetMapFlags(Flags | oldFlags);
     pResource->IncrementLockCount();
+
+    // NV-DXVK start: DISCARD and NOOVERWRITE locks participate in the no-wait count.
+    if (pWaits) {
+      m_bufferLockStats.record(*pWaits);
+    }
+    // NV-DXVK end
 
     return D3D_OK;
   }
@@ -5300,6 +5423,13 @@ namespace dxvk {
         cSrcSlice.offset(),
         cLength);
     });
+
+    // NV-DXVK start: A staged upload has already copied the mapped bytes on this thread.
+    if (D3D9BufferLockOptions::usePerBufferLockWait() && !pResource->DoesStagingBufferUploads()) {
+      TrackBufferMappingBufferSequenceNumber(pResource);
+      pResource->mappingReadRange().Conjoin(range);
+    }
+    // NV-DXVK end
 
     pResource->GPUReadingRange().Conjoin(pResource->DirtyRange());
     pResource->DirtyRange().Clear();
@@ -5359,16 +5489,18 @@ namespace dxvk {
   }
 
 
-  void D3D9DeviceEx::SynchronizeCsThread() {
+  // NV-DXVK start: Dispatch the open chunk only if it contains a requested command.
+  void D3D9DeviceEx::SynchronizeCsThread(uint64_t sequence, bool* pWaited) {
     ScopedCpuProfileZone();
     D3D9DeviceLock lock = LockDevice();
 
-    // Dispatch current chunk so that all commands
-    // recorded prior to this function will be run
-    FlushCsChunk();
+    if (needsCsChunkFlush(sequence, m_csSeqNum)) {
+      FlushCsChunk();
+    }
 
-    m_csThread.synchronize(DxvkCsThread::SynchronizeAll);
+    m_csThread.synchronize(sequence, pWaited);
   }
+  // NV-DXVK end
 
 
   void D3D9DeviceEx::SetupFPU() {
@@ -8487,6 +8619,80 @@ namespace dxvk {
     uint64_t sequenceNumber = GetCurrentSequenceNumber();
     pResource->TrackMappingBufferSequenceNumber(sequenceNumber);
   }
+
+  // NV-DXVK start: In direct mode the bound raster slice is the mapping.
+  uint64_t D3D9DeviceEx::TrackDrawBuffers(bool indexed, uint32_t borrowedStreams, bool skinned) {
+    const uint64_t sequence = GetCurrentSequenceNumber();
+    for (uint32_t stream : bit::BitMask(m_state.vertexDecl->GetStreamMask())) {
+      auto* pBuffer = GetCommonBuffer(m_state.vertexBuffers[stream].vertexBuffer);
+      if (pBuffer && (borrowedStreams & (1u << stream))) {
+        pBuffer->trackCapture(sequence, skinned);
+        pBuffer->TrackMappingBufferSequenceNumber(sequence);
+      } else if (pBuffer && pBuffer->GetMapMode() == D3D9_COMMON_BUFFER_MAP_MODE_DIRECT) {
+        pBuffer->TrackMappingBufferSequenceNumber(sequence);
+      }
+    }
+    auto* pIndices = GetCommonBuffer(m_state.indices);
+    if (indexed && pIndices && pIndices->GetMapMode() == D3D9_COMMON_BUFFER_MAP_MODE_DIRECT) {
+      pIndices->TrackMappingBufferSequenceNumber(sequence);
+    }
+    return sequence;
+  }
+  // NV-DXVK end
+
+  // NV-DXVK start: Preserve a retained mapping at the conflicting write and close its frame after present.
+  bool D3D9DeviceEx::PreserveBufferMapping(D3D9CommonBuffer* pResource, const Rc<DxvkBuffer>& buffer, DxvkBufferSliceHandle& slice) {
+    const auto previous = slice;
+    try {
+      slice = pResource->DiscardMapSlice();
+    } catch (const DxvkError&) {
+      // Waiting for the outstanding reader also preserves the bytes if the optional allocation fails.
+      return false;
+    }
+    std::memcpy(slice.mapPtr, previous.mapPtr, pResource->Desc()->Size);
+    EmitCs([cBuffer = buffer, cSlice = slice](DxvkContext* ctx) {
+      // The main list recycles the old slice. Submit an older secondary skinning list before recycling it.
+      if (ctx->getCommonObjects()->metaGeometryUtils().hasPendingSkinningCommands()) {
+        ctx->flushCommandList();
+      }
+      ctx->invalidateBuffer(cBuffer, cSlice);
+    });
+    TrackBufferMappingBufferSequenceNumber(pResource);
+    return true;
+  }
+
+  void D3D9DeviceEx::FinishBufferLockFrame() {
+    const auto revision = D3D9BufferLockOptions::trackingRevision();
+    const bool log = D3D9BufferLockOptions::logBufferLockStats();
+    if (!revision && !log) {
+      return;
+    }
+    D3D9DeviceLock lock = LockDevice();
+    if (revision) {
+      if (*revision != m_bufferLockFrames.revision()) {
+        // Uses issued while tracking was off become safe together at this submission's fence.
+        EmitCs([](DxvkContext* ctx) { static_cast<RtxContext*>(ctx)->trackRetainedMappings(); });
+        Flush();
+        m_bufferLockFrames.restart(*revision, m_csSeqNum, m_submissionId);
+      } else {
+        FlushCsChunk();
+        m_bufferLockFrames.closeFrame(m_csSeqNum, m_csThread.lastSequenceNumber());
+      }
+    }
+    if (log) {
+      // All D3D9 devices in the process write to the same runtime log.
+      static dxvk::mutex logMutex;
+      static BufferLockStatistics totals;
+      std::lock_guard guard(logMutex);
+      totals.add(std::exchange(m_bufferLockStats, {}));
+      const auto counts = totals.report(BufferLockStatistics::Clock::now());
+      if (counts) {
+        Logger::info(str::format("[D3D9 buffer locks] noWait=", counts->noWait, " csWait=", counts->csWait,
+          " gpuWait=", counts->gpuWait, " switchedToStaging=", counts->staged, " preservedMappings=", counts->preserved));
+      }
+    }
+  }
+  // NV-DXVK end
 
   void D3D9DeviceEx::TrackTextureMappingBufferSequenceNumber(
       D3D9CommonTexture* pResource,

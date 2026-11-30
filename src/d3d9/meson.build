@@ -91,6 +91,10 @@ d3d9_src = [
   'd3d9_skinning_utils.h',
   'd3d9_rtx_geometry.cpp',
   'd3d9_swapchain_external.cpp',
+  # NV-DXVK start: Per-buffer lock policy.
+  'rtx_fork_buffer_lock.h',
+  'rtx_fork_buffer_lock_options.h',
+  # NV-DXVK end
 ]
 
 remix_with_shim = get_option('remix_with_shim')

@@ -26,6 +26,10 @@ namespace dxvk {
     uint32_t decRef() {
       return --m_refCount;
     }
+
+    // NV-DXVK start: Check whether a published mapping still has a reader holding a reference.
+    uint32_t refCount() const { return m_refCount.load(std::memory_order_acquire); }
+    // NV-DXVK end
     
   private:
     

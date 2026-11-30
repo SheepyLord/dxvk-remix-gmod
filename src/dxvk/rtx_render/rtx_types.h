@@ -484,6 +484,8 @@ struct RasterGeometry {
   RasterBuffer blendWeightBuffer;
   RasterBuffer blendIndicesBuffer;
 
+  void markMappingReaders(DxvkBuffer::MappingReader reader) const;
+
   // Address of DXVK buffer object mapped to source D3D9 VB (L2 match key) that is captured from drawCallState.Used in instance matching.
   const void* sourceVertexBufferAddress = nullptr;
 
