@@ -491,7 +491,7 @@ namespace dxvk {
     if (RtxOptions::RaytracedRenderTarget::enable()) {
       for (uint32_t i : bit::BitMask(m_parent->GetActiveRTTextures())) {
         D3D9CommonTexture* texture = GetCommonTexture(d3d9State().textures[i]);
-        if (m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
+        if (isCameraTarget(texture)) {
           // NV-DXVK start: Preserve the first categorized camera independently of material slots.
           texture->RecordGameTargetUse(GameTargetUse::RaytracedTarget);
           m_activeDrawCallState.setRaytracedRenderTarget(texture->GetImage());
@@ -539,7 +539,7 @@ namespace dxvk {
 
     {
       D3D9CommonTexture* rtTexture = GetCommonTexture(d3d9State().renderTargets[kRenderTargetIndex]->GetBaseTexture());
-      if (rtTexture != nullptr && rtTexture->GetImage() == nullptr) {
+      if (rtTexture != nullptr && !rtTexture->HasImageOrPendingTarget()) {
         ONCE(Logger::info("[RTX-Compatibility-Info] Skipped drawcall, render target has no GPU image (possibly a depth-only pass)."));
         return { RtxGeometryStatus::Ignored, false };
       }
@@ -562,7 +562,7 @@ namespace dxvk {
       const auto& rtExt = d3d9State().renderTargets[kRenderTargetIndex]->GetSurfaceExtent();
       // If rt is a quad at least 4 times smaller than backbuffer and the format is invalid format, then it is likely a shadow mask
       if (rtExt.width == rtExt.height && rtExt.width < m_activePresentParams->BackBufferWidth / 4 &&
-          Resources::getFormatCompatibilityCategory(d3d9State().renderTargets[kRenderTargetIndex]->GetImageView(false)->imageInfo().format) == RtxTextureFormatCompatibilityCategory::InvalidFormatCompatibilityCategory) {
+          Resources::getFormatCompatibilityCategory(d3d9State().renderTargets[kRenderTargetIndex]->GetCommonTexture()->GetImageFormat()) == RtxTextureFormatCompatibilityCategory::InvalidFormatCompatibilityCategory) {
         ONCE(Logger::info("[RTX-Compatibility-Info] Skipped shadow mask drawcall."));
         return { RtxGeometryStatus::Ignored, false };
       }
@@ -574,7 +574,7 @@ namespace dxvk {
     // a texture for some geometry later
     if (RtxOptions::RaytracedRenderTarget::enable()) {
       D3D9CommonTexture* texture = GetCommonTexture(d3d9State().renderTargets[kRenderTargetIndex]->GetBaseTexture());
-      if (texture && texture->GetImage() != nullptr && m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
+      if (isCameraTarget(texture)) {
         m_activeDrawCallState.isDrawingToRaytracedRenderTarget = true;
         texture->RecordGameTargetUse(GameTargetUse::RaytracedTarget);
         return { RtxGeometryStatus::RayTraced, false };
@@ -658,17 +658,21 @@ namespace dxvk {
     return checkBoundTextureCategory(m_textureCategories.uiTextures);
   }
 
+  bool D3D9Rtx::isCameraTarget(const D3D9CommonTexture* pTexture) const {
+    return pTexture != nullptr && pTexture->HasImageOrPendingTarget() &&
+      m_textureCategories.raytracedRenderTargetTextures.contains(pTexture->GetRenderTargetDescriptorHash());
+  }
+
   bool D3D9Rtx::isRasterRenderTarget() const {
     const auto& target = d3d9State().renderTargets[kRenderTargetIndex];
     if (target == nullptr || !m_activePresentParams || s_isDxvkResolutionEnvVarSet) {
       return false;
     }
     auto* texture = target->GetCommonTexture();
-    if (texture->GetImage() == nullptr) {
+    if (!texture->HasImageOrPendingTarget()) {
       return false;
     }
-    if (RtxOptions::RaytracedRenderTarget::enable() &&
-        m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
+    if (RtxOptions::RaytracedRenderTarget::enable() && isCameraTarget(texture)) {
       return false;
     }
     return !isRenderTargetPrimary(*m_activePresentParams, texture->Desc());
@@ -692,7 +696,7 @@ namespace dxvk {
       bool isRaytracedRenderTarget = false;
       if (RtxOptions::RaytracedRenderTarget::enable()) {
         D3D9CommonTexture* texture = GetCommonTexture(d3d9State().renderTargets[kRenderTargetIndex]->GetBaseTexture());
-        if (texture && texture->GetImage() != nullptr && m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
+        if (isCameraTarget(texture)) {
           isRaytracedRenderTarget = true;
         }
       }
@@ -716,7 +720,9 @@ namespace dxvk {
 
     if (triggerRtxInjection) {
       // Bind all resources required for this drawcall to context first (i.e. render targets)
-      m_parent->PrepareDraw(drawContext.PrimitiveType);
+      if (!m_parent->PrepareDraw(drawContext.PrimitiveType)) {
+        return PrepareDrawFlag::OutOfMemory;
+      }
 
       triggerInjectRTX();
 
@@ -784,8 +790,7 @@ namespace dxvk {
         // Try and find the has of the positions
         for (uint32_t i : bit::BitMask(m_parent->GetActiveRTTextures())) {
           D3D9CommonTexture* texture = GetCommonTexture(d3d9State().textures[i]);
-          auto hash = texture->GetImage()->getDescriptorHash();
-          if (m_textureCategories.raytracedRenderTargetTextures.contains(hash)) {
+          if (isCameraTarget(texture)) {
             // Mark this as a valid Raytraced Render Target draw call
             // NV-DXVK start: Retain the resource that actually matched the camera category.
             m_activeDrawCallState.setRaytracedRenderTarget(texture->GetImage());

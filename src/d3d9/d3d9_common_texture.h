@@ -82,6 +82,10 @@ namespace dxvk {
 
   using D3D9SubresourceBitset = bit::bitset<caps::MaxSubresources>;
 
+  // NV-DXVK start: Defer clears of unbacked game attachments.
+  struct D3D9RecordedClear;
+  // NV-DXVK end
+
   class D3D9CommonTexture {
     // NV-DXVK start: R13 managed texture memory; the device owns the release passes
     friend class D3D9DeviceEx;
@@ -173,6 +177,13 @@ namespace dxvk {
       RecordGameTargetUse(use);
       return true;
     }
+
+    bool RecordClear(const D3D9RecordedClear& clear) {
+      return unlikely(IsTargetPending()) && RecordPendingClear(clear);
+    }
+
+    bool HasImageOrPendingTarget() const { return IsTargetPending() || m_image != nullptr; }
+    XXH64_hash_t GetRenderTargetDescriptorHash() const;
 
     bool PrepareInteropImage();
 
@@ -598,6 +609,9 @@ namespace dxvk {
     // NV-DXVK end
 
     // NV-DXVK start: On-demand game render target backing.
+    friend class D3D9Initializer;
+    bool RecordPendingClear(const D3D9RecordedClear& clear);
+    void InitTargetContents(DxvkContext* pContext, const Rc<DxvkImage>& image);
     struct DeferredTarget;
     std::shared_ptr<DeferredTarget> m_deferredTarget;
     std::atomic<bool> m_targetPending { false };

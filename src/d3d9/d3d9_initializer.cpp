@@ -26,10 +26,11 @@ namespace dxvk {
 
 
   // NV-DXVK start: On-demand game render target backing.
-  void D3D9Initializer::InitRenderTarget(const Rc<DxvkImage>& image) {
+  void D3D9Initializer::InitRenderTarget(D3D9CommonTexture& texture, const Rc<DxvkImage>& image) {
     std::lock_guard<dxvk::mutex> lock(m_mutex);
-    InitImage(m_context.ptr(), image);
-    // A presenter task may consume the view on another context as soon as it is published.
+    texture.InitTargetContents(m_context.ptr(), image);
+    // endRecording only forces shared-image clears. The first reader can run on a different context.
+    m_context->flushImageClears(image);
     FlushInternal();
   }
   // NV-DXVK end

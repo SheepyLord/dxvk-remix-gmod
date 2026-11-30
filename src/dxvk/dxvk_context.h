@@ -122,6 +122,10 @@ namespace dxvk {
      * buffer and allocates a new one.
      */
     virtual void flushCommandList();
+
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    void flushImageClears(const Rc<DxvkImage>& image);
+    // NV-DXVK end
     
     /**
      * \brief Begins generating query data

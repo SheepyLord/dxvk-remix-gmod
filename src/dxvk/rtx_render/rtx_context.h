@@ -131,6 +131,7 @@ namespace dxvk {
       */
     void addLights(const D3DLIGHT9* pLights, const uint32_t numLights);
 
+    void setSkyClearColor(VkClearColorValue color);
     void clearRenderTarget(const Rc<DxvkImageView>& imageView, VkImageAspectFlags clearAspects, VkClearValue clearValue);
     void clearImageView(const Rc<DxvkImageView>& imageView, VkOffset3D offset, VkExtent3D extent, VkImageAspectFlags aspect, VkClearValue value);
 

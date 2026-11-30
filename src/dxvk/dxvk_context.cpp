@@ -171,6 +171,13 @@ namespace dxvk {
   }
 
 
+  // NV-DXVK start: Defer clears of unbacked game attachments.
+  void DxvkContext::flushImageClears(const Rc<DxvkImage>& image) {
+    this->spillRenderPass(true);
+    this->prepareImage(m_execBarriers, image, image->getAvailableSubresources());
+  }
+  // NV-DXVK end
+
   void DxvkContext::beginQuery(const Rc<DxvkGpuQuery>& query) {
     ScopedCpuProfileZone();
     m_queryManager.enableQuery(m_cmd, query);

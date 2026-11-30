@@ -3344,16 +3344,16 @@ namespace dxvk {
     }
   }
 
+  void RtxContext::setSkyClearColor(VkClearColorValue color) {
+    // The next sky draw inherits the game clear even if its D3D9 target never gets an image.
+    m_skyClearValue.color = color;
+    m_skyClearDirty = true;
+  }
+
   void RtxContext::clearRenderTarget(const Rc<DxvkImageView>& imageView,
                                      VkImageAspectFlags clearAspects, VkClearValue clearValue) {
-    // Capture color for skybox clear
     if (clearAspects & VK_IMAGE_ASPECT_COLOR_BIT) {
-      m_skyClearValue = clearValue;
-
-      // Set dirty flag so that next skyprobe rasterize will clear the views.
-      // We assume that skybox drawcalls will immediately follow the clear. The logic would
-      // need to be revisited if this is not true for some game.
-      m_skyClearDirty = true;
+      setSkyClearColor(clearValue.color);
     }
 
     DxvkContext::clearRenderTarget(imageView, clearAspects, clearValue);
@@ -3361,14 +3361,8 @@ namespace dxvk {
 
   void RtxContext::clearImageView(const Rc<DxvkImageView>& imageView, VkOffset3D offset,
                                   VkExtent3D extent, VkImageAspectFlags aspect, VkClearValue value) {
-    // Capture color for skybox clear
     if (aspect & VK_IMAGE_ASPECT_COLOR_BIT) {
-      m_skyClearValue = value;
-
-      // Set dirty flag so that next skyprobe rasterize will clear the views.
-      // We assume that skybox drawcalls will immediately follow the clear. The logic would
-      // need to be revisited if this is not true for some game.
-      m_skyClearDirty = true;
+      setSkyClearColor(value.color);
     }
 
     DxvkContext::clearImageView(imageView, offset, extent, aspect, value);

@@ -56,6 +56,9 @@ d3d9_src = [
   'd3d9_options.h',
   'd3d9_query.cpp',
   'd3d9_query.h',
+  # NV-DXVK start: Pending attachment clears.
+  'd3d9_recorded_clear.h',
+  # NV-DXVK end
   'd3d9_resource.h',
   'd3d9_sampler.cpp',
   'd3d9_sampler.h',

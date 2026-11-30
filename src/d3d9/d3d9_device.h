@@ -844,7 +844,10 @@ namespace dxvk {
 
     void UpdateFog();
 
-    void BindFramebuffer();
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    HRESULT ClearSurface(D3D9Surface* pSurface, const D3D9RecordedClear& clear);
+    bool BindFramebuffer();
+    // NV-DXVK end
 
     void BindViewportAndScissor();
 
@@ -934,7 +937,9 @@ namespace dxvk {
     
     uint32_t GetInstanceCount() const;
 
-    void PrepareDraw(D3DPRIMITIVETYPE PrimitiveType);
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    bool PrepareDraw(D3DPRIMITIVETYPE PrimitiveType);
+    // NV-DXVK end
 
     template <DxsoProgramType ShaderStage>
     void BindShader(
@@ -953,7 +958,7 @@ namespace dxvk {
 
     // NV-DXVK start: On-demand game render target backing.
     bool CanInitializeTextures() const { return m_initializer != nullptr; }
-    void InitGameRenderTarget(const Rc<DxvkImage>& image);
+    void InitGameRenderTarget(D3D9CommonTexture& texture, const Rc<DxvkImage>& image);
     // NV-DXVK end
 
     // NV-DXVK start: Game render target use census.
@@ -990,7 +995,9 @@ namespace dxvk {
       return !m_d3d9Options.memoryTrackTest || availableMemory >= delta;
     }
 
-    void ResolveZ();
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    HRESULT ResolveZ();
+    // NV-DXVK end
 
     void TransitionImage(D3D9CommonTexture* pResource, VkImageLayout NewLayout);
 

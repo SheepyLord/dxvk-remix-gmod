@@ -56,6 +56,9 @@
 #include "../dxvk/rtx_render/rtx_terrain_baker.h"
 
 #include "d3d9_initializer.h"
+// NV-DXVK start: Defer clears of unbacked game attachments.
+#include "d3d9_recorded_clear.h"
+// NV-DXVK end
 // NV-DXVK start: Game render target use census.
 #include "rtx_fork_render_target_options.h"
 // NV-DXVK end
@@ -1380,50 +1383,19 @@ namespace dxvk {
                   && extent == mipExtent;
     }
 
-    // NV-DXVK start: Game render target use census.
-    if (!dstTextureInfo->PrepareGameTarget(GameTargetUse::ColorFill)) {
-      return D3DERR_OUTOFVIDEOMEMORY;
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    dstTextureInfo->RecordGameTargetUse(GameTargetUse::ColorFill);
+    if (dst->IsNull()) {
+      return D3D_OK;
+    }
+    VkClearValue clearValue = {};
+    DecodeD3DCOLOR(Color, clearValue.color.float32);
+    const HRESULT hr = ClearSurface(dst, { offset, extent, clearValue, VK_IMAGE_ASPECT_COLOR_BIT,
+      dst->GetSubresource(), false, isFullExtent });
+    if (FAILED(hr)) {
+      return hr;
     }
     // NV-DXVK end
-    Rc<DxvkImageView> rtView = dst->GetRenderTargetView(false);
-
-    VkClearValue clearValue;
-    DecodeD3DCOLOR(Color, clearValue.color.float32);
-
-    // Fast path for games that may use this as an
-    // alternative to Clear on render targets.
-    if (isFullExtent && rtView != nullptr) {
-      EmitCs([
-        cImageView  = rtView,
-        cClearValue = clearValue
-      ] (DxvkContext* ctx) {
-        ctx->clearRenderTarget(
-          cImageView,
-          VK_IMAGE_ASPECT_COLOR_BIT,
-          cClearValue);
-      });
-    } else {
-      if (unlikely(rtView == nullptr)) {
-        const D3D9Format format = dstTextureInfo->Desc()->Format;
-        if (format != D3D9Format::NULL_FORMAT)
-          Logger::err(str::format("D3D9DeviceEx::ColorFill: Unsupported format ", format));
-
-        return D3D_OK;
-      }
-
-      EmitCs([
-        cImageView  = rtView,
-        cOffset     = offset,
-        cExtent     = extent,
-        cClearValue = clearValue
-      ] (DxvkContext* ctx) {
-        ctx->clearImageView(
-          cImageView,
-          cOffset, cExtent,
-          VK_IMAGE_ASPECT_COLOR_BIT,
-          cClearValue);
-      });
-    }
 
     dstTextureInfo->SetWrittenByGPU(dst->GetSubresource(), true);
 
@@ -1469,8 +1441,8 @@ namespace dxvk {
       return D3DERR_INVALIDCALL;
 
     // NV-DXVK start: Game render target use census.
-    if (texInfo != nullptr && !texInfo->PrepareGameTarget(GameTargetUse::BindColor)) {
-      return D3DERR_OUTOFVIDEOMEMORY;
+    if (texInfo != nullptr) {
+      texInfo->RecordGameTargetUse(GameTargetUse::BindColor);
     }
     // NV-DXVK end
 
@@ -1605,8 +1577,8 @@ namespace dxvk {
       return D3DERR_INVALIDCALL;
 
     // NV-DXVK start: Game render target use census.
-    if (ds != nullptr && !ds->GetCommonTexture()->PrepareGameTarget(GameTargetUse::BindDepth)) {
-      return D3DERR_OUTOFVIDEOMEMORY;
+    if (ds != nullptr) {
+      ds->GetCommonTexture()->RecordGameTargetUse(GameTargetUse::BindDepth);
     }
     // NV-DXVK end
 
@@ -1731,7 +1703,9 @@ namespace dxvk {
     }
 
     // Here, Count of 0 will denote whether or not to care about user rects.
-    VkClearValue clearValueDepth;
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    VkClearValue clearValueDepth = {};
+    // NV-DXVK end
     clearValueDepth.depthStencil.depth   = Z;
     clearValueDepth.depthStencil.stencil = Stencil;
 
@@ -1768,80 +1742,44 @@ namespace dxvk {
     }
     // NV-DXVK end
 
-    auto ClearImageView = [this](
-      uint32_t                 alignment,
-      VkOffset3D               offset,
-      VkExtent3D               extent,
-      const Rc<DxvkImageView>& imageView,
-      VkImageAspectFlags       aspectMask,
-      VkClearValue             clearValue) {
-      
-      VkExtent3D imageExtent = imageView->mipLevelExtent(0);
-      extent.width = std::min(imageExtent.width, extent.width);
-      extent.height = std::min(imageExtent.height, extent.height);
-
-      if (unlikely(uint32_t(offset.x) >= imageExtent.width || uint32_t(offset.y) >= imageExtent.height))
-        return;
-
-      const bool fullClear = align(extent.width, alignment) == align(imageExtent.width, alignment)
-        && align(extent.height, alignment) == align(imageExtent.height, alignment)
-        && offset.x == 0
-        && offset.y == 0;
-
-      if (fullClear) {
-        EmitCs([
-          cClearValue = clearValue,
-          cAspectMask = aspectMask,
-          cImageView  = imageView
-        ] (DxvkContext* ctx) {
-          ctx->clearRenderTarget(
-            cImageView,
-            cAspectMask,
-            cClearValue);
-        });
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    auto clearAttachment = [&](D3D9Surface* pSurface, uint32_t alignment, VkOffset3D origin,
+                               VkExtent3D size, VkImageAspectFlags aspects, VkClearValue value) {
+      const VkExtent2D imageSize = pSurface->GetSurfaceExtent();
+      size.width = std::min(size.width, imageSize.width);
+      size.height = std::min(size.height, imageSize.height);
+      if (uint32_t(origin.x) >= imageSize.width || uint32_t(origin.y) >= imageSize.height) {
+        return D3D_OK;
       }
-      else {
-        EmitCs([
-          cClearValue = clearValue,
-          cAspectMask = aspectMask,
-          cImageView  = imageView,
-          cOffset     = offset,
-          cExtent     = extent
-        ] (DxvkContext* ctx) {
-          ctx->clearImageView(
-            cImageView,
-            cOffset, cExtent,
-            cAspectMask,
-            cClearValue);
-        });
-      }
+      const bool whole = origin.x == 0 && origin.y == 0 &&
+        align(size.width, alignment) == align(imageSize.width, alignment) &&
+        align(size.height, alignment) == align(imageSize.height, alignment);
+      const bool srgbView = (aspects & VK_IMAGE_ASPECT_COLOR_BIT) && srgb && pSurface->GetCommonTexture()->IsSrgbCompatible();
+      return ClearSurface(pSurface, { origin, size, value, aspects, pSurface->GetSubresource(), srgbView, whole });
     };
 
-    auto ClearViewRect = [&](
-      uint32_t           alignment,
-      VkOffset3D         offset,
-      VkExtent3D         extent) {
-      // Clear depth if we need to.
-      if (depthAspectMask != 0)
-        ClearImageView(alignment, offset, extent, m_state.depthStencil->GetDepthStencilView(), depthAspectMask, clearValueDepth);
-
-      // Clear render targets if we need to.
+    auto clearRect = [&](uint32_t alignment, VkOffset3D origin, VkExtent3D size) -> HRESULT {
+      if (depthAspectMask) {
+        const HRESULT hr = clearAttachment(m_state.depthStencil.ptr(), alignment, origin, size, depthAspectMask, clearValueDepth);
+        if (FAILED(hr)) {
+          return hr;
+        }
+      }
       if (Flags & D3DCLEAR_TARGET) {
         for (uint32_t rt : bit::BitMask(m_boundRTs)) {
-          const auto& rts = m_state.renderTargets[rt];
-          const auto& rtv = rts->GetRenderTargetView(srgb);
-
-          if (likely(rtv != nullptr)) {
-            ClearImageView(alignment, offset, extent, rtv, VK_IMAGE_ASPECT_COLOR_BIT, clearValueColor);
-
-            D3D9CommonTexture* dstTexture = rts->GetCommonTexture();
-
-            if (dstTexture->IsAutomaticMip())
-              MarkTextureMipsDirty(dstTexture);
+          auto* pSurface = m_state.renderTargets[rt].ptr();
+          const HRESULT hr = clearAttachment(pSurface, alignment, origin, size, VK_IMAGE_ASPECT_COLOR_BIT, clearValueColor);
+          if (FAILED(hr)) {
+            return hr;
+          }
+          if (pSurface->GetCommonTexture()->IsAutomaticMip()) {
+            MarkTextureMipsDirty(pSurface->GetCommonTexture());
           }
         }
       }
+      return D3D_OK;
     };
+    // NV-DXVK end
 
     // A Hat in Time and other UE3 games only gets partial clears here
     // because of an oversized rt height due to their weird alignment...
@@ -1850,7 +1788,9 @@ namespace dxvk {
 
     if (!Count) {
       // Clear our viewport & scissor minified region in this rendertarget.
-      ClearViewRect(alignment, offset, extent);
+      // NV-DXVK start: Defer clears of unbacked game attachments.
+      return clearRect(alignment, offset, extent);
+      // NV-DXVK end
     }
     else {
       // Clear the application provided rects.
@@ -1867,13 +1807,43 @@ namespace dxvk {
           1u
         };
 
-        ClearViewRect(alignment, rectOffset, rectExtent);
+        // NV-DXVK start: Defer clears of unbacked game attachments.
+        const HRESULT hr = clearRect(alignment, rectOffset, rectExtent);
+        if (FAILED(hr)) {
+          return hr;
+        }
+        // NV-DXVK end
       }
     }
 
     return D3D_OK;
   }
 
+
+  // NV-DXVK start: Defer clears of unbacked game attachments.
+  HRESULT D3D9DeviceEx::ClearSurface(D3D9Surface* pSurface, const D3D9RecordedClear& clear) try {
+    auto* pTexture = pSurface->GetCommonTexture();
+    const bool color = (clear.aspects & VK_IMAGE_ASPECT_COLOR_BIT) != 0;
+    if (pTexture->RecordClear(clear)) {
+      if (color) {
+        EmitCs([value = clear.value.color](DxvkContext* ctx) {
+          static_cast<RtxContext*>(ctx)->setSkyClearColor(value);
+        });
+      }
+    } else {
+      const auto& view = color ? pSurface->GetRenderTargetView(clear.srgb) : pSurface->GetDepthStencilView();
+      if (view != nullptr) {
+        EmitCs([view, clear](DxvkContext* ctx) { clear.apply(ctx, view); });
+      }
+    }
+    return D3D_OK;
+  } catch (const std::bad_alloc&) {
+    return E_OUTOFMEMORY;
+  } catch (const DxvkError& error) {
+    Logger::err(error.message());
+    return D3DERR_OUTOFVIDEOMEMORY;
+  }
+  // NV-DXVK end
 
   HRESULT STDMETHODCALLTYPE D3D9DeviceEx::SetTransform(D3DTRANSFORMSTATETYPE State, const D3DMATRIX* pMatrix) {
     ScopedCpuProfileZone();
@@ -2149,7 +2119,10 @@ namespace dxvk {
 
     auto& states = m_state.renderStates;
 
-    bool changed = states[State] != Value;
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    const DWORD previous = states[State];
+    bool changed = previous != Value;
+    // NV-DXVK end
 
     if (likely(changed)) {
       const bool oldClipPlaneEnabled = IsClipPlaneEnabled();
@@ -2187,8 +2160,13 @@ namespace dxvk {
         // RESZ
         constexpr uint32_t RESZ = 0x7fa05000;
         if (Value == RESZ) {
-          ResolveZ();
-          return D3D_OK;
+          // NV-DXVK start: Defer clears of unbacked game attachments.
+          const HRESULT hr = ResolveZ();
+          if (FAILED(hr)) {
+            states[State] = previous;
+          }
+          return hr;
+          // NV-DXVK end
         }
       }
 
@@ -2761,9 +2739,14 @@ namespace dxvk {
     const D3D9Rtx::DrawContext drawContext { PrimitiveType, (INT) StartVertex, 0, 0, 0, PrimitiveCount, FALSE };
     const PrepareDrawFlags drawPrepare = m_rtx.PrepareDrawGeometryForRT(false, drawContext);
 
+    if (unlikely(drawPrepare == PrepareDrawFlag::OutOfMemory)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     if ((drawPrepare & PrepareDrawFlag::ApplyDrawState) ||
         (drawPrepare & PrepareDrawFlag::OriginalDrawCall)) {
-      PrepareDraw(PrimitiveType);
+      if (!PrepareDraw(PrimitiveType)) {
+        return D3DERR_OUTOFVIDEOMEMORY;
+      }
 
       EmitCs([this,
         cPrimType = PrimitiveType,
@@ -2817,9 +2800,14 @@ namespace dxvk {
     const D3D9Rtx::DrawContext drawContext = { PrimitiveType, BaseVertexIndex, MinVertexIndex, NumVertices, StartIndex, PrimitiveCount, TRUE };
     const PrepareDrawFlags drawPrepare = m_rtx.PrepareDrawGeometryForRT(true, drawContext);
 
+    if (unlikely(drawPrepare == PrepareDrawFlag::OutOfMemory)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     if ((drawPrepare & PrepareDrawFlag::ApplyDrawState) ||
         (drawPrepare & PrepareDrawFlag::OriginalDrawCall)) {
-      PrepareDraw(PrimitiveType);
+      if (!PrepareDraw(PrimitiveType)) {
+        return D3DERR_OUTOFVIDEOMEMORY;
+      }
 
       EmitCs([this,
         cPrimType = PrimitiveType,
@@ -2881,9 +2869,14 @@ namespace dxvk {
     const D3D9Rtx::DrawContext drawContext = { PrimitiveType, 0, 0, 0, 0, PrimitiveCount, FALSE };
     const PrepareDrawFlags drawPrepare = m_rtx.PrepareDrawUPGeometryForRT(false, upSlice, D3DFMT_UNKNOWN, 0, 0, dataSize, VertexStreamZeroStride, drawContext);
 
+    if (unlikely(drawPrepare == PrepareDrawFlag::OutOfMemory)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     if ((drawPrepare & PrepareDrawFlag::ApplyDrawState) ||
         (drawPrepare & PrepareDrawFlag::OriginalDrawCall)) {
-      PrepareDraw(PrimitiveType);
+      if (!PrepareDraw(PrimitiveType)) {
+        return D3DERR_OUTOFVIDEOMEMORY;
+      }
 
       EmitCs([this,
         cBufferSlice = std::move(upSlice.slice),
@@ -2959,9 +2952,14 @@ namespace dxvk {
     const D3D9Rtx::DrawContext drawContext = { PrimitiveType, 0, MinVertexIndex, NumVertices, 0, PrimitiveCount, TRUE };
     const PrepareDrawFlags drawPrepare = m_rtx.PrepareDrawUPGeometryForRT(true, upSlice, IndexDataFormat, indicesSize, vertexDataSize, vertexDataSize, VertexStreamZeroStride, drawContext);
 
+    if (unlikely(drawPrepare == PrepareDrawFlag::OutOfMemory)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     if ((drawPrepare & PrepareDrawFlag::ApplyDrawState) ||
         (drawPrepare & PrepareDrawFlag::OriginalDrawCall)) {
-      PrepareDraw(PrimitiveType);
+      if (!PrepareDraw(PrimitiveType)) {
+        return D3DERR_OUTOFVIDEOMEMORY;
+      }
 
       EmitCs([this,
         cVertexSize = vertexBufferSize,
@@ -3032,7 +3030,11 @@ namespace dxvk {
     D3D9CommonBuffer* dst  = static_cast<D3D9VertexBuffer*>(pDestBuffer)->GetCommonBuffer();
     D3D9VertexDecl*   decl = static_cast<D3D9VertexDecl*>  (pVertexDecl);
 
-    PrepareDraw(D3DPT_FORCE_DWORD);
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    if (!PrepareDraw(D3DPT_FORCE_DWORD)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
+    // NV-DXVK end
 
     if (decl == nullptr) {
       DWORD FVF = dst->Desc()->FVF;
@@ -6235,8 +6237,8 @@ namespace dxvk {
   }
 
   // NV-DXVK start: On-demand game render target backing.
-  void D3D9DeviceEx::InitGameRenderTarget(const Rc<DxvkImage>& image) {
-    m_initializer->InitRenderTarget(image);
+  void D3D9DeviceEx::InitGameRenderTarget(D3D9CommonTexture& texture, const Rc<DxvkImage>& image) {
+    m_initializer->InitRenderTarget(texture, image);
   }
   // NV-DXVK end
 
@@ -6785,9 +6787,10 @@ namespace dxvk {
   }
 
 
-  void D3D9DeviceEx::BindFramebuffer() {
+  // NV-DXVK start: Defer clears of unbacked game attachments.
+  bool D3D9DeviceEx::BindFramebuffer() try {
     ScopedCpuProfileZone();
-    m_flags.clr(D3D9DeviceFlag::DirtyFramebuffer);
+  // NV-DXVK end
 
     DxvkRenderTargets attachments;
 
@@ -6799,12 +6802,14 @@ namespace dxvk {
     VkSampleCountFlagBits sampleCount = VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM;
 
     for (uint32_t i : bit::BitMask(m_boundRTs)) {
-      const DxvkImageCreateInfo& rtImageInfo = m_state.renderTargets[i]->GetCommonTexture()->GetImage()->info();
-
-      if (likely(sampleCount == VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM))
-        sampleCount = rtImageInfo.sampleCount;
-      else if (unlikely(sampleCount != rtImageInfo.sampleCount))
+      // NV-DXVK start: Defer clears of unbacked game attachments.
+      const auto samples = m_state.renderTargets[i]->GetCommonTexture()->GetSampleCount();
+      if (sampleCount == VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM) {
+        sampleCount = samples;
+      } else if (sampleCount != samples) {
         continue;
+      }
+      // NV-DXVK end
 
       attachments.color[i] = {
         m_state.renderTargets[i]->GetRenderTargetView(srgb),
@@ -6812,10 +6817,14 @@ namespace dxvk {
     }
 
     if (m_state.depthStencil != nullptr) {
-      const DxvkImageCreateInfo& dsImageInfo = m_state.depthStencil->GetCommonTexture()->GetImage()->info();
+      // NV-DXVK start: Defer clears of unbacked game attachments.
+      const auto samples = m_state.depthStencil->GetCommonTexture()->GetSampleCount();
+      // NV-DXVK end
       const bool depthWrite = m_state.renderStates[D3DRS_ZWRITEENABLE];
 
-      if (likely(sampleCount == VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM || sampleCount == dsImageInfo.sampleCount)) {
+      // NV-DXVK start: Defer clears of unbacked game attachments.
+      if (likely(sampleCount == VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM || sampleCount == samples)) {
+      // NV-DXVK end
         attachments.depth = {
           m_state.depthStencil->GetDepthStencilView(),
           m_state.depthStencil->GetDepthStencilLayout(depthWrite, m_activeHazardsDS != 0) };
@@ -6828,7 +6837,16 @@ namespace dxvk {
     ] (DxvkContext* ctx) {
       ctx->bindRenderTargets(cAttachments);
     });
+  // NV-DXVK start: Defer clears of unbacked game attachments.
+    m_flags.clr(D3D9DeviceFlag::DirtyFramebuffer);
+    return true;
+  } catch (const DxvkError& error) {
+    Logger::err(error.message());
+    return false;
+  } catch (const std::bad_alloc&) {
+    return false;
   }
+  // NV-DXVK end
 
 
   void D3D9DeviceEx::BindViewportAndScissor() {
@@ -7259,7 +7277,9 @@ namespace dxvk {
   }
 
   
-  void D3D9DeviceEx::PrepareDraw(D3DPRIMITIVETYPE PrimitiveType) {
+  // NV-DXVK start: Defer clears of unbacked game attachments.
+  bool D3D9DeviceEx::PrepareDraw(D3DPRIMITIVETYPE PrimitiveType) {
+  // NV-DXVK end
     ScopedCpuProfileZone();
     if (unlikely(m_activeHazardsRT != 0)) {
       EmitCs([](DxvkContext* ctx) {
@@ -7298,8 +7318,11 @@ namespace dxvk {
 
     UpdateFog();
 
-    if (m_flags.test(D3D9DeviceFlag::DirtyFramebuffer))
-      BindFramebuffer();
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    if (m_flags.test(D3D9DeviceFlag::DirtyFramebuffer) && !BindFramebuffer()) {
+      return false;
+    }
+    // NV-DXVK end
 
     if (m_flags.test(D3D9DeviceFlag::DirtyViewportScissor))
       BindViewportAndScissor();
@@ -7452,6 +7475,9 @@ namespace dxvk {
         ctx->setDepthBounds(cDepthBounds);
       });
     }
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    return true;
+    // NV-DXVK end
   }
 
 
@@ -8280,13 +8306,14 @@ namespace dxvk {
   }
 
 
-  void D3D9DeviceEx::ResolveZ() {
+  // NV-DXVK start: Defer clears of unbacked game attachments.
+  HRESULT D3D9DeviceEx::ResolveZ() {
     ScopedCpuProfileZone();
     D3D9Surface* src = m_state.depthStencil.ptr();
     IDirect3DBaseTexture9* dst = m_state.textures[0];
 
     if (unlikely(!src || !dst))
-      return;
+      return D3D_OK;
 
     D3D9CommonTexture* srcTextureInfo = GetCommonTexture(src);
     D3D9CommonTexture* dstTextureInfo = GetCommonTexture(dst);
@@ -8299,8 +8326,9 @@ namespace dxvk {
 
     if (unlikely(dstSampleCount != VK_SAMPLE_COUNT_1_BIT)) {
       Logger::warn("D3D9DeviceEx::ResolveZ: dstSampleCount != 1. Discarding.");
-      return;
+      return D3D_OK;
     }
+  // NV-DXVK end
 
     const D3D9_VK_FORMAT_MAPPING srcFormatInfo = LookupFormat(srcDesc->Format);
     const D3D9_VK_FORMAT_MAPPING dstFormatInfo = LookupFormat(dstDesc->Format);
@@ -8330,8 +8358,10 @@ namespace dxvk {
     DecodeMultiSampleType(srcDesc->MultiSample, srcDesc->MultisampleQuality, &srcSampleCount);
 
     // NV-DXVK start: Game render target use census.
-    srcTextureInfo->RecordGameTargetUse(GameTargetUse::ResolveDepthSrc);
-    dstTextureInfo->RecordGameTargetUse(GameTargetUse::ResolveDepthDst);
+    if (!srcTextureInfo->PrepareGameTarget(GameTargetUse::ResolveDepthSrc) ||
+        !dstTextureInfo->PrepareGameTarget(GameTargetUse::ResolveDepthDst)) {
+      return D3DERR_OUTOFVIDEOMEMORY;
+    }
     // NV-DXVK end
 
     if (srcSampleCount == VK_SAMPLE_COUNT_1_BIT) {
@@ -8370,6 +8400,9 @@ namespace dxvk {
     }
 
     dstTextureInfo->MarkAllWrittenByGPU();
+    // NV-DXVK start: Defer clears of unbacked game attachments.
+    return D3D_OK;
+    // NV-DXVK end
   }
 
 

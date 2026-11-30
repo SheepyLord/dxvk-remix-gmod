@@ -432,6 +432,21 @@ test('test_game_render_target', exe)
 tests += exe
 # NV-DXVK end
 
+# NV-DXVK start: Clear-only game attachments and first-use pixel checks.
+exe = executable('test_recorded_clear', files('test_recorded_clear.cpp'), include_directories: vk_include_path,
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_recorded_clear', exe)
+tests += exe
+
+exe = executable('test_d3d9_clear_pixels', files('test_d3d9_clear_pixels.cpp'), include_directories: remix_api_include_path,
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+foreach mode : ['eager', 'deferred']
+  test('test_d3d9_clear_pixels_' + mode, exe, args: [d3d9_dll.full_path(), meson.current_build_dir() / ('clear-pixels-' + mode), mode],
+    depends: d3d9_dll, env: test_env, suite: 'gpu', is_parallel: false, timeout: 120)
+endforeach
+tests += exe
+# NV-DXVK end
+
 # NV-DXVK start: Per-buffer lock synchronization.
 exe = executable('test_buffer_lock', files('test_buffer_lock.cpp'),
   win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])

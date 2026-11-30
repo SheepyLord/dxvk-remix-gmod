@@ -12,6 +12,7 @@
 
 namespace dxvk {
   struct D3D9BufferSlice;
+  class D3D9CommonTexture;
   class DxvkDevice;
 
   enum class D3D9RtxFlag : uint32_t {
@@ -27,6 +28,7 @@ namespace dxvk {
       CommitToRayTracing          = 1 << 0, // Process the current state as a part of ray tracing
       ApplyDrawState              = 1 << 1, // Submit draw state to dxvk-cs, so it can be used to issue original or non-original draw calls (e.g. terrain, sky)
       OriginalDrawCall            = 1 << 2, // Issue the original draw call
+      OutOfMemory                 = 1 << 3,
       PreserveDrawCallAndItsState = ApplyDrawState | OriginalDrawCall,
     };
   }
@@ -317,6 +319,7 @@ namespace dxvk {
     bool checkBoundTextureCategory(const RtxOptionHashSetCopy& textureCategory) const;
 
     bool isRenderingUI();
+    bool isCameraTarget(const D3D9CommonTexture* pTexture) const;
     bool isRasterRenderTarget() const;
 
     Future<SkinningData> processSkinning(const RasterGeometry& geoData);

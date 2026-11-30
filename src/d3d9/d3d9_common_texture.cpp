@@ -1,4 +1,8 @@
 #include "d3d9_common_texture.h"
+// NV-DXVK start: Defer clears of unbacked game attachments.
+#include "d3d9_initializer.h"
+#include "d3d9_recorded_clear.h"
+// NV-DXVK end
 
 #include "d3d9_util.h"
 #include "d3d9_device.h"
@@ -22,7 +26,8 @@ namespace dxvk {
   // NV-DXVK start: On-demand game render target backing.
   struct D3D9CommonTexture::DeferredTarget : ImGUI::RenderTargetPreview {
     DeferredTarget(D3D9CommonTexture* pOwner, const DxvkImageCreateInfo& info)
-    : imageInfo(info), pTexture(pOwner) {
+    : imageInfo(info), pTexture(pOwner),
+      descriptorHash(pOwner->IsRenderTarget() ? pOwner->Desc()->CalculateHash() : kEmptyHash) {
       // The tagging catalog can retain the descriptor after the D3D9 object is gone.
       if (info.viewFormatCount) {
         std::copy_n(info.viewFormats, info.viewFormatCount, viewFormats.begin());
@@ -40,9 +45,11 @@ namespace dxvk {
       return preview;
     }
 
+    D3D9RecordedClears clears;
     DxvkImageCreateInfo imageInfo;
     std::array<VkFormat, 2> viewFormats = {};
     D3D9CommonTexture* pTexture;
+    const XXH64_hash_t descriptorHash;
     Rc<DxvkImageView> preview;
     std::recursive_mutex mutex;
     std::once_flag interopReady;
@@ -165,6 +172,46 @@ namespace dxvk {
   }
 
   // NV-DXVK start: On-demand game render target backing.
+  XXH64_hash_t D3D9CommonTexture::GetRenderTargetDescriptorHash() const {
+    if (unlikely(IsTargetPending())) {
+      return m_deferredTarget->descriptorHash;
+    }
+    return m_image != nullptr ? m_image->getDescriptorHash() : kEmptyHash;
+  }
+
+  bool D3D9CommonTexture::RecordPendingClear(const D3D9RecordedClear& clear) {
+    std::lock_guard lock(m_deferredTarget->mutex);
+    if (!IsTargetPending() || ((clear.aspects & VK_IMAGE_ASPECT_COLOR_BIT) && !IsRenderTarget())) {
+      return false;
+    }
+    m_deferredTarget->clears.record(clear);
+    return true;
+  }
+
+  void D3D9CommonTexture::InitTargetContents(DxvkContext* pContext, const Rc<DxvkImage>& image) {
+    const auto& clears = m_deferredTarget->clears.entries();
+    std::vector<D3D9ColorView> views;
+    if (!clears.empty()) {
+      // Build every attachment view before recording any commands, so allocation failure is retryable.
+      views.resize(CountSubresources());
+      for (const auto& clear : clears) {
+        auto& view = views[clear.subresource].Pick(clear.srgb);
+        if (view == nullptr) {
+          const auto sub = GetSubresourceFromIndex(clear.aspects, clear.subresource);
+          const auto usage = (clear.aspects & VK_IMAGE_ASPECT_COLOR_BIT)
+            ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+            : VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+          view = CreateViewForImage(image, sub.arrayLayer, sub.mipLevel, usage, clear.srgb);
+        }
+      }
+    }
+
+    D3D9Initializer::InitImage(pContext, image);
+    for (const auto& clear : clears) {
+      clear.apply(pContext, views[clear.subresource].Pick(clear.srgb));
+    }
+  }
+
   bool D3D9CommonTexture::TryMaterializeTarget() {
     try {
       MaterializeTarget();
@@ -199,7 +246,8 @@ namespace dxvk {
 
     const auto image = AllocatePrimaryImage(m_deferredTarget->imageInfo);
     auto views = CreateSampleViews(image, m_sampleLod);
-    m_device->InitGameRenderTarget(image);
+    m_device->InitGameRenderTarget(*this, image);
+    m_deferredTarget->clears = {};
     if (m_gameTargetRecord) {
       image->setGameTargetRecord(m_gameTargetRecord);
     }
@@ -305,7 +353,7 @@ namespace dxvk {
     if (IsDeferredGameTarget() && IsRenderTarget()) {
       // Reserve both GUI keys in creation order, including duplicate descriptor hashes.
       try {
-        ImGUI::AddRenderTargetPreview(GetStableHash(), m_desc.CalculateHash(), m_deferredTarget);
+        ImGUI::AddRenderTargetPreview(GetStableHash(), m_deferredTarget->descriptorHash, m_deferredTarget);
         m_deferredTarget->registeredPreview = true;
       } catch (const std::bad_alloc&) {
         throw DxvkError("D3D9: Out of memory registering a render target preview");
@@ -332,7 +380,7 @@ namespace dxvk {
       m_deferredTarget->pTexture = nullptr;
       if (IsTargetPending() && m_deferredTarget->registeredPreview) {
         ImGUI::ReleaseTexture(GetStableHash());
-        ImGUI::ReleaseTexture(m_desc.CalculateHash());
+        ImGUI::ReleaseTexture(m_deferredTarget->descriptorHash);
       }
     }
     if (m_gameTargetRecord) {
@@ -629,7 +677,7 @@ namespace dxvk {
         : reserveRenderTargetHash(imageInfo.extent));
 
       // Generate descriptor hash from the image properties (not including actual pixel data)
-      XXH64_hash_t descriptorHash = m_desc.CalculateHash();
+      const auto descriptorHash = IsDeferredGameTarget() ? m_deferredTarget->descriptorHash : m_desc.CalculateHash();
 
       // save hash to dxvkImage
       image->setDescriptorHash(descriptorHash);

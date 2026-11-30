@@ -2518,6 +2518,7 @@ namespace {
 
     dxvk::D3D9Surface* surface = static_cast<dxvk::D3D9Surface*>(source);
     dxvk::D3D9CommonTexture* texInfo = surface ? surface->GetCommonTexture() : nullptr;
+    auto deviceLock = remixDevice->LockDevice();
     if (texInfo && texInfo->PrepareInteropImage()) {
       *out_vkImage = reinterpret_cast<uint64_t>(texInfo->GetImage()->handle());
       return REMIXAPI_ERROR_CODE_SUCCESS;
