@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 #include "../../../include/openvr_vr/openvr.h"
+#include "rtx_game_render_target.h"
 #include "rtx_vr.h"
 #include "rtx_vr_png.h"
 #include "rtx_context.h"
@@ -1151,6 +1152,7 @@ namespace dxvk {
   void RtxVr::captureImage(RtxContext& ctx,const Rc<DxvkImage>& image,const std::filesystem::path& path,bool depth) {
     vrpolicy::resources([&] {
     testAllocation(AllocationTestSite::Capture);
+    image->recordGameTargetUse(depth ? GameTargetUse::CaptureDepth : GameTargetUse::CaptureColor);
     Rc<DxvkImage> source=image;
     Image temp;
     if (!depth && image->info().format!=VK_FORMAT_R8G8B8A8_UNORM) {

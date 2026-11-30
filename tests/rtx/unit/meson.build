@@ -420,6 +420,13 @@ test('test_worker_idle', exe)
 tests += exe
 # NV-DXVK end
 
+# NV-DXVK start: Game render target use census.
+exe = executable('test_game_render_target', files('test_game_render_target.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_game_render_target', exe)
+tests += exe
+# NV-DXVK end
+
 # NV-DXVK start: Per-buffer lock synchronization.
 exe = executable('test_buffer_lock', files('test_buffer_lock.cpp'),
   win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])

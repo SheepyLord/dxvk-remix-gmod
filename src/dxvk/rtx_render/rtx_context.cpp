@@ -31,6 +31,7 @@
 #include "rtx_shader_manager.h"
 #include "dxvk_adapter.h"
 #include "rtx_context.h"
+#include "rtx_game_render_target.h"
 #include "rtx_vr_eye.h"
 #include "rtx_asset_exporter.h"
 #include "rtx_options.h"
@@ -674,6 +675,7 @@ namespace dxvk {
         targetImage = m_state.om.renderTargets.color[0].view->image();  
       }
 
+      targetImage->recordGameTargetUse(GameTargetUse::RenderingOutput);
       const VkExtent3D outputExtent = vr.hasWork() ? vr.beginFrame(*this, targetImage->info().extent) : targetImage->info().extent;
       if (vr.active()) { vr.timestamp(*this, vrtiming::Stage::FrameBegin); }
 

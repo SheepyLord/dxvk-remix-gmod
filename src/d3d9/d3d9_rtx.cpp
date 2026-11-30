@@ -493,6 +493,7 @@ namespace dxvk {
         D3D9CommonTexture* texture = GetCommonTexture(d3d9State().textures[i]);
         if (m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
           // NV-DXVK start: Preserve the first categorized camera independently of material slots.
+          texture->RecordGameTargetUse(GameTargetUse::RaytracedTarget);
           m_activeDrawCallState.setRaytracedRenderTarget(texture->GetImage());
           break;
           // NV-DXVK end
@@ -575,6 +576,7 @@ namespace dxvk {
       D3D9CommonTexture* texture = GetCommonTexture(d3d9State().renderTargets[kRenderTargetIndex]->GetBaseTexture());
       if (texture && texture->GetImage() != nullptr && m_textureCategories.raytracedRenderTargetTextures.contains(texture->GetImage()->getDescriptorHash())) {
         m_activeDrawCallState.isDrawingToRaytracedRenderTarget = true;
+        texture->RecordGameTargetUse(GameTargetUse::RaytracedTarget);
         return { RtxGeometryStatus::RayTraced, false };
       }
     }
@@ -1357,6 +1359,7 @@ namespace dxvk {
 
       // Cache the slot we want to bind
       const bool srgb = d3d9State().samplerStates[stage][D3DSAMP_SRGBTEXTURE] & 0x1;
+      pTexInfo->RecordGameTargetUse(GameTargetUse::RaytracedMaterial);
       m_activeDrawCallState.materialData.colorTextures[textureID] = TextureRef(pTexInfo->GetSampleView(srgb));
       m_activeDrawCallState.materialData.samplers[textureID] = sampler;
 
@@ -1632,6 +1635,7 @@ namespace dxvk {
     // NV-DXVK start: R13 managed texture memory, once per presented second
     m_parent->ManageManagedTextureMemory();
     // NV-DXVK end
+    m_parent->LogGameRenderTargets();
   }
 
   void D3D9Rtx::OnPresent(const Rc<DxvkImage>& targetImage) {

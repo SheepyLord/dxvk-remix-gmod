@@ -471,6 +471,12 @@ namespace dxvk {
      * \returns Current frame ID
      */
     uint32_t getCurrentFrameId() const;
+    // NV-DXVK start: Read the presentation clock from application and capture threads.
+    uint64_t getPresentCount() const {
+      std::lock_guard<sync::Spinlock> lock(m_statLock);
+      return m_statCounters.getCtr(DxvkStatCounter::QueuePresentCount);
+    }
+    // NV-DXVK end
     
     /**
      * \brief Initializes dummy resources
@@ -687,7 +693,9 @@ namespace dxvk {
     DxvkDevicePerfHints         m_perfHints;
     DxvkObjects                 m_objects;
 
-    sync::Spinlock              m_statLock;
+    // NV-DXVK start: Read the presentation clock from application and capture threads.
+    mutable sync::Spinlock      m_statLock;
+    // NV-DXVK end
     DxvkStatCounters            m_statCounters;
     
     DxvkDeviceQueueSet          m_queues;

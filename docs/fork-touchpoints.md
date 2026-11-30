@@ -4327,3 +4327,10 @@ The emitted lights and the standalone library shaders keep their physical illumi
 - `src/d3d9/rtx_fork_buffer_lock.h` holds the frame, lock and reporting decisions exercised by
   `tests/rtx/unit/test_buffer_lock.cpp`. `rtx_fork_buffer_lock_options.h` owns the live options.
   The D3D9 and unit Meson lists register these files.
+
+## Game render target use
+
+- The public D3D9 texture and surface factories in `src/d3d9/d3d9_device.cpp` register one record per common texture when `rtx.logGameRenderTargetUse = True` at creation. A surface level or cube face shares its parent's record. Shared and NULL-format game targets appear. Swapchains, the implicit depth surface and Remix allocations have separate creation paths.
+- `d3d9_common_texture.{h,cpp}`, `d3d9_device.{h,cpp}` and `d3d9_rtx.cpp` count attachment and sampler binds (including repeats and applied state blocks), copies, locks, clears, depth resolves, camera target selection and material sampling. A clear counts once per selected target per call across rectangle lists and colour attachments. The default-pool readback fallback also executes a stretch. Updates accept only system-memory sources, so the game target is the destination.
+- `dxvk_image.{h,cpp}` carries an optional CPU record to queued screenshots, USD exports and VR captures. The exporter, RTX context, VR and rendering-output API record their actual game images. The record holds no GPU or COM reference. `dxvk_device.h` supplies the synchronized present count to both threads.
+- `rtx_game_render_target.h` owns the counters and snapshot ordering. `rtx_fork_render_target_options.h` owns the option. The default is False. Every ten seconds of presenting, `[GameRT]` logs cumulative counts with first and last observed present frames. Zero means no observation. Rows sort by logical Vulkan-format bytes across all mips, layers and samples. `imageBytes` is the primary image allocation. Released objects get a final row after queued image owners finish. `test_game_render_target.cpp` covers these rules.

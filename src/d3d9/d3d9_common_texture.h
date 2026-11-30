@@ -1,5 +1,8 @@
 #pragma once
 
+// NV-DXVK start: Game render target use census.
+#include "../dxvk/rtx_render/rtx_game_render_target.h"
+// NV-DXVK end
 #include "d3d9_format.h"
 #include "d3d9_util.h"
 #include "d3d9_caps.h"
@@ -90,6 +93,16 @@ namespace dxvk {
             HANDLE*                   pSharedHandle);
 
     ~D3D9CommonTexture();
+
+    // NV-DXVK start: Game render target use census.
+    void TrackGameRenderTarget();
+
+    void RecordGameTargetUse(GameTargetUse use) const {
+      if (unlikely(m_gameTargetRecord != nullptr)) {
+        RecordTrackedUse(use);
+      }
+    }
+    // NV-DXVK end
 
     /**
      * \brief Device
@@ -539,6 +552,11 @@ namespace dxvk {
     }
 
   private:
+
+    // NV-DXVK start: Game render target use census.
+    void RecordTrackedUse(GameTargetUse use) const;
+    std::shared_ptr<GameTargetRecord> m_gameTargetRecord;
+    // NV-DXVK end
 
     D3D9DeviceEx*                 m_device;
     D3D9_COMMON_TEXTURE_DESC      m_desc;

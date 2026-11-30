@@ -20,6 +20,7 @@
 * DEALINGS IN THE SOFTWARE.
 */
 #include "rtx_asset_exporter.h"
+#include "rtx_game_render_target.h"
 #include "rtx_types.h"
 #include "rtx_context.h"
 #include "../../util/sync/sync_signal.h"
@@ -111,6 +112,10 @@ namespace dxvk {
     }
 
     m_numExportsInFlight++;
+
+    image->recordGameTargetUse((image->formatInfo()->aspectMask & VK_IMAGE_ASPECT_DEPTH_BIT)
+      ? GameTargetUse::CaptureDepth
+      : GameTargetUse::CaptureColor);
 
     // We want to retain most of the src image state
     DxvkImageCreateInfo srcDesc = image->info();

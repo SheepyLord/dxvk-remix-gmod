@@ -11,6 +11,10 @@
 
 namespace dxvk {
 
+  // NV-DXVK start: Keep opted-in game target counts across queued captures.
+  enum class GameTargetUse;
+  class GameTargetRecord;
+  // NV-DXVK end
   class DxvkImageView;
   
   /**
@@ -347,6 +351,13 @@ namespace dxvk {
       return m_image.memory.length();
     }
 
+    // NV-DXVK start: Game render target use census.
+    void setGameTargetRecord(const std::shared_ptr<GameTargetRecord>& record) {
+      std::atomic_store(&m_gameTargetRecord, record);
+    }
+    void recordGameTargetUse(GameTargetUse use) const;
+    // NV-DXVK end
+
     // NV-DXVK start: opt-in D3D9 allocation census metadata
     void setD3D9MemoryInfo(uint32_t pool, uint32_t format, uint32_t mips) {
       m_tracker.setD3D9Info(pool, format, mips);
@@ -433,6 +444,9 @@ namespace dxvk {
     // NV-DXVK end
     bool m_shared = false;
 
+    // NV-DXVK start: Game render target use census.
+    std::shared_ptr<GameTargetRecord> m_gameTargetRecord;
+    // NV-DXVK end
     GpuMemoryTracker m_tracker;
 
     small_vector<VkFormat, 4> m_viewFormats;

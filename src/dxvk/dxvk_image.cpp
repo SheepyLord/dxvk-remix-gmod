@@ -1,9 +1,23 @@
 #include "dxvk_image.h"
 
 #include "dxvk_device.h"
+// NV-DXVK start: Game render target use census.
+#include "rtx_render/rtx_game_render_target.h"
+#include "../d3d9/rtx_fork_render_target_options.h"
+// NV-DXVK end
 
 namespace dxvk {
   
+  // NV-DXVK start: Game render target use census.
+  void DxvkImage::recordGameTargetUse(GameTargetUse use) const {
+    if (D3D9RenderTargetOptions::logGameRenderTargetUse()) {
+      if (const auto record = std::atomic_load(&m_gameTargetRecord)) {
+        record->record(use, m_device->getPresentCount());
+      }
+    }
+  }
+  // NV-DXVK end
+
   std::atomic<uint64_t> DxvkImageView::s_cookie = { 0ull };
 
 

@@ -4,6 +4,9 @@
 #include "d3d9_device.h"
 #include "d3d9_texture.h"
 #include "d3d9_texture_hash.h"
+// NV-DXVK start: Game render target use census.
+#include "rtx_fork_render_target_options.h"
+// NV-DXVK end
 #include <d3d9types.h>
 
 #include "../util/util_shared_res.h"
@@ -148,7 +151,53 @@ namespace dxvk {
   // NV-DXVK end
 
 
+  // NV-DXVK start: Game render target use census.
+  void D3D9CommonTexture::TrackGameRenderTarget() {
+    if (!(IsRenderTarget() || IsDepthStencil()) || !D3D9RenderTargetOptions::logGameRenderTargetUse()) {
+      return;
+    }
+
+    VkSampleCountFlagBits samples;
+    DecodeMultiSampleType(m_desc.MultiSample, m_desc.MultisampleQuality, &samples);
+    GameTargetSnapshot data;
+    data.created = m_device->GetDXVKDevice()->getPresentCount();
+    data.width = m_desc.Width;
+    data.height = m_desc.Height;
+    data.depth = m_desc.Depth;
+    data.layers = m_desc.ArraySize;
+    data.levels = m_desc.MipLevels;
+    data.samples = samples;
+    data.usage = m_desc.Usage;
+    data.format = uint32_t(m_desc.Format);
+    data.type = uint32_t(m_type);
+    const VkFormat format = m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED
+      ? m_mapping.ConversionFormatInfo.FormatColor
+      : m_mapping.FormatColor;
+    if (format != VK_FORMAT_UNDEFINED) {
+      for (uint32_t level = 0; level < data.levels; ++level) {
+        data.bytes += util::computeImageDataSize(format, GetExtentMip(level)) * data.layers * data.samples;
+      }
+    }
+    data.imageBytes = m_image != nullptr ? m_image->memSize() : 0;
+    m_gameTargetRecord = m_device->GetGameTargetLog().add(data);
+    if (m_image != nullptr) {
+      m_image->setGameTargetRecord(m_gameTargetRecord);
+    }
+  }
+
+  void D3D9CommonTexture::RecordTrackedUse(GameTargetUse use) const {
+    if (D3D9RenderTargetOptions::logGameRenderTargetUse()) {
+      m_gameTargetRecord->record(use, m_device->GetDXVKDevice()->getPresentCount());
+    }
+  }
+  // NV-DXVK end
+
   D3D9CommonTexture::~D3D9CommonTexture() {
+    // NV-DXVK start: Game render target use census.
+    if (m_gameTargetRecord) {
+      m_gameTargetRecord->release();
+    }
+    // NV-DXVK end
     // NV-DXVK start: R13 leave the device's resident set before any member goes; count the copies out
     if (m_memoryManaged) {
       m_device->ForgetManagedTexture(this);

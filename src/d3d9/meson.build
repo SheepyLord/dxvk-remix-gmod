@@ -95,6 +95,9 @@ d3d9_src = [
   'rtx_fork_buffer_lock.h',
   'rtx_fork_buffer_lock_options.h',
   # NV-DXVK end
+  # NV-DXVK start: Game render target use census.
+  'rtx_fork_render_target_options.h',
+  # NV-DXVK end
 ]
 
 remix_with_shim = get_option('remix_with_shim')

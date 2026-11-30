@@ -2519,6 +2519,7 @@ namespace {
     dxvk::D3D9Surface* surface = static_cast<dxvk::D3D9Surface*>(source);
     dxvk::D3D9CommonTexture* texInfo = surface ? surface->GetCommonTexture() : nullptr;
     if (texInfo) {
+      texInfo->RecordGameTargetUse(dxvk::GameTargetUse::VkImage);
       *out_vkImage = reinterpret_cast<uint64_t>(texInfo->GetImage()->handle());
       return REMIXAPI_ERROR_CODE_SUCCESS;
     }
@@ -2640,6 +2641,7 @@ namespace {
       }
     };
 
+    destTexInfo->RecordGameTargetUse(dxvk::GameTargetUse::RenderingOutput);
     auto* presenter = remixDevice->GetExternalPresenter();
     if (copyOnPresent && presenter) {
       presenter->queuePresentTask(std::move(copyTask));

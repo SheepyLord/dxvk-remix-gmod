@@ -951,6 +951,11 @@ namespace dxvk {
 
     void BindIndices();
 
+    // NV-DXVK start: Game render target use census.
+    GameTargetLog& GetGameTargetLog() { return m_gameTargetLog; }
+    void LogGameRenderTargets(bool final = false);
+    // NV-DXVK end
+
     D3D9DeviceLock LockDevice() {
       return m_multithread.AcquireLock();
     }
@@ -1257,6 +1262,10 @@ namespace dxvk {
       UINT Subresource);
 
     uint64_t GetCurrentSequenceNumber();
+
+    // NV-DXVK start: Game render target use census.
+    GameTargetLog                   m_gameTargetLog;
+    // NV-DXVK end
 
     Com<D3D9InterfaceEx>            m_parent;
     D3DDEVTYPE                      m_deviceType;
