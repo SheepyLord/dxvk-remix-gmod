@@ -21,9 +21,7 @@
 */
 #pragma once
 
-// Policy for the memory of static managed textures (R13): one copy of each texture's data,
-// and GPU images released when they hold more than a budget and were not used for a while.
-// Pure functions, so the unit tests can check the rules without a device.
+// Residency policy for restorable static managed textures.
 
 #include <algorithm>
 #include <cctype>
@@ -44,6 +42,7 @@ namespace dxvk::managed_memory {
   // An image is released only after this many presented seconds without a draw: a minute
   // covers turning around, menus and short trips, so normal play never re-uploads.
   constexpr uint32_t kDefaultImageIdleSeconds = 60;
+  constexpr uint32_t kDefaultLongIdleSeconds = 300;
   // A CPU copy is released this many presented seconds after the texture's last lock, so a
   // texture the game keeps writing or reading never pays a read-back per lock.
   constexpr uint32_t kDefaultHostCopyIdleSeconds = 10;
@@ -51,6 +50,8 @@ namespace dxvk::managed_memory {
   // drop references, but freeing thousands of images at once would still stall a frame.
   constexpr uint64_t kReadbackBytesPerPass = 256 * kMiB;
   constexpr uint64_t kReleaseBytesPerPass  = 2 * kGiB;
+  constexpr size_t kIdleCandidatesPerPass = 256;
+  constexpr size_t kIdleImagesPerPass = 16;
 
   enum class Mode : int32_t { Auto = -1, Off = 0, On = 1 };
 
@@ -80,17 +81,24 @@ namespace dxvk::managed_memory {
     bool     releaseHostCopies = false;
     bool     releaseAuto = false;    // decided from the computer's RAM and VRAM
     uint32_t imageIdleSeconds = kDefaultImageIdleSeconds;
+    uint32_t longIdleSeconds = 0;
     uint32_t hostCopyIdleSeconds = kDefaultHostCopyIdleSeconds;
 
+    bool overBudget(uint64_t residentBytes) const {
+      return budgetBytes && residentBytes > budgetBytes;
+    }
+
     bool active() const {
-      return budgetBytes != 0 || releaseHostCopies;
+      return budgetBytes || longIdleSeconds || releaseHostCopies;
     }
   };
 
   // budgetMiB: -1 automatic (VRAM / 4), 0 off, otherwise MiB. vramBytes is the largest
   // device-local heap, ramBytes the installed physical memory; 0 means unknown.
-  inline Policy resolvePolicy(int32_t budgetMiB, Mode releaseHostCopies, uint64_t vramBytes, uint64_t ramBytes) {
+  inline Policy resolvePolicy(int32_t budgetMiB, Mode releaseHostCopies, uint64_t vramBytes, uint64_t ramBytes,
+                              uint32_t longIdleSeconds = 0) {
     Policy policy;
+    policy.longIdleSeconds = longIdleSeconds;
     if (budgetMiB < 0) {
       policy.budgetAuto = true;
       policy.budgetBytes = vramBytes / 4;
@@ -119,49 +127,71 @@ namespace dxvk::managed_memory {
     uint64_t bytes = 0;          // GPU bytes the release frees
     uint32_t lastUseTick = 0;    // presented second of the last draw, upload or creation
     bool     needsReadback = false; // its CPU copy was released: read it back before the image goes
+    uint32_t lastLockTick = 0;
+    bool     allowIdleRelease = true;
   };
 
-  // Indices of the candidates to release, least recently used first, until the resident
-  // bytes fit the budget. Candidates used within idleTicks are never chosen, so the result
-  // may leave the resident bytes over the budget. Read-backs and releases are capped per pass;
-  // the first candidate of each kind is always allowed so one huge texture cannot stall it.
+  // Both reasons share the byte limits. One oversized image of each kind can still make progress.
   inline std::vector<size_t> selectForRelease(const std::vector<Candidate>& candidates,
-                                              uint64_t residentBytes, uint64_t budgetBytes,
-                                              uint32_t nowTick, uint32_t idleTicks,
-                                              uint64_t maxReadbackBytes = kReadbackBytesPerPass,
-                                              uint64_t maxReleaseBytes = kReleaseBytesPerPass) {
+                                              uint64_t residentBytes, const Policy& policy, uint32_t nowTick) {
     std::vector<size_t> result;
-    if (budgetBytes == 0 || residentBytes <= budgetBytes)
+    const bool pressure = policy.overBudget(residentBytes);
+    if (!pressure && !policy.longIdleSeconds) {
       return result;
+    }
 
-    std::vector<size_t> order;
+    struct Choice {
+      size_t index;
+      uint32_t lastUse;
+      bool pressure;
+      bool longIdle;
+    };
+    std::vector<Choice> order;
     for (size_t i = 0; i < candidates.size(); i++) {
       const Candidate& c = candidates[i];
-      if (c.bytes != 0 && nowTick >= c.lastUseTick && nowTick - c.lastUseTick >= idleTicks)
-        order.push_back(i);
+      const uint32_t lastUse = policy.longIdleSeconds ? std::max(c.lastUseTick, c.lastLockTick) : c.lastUseTick;
+      if (!c.bytes || nowTick < lastUse) {
+        continue;
+      }
+      const uint32_t age = nowTick - lastUse;
+      const bool forBudget = pressure && age >= policy.imageIdleSeconds;
+      const bool longIdle = policy.longIdleSeconds && c.allowIdleRelease && age >= policy.longIdleSeconds;
+      if (forBudget || longIdle) {
+        order.push_back({i, lastUse, forBudget, longIdle});
+      }
     }
-    std::stable_sort(order.begin(), order.end(), [&candidates] (size_t a, size_t b) {
-      if (candidates[a].lastUseTick != candidates[b].lastUseTick)
-        return candidates[a].lastUseTick < candidates[b].lastUseTick;
-      return candidates[a].bytes > candidates[b].bytes;
+    std::stable_sort(order.begin(), order.end(), [&candidates](const Choice& a, const Choice& b) {
+      if (a.lastUse != b.lastUse) {
+        return a.lastUse < b.lastUse;
+      }
+      return candidates[a.index].bytes > candidates[b.index].bytes;
     });
 
-    uint64_t excess = residentBytes - budgetBytes;
+    uint64_t excess = pressure ? residentBytes - policy.budgetBytes : 0;
     uint64_t readback = 0, released = 0;
-    for (size_t index : order) {
-      if (excess == 0)
+    size_t idleReleases = 0;
+    for (const Choice& choice : order) {
+      if (!excess && (!policy.longIdleSeconds || idleReleases == kIdleImagesPerPass)) {
         break;
-      const Candidate& c = candidates[index];
+      }
+      const bool forBudget = excess && choice.pressure;
+      if (!forBudget && (!choice.longIdle || idleReleases == kIdleImagesPerPass)) {
+        continue;
+      }
+      const Candidate& c = candidates[choice.index];
       if (c.needsReadback) {
-        if (readback != 0 && readback + c.bytes > maxReadbackBytes)
+        if (readback && readback + c.bytes > kReadbackBytesPerPass) {
           continue;
+        }
         readback += c.bytes;
       } else {
-        if (released != 0 && released + c.bytes > maxReleaseBytes)
+        if (released && released + c.bytes > kReleaseBytesPerPass) {
           continue;
+        }
         released += c.bytes;
       }
-      result.push_back(index);
+      result.push_back(choice.index);
+      idleReleases += !forBudget;
       excess -= std::min(excess, c.bytes);
     }
     return result;

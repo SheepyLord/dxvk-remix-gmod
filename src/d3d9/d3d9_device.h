@@ -31,7 +31,7 @@
 #include <unordered_map>
 // NV-DXVK start: R13 managed texture memory
 #include <chrono>
-#include <unordered_set>
+#include <set>
 #include "d3d9_managed_memory.h"
 // NV-DXVK end
 #include "d3d9_rtx.h"
@@ -1061,6 +1061,7 @@ namespace dxvk {
     bool IsManagedTextureBound(const D3D9CommonTexture* pResource) const;
     void ReleaseIdleHostCopies();
     void ReleaseIdleManagedImages();
+    void UntrackManagedImage(D3D9CommonTexture* pResource);
     void FinishManagedReadbacks();
     void StartManagedReadback(D3D9CommonTexture* pResource);
     void ReleaseManagedImage(D3D9CommonTexture* pResource);
@@ -1323,7 +1324,8 @@ namespace dxvk {
     // guarded by m_managedMutex; the passes also hold the device lock, like every lock and upload.
     managed_memory::Policy          m_managedMemoryPolicy;
     dxvk::mutex                     m_managedMutex;
-    std::unordered_set<D3D9CommonTexture*> m_managedResident;
+    std::set<D3D9CommonTexture*>    m_managedResident;
+    decltype(m_managedResident)::iterator m_managedIdleCursor = m_managedResident.end();
     std::vector<D3D9CommonTexture*> m_managedReadbacks;
     uint64_t                        m_managedResidentBytes = 0;
     uint32_t                        m_managedTick = 1;     // presented seconds, at most one per pass

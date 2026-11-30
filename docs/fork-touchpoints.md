@@ -4272,3 +4272,13 @@ The emitted lights and the standalone library shaders keep their physical illumi
   independent march and phase directions. The common/composite bindings, sky
   provider, visible-disc helper and composite carry the lower atmosphere, clouds,
   motion and haze to camera misses and specular and indirect gathers.
+
+## Long-idle managed game textures
+
+- `src/d3d9/d3d9_options.{h,cpp}` reads `d3d9.managedTextureLongIdleSeconds` at device creation.
+  `d3d9_managed_memory.h` selects restorable long-idle images alongside the existing pressure candidates.
+  `tests/rtx/unit/test_managed_texture_memory.cpp` covers both timers, locks, the budget boundary and the work limits.
+- `src/d3d9/d3d9_device.{h,cpp}` advances a cursor over at most 256 residents per one-second pass below budget.
+  At most 16 extra images share the pressure pass's byte limits. A GPU-only image follows the existing readback,
+  cancellation and restore path. The device and allocator account for releases at their respective lifetimes.
+- `rtx_option_manager.cpp` includes the D3D9 launch option in the generated `RtxOptions.md`.

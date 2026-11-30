@@ -98,6 +98,8 @@ namespace dxvk {
       isGmod ? managed_memory::Mode::Auto : managed_memory::Mode::Off));
     this->managedTextureIdleSeconds = config.getOption<uint32_t>("d3d9.managedTextureIdleSeconds",
       managed_memory::kDefaultImageIdleSeconds, "DXVK_MANAGED_TEXTURE_IDLE_SECONDS");
+    this->managedTextureLongIdleSeconds = config.getOption<uint32_t>("d3d9.managedTextureLongIdleSeconds",
+      isGmod ? managed_memory::kDefaultLongIdleSeconds : 0u, "DXVK_MANAGED_TEXTURE_LONG_IDLE_SECONDS");
     this->managedHostCopyIdleSeconds = config.getOption<uint32_t>("d3d9.managedHostCopyIdleSeconds",
       managed_memory::kDefaultHostCopyIdleSeconds, "DXVK_MANAGED_HOST_COPY_IDLE_SECONDS");
     // NV-DXVK end

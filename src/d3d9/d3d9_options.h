@@ -71,6 +71,7 @@ namespace dxvk {
     /// Presented seconds without use before an image may be released, and after the last
     /// lock before a CPU copy may be released.
     uint32_t managedTextureIdleSeconds;
+    uint32_t managedTextureLongIdleSeconds;
     uint32_t managedHostCopyIdleSeconds;
     // NV-DXVK end
 
