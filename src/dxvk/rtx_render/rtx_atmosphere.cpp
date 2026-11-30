@@ -33,7 +33,6 @@
 #include "rtx_global_volumetrics.h"
 #include "rtx_vr_math.h"
 #include "rtx_moon_daylight.h"  // the Moon by day: its light by the real Moon's phase law (ADR 0207)
-#include "rtx_night_sky_layers.h"  // the night sky editor: each layer's weight and colour (ADR 0227)
 #include "rtx_render/rtx_shader_manager.h"
 #include "rtx/pass/common_binding_indices.h"
 #include "rtx/pass/atmosphere/transmittance_lut_binding_indices.h"
@@ -785,28 +784,28 @@ void RtxAtmosphere::applyEclipses(AtmosphereArgs& args) const {
   }
 }
 
-void RtxAtmosphere::loadSkyTexture(Rc<DxvkContext> ctx, SkyTexture& tex, const std::string& option, const char* what) {
+bool RtxAtmosphere::loadSkyTexture(Rc<DxvkContext> ctx, SkyTexture& tex, const std::string& option, const char* what, bool allowLoad) {
   const std::string path = resolveSkyTexturePath(option);
-  if (path == tex.path) {
-    return;
+  if (path == tex.path || (!allowLoad && !path.empty())) {
+    return false;
   }
   tex.path = path;
   tex.image = nullptr;
   tex.view = nullptr;
   if (path.empty()) {
-    return;
+    return false;
   }
 
   Rc<AssetData> asset = AssetDataManager::get().findAsset(path);
   if (asset == nullptr) {
     Logger::warn(str::format("[RTX Atmosphere] ", what, " texture missing or unreadable, keeping the procedural sky: ", path));
-    return;
+    return true;
   }
   const AssetInfo& info = asset->info();
   const DxvkFormatInfo* formatInfo = imageFormatInfo(info.format);
   if (info.type != AssetType::Image2D || info.mipLevels == 0 || formatInfo == nullptr) {
     Logger::warn(str::format("[RTX Atmosphere] ", what, " texture is not a 2D DDS image: ", path));
-    return;
+    return true;
   }
 
   DxvkImageCreateInfo desc;
@@ -830,7 +829,7 @@ void RtxAtmosphere::loadSkyTexture(Rc<DxvkContext> ctx, SkyTexture& tex, const s
     const void* data = asset->data(0, int(level));
     if (data == nullptr) {
       Logger::warn(str::format("[RTX Atmosphere] ", what, " texture has an unreadable mip ", level, ": ", path));
-      return;
+      return true;
     }
     // updateImage takes its pitches in bytes per row (and layer) of blocks.
     const VkExtent3D levelExtent = util::computeMipLevelExtent(desc.extent, level);
@@ -861,6 +860,7 @@ void RtxAtmosphere::loadSkyTexture(Rc<DxvkContext> ctx, SkyTexture& tex, const s
   tex.view = m_device->createImageView(image, viewInfo);
   Logger::info(str::format("[RTX Atmosphere] Loaded the ", what, " texture (", desc.extent.width, "x",
                            desc.extent.height, ", ", desc.mipLevels, " mips): ", path));
+  return true;
 }
 
 void RtxAtmosphere::ensureSkyTextureStandIn(Rc<DxvkContext> ctx) {
@@ -902,34 +902,57 @@ void RtxAtmosphere::ensureSkyTextureStandIn(Rc<DxvkContext> ctx) {
   }
 }
 
-void RtxAtmosphere::loadSkyTextures(Rc<DxvkContext> ctx) {
+void RtxAtmosphere::loadMoonTextures(Rc<DxvkContext> ctx) {
   ensureSkyTextureStandIn(ctx);
 
-  // Only what is switched on stays resident: the star map alone is tens of megabytes.
   const bool moonTextures = RtxAtmosphere::moonTextureEnable();
   loadSkyTexture(ctx, m_moonAlbedo, moonTextures ? RtxAtmosphere::moonAlbedoTexture() : std::string(), "Moon albedo");
   loadSkyTexture(ctx, m_moonNormal, moonTextures ? RtxAtmosphere::moonNormalTexture() : std::string(), "Moon relief");
-  loadNightImage(ctx, RtxAtmosphere::starMapEnable());
 }
 
-uint32_t RtxAtmosphere::loadNightImage(Rc<DxvkContext> ctx, bool starMap) {
+void RtxAtmosphere::releaseNightImage() {
+  m_starMap = {};
+  m_starMapConstellations = {};
+  m_starMapGalaxy = {};
+  m_starMapNebula = {};
+  m_nightImageResidency = {};
+}
+
+uint32_t RtxAtmosphere::loadNightImage(Rc<DxvkContext> ctx, bool enabled, float sunY, float daylight) {
+  using Clock = nightsky::ImageResidency::Clock;
+  const auto start = Clock::now();
   ensureSkyTextureStandIn(ctx);
-  // The night sky editor (fork — ADR 0227): a layer turned down to 0 is neither drawn nor kept. Turning
-  // it up again loads its file again.
-  const auto layer = [starMap](float brightness, const std::string& path) {
-    return (starMap && nightsky::layerWeight(brightness) > 0.0f) ? path : std::string();
+  const auto mode = enabled
+    ? m_nightImageResidency.update(starMapReleaseInDaylight(), sunY, daylight, start)
+    : nightsky::ImageLoad::Release;
+  if (mode == nightsky::ImageLoad::Release) {
+    releaseNightImage();
+    return 0;
+  }
+
+  uint32_t attempts = 0;
+  uint32_t loaded = 0;
+  uint64_t bytes = 0;
+  const auto layer = [&](SkyTexture& tex, float brightness, const std::string& path, const char* name) {
+    const bool allowLoad = mode == nightsky::ImageLoad::Full || attempts == 0;
+    if (loadSkyTexture(ctx, tex, nightsky::layerWeight(brightness) > 0.0f ? path : std::string(), name, allowLoad)) {
+      ++attempts;
+      if (tex.image != nullptr) {
+        ++loaded;
+        bytes += tex.image->memSize();
+      }
+    }
   };
-  loadSkyTexture(ctx, m_starMap, layer(RtxAtmosphere::starMapStarBrightness(), RtxAtmosphere::starMapTexture()),
-                 "night sky stars");
-  loadSkyTexture(ctx, m_starMapGalaxy, layer(RtxAtmosphere::starMapGalaxyBrightness(), RtxAtmosphere::starMapGalaxyTexture()),
-                 "night sky galaxy");
-  loadSkyTexture(ctx, m_starMapNebula, layer(RtxAtmosphere::starMapNebulaBrightness(), RtxAtmosphere::starMapNebulaTexture()),
-                 "night sky nebula");
-  // The constellations' bright stars: the file beside the nebula's, in its mapping (rtx_night_sky_layers.h).
-  loadSkyTexture(ctx, m_starMapConstellations,
-                 layer(RtxAtmosphere::starMapConstellationBrightness(),
-                       nightsky::constellationTexturePath(RtxAtmosphere::starMapNebulaTexture())),
-                 "night sky constellations");
+  layer(m_starMap, starMapStarBrightness(), starMapTexture(), "night sky stars");
+  layer(m_starMapGalaxy, starMapGalaxyBrightness(), starMapGalaxyTexture(), "night sky galaxy");
+  layer(m_starMapNebula, starMapNebulaBrightness(), starMapNebulaTexture(), "night sky nebula");
+  layer(m_starMapConstellations, starMapConstellationBrightness(), nightsky::constellationTexturePath(starMapNebulaTexture()),
+        "night sky constellations");
+  if (attempts) {
+    const double ms = std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+    Logger::info(str::format("[RTX Atmosphere] Night image load: ", loaded, "/", attempts, " layers, ", bytes,
+                             " image bytes, ", ms, " ms CPU (DDS read and upload recording)"));
+  }
   return (m_starMap.view != nullptr ? kNumosNightStars : 0u)
        | (m_starMapConstellations.view != nullptr ? kNumosNightConstellations : 0u)
        | (m_starMapGalaxy.view != nullptr ? kNumosNightGalaxy : 0u)
@@ -1089,7 +1112,7 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
     }
   }
   // The night sky editor (fork — ADR 0227): each layer's weight and colour, the sum's limit and the
-  // shooting stars (rtx_night_sky_layers.h). A layer at weight 0 is not loaded (loadSkyTextures).
+  // shooting stars (rtx_night_sky_layers.h). A layer at weight 0 is not loaded.
   args.starMapStarWeight              = nightsky::layerWeight(RtxAtmosphere::starMapStarBrightness());
   args.starMapConstellationWeight     = nightsky::layerWeight(RtxAtmosphere::starMapConstellationBrightness());
   args.starMapGalaxyWeight            = nightsky::layerWeight(RtxAtmosphere::starMapGalaxyBrightness());
@@ -1103,21 +1126,6 @@ AtmosphereArgs RtxAtmosphere::getAtmosphereArgs() const {
   args.shootingStarChance             = nightsky::shootingStarChance(RtxAtmosphere::shootingStarsPerMinute());
   args.shootingStarBrightness         = std::clamp(RtxAtmosphere::shootingStarBrightness(), 0.0f, nightsky::kMaxBrightness);
   args.nightSkyEditorPad0             = 0.0f;
-  if (RtxAtmosphere::starMapEnable()) {
-    if (m_starMap.view != nullptr)       args.skyTextureFlags |= SKY_TEXTURE_STAR_MAP;
-    if (m_starMapGalaxy.view != nullptr) args.skyTextureFlags |= SKY_TEXTURE_GALAXY;
-    if (m_starMapNebula.view != nullptr) args.skyTextureFlags |= SKY_TEXTURE_NEBULA;
-    if (m_starMapConstellations.view != nullptr) args.skyTextureFlags |= SKY_TEXTURE_CONSTELLATIONS;
-    // The image's night with whichever layers are in; with every layer turned off, a night without
-    // stars rather than the procedural field, which stays only while no layer's file could be loaded.
-    const bool anyLayer = (args.skyTextureFlags & (SKY_TEXTURE_STAR_MAP | SKY_TEXTURE_GALAXY | SKY_TEXTURE_NEBULA
-                                                   | SKY_TEXTURE_CONSTELLATIONS)) != 0u;
-    const bool allOff = args.starMapStarWeight == 0.0f && args.starMapConstellationWeight == 0.0f
-                     && args.starMapGalaxyWeight == 0.0f && args.starMapNebulaWeight == 0.0f;
-    if (anyLayer || allOff) {
-      args.skyTextureFlags |= SKY_TEXTURE_NIGHT_IMAGE;
-    }
-  }
   if (RtxAtmosphere::eclipseEnable()) {
     args.skyTextureFlags |= SKY_TEXTURE_ECLIPSES;
   }
@@ -3101,6 +3109,9 @@ AtmosphereArgs RtxAtmosphere::updateFrame(RtxContext& ctx,
 
   AtmosphereArgs args{};
   if (device()->getCommon()->skyMode() != SkyMode::Numos) {
+    if (starMapReleaseInDaylight()) {
+      releaseNightImage();
+    }
     syncDistantLights(ctx.getSceneManager().getLightManager(), args);
     return args;
   }
@@ -3176,7 +3187,7 @@ AtmosphereArgs RtxAtmosphere::updateFrame(RtxContext& ctx,
 
   // Sky textures: (re)load on a path change, and size one traced pixel for their mip selection,
   // with the mip bias the materials get (a temporal upscaler resolves finer than a traced pixel).
-  loadSkyTextures(&ctx);
+  loadMoonTextures(&ctx);
   const float skyMipBias = std::clamp(ctx.getSceneManager().getTotalMipBias(), -3.0f, 3.0f);
   m_skyPixelAngle = 2.0f * tanHalfFovY / float(std::max(downscaledExtent3D.height, 1u)) * std::exp2(skyMipBias);
   // NV-DXVK start: poster (GMod): a poster's pixel is its scale smaller (rtx_poster.h)
@@ -3185,6 +3196,28 @@ AtmosphereArgs RtxAtmosphere::updateFrame(RtxContext& ctx,
 
   computeLuts(&ctx);
   args = getAtmosphereArgs();
+  const bool imageNight = starMapEnable();
+  const uint32_t layers = loadNightImage(&ctx, imageNight, args.sunDirection.y, args.sunEclipseLight);
+  if (imageNight) {
+    if (layers & kNumosNightStars) {
+      args.skyTextureFlags |= SKY_TEXTURE_STAR_MAP;
+    }
+    if (layers & kNumosNightGalaxy) {
+      args.skyTextureFlags |= SKY_TEXTURE_GALAXY;
+    }
+    if (layers & kNumosNightNebula) {
+      args.skyTextureFlags |= SKY_TEXTURE_NEBULA;
+    }
+    if (layers & kNumosNightConstellations) {
+      args.skyTextureFlags |= SKY_TEXTURE_CONSTELLATIONS;
+    }
+    // All layers at zero means an intentionally starless sky. Missing files keep the procedural fallback.
+    const bool allOff = args.starMapStarWeight == 0.0f && args.starMapConstellationWeight == 0.0f
+                     && args.starMapGalaxyWeight == 0.0f && args.starMapNebulaWeight == 0.0f;
+    if (layers || allOff) {
+      args.skyTextureFlags |= SKY_TEXTURE_NIGHT_IMAGE;
+    }
+  }
   syncDistantLights(ctx.getSceneManager().getLightManager(), args);
   return args;
 }

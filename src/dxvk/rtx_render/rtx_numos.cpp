@@ -561,8 +561,9 @@ namespace dxvk {
       ctx.bindResourceView(COMPOSITE_SKY_NIGHT_GALAXY, nullptr, nullptr);
       ctx.bindResourceView(COMPOSITE_SKY_NIGHT_NEBULA, nullptr, nullptr);
       ctx.bindResourceView(COMPOSITE_SKY_NIGHT_CONSTELLATIONS, nullptr, nullptr);
-      if (constants.skyMode == static_cast<uint32_t>(SkyMode::SkyboxRasterization))
-        ctx.getCommonObjects()->metaAtmosphere().loadNightImage(&ctx, false);
+      if (constants.skyMode == static_cast<uint32_t>(SkyMode::SkyboxRasterization)) {
+        ctx.getCommonObjects()->metaAtmosphere().releaseNightImage();
+      }
       m_impl->gpu.endFrame();
       return;
     }

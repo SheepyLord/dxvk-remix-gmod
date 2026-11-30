@@ -197,6 +197,9 @@ dxvk_src = files([
   'rtx_render/rtx_atmosphere_ui.cpp',
   'rtx_render/rtx_moon_daylight.h',
   'rtx_render/rtx_night_sky_layers.h',
+  # NV-DXVK start: night sky residency uses the shader fade boundaries
+  'shaders/rtx/pass/atmosphere/night_sky_visibility.h',
+  # NV-DXVK end
   'shaders/rtx/utility/adaptive_emission.h',
   'shaders/rtx/utility/legacy_blending.h',
   'rtx_render/rtx_auto_exposure.cpp',

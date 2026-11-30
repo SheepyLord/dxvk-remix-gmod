@@ -4282,3 +4282,16 @@ The emitted lights and the standalone library shaders keep their physical illumi
   At most 16 extra images share the pressure pass's byte limits. A GPU-only image follows the existing readback,
   cancellation and restore path. The device and allocator account for releases at their respective lifetimes.
 - `rtx_option_manager.cpp` includes the D3D9 launch option in the generated `RtxOptions.md`.
+
+## Night sky image residency
+
+- `rtx_atmosphere.{h,cpp}` owns the four DDS images and the live `rtx.atmosphere.starMapReleaseInDaylight` option.
+  Standard prepares them from the final frame's Sun direction and eclipse light. `rtx_fork_numos_night.cpp` supplies
+  the Enhanced renderer's corresponding values before binding the camera and reflection views. `rtx_numos.cpp`
+  drops the cache when leaving Enhanced for the game sky.
+- `rtx_night_sky_layers.h` starts preloading one layer per frame before first visibility. A clock or eclipse jump
+  loads any remaining layers on the same command stream before sampling. Release requires ten real seconds of clear
+  daylight. The load log measures CPU time spent reading DDS files and recording uploads.
+- `pass/atmosphere/night_sky_visibility.h` shares the two fade boundaries with `atmosphere_sky.slangh` and
+  `pass/numos/numos_night.h`. `src/dxvk/meson.build` registers the header. `test_night_sky_layers.cpp` checks
+  twilight, eclipses, clock jumps, sustained daylight and live option changes.

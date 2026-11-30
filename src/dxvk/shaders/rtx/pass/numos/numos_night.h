@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include "rtx/pass/atmosphere/night_sky_visibility.h"
 #include "rtx/utility/shader_types.h"
 
 static const uint kNumosNightStars = 1u;
@@ -44,8 +45,8 @@ inline float numosNightFade(float start, float full, float depth) {
 }
 
 inline vec2 numosNightTwilight(float sunY, float daylight) {
-  const float totality = 1.f - numosNightFade(.001f, .006f, daylight);
-  const float early = numosNightFade(.02f, .15f, -sunY);
+  const float totality = 1.f - numosNightFade(.001f, kNightSkyEclipseFadeStart, daylight);
+  const float early = numosNightFade(kNightSkyStarFadeStart, .15f, -sunY);
   const float deep = numosNightFade(.14f, .30f, -sunY);
   return vec2(early > totality ? early : totality, deep > totality ? deep : totality);
 }

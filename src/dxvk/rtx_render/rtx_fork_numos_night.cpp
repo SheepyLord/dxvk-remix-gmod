@@ -10,8 +10,11 @@ namespace dxvk {
   // of Standard's image/procedural choice. None of Standard's atmosphere passes run here.
   NumosNightArgs prepareNumosNight(RtxContext& ctx, bool image, const numos::FrameOutputs& out, const NumosSolarEclipse& eclipse) {
     NumosNightArgs n {};
-    n.flags = ctx.getCommonObjects()->metaAtmosphere().loadNightImage(&ctx, image);
-    if (image) n.flags |= kNumosNightImage;
+    const float sunY = out.args.sunDirection.y;
+    n.flags = ctx.getCommonObjects()->metaAtmosphere().loadNightImage(&ctx, image, sunY, eclipse.daylight);
+    if (image) {
+      n.flags |= kNumosNightImage;
+    }
     n.weight = vec4(
       nightsky::layerWeight(RtxAtmosphere::starMapStarBrightness()),
       nightsky::layerWeight(RtxAtmosphere::starMapConstellationBrightness()),
@@ -35,7 +38,6 @@ namespace dxvk {
     n.totalityStarGain = eclipse.totalityStarGain;
     const auto full = eclipse.fullSun * out.radianceScale;
     n.fullSun = vec3(full.x, full.y, full.z);
-    const float sunY = out.args.sunDirection.y;
     const vec2 twilight = numosNightTwilight(sunY, eclipse.daylight);
     n.starFade = twilight.x;
     n.deepFade = twilight.y;

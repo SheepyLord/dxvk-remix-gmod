@@ -35,6 +35,7 @@
 // stay in atmosphere_common.slangh and are pulled in via the include below.
 
 #include "rtx/pass/atmosphere/atmosphere_common.slangh"
+#include "rtx/pass/atmosphere/night_sky_visibility.h"
 
 // ============================================================================
 // Night sky — stars, galactic band, shooting stars, airglow
@@ -400,7 +401,7 @@ vec3 evalStarMap(vec3 dir, AtmosphereArgs args) {
   // full by 9 degrees down, a night sky in the middle of nautical twilight).
   // Lifted again in a solar eclipse's totality, as the stars are.
   float deepNight = smoothstep(0.14f, 0.30f, -args.sunDirection.y);
-  deepNight = max(deepNight, 1.0f - smoothstep(0.001f, 0.006f, args.sunEclipseLight));
+  deepNight = max(deepNight, 1.0f - smoothstep(0.001f, kNightSkyEclipseFadeStart, args.sunEclipseLight));
   vec3 P, M, W;
   getCelestialFrame(args, P, M, W);
   float sinDec = clamp(dot(dir, P), -1.0f, 1.0f);
@@ -490,15 +491,14 @@ void evalNightSky(vec3 viewDir, AtmosphereArgs args,
   // Civil twilight ends at -6° (sunDirection.y ≈ -0.105)
   // Stars become visible around nautical twilight
   // sunElevation is sunDirection.y: negative = below horizon
-  const float kStarFadeStart = 0.02f;   // Stars start appearing when sun is 1° below horizon
   const float kStarFadeFull = 0.15f;    // Full star brightness when sun is ~8.5° below
 
   // -sunElevation is positive when sun is below horizon
   float belowHorizon = -sunElevation;
-  float nightFactor = smoothstep(kStarFadeStart, kStarFadeFull, belowHorizon);
+  float nightFactor = smoothstep(kNightSkyStarFadeStart, kStarFadeFull, belowHorizon);
   // The totality of a solar eclipse darkens the day sky enough for the stars
   // (fork — 2026-10-29). sunEclipseLight is 1 outside an eclipse.
-  nightFactor = max(nightFactor, 1.0f - smoothstep(0.001f, 0.006f, args.sunEclipseLight));
+  nightFactor = max(nightFactor, 1.0f - smoothstep(0.001f, kNightSkyEclipseFadeStart, args.sunEclipseLight));
   if (nightFactor <= 0.0f) return;
 
   // Atmospheric extinction for stars near horizon — gentle fade only

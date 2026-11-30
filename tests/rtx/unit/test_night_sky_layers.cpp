@@ -34,6 +34,34 @@ int main() {
   using namespace dxvk::nightsky;
   const float nan = std::numeric_limits<float>::quiet_NaN();
 
+  using namespace std::chrono_literals;
+  const ImageResidency::Clock::time_point start{};
+  ImageResidency sky;
+  require(sky.update(true, 1.f, 1.f, start) == ImageLoad::Release, "a daytime start does not read the DDS files");
+  require(sky.update(true, 0.035f, 1.f, start) == ImageLoad::Preload, "preload starts above the horizon");
+  require(sky.update(true, 0.06f, 1.f, start + 1s) == ImageLoad::Preload, "twilight reversal keeps the layers");
+  require(sky.update(true, -kNightSkyStarFadeStart, 1.f, start + 2s) == ImageLoad::Full, "all layers at first starlight");
+  require(sky.update(true, 1.f, 1.f, start + 3s) == ImageLoad::Preload, "the first bright frame starts the grace period");
+  require(sky.update(true, 1.f, 1.f, start + 12s) == ImageLoad::Preload, "nine seconds of daylight keep the images");
+  require(sky.update(true, 1.f, 1.f, start + 13s) == ImageLoad::Release, "ten seconds of daylight drop the images");
+  require(sky.update(true, -1.f, 1.f, start + 14s) == ImageLoad::Full, "a noon to midnight jump loads in the first frame");
+  for (int i = 0; i < 60; ++i) {
+    const auto now = start + 15s + i * 2s;
+    require(sky.update(true, 1.f, 1.f, now) == ImageLoad::Preload, "rapid clock keeps the images by day");
+    require(sky.update(true, -1.f, 1.f, now + 1s) == ImageLoad::Full, "rapid clock keeps the images ready by night");
+  }
+  sky = {};
+  require(sky.update(true, 1.f, 0.04f, start) == ImageLoad::Preload, "a partial eclipse preloads before the stars show");
+  require(sky.update(true, 1.f, kNightSkyEclipseFadeStart, start) == ImageLoad::Full, "an overhead eclipse loads every layer");
+  require(sky.update(true, 1.f, 0.07f, start + 12s) == ImageLoad::Preload, "the eclipse exit margin keeps the layers");
+  require(sky.update(true, 1.f, 0.08f, start + 13s) == ImageLoad::Preload, "clear daylight starts the eclipse exit timer");
+  require(sky.update(true, 1.f, 1.f, start + 23s) == ImageLoad::Release, "clear daylight after an eclipse releases");
+  require(sky.update(false, 1.f, 1.f, start + 24s) == ImageLoad::Full, "live option off loads even at noon");
+  require(sky.update(true, 1.f, 1.f, start + 25s) == ImageLoad::Preload, "turning the option on at noon starts the grace period");
+  require(sky.update(true, 1.f, 1.f, start + 35s) == ImageLoad::Release, "the live option releases at noon");
+  require(sky.update(true, nan, 1.f, start + 36s) == ImageLoad::Full, "unknown elevation keeps every layer ready");
+  require(sky.update(true, 1.f, nan, start + 37s) == ImageLoad::Full, "unknown eclipse light keeps every layer ready");
+
   // At 1 every layer is the image as it was: weight 1, the sum held at 1.
   require(layerWeight(1.0f) == 1.0f, "brightness 1 is weight 1");
   require(layerCeiling(1.0f, 1.0f, 1.0f, 1.0f) == 1.0f, "the image's own clamp at 1");

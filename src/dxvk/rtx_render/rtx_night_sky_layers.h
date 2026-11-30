@@ -13,11 +13,51 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
+#include <optional>
 #include <string>
+
+#include "../shaders/rtx/pass/atmosphere/night_sky_visibility.h"
 
 namespace dxvk {
 namespace nightsky {
+  enum class ImageLoad { Release, Preload, Full };
+
+  class ImageResidency {
+  public:
+    using Clock = std::chrono::steady_clock;
+
+    ImageLoad update(bool releaseInDaylight, float sunY, float daylight, Clock::time_point now) {
+      // A clock jump can cross the whole preload margin in a single frame.
+      if (!releaseInDaylight || !(sunY > -kNightSkyStarFadeStart && daylight > kNightSkyEclipseFadeStart)) {
+        m_wanted = true;
+        m_brightSince.reset();
+        return ImageLoad::Full;
+      }
+
+      if (sunY <= 0.035f || daylight <= 0.04f) {
+        m_wanted = true;
+      }
+      if (m_wanted && sunY >= 0.087f && daylight >= 0.08f) {
+        if (!m_brightSince) {
+          m_brightSince = now;
+        }
+        // Real time keeps a fast clock or an editor scrub from re-reading the DDS files every cycle.
+        if (now - *m_brightSince >= std::chrono::seconds(10)) {
+          m_wanted = false;
+        }
+      } else {
+        m_brightSince.reset();
+      }
+      return m_wanted ? ImageLoad::Preload : ImageLoad::Release;
+    }
+
+  private:
+    bool m_wanted = false;
+    std::optional<Clock::time_point> m_brightSince;
+  };
+
   // The options' ranges: brightness as a multiple of the image's, colour from grey (0) through the
   // image's (1) to twice as strong (2), shooting stars a minute.
   constexpr float kMaxBrightness = 8.0f;

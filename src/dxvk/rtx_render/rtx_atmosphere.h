@@ -23,6 +23,7 @@
 
 #include "rtx_resources.h"
 #include "rtx_mipmap.h"
+#include "rtx_night_sky_layers.h"
 #include "rtx_common_object.h"
 #include "rtx/pass/atmosphere/atmosphere_args.h"
 #include "rtx_option.h"
@@ -554,6 +555,9 @@ public:
                "starMapNebulaTexture), turning with starRotation about the starAxis pole. A missing layer is left "
                "out; with none loaded the procedural sky stays. A layer at brightness 0 is left out too, and with "
                "every layer at 0 the night has no stars at all.");
+    RTX_OPTION("rtx.atmosphere", bool, starMapReleaseInDaylight, true,
+               "Release night sky image layers in sustained daylight and load them ahead of twilight or a solar eclipse. "
+               "Turn off to keep enabled layers resident throughout the day.");
     RTX_OPTION("rtx.atmosphere", std::string, starMapTexture, "atmosphere/stars.dds",
                "DDS star layer: NightSky HD's tiled star sphere (Skyrim's textures\\sky\\skystars.dds), gamma-space "
                "colour and alpha. Relative paths resolve against the runtime's folder.");
@@ -1253,7 +1257,8 @@ public:
                "below the horizon it is night.");
 
   // Shared NightSky HD texture cache. Enhanced can bind just the image, without starting Standard's renderer.
-  uint32_t loadNightImage(Rc<DxvkContext> ctx, bool enabled);
+  uint32_t loadNightImage(Rc<DxvkContext> ctx, bool enabled, float sunY, float daylight);
+  void releaseNightImage();
   void bindNightImage(RtxContext& ctx, uint32_t stars, uint32_t galaxy, uint32_t nebula,
                       uint32_t constellations, uint32_t sampler) const;
 
@@ -1303,17 +1308,16 @@ private:
   void dispatchCloudRender(Rc<DxvkContext> ctx);
   void dispatchCloudSecondaryLut(Rc<DxvkContext> ctx);
 
-  // Sky textures (fork — 2026-10-29). Owned here rather than by the texture manager, whose streaming,
-  // demotion and scene purges suit replacement assets but not a texture that must stay resident for the
-  // whole session. (Re)loaded when its path option changes; see loadSkyTextures.
+  // Sky shaders need every mip of a visible layer, including on the first frame after a clock jump.
   struct SkyTexture {
     std::string       path;   // resolved path last attempted ("" = none)
     Rc<DxvkImage>     image;
     Rc<DxvkImageView> view;   // null while the file is missing or unreadable
   };
   void ensureSkyTextureStandIn(Rc<DxvkContext> ctx);
-  void loadSkyTextures(Rc<DxvkContext> ctx);
-  void loadSkyTexture(Rc<DxvkContext> ctx, SkyTexture& tex, const std::string& option, const char* what);
+  void loadMoonTextures(Rc<DxvkContext> ctx);
+  // Failed reads also consume one preload slot and are cached until the path changes.
+  bool loadSkyTexture(Rc<DxvkContext> ctx, SkyTexture& tex, const std::string& option, const char* what, bool allowLoad = true);
   void applyEclipses(AtmosphereArgs& args) const;
 
   static constexpr uint32_t kTransmittanceLutWidth = 512;
@@ -1403,6 +1407,7 @@ private:
 
   SkyTexture        m_moonAlbedo;
   SkyTexture        m_moonNormal;
+  nightsky::ImageResidency m_nightImageResidency;
   SkyTexture        m_starMap;
   SkyTexture        m_starMapGalaxy;
   SkyTexture        m_starMapNebula;
