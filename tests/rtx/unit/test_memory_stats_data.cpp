@@ -138,9 +138,10 @@ int main(int argc, char** argv) {
   const HANDLE held = CreateFileW(report.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
   check(held != INVALID_HANDLE_VALUE, "Hold the previous marker open without delete sharing");
   snapshot.frame = 44;
-  const auto beforeRetries = steady_clock::now();
-  check(!snapshot.writeCrashReport(directory, reason), "An exhausted sharing-violation retry must fail without throwing");
-  check(steady_clock::now() - beforeRetries >= milliseconds(20), "A held marker must receive two brief replacement retries");
+  // GMod: counted, not timed; two Sleep(10) can measure under 20 ms on Windows' timer.
+  uint32_t attempts = 0;
+  check(!snapshot.writeCrashReport(directory, reason, &attempts), "An exhausted sharing-violation retry must fail without throwing");
+  check(attempts == 3, "A held marker must receive two brief replacement retries");
   check(read() == previous, "Exhausted replacement retries must preserve the previous marker");
   check(!std::filesystem::exists(temporary), "A failed replacement must delete this process's temporary file");
   check(CloseHandle(held) != 0, "Release the held marker");

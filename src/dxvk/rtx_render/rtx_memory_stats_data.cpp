@@ -105,7 +105,11 @@ namespace dxvk {
     return stream.str();
   }
 
-  bool MemorySnapshot::writeCrashReport(const std::filesystem::path& directory, const char* reason) const noexcept {
+  bool MemorySnapshot::writeCrashReport(const std::filesystem::path& directory, const char* reason,
+                                        uint32_t* attempts) const noexcept {
+    if (attempts) {
+      *attempts = 0;
+    }
     try {
 #ifdef _WIN32
       const auto processId = GetCurrentProcessId();
@@ -131,6 +135,9 @@ namespace dxvk {
         // A scanner may briefly hold the old marker; limit added sleeps to 20 ms.
         constexpr uint32_t kAttempts = 3;
         for (uint32_t attempt = 0; attempt < kAttempts; ++attempt) {
+          if (attempts) {
+            *attempts = attempt + 1;
+          }
           if (MoveFileExW(temporary.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
             return true;
           }

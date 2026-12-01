@@ -308,10 +308,14 @@ namespace dxvk {
     // NV-DXVK end
 
   public:
-    WorkerThreadPool(uint8_t numThreads, const char* workerName = "Nameless Worker Thread") 
+    // NV-DXVK start (GMod): minTasks, the most futures its users can hold unread at once. A task's slot is reused
+    // after m_taskCount newer tasks, so it must outlast every future still held (D3D9's draw queue).
+    WorkerThreadPool(uint8_t numThreads, const char* workerName = "Nameless Worker Thread", uint32_t minTasks = 0)
     : m_numThread(std::clamp(numThreads, (uint8_t)1u, (uint8_t)dxvk::thread::hardware_concurrency())) {
       // Note: round up to a closest power-of-two so we can use mask as modulo
-      m_taskCount = 1 << (32 - bit::lzcnt(static_cast<uint32_t>(NumTasksPerThread * m_numThread) - 1));
+      const uint32_t tasks = std::max(static_cast<uint32_t>(NumTasksPerThread * m_numThread), minTasks);
+      m_taskCount = 1 << (32 - bit::lzcnt(tasks - 1));
+    // NV-DXVK end
       m_tasks.reset(new Task[m_taskCount]);
       m_workerTasks.resize(m_numThread);
       m_workerThreads.resize(m_numThread);

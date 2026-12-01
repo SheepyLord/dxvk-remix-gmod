@@ -113,7 +113,10 @@ namespace dxvk {
     std::array<uint64_t, CategoryCount> categories {};
 
     std::string toJson(const char* event, const char* reason = nullptr) const;
-    bool writeCrashReport(const std::filesystem::path& directory, const char* reason = nullptr) const noexcept;
+    // NV-DXVK start (GMod): attempts (optional) receives how many replacements of the marker were tried.
+    bool writeCrashReport(const std::filesystem::path& directory, const char* reason = nullptr,
+                          uint32_t* attempts = nullptr) const noexcept;
+    // NV-DXVK end
   };
 
 }

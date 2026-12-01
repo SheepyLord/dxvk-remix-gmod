@@ -40,7 +40,8 @@ namespace dxvk {
 
   D3D9Rtx::GeometryProcessor& D3D9Rtx::getGeometryWorkers() {
     if (!m_pGeometryWorkers) {
-      m_pGeometryWorkers = std::make_unique<GeometryProcessor>(numGeometryProcessingThreads(), "geometry-processing");
+      m_pGeometryWorkers = std::make_unique<GeometryProcessor>(numGeometryProcessingThreads(), "geometry-processing",
+                                                               kGeometryFuturesInFlight);
     }
     return *m_pGeometryWorkers;
   }
@@ -1064,7 +1065,7 @@ namespace dxvk {
       && m_parent->GetDXVKDevice()->getCommon()->getResources()
         .getRaytracingOutput().m_primaryObjectPicking.isValid();
 
-    return scheduleGeometryJob([boneMatrices, nMat, blendIndices, blendWeights, numBonesPerVertex, vertexCount, collectSkinningDebug, observedMaxBone]()->SkinningData {
+    auto future = scheduleGeometryJob([boneMatrices, nMat, blendIndices, blendWeights, numBonesPerVertex, vertexCount, collectSkinningDebug, observedMaxBone]()->SkinningData {
       ScopedCpuProfileZone();
       uint32_t numBones = numBonesPerVertex;
 
@@ -1176,6 +1177,20 @@ namespace dxvk {
 
       return skinningData;
     });
+    // NV-DXVK start (GMod): a worker queue that is full schedules nothing, and only the job released these holds; a
+    // later lock of the buffer then waited for them forever.
+    if (!future.valid()) {
+      if (blendIndices.ref) {
+        blendIndices.ref->release(DxvkAccess::Read);
+        blendIndices.ref->decRef();
+      }
+      if (blendWeights.ref) {
+        blendWeights.ref->release(DxvkAccess::Read);
+        blendWeights.ref->decRef();
+      }
+    }
+    // NV-DXVK end
+    return future;
   }
 
   template<bool FixedFunction>

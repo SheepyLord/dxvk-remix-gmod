@@ -458,7 +458,7 @@ namespace dxvk {
       && m_parent->GetDXVKDevice()->getCommon()->getResources()
         .getRaytracingOutput().m_primaryObjectPicking.isValid();
 
-    return scheduleGeometryJob([vertexRegions, indexBufferRef = indexBufferRef.ptr(),
+    auto future = scheduleGeometryJob([vertexRegions, indexBufferRef = indexBufferRef.ptr(),
                                  pIndexData, indexStride, indexDataSize, indexCount,
                                  maxIndexValue, vertexShaderHash, geometryDescriptorHash,
                                  vertexLayoutHash, topology = geoData.topology,
@@ -491,6 +491,23 @@ namespace dxvk {
 
       return hashes;
     });
+    // NV-DXVK start (GMod): a worker queue that is full schedules nothing, and only the job released these holds; a
+    // later lock of the buffer then waited for them forever. Released here as hashGeometryData would have.
+    if (!future.valid()) {
+      if (indexStride == 2 || indexStride == 4) {
+        indexBufferRef->release(DxvkAccess::Read);
+        indexBufferRef->decRef();
+      }
+      for (uint32_t i = 0; i < VertexRegions::Count; i++) {
+        const HashQuery& region = vertexRegions[i];
+        if (region.size != 0 && region.ref) {
+          region.ref->release(DxvkAccess::Read);
+          region.ref->decRef();
+        }
+      }
+    }
+    // NV-DXVK end
+    return future;
   }
 
   Future<AxisAlignedBoundingBox> D3D9Rtx::computeAxisAlignedBoundingBox(const RasterGeometry& geoData) {
@@ -511,7 +528,7 @@ namespace dxvk {
     auto vertexBuffer = geoData.positionBuffer.buffer().ptr();
     vertexBuffer->incRef();
 
-    return scheduleGeometryJob([pVertexData, vertexCount, vertexStride, vertexBuffer]()->AxisAlignedBoundingBox {
+    auto future = scheduleGeometryJob([pVertexData, vertexCount, vertexStride, vertexBuffer]()->AxisAlignedBoundingBox {
       ScopedCpuProfileZone();
 
 #if defined(_M_ARM64) || defined(_M_ARM64EC)
@@ -565,5 +582,11 @@ namespace dxvk {
 
       return boundingBox;
     });
+    // NV-DXVK start (GMod): not scheduled (a full worker queue), so the job's reference goes here.
+    if (!future.valid()) {
+      vertexBuffer->decRef();
+    }
+    // NV-DXVK end
+    return future;
   }
 }

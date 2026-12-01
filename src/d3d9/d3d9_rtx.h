@@ -252,6 +252,11 @@ namespace dxvk {
 
     inline static const uint32_t kMaxConcurrentDraws = 6 * 1024; // some games issuing >3000 draw calls per frame...  account for some consumer thread lag with x2
     using GeometryProcessor = WorkerThreadPool<kMaxConcurrentDraws>;
+    // NV-DXVK start (GMod): every draw in the draw queue, the one being made and the one being taken holds up to three
+    // geometry futures (hashes, bounds, skinning) until it is processed; with the default two workers the pool had
+    // 16,384 slots, so a backlog of about 5,500 skinned draws reused a slot whose result was not read yet.
+    static constexpr uint32_t kGeometryFuturesInFlight = 3 * (kMaxConcurrentDraws + 2);
+    // NV-DXVK end
     GeometryProcessor& getGeometryWorkers();
     template<typename F>
     auto scheduleGeometryJob(F&& job) {

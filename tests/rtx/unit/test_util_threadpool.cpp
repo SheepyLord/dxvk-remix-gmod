@@ -23,6 +23,8 @@
 #include <random>
 #include <chrono>
 #include <iostream>
+#include <thread>
+#include <vector>
 
 #include "../../test_utils.h"
 #include "../../../src/util/util_threadpool.h"
@@ -55,6 +57,8 @@ public:
     test_smoke<4>();
     cout << "Begin misc tests" << endl;
     test_misc();
+    cout << "Begin held futures test" << endl;
+    test_held_futures();
     cout << "WorkerThreadPool successfully smoke tested" << endl;
   }
   
@@ -134,6 +138,30 @@ private:
     cout << "Counted the result, expected:" << expectedNumTasks << ", got:" << resultCount << endl;
 
     FrameMark;
+  }
+
+  // GMod: a task's slot is reused after the pool's task count of newer tasks. D3D9 holds a draw's geometry futures
+  // until the draw is processed, longer than the worker queue holds the task: the pool's minTasks must cover them,
+  // or a held future reads a newer task's result.
+  static void test_held_futures() {
+    const uint32_t numTasksPerThread = 4;
+    const uint32_t held = 40;
+    WorkerThreadPool<numTasksPerThread> threadPool(1, "held-futures", held);
+    vector<Future<uint32_t>> results;
+    for (uint32_t i = 0; i < held; i++) {
+      Future<uint32_t> future;
+      // The worker's queue holds four tasks: wait for room, as the draw queue's producer does.
+      while (!(future = threadPool.Schedule([i]() -> uint32_t { return i; })).valid()) {
+        std::this_thread::yield();
+      }
+      results.push_back(future);
+    }
+    for (uint32_t i = 0; i < held; i++) {
+      if (results[i].get() != i) {
+        throw DxvkError("A held future read another task's result");
+      }
+    }
+    cout << "Held " << held << " futures past a queue of " << numTasksPerThread << ": each read its own result" << endl;
   }
 
   static void test_misc() {
