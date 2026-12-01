@@ -62,6 +62,20 @@ namespace dxvk {
       return true;
     }
 
+    // NV-DXVK start: Publish a task ID after its single producer has constructed the task.
+    template<typename Fill>
+    bool tryProduce(Fill&& fill) {
+      const auto tail = m_tail.load(std::memory_order_relaxed);
+      const auto nextTail = (tail + 1) % Capacity;
+      if (nextTail == m_head.load(std::memory_order_acquire)) {
+        return false;
+      }
+      fill(m_data[tail]);
+      m_tail.store(nextTail, std::memory_order_release);
+      return true;
+    }
+    // NV-DXVK end
+
     bool pop(T& item) {
       uint32_t head, nextHead;
       do {

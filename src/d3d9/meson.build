@@ -32,6 +32,9 @@ d3d9_src = [
   'd3d9_device.cpp',
   'd3d9_device.h',
   'd3d9_device_child.h',
+  # NV-DXVK start: D3D9 draw packet ownership.
+  'd3d9_draw_packet.h',
+  # NV-DXVK end
   'd3d9_fixed_function.cpp',
   'd3d9_fixed_function.h',
   'd3d9_format.cpp',

@@ -914,12 +914,14 @@ namespace dxvk {
     explicit RtxOptionHashSetCopy(const RtxOption<fast_unordered_set>& option) : m_option(option) { }
 
     // Copies the resolved set again if it changed since the last copy. Caller holds the update mutex.
-    void refreshLocked() {
+    bool refreshLocked() {
       const uint64_t revision = m_option.getResolvedRevision();
       if (revision != m_revision) {
         m_hashes = m_option.getValueNoLock();
         m_revision = revision;
+        return true;
       }
+      return false;
     }
 
     bool contains(XXH64_hash_t hash) const {

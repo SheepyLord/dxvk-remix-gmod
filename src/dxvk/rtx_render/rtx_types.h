@@ -817,6 +817,7 @@ inline bool isCategoryCapturedWhenFalse(InstanceCategories category) {
 struct MaterialData;
 struct DrawCallState;
 struct TextureCategorySets;
+enum class TextureCategoryPath;
 namespace fork_hooks {
   void externalDrawTextureCategories(const MaterialData* material,
                                      DrawCallState& drawCall,
@@ -827,6 +828,7 @@ struct DrawCallState {
   DrawCallState() = default;
   DrawCallState(const DrawCallState& _input) = default;
   DrawCallState& operator=(const DrawCallState& drawCallState) = default;
+  DrawCallState& operator=(DrawCallState&&) = default;
 
   // Note: This uses the original material for the hash, not the replaced material
   const XXH64_hash_t getHash(const HashRule& rule) const {
@@ -980,7 +982,7 @@ struct DrawCallState {
   // in the replacement asset already provides an authored emission texture.
   bool suppressLegacyEmissiveOutput = false;
 
-  void setupCategoriesForTexture(const TextureCategorySets& sets);
+  TextureCategoryPath setupCategoriesForTexture(TextureCategorySets& sets, XXH64_hash_t imageHash, bool useMemo);
   void setupCategoriesForGeometry();
   void setupCategoriesForHeuristics(const TextureCategorySets& sets,
                                     uint32_t prevFrameSeenCamerasCount,

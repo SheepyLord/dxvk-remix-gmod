@@ -425,6 +425,19 @@ test('test_worker_idle', exe)
 tests += exe
 # NV-DXVK end
 
+# NV-DXVK start: D3D9 draw submission.
+exe = executable('test_texture_category_memo', files('test_texture_category_memo.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_texture_category_memo', exe)
+tests += exe
+
+exe = executable('test_d3d9_draw_submission', files('test_d3d9_draw_submission.cpp'),
+  include_directories: test_include_path, dependencies: [d3d9_dep, test_unit_deps],
+  link_with: [dxvk_lib], win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_d3d9_draw_submission', exe, env: test_env)
+tests += exe
+# NV-DXVK end
+
 # NV-DXVK start: Game render target use census.
 exe = executable('test_game_render_target', files('test_game_render_target.cpp'),
   win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])

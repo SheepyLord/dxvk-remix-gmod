@@ -1,5 +1,6 @@
 #pragma once
 
+#include "d3d9_draw_packet.h"
 #include "d3d9_state.h"
 #include "../dxvk/dxvk_buffer.h"
 #include "../dxvk/rtx_render/rtx_texture_category_sets.h"
@@ -48,6 +49,10 @@ namespace dxvk {
     RTX_OPTION("rtx", bool, useVertexCapturedTexcoords, false, "When enabled, vertex shader output texcoords always override input texcoords from the vertex declaration. Enable for games where the vertex shader applies meaningful UV transformations that should be used for ray tracing (e.g. animated UVs via shader constants).");
     RTX_OPTION("rtx", bool, useWorldMatricesForShaders, true, "When enabled, Remix will utilize the world matrices being passed from the game via D3D9 fixed function API, even when running with shaders.  Sometimes games pass these matrices and they are useful, however for some games they are very unreliable, and should be filtered out.  If you're seeing precision related issues with shader vertex capture, try disabling this setting.");
     RTX_OPTION("rtx", bool, enableIndexBufferMemoization, true, "CPU performance optimization, should generally be enabled.  Will reduce main thread time by caching processIndexBuffer operations and reusing when possible, this will come at the expense of some CPU RAM.");
+    RTX_OPTION("rtx", bool, memoizeDrawTextureCategories, true, "Reuse texture category flags across D3D9 draws until their resolved category sets change.");
+    RTX_OPTION("rtx", bool, moveDrawCallState, true, "Transfer D3D9 draw resources through the command queue by moving their owning references.");
+    RTX_OPTION("rtx", bool, streamlineGeometryJobSubmission, true, "Publish D3D9 geometry jobs directly into their worker queue using a single capacity check.");
+    RTX_OPTION("rtx", bool, logDrawPreparation, false, "Log D3D9 draw path counts and summed submitting thread preparation time every ten seconds.");
     RTX_OPTION("rtx", uint32_t, numGeometryProcessingThreads, 2, "The desired number of CPU threads to dedicate to geometry processing  Will be limited by the number of CPU cores.  There may be some advantage to lowering this number in games which are fairly simple and use a low number of draw calls per frame.  The default was determined by looking at a game with around 2000 draw calls per frame, and with a reasonably high average triangle count per draw.");
 
     // Copy of the parameters issued to D3D9 on DrawXXX
@@ -201,6 +206,33 @@ namespace dxvk {
     }
 
   private:
+    struct DrawPreparationStats {
+      int64_t frequency = 0;
+      int64_t windowStart = 0;
+      uint64_t optionRevision = 0;
+      uint64_t boundDraws = 0;
+      uint64_t userDraws = 0;
+      int64_t boundTicks = 0;
+      int64_t userTicks = 0;
+      uint64_t ignored = 0;
+      uint64_t raster = 0;
+      uint64_t raytraced = 0;
+      uint64_t outOfMemory = 0;
+      uint64_t categoryHits = 0;
+      uint64_t categoryMisses = 0;
+      uint64_t categoryDirect = 0;
+      uint64_t workerDirect = 0;
+      uint64_t workerLegacy = 0;
+      uint64_t moved = 0;
+      uint64_t copied = 0;
+      int64_t handoffTicks = 0;
+      bool attemptedJob = false;
+    } m_drawStats;
+
+    int64_t updateDrawStats(int64_t now);
+    template<typename Prepare>
+    PrepareDrawFlags measureDrawPreparation(bool userMemory, Prepare&& prepare);
+
     // Reused fixed-size blocks: once allocated, a block is never reallocated, so background
     // skinning can keep raw Matrix4* into a prior copy. m_blocks can grow, but the heap
     // Block objects and their `m_matrices` array storage stay pinned. The write cursor
@@ -221,10 +253,22 @@ namespace dxvk {
     inline static const uint32_t kMaxConcurrentDraws = 6 * 1024; // some games issuing >3000 draw calls per frame...  account for some consumer thread lag with x2
     using GeometryProcessor = WorkerThreadPool<kMaxConcurrentDraws>;
     GeometryProcessor& getGeometryWorkers();
+    template<typename F>
+    auto scheduleGeometryJob(F&& job) {
+      auto& workers = getGeometryWorkers();
+      if (m_drawStats.frequency) {
+        m_drawStats.attemptedJob = true;
+      }
+      if (m_streamlineGeometryJobs) {
+        return workers.Schedule<0xFFFF, true>(std::forward<F>(job));
+      }
+      return workers.Schedule(std::forward<F>(job));
+    }
     std::unique_ptr<GeometryProcessor> m_pGeometryWorkers;
-    AtomicQueue<DrawCallState, kMaxConcurrentDraws> m_drawCallStateQueue;
+    bool m_streamlineGeometryJobs = false;
+    AtomicQueue<D3D9DrawPacket, kMaxConcurrentDraws> m_drawCallStateQueue;
 
-    DrawCallState m_activeDrawCallState;
+    D3D9DrawPacket m_activeDrawCallState;
     uint32_t m_borrowedVertexStreams = 0;
 
     // Refreshed at the start of each draw's preparation.

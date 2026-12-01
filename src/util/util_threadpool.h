@@ -102,10 +102,13 @@ namespace dxvk {
       return std::move(*reinterpret_cast<T*>(storage.data()));
     }
 
+    // NV-DXVK start: A release-published queue entry also publishes its initial result state.
+    template<std::memory_order Order>
     void reset() {
-      hasResult = false;
-      isDisposed = false;
+      hasResult.store(false, Order);
+      isDisposed.store(false, Order);
     }
+    // NV-DXVK end
 
     void cancel() {
       hasResult = false;
@@ -133,7 +136,9 @@ namespace dxvk {
     using ThunkType = void(void*);
     using ThunkStorage = std::array<uint8_t, sizeof(uintptr_t)>;
 
-    template<typename LambdaType, typename ResultType>
+    // NV-DXVK start: Preserve the original result publication order for other schedulers.
+    template<typename LambdaType, typename ResultType, std::memory_order ResetOrder = std::memory_order_seq_cst>
+    // NV-DXVK end
     Future<ResultType> capture(LambdaType&& lambda) {
       if constexpr (sizeof(LambdaType) > sizeof(lambdaStorage)) {
         char(*__type_size)[sizeof(LambdaType)] = 1;
@@ -164,7 +169,9 @@ namespace dxvk {
         lambda.~LambdaType();
       });
 
-      result.reset();
+      // NV-DXVK start: Capture uses the scheduler's result publication order.
+      result.reset<ResetOrder>();
+      // NV-DXVK end
 
       return Future<ResultType>(*this);
     }
@@ -359,7 +366,9 @@ namespace dxvk {
     }
 
     // Schedule a task to be executed by the thread pool
-    template <uint16_t Affinity = 0xFFFF, typename F, typename R = std::invoke_result_t<std::decay_t<F>>>
+    // NV-DXVK start: D3D9 may publish the captured task directly into its single-producer queue.
+    template <uint16_t Affinity = 0xFFFF, bool DirectPublish = false, typename F, typename R = std::invoke_result_t<std::decay_t<F>>>
+    // NV-DXVK end
     Future<R> Schedule(F&& f) {
       uint32_t thread;
 
@@ -379,7 +388,22 @@ namespace dxvk {
       // since we know this will always be called from a single thread.
 
       Future<R> future;
-      if (!m_workerTasks[thread]->isFull()) {
+      // NV-DXVK start: Reserve once and let the queue release-store publish the capture to any worker.
+      if constexpr (DirectPublish) {
+        if (!m_workerTasks[thread]->tryProduce([&](TaskId& taskId) {
+          // Only the scheduling thread advances the ID, including across a live switch.
+          const TaskId next = m_taskId.load(std::memory_order_relaxed);
+          m_taskId.store(next + 1, std::memory_order_relaxed);
+          taskId = next & (m_taskCount - 1);
+          future = m_tasks[taskId].capture<F, R, std::memory_order_relaxed>(std::forward<F>(f));
+        })) {
+          return future;
+        }
+      } else {
+        if (m_workerTasks[thread]->isFull()) {
+          return future;
+        }
+      // NV-DXVK end
         // Get next task id
         TaskId taskId = m_taskId++ & (m_taskCount - 1);
 
@@ -388,26 +412,26 @@ namespace dxvk {
 
         // Place task into queue
         m_workerTasks[thread]->push(std::move(taskId));
-
-        if constexpr (!LowLatency) {
-          std::unique_lock<TaskMutex> lock(m_taskMutex);
-          if constexpr (WorkStealing) {
-            // Notify only one worker when workers can steal from the others
-            m_condOnAdd.notify_one();
-          } else {
-            // Notify all workers when they cannot steal
-            m_condOnAdd.notify_all();
-          }
-        }
-
-        ++m_numTasks;
-
-        // NV-DXVK start: a sleeping low-latency worker wakes, only once the task is queued and counted (GMod)
-        if constexpr (LowLatency) {
-          m_idleSleep.wake(!WorkStealing);
-        }
-        // NV-DXVK end
       }
+
+      if constexpr (!LowLatency) {
+        std::unique_lock<TaskMutex> lock(m_taskMutex);
+        if constexpr (WorkStealing) {
+          // Notify only one worker when workers can steal from the others
+          m_condOnAdd.notify_one();
+        } else {
+          // Notify all workers when they cannot steal
+          m_condOnAdd.notify_all();
+        }
+      }
+
+      ++m_numTasks;
+
+      // NV-DXVK start: a sleeping low-latency worker wakes, only once the task is queued and counted (GMod)
+      if constexpr (LowLatency) {
+        m_idleSleep.wake(!WorkStealing);
+      }
+      // NV-DXVK end
 
       return future;
     }

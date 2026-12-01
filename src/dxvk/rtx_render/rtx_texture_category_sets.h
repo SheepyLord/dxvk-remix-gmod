@@ -4,6 +4,7 @@
 #include "rtx_model_layers.h"
 #include "rtx_eye_whites.h"
 #include "rtx_gmod_effects.h"
+#include "rtx_texture_category_memo.h"
 
 #include <initializer_list>
 #include <limits>
@@ -26,6 +27,7 @@ namespace dxvk {
       // Read again under the mutex: the copies below include every change up to this revision.
       m_revision = RtxOptionImpl::getAnyResolvedRevision();
       eyeWhiteAliases.refreshLocked();
+      bool setsChanged = false;
       for (RtxOptionHashSetCopy* set : {
              &uiTextures, &worldSpaceUiTextures, &worldSpaceUiBackgroundTextures, &legacyEmissiveTextures,
              &ignoreTextures, &ignoreLights, &antiCullingTextures, &motionBlurMaskOutTextures,
@@ -36,7 +38,10 @@ namespace dxvk {
              &smoothNormalsTextures, &raytracedRenderTargetTextures, &ignoredOutlineTextures,
              &importedModelSmoothNormalTextures, &mmdAlphaTextures, &mmdAlphaTexturesForSession,
              &particleTexturesForSession, &decalTexturesForSession, &legacyEffectTexturesForSession }) {
-        set->refreshLocked();
+        setsChanged |= set->refreshLocked();
+      }
+      if (setsChanged) {
+        memo.clear();
       }
     }
 
@@ -89,6 +94,7 @@ namespace dxvk {
         legacyEffectTexturesForSession.contains(hash);
     }
     EyeWhiteAliasCopy eyeWhiteAliases;
+    TextureCategoryMemo memo;
 
   private:
     uint64_t m_revision = std::numeric_limits<uint64_t>::max();

@@ -12,6 +12,7 @@
 
 #include "../util/util_fastops.h"
 #include "../util/util_math.h"
+#include "../util/util_time.h"
 #include "d3d9_rtx_utils.h"
 #include "d3d9_rtx_texture_factor_fade.h"
 #include "d3d9_texture.h"
@@ -830,6 +831,7 @@ namespace dxvk {
     // Render-target sky classification ignores the draw's skinning and can reject it before any workers start.
     const bool deferGeometry = scoped && m_activeDrawCallState.isDrawingToRaytracedRenderTarget;
     auto prepareGeometry = [&] {
+      m_streamlineGeometryJobs = streamlineGeometryJobSubmission();
       processVertices(vertexContext, vertexIndexOffset, geoData, scoped);
       geoData.futureGeometryHashes = computeHash(geoData, maxOffsetedIndex);
       if (!scoped || geoData.futureGeometryHashes.valid()) {
@@ -934,11 +936,19 @@ namespace dxvk {
 
     const bool track = D3D9BufferLockOptions::usePerBufferLockWait();
     const bool skinned = track && m_borrowedVertexStreams && m_activeDrawCallState.futureSkinningData.valid();
-    submitActiveDrawCallState();
+    m_activeDrawCallState.transferResources = moveDrawCallState();
+    if (m_drawStats.frequency) {
+      const int64_t start = high_resolution_clock::getCounter();
+      submitActiveDrawCallState();
+      m_drawStats.handoffTicks += high_resolution_clock::getCounter() - start;
+      ++(m_activeDrawCallState.transferResources ? m_drawStats.moved : m_drawStats.copied);
+    } else {
+      submitActiveDrawCallState();
+    }
 
     m_parent->EmitCs([params, this](DxvkContext* ctx) {
       assert(dynamic_cast<RtxContext*>(ctx));
-      DrawCallState drawCallState;
+      D3D9DrawPacket drawCallState;
       if (m_drawCallStateQueue.pop(drawCallState)) {
         static_cast<RtxContext*>(ctx)->commitGeometryToRT(params, drawCallState);
       }
@@ -1054,8 +1064,7 @@ namespace dxvk {
       && m_parent->GetDXVKDevice()->getCommon()->getResources()
         .getRaytracingOutput().m_primaryObjectPicking.isValid();
 
-    auto& geometryWorkers = getGeometryWorkers();
-    return geometryWorkers.Schedule([boneMatrices, nMat, blendIndices, blendWeights, numBonesPerVertex, vertexCount, collectSkinningDebug, observedMaxBone]()->SkinningData {
+    return scheduleGeometryJob([boneMatrices, nMat, blendIndices, blendWeights, numBonesPerVertex, vertexCount, collectSkinningDebug, observedMaxBone]()->SkinningData {
       ScopedCpuProfileZone();
       uint32_t numBones = numBonesPerVertex;
 
@@ -1443,7 +1452,15 @@ namespace dxvk {
     }
 
     if (d3d9State().textures[firstStage]) {
-      m_activeDrawCallState.setupCategoriesForTexture(m_textureCategories);
+      const auto path = m_activeDrawCallState.setupCategoriesForTexture(m_textureCategories,
+        m_activeDrawCallState.materialData.getColorTexture().getImageHash(), memoizeDrawTextureCategories());
+      if (m_drawStats.frequency) {
+        switch (path) {
+        case TextureCategoryPath::Direct: ++m_drawStats.categoryDirect; break;
+        case TextureCategoryPath::Miss:   ++m_drawStats.categoryMisses; break;
+        case TextureCategoryPath::Hit:    ++m_drawStats.categoryHits; break;
+        }
+      }
 
       // Track the texture hash before checking if it should be ignored
       // This ensures we track all textures sent by the game, not just the ones that are actually rendered.
@@ -1490,46 +1507,110 @@ namespace dxvk {
     return true;
   }
 
+  int64_t D3D9Rtx::updateDrawStats(int64_t now) {
+    auto& stats = m_drawStats;
+    const uint64_t revision = logDrawPreparationObject().getResolvedRevision();
+    if (!stats.frequency || revision != stats.optionRevision) {
+      stats = {};
+      stats.frequency = high_resolution_clock::getFrequency();
+      stats.windowStart = now;
+      stats.optionRevision = revision;
+    }
+    if (now - stats.windowStart >= 10 * stats.frequency) {
+      const double msPerTick = 1000.0 / stats.frequency;
+      Logger::info(str::format("[DrawPrepare] intervalMs=", (now - stats.windowStart) * msPerTick,
+        " boundDraws=", stats.boundDraws, " boundMs=", stats.boundTicks * msPerTick,
+        " boundUsPerDraw=", stats.boundDraws ? stats.boundTicks * msPerTick * 1000 / stats.boundDraws : 0.0,
+        " upDraws=", stats.userDraws, " upMs=", stats.userTicks * msPerTick,
+        " ignored=", stats.ignored, " raster=", stats.raster, " raytraced=", stats.raytraced, " outOfMemory=", stats.outOfMemory,
+        " categoryHits=", stats.categoryHits, " categoryMisses=", stats.categoryMisses, " categoryDirect=", stats.categoryDirect,
+        " workerDirect=", stats.workerDirect, " workerLegacy=", stats.workerLegacy, " moved=", stats.moved, " copied=", stats.copied,
+        " handoffMs=", stats.handoffTicks * msPerTick));
+      const int64_t frequency = stats.frequency;
+      stats = {};
+      stats.frequency = frequency;
+      stats.windowStart = now;
+      stats.optionRevision = revision;
+      return high_resolution_clock::getCounter();
+    }
+    return now;
+  }
+
+  template<typename Prepare>
+  PrepareDrawFlags D3D9Rtx::measureDrawPreparation(bool userMemory, Prepare&& prepare) {
+    auto& stats = m_drawStats;
+    if (!logDrawPreparation()) {
+      stats.frequency = 0;
+      return prepare();
+    }
+    stats.attemptedJob = false;
+    const int64_t start = updateDrawStats(high_resolution_clock::getCounter());
+    const PrepareDrawFlags flags = prepare();
+    const int64_t ticks = high_resolution_clock::getCounter() - start;
+    if (userMemory) {
+      ++stats.userDraws;
+      stats.userTicks += ticks;
+    } else {
+      ++stats.boundDraws;
+      stats.boundTicks += ticks;
+    }
+    if (stats.attemptedJob) {
+      ++(m_streamlineGeometryJobs ? stats.workerDirect : stats.workerLegacy);
+    }
+    if (flags & PrepareDrawFlag::CommitToRayTracing) {
+      ++stats.raytraced;
+    } else if (flags & PrepareDrawFlag::OriginalDrawCall) {
+      ++stats.raster;
+    } else if (flags == PrepareDrawFlag::OutOfMemory) {
+      ++stats.outOfMemory;
+    } else {
+      ++stats.ignored;
+    }
+    return flags;
+  }
+
   PrepareDrawFlags D3D9Rtx::PrepareDrawGeometryForRT(const bool indexed, const DrawContext& context) {
-    if (!RtxOptions::enableRaytracing() || !m_enableDrawCallConversion) {
-      return PrepareDrawFlag::PreserveDrawCallAndItsState;
-    }
-
-    m_parent->PrepareTextures();
-
-    IndexContext indices;
-    if (indexed) {
-      D3D9CommonBuffer* ibo = GetCommonBuffer(d3d9State().indices);
-      assert(ibo != nullptr);
-
-      indices.ibo = ibo;
-      indices.indexBuffer = ibo->GetMappedSlice();
-      indices.indexType = DecodeIndexType(ibo->Desc()->Format);
-    }
-
-    // Copy over the vertex buffers that are actually required
-    VertexContext vertices[caps::MaxStreams];
-    for (uint32_t i = 0; i < caps::MaxStreams; i++) {
-      const auto& dx9Vbo = d3d9State().vertexBuffers[i];
-      auto* vbo = GetCommonBuffer(dx9Vbo.vertexBuffer);
-      if (vbo != nullptr) {
-        vertices[i].stride = dx9Vbo.stride;
-        vertices[i].offset = dx9Vbo.offset;
-        vertices[i].buffer = vbo->GetBufferSlice<D3D9_COMMON_BUFFER_TYPE_MAPPING>();
-        vertices[i].mappedSlice = vbo->GetMappedSlice();
-        vertices[i].pVBO = vbo;
-
-        // If staging upload has been enabled on a buffer then previous buffer lock:
-        //   a) triggered a pipeline stall (overlapped mapped ranges, improper flags etc)
-        //   b) does not have D3DLOCK_DONOTWAIT, or was in use at Map()
-        // 
-        // Buffers with staged uploads may have contents valid ONLY until next Map().
-        // We must NOT use such buffer directly and have to always copy the contents.
-        vertices[i].canUseBuffer = vbo->DoesStagingBufferUploads() == false;
+    return measureDrawPreparation(false, [&]() -> PrepareDrawFlags {
+      if (!RtxOptions::enableRaytracing() || !m_enableDrawCallConversion) {
+        return PrepareDrawFlag::PreserveDrawCallAndItsState;
       }
-    }
 
-    return internalPrepareDraw(indices, vertices, context);
+      m_parent->PrepareTextures();
+
+      IndexContext indices;
+      if (indexed) {
+        D3D9CommonBuffer* ibo = GetCommonBuffer(d3d9State().indices);
+        assert(ibo != nullptr);
+
+        indices.ibo = ibo;
+        indices.indexBuffer = ibo->GetMappedSlice();
+        indices.indexType = DecodeIndexType(ibo->Desc()->Format);
+      }
+
+      // Copy over the vertex buffers that are actually required
+      VertexContext vertices[caps::MaxStreams];
+      for (uint32_t i = 0; i < caps::MaxStreams; i++) {
+        const auto& dx9Vbo = d3d9State().vertexBuffers[i];
+        auto* vbo = GetCommonBuffer(dx9Vbo.vertexBuffer);
+        if (vbo != nullptr) {
+          vertices[i].stride = dx9Vbo.stride;
+          vertices[i].offset = dx9Vbo.offset;
+          vertices[i].buffer = vbo->GetBufferSlice<D3D9_COMMON_BUFFER_TYPE_MAPPING>();
+          vertices[i].mappedSlice = vbo->GetMappedSlice();
+          vertices[i].pVBO = vbo;
+
+          // If staging upload has been enabled on a buffer then previous buffer lock:
+          //   a) triggered a pipeline stall (overlapped mapped ranges, improper flags etc)
+          //   b) does not have D3DLOCK_DONOTWAIT, or was in use at Map()
+          //
+          // Buffers with staged uploads may have contents valid ONLY until next Map().
+          // We must NOT use such buffer directly and have to always copy the contents.
+          vertices[i].canUseBuffer = vbo->DoesStagingBufferUploads() == false;
+        }
+      }
+
+      return internalPrepareDraw(indices, vertices, context);
+    });
   }
 
   PrepareDrawFlags D3D9Rtx::PrepareDrawUPGeometryForRT(const bool indexed,
@@ -1540,28 +1621,30 @@ namespace dxvk {
                                                        const uint32_t vertexSize,
                                                        const uint32_t vertexStride,
                                                        const DrawContext& drawContext) {
-    if (!RtxOptions::enableRaytracing() || !m_enableDrawCallConversion) {
-      return PrepareDrawFlag::PreserveDrawCallAndItsState;
-    }
+    return measureDrawPreparation(true, [&]() -> PrepareDrawFlags {
+      if (!RtxOptions::enableRaytracing() || !m_enableDrawCallConversion) {
+        return PrepareDrawFlag::PreserveDrawCallAndItsState;
+      }
 
-    m_parent->PrepareTextures();
+      m_parent->PrepareTextures();
 
-    // 'buffer' - contains vertex + index data (packed in that order)
+      // 'buffer' - contains vertex + index data (packed in that order)
 
-    IndexContext indices;
-    if (indexed) {
-      indices.indexBuffer = buffer.slice.getSliceHandle(indexOffset, indexSize);
-      indices.indexType = DecodeIndexType(static_cast<D3D9Format>(indexFormat));
-    }
+      IndexContext indices;
+      if (indexed) {
+        indices.indexBuffer = buffer.slice.getSliceHandle(indexOffset, indexSize);
+        indices.indexType = DecodeIndexType(static_cast<D3D9Format>(indexFormat));
+      }
 
-    VertexContext vertices[caps::MaxStreams];
-    vertices[0].stride = vertexStride;
-    vertices[0].offset = 0;
-    vertices[0].buffer = buffer.slice.subSlice(0, vertexSize);
-    vertices[0].mappedSlice = buffer.slice.getSliceHandle(0, vertexSize);
-    vertices[0].canUseBuffer = true;
+      VertexContext vertices[caps::MaxStreams];
+      vertices[0].stride = vertexStride;
+      vertices[0].offset = 0;
+      vertices[0].buffer = buffer.slice.subSlice(0, vertexSize);
+      vertices[0].mappedSlice = buffer.slice.getSliceHandle(0, vertexSize);
+      vertices[0].canUseBuffer = true;
 
-    return internalPrepareDraw(indices, vertices, drawContext);
+      return internalPrepareDraw(indices, vertices, drawContext);
+    });
   }
 
   void D3D9Rtx::ResetSwapChain(const D3DPRESENT_PARAMETERS& presentationParameters) {
@@ -1616,7 +1699,11 @@ namespace dxvk {
 
   void D3D9Rtx::EndFrame(const Rc<DxvkImage>& targetImage, bool callInjectRtx) {
     const bool track = D3D9BufferLockOptions::usePerBufferLockWait();
-    D3D9DeviceLock frameLock = track ? m_parent->LockDevice() : D3D9DeviceLock();
+    const bool logPreparation = logDrawPreparation();
+    D3D9DeviceLock frameLock = track || logPreparation ? m_parent->LockDevice() : D3D9DeviceLock();
+    if (logPreparation) {
+      updateDrawStats(high_resolution_clock::getCounter());
+    }
     const auto currentReflexFrameId = GetReflexFrameId();
     
     // Flush any pending game and RTX work
