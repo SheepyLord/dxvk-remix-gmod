@@ -1916,6 +1916,7 @@ namespace dxvk {
 
           ctx->getCommonObjects()->metaGeometryUtils().dispatchViewModelCorrection(ctx,
             viewModelInstance->getBlas()->modifiedGeometryData, instancePositionTransform);
+          viewModelInstance->getBlas()->markGeometryUpdated(frameId);
         }
       }
     }

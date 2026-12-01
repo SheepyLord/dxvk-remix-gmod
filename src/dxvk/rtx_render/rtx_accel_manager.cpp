@@ -89,12 +89,17 @@ namespace dxvk {
   }
 
   void AccelManager::removeInstanceFromBucketCache(RtInstance* instance) {
-    if (m_instanceBucketIndex.erase(instance) == 0) {
+    auto it = m_instanceBucketIndex.find(instance);
+    if (it == m_instanceBucketIndex.end()) {
       return;
     }
-
-    m_cachedBuckets.clear();
-    m_instanceBucketIndex.clear();
+    if (m_reuseMergedBlas) {
+      m_cachedBuckets[it->second] = {};
+      m_instanceBucketIndex.erase(it);
+    } else {
+      m_cachedBuckets.clear();
+      m_instanceBucketIndex.clear();
+    }
     m_lastProcessedGeneration = UINT64_MAX;
   }
 
@@ -182,34 +187,56 @@ namespace dxvk {
     return uint32_t(std::max(g_blasCount, 0));
   }
 
-  bool AccelManager::BlasBucket::tryAddInstance(RtInstance* instance, VkDeviceAddress transformDeviceAddress) {
-    const uint8_t geometryInstanceMask = instance->getVkInstance().mask;
-    const uint32_t geometryCustomIndexFlags = instance->getVkInstance().instanceCustomIndex & ~uint32_t(CUSTOM_INDEX_SURFACE_MASK);
-    const bool geometryUsesUnorderedApproximations = instance->usesUnorderedApproximations();
-    const VkGeometryInstanceFlagsKHR geometryInstanceFlags = instance->getVkInstance().flags;
-    const uint32_t geometryInstanceShaderBindingTableRecordOffset = instance->getVkInstance().instanceShaderBindingTableRecordOffset;
-
-    if (!geometries.empty()) {
-      if (instanceMask != geometryInstanceMask) {
-        return false;
+  namespace {
+    MergedBlasBucketKey mergedBucketKey(const RtInstance& instance, bool separateChanges, uint32_t frame) {
+      const auto& vkInstance = instance.getVkInstance();
+      MergedBlasBucketKey key {};
+      key.instanceMask = vkInstance.mask;
+      key.instanceShaderBindingTableRecordOffset = vkInstance.instanceShaderBindingTableRecordOffset;
+      key.customIndexFlags = vkInstance.instanceCustomIndex & ~uint32_t(CUSTOM_INDEX_SURFACE_MASK);
+      key.instanceFlags = vkInstance.flags;
+      key.usesUnorderedApproximations = instance.usesUnorderedApproximations();
+      key.isSubsurface = instance.isSubsurface();
+      // A newly allocated or moving world prop must not bring the stationary world into its next build.
+      if (separateChanges && !instance.isViewModel()) {
+        const auto& mesh = *instance.getBlas();
+        const auto& hashes = mesh.modifiedGeometryData.hashes;
+        key.changing = instance.isCreatedThisFrame(frame) || !instance.surface.isStatic || mesh.frameLastUpdated == frame ||
+          instance.surface.hasMaterialChanged || instance.isAnimated() || !hashes[HashComponents::VertexPosition] ||
+          (mesh.input.getGeometryData().usesIndices() && !hashes[HashComponents::Indices]);
       }
-      if (instanceShaderBindingTableRecordOffset != geometryInstanceShaderBindingTableRecordOffset) {
-        return false;
-      }
-      if (customIndexFlags != geometryCustomIndexFlags) {
-        return false;
-      }
-      if (instanceFlags != geometryInstanceFlags) {
-        return false;
-      }
-      if (usesUnorderedApproximations != geometryUsesUnorderedApproximations) {
-        return false;
-      }
-      if (hasSssInstances != instance->isSubsurface()) {
-        return false;
-      }
+      return key;
     }
 
+    VkAccelerationStructureGeometryKHR triangleGeometry(const RaytraceGeometry& mesh, VkGeometryFlagsKHR flags) {
+      VkAccelerationStructureGeometryKHR geometry { VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR };
+      geometry.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
+      geometry.flags = flags;
+      auto& triangles = geometry.geometry.triangles;
+      triangles.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
+      triangles.vertexData.deviceAddress = mesh.positionBuffer.getDeviceAddress() + mesh.positionBuffer.offsetFromSlice();
+      triangles.vertexStride = mesh.positionBuffer.stride();
+      triangles.vertexFormat = mesh.positionBuffer.vertexFormat();
+      triangles.maxVertex = mesh.vertexCount - 1;
+      triangles.indexType = VK_INDEX_TYPE_NONE_KHR;
+      if (mesh.usesIndices()) {
+        triangles.indexType = mesh.indexBuffer.indexType();
+        triangles.indexData.deviceAddress = mesh.indexBuffer.getDeviceAddress();
+      }
+      return geometry;
+    }
+
+    VkAccelerationStructureBuildRangeInfoKHR triangleRange(const RaytraceGeometry& mesh, uint32_t primitives, bool split, uint32_t billboard) {
+      return { split ? 2u : primitives, split ? billboard * 6 * mesh.indexBuffer.stride() : 0u, 0, 0 };
+    }
+
+    bool splitsBillboards(const RtInstance& instance, const OpacityMicromapManager* pOmms) {
+      return instance.getBlas()->modifiedGeometryData.usesIndices() && pOmms && pOmms->isActive() &&
+        OpacityMicromapManager::usesOpacityMicromap(instance) && OpacityMicromapManager::usesSplitBillboardOpacityMicromap(instance);
+    }
+  }
+
+  void AccelManager::BlasBucket::addInstance(RtInstance* instance, VkDeviceAddress transformDeviceAddress) {
     BlasEntry* blasEntry = instance->getBlas();
 
     // The BlasEntry's own geometries stay in object space: a dynamic BLAS of the same mesh is built from them.
@@ -223,17 +250,10 @@ namespace dxvk {
     for (auto& range : blasEntry->buildRanges) {
       originalInstances.push_back(instance);
       primitiveCounts.push_back(range.primitiveCount);
+      triangleCount += range.primitiveCount;
     }
     instanceBillboardIndices.insert(instanceBillboardIndices.end(), instance->billboardIndices.begin(), instance->billboardIndices.end());
     indexOffsets.insert(indexOffsets.end(), instance->indexOffsets.begin(), instance->indexOffsets.end());
-
-    instanceShaderBindingTableRecordOffset = geometryInstanceShaderBindingTableRecordOffset;
-    instanceMask = geometryInstanceMask;
-    customIndexFlags = geometryCustomIndexFlags;
-    instanceFlags = geometryInstanceFlags;
-    usesUnorderedApproximations = geometryUsesUnorderedApproximations;
-    hasSssInstances = instance->isSubsurface();
-    return true;
   }
 
   static void fillGeometryInfoFromBlasEntry(BlasEntry& blasEntry, RtInstance& instance, const OpacityMicromapManager* opacityMicromapManager) {
@@ -244,78 +264,21 @@ namespace dxvk {
     instance.indexOffsets.clear();
     instance.clearBillboardGeometryDirty();
 
-    const bool usesIndices = blasEntry.modifiedGeometryData.usesIndices();
-
-    // Associate each billboard with a unique geometry entry
-    // ToDo: get rid of usesIndices requirement, it's not needed to build OMMs. It's only used below
-    if (usesIndices && 
-        opacityMicromapManager &&
-        opacityMicromapManager->isActive() &&
-        OpacityMicromapManager::usesOpacityMicromap(instance) &&
-        OpacityMicromapManager::usesSplitBillboardOpacityMicromap(instance)) {
-
-      VkAccelerationStructureGeometryKHR geometry = {};
-      geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
-      geometry.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
-      geometry.flags = instance.getGeometryFlags();
-
-      VkAccelerationStructureGeometryTrianglesDataKHR& triangleData = geometry.geometry.triangles;
-      triangleData.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
-      triangleData.indexData.deviceAddress = blasEntry.modifiedGeometryData.indexBuffer.getDeviceAddress();
-      triangleData.indexType = blasEntry.modifiedGeometryData.indexBuffer.indexType();
-      triangleData.vertexData.deviceAddress = blasEntry.modifiedGeometryData.positionBuffer.getDeviceAddress() + blasEntry.modifiedGeometryData.positionBuffer.offsetFromSlice();
-      triangleData.vertexStride = blasEntry.modifiedGeometryData.positionBuffer.stride();
-      triangleData.vertexFormat = blasEntry.modifiedGeometryData.positionBuffer.vertexFormat();
-      triangleData.maxVertex = blasEntry.modifiedGeometryData.vertexCount - 1;
-
-      assert((blasEntry.modifiedGeometryData.calculatePrimitiveCount() & 1) == 0);
-      VkAccelerationStructureBuildRangeInfoKHR buildRange = {};
-      buildRange.primitiveCount = 2;
-
-      for (uint32_t billboardIndex = 0; billboardIndex < instance.getBillboardCount(); billboardIndex++) {
-        const uint32_t kNumIndicesPerBillboardQuad = buildRange.primitiveCount * 3;
-        buildRange.primitiveOffset = (billboardIndex * kNumIndicesPerBillboardQuad * blasEntry.modifiedGeometryData.indexBuffer.stride());
-        blasEntry.buildGeometries.push_back(geometry);
-        blasEntry.buildRanges.push_back(buildRange);
-        instance.billboardIndices.push_back(billboardIndex);
-        instance.indexOffsets.push_back(billboardIndex * kNumIndicesPerBillboardQuad);
-      }
-    } else {
-      VkAccelerationStructureGeometryKHR geometry = {};
-
-      geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
-      geometry.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
-      geometry.flags = instance.getGeometryFlags();
-
-      VkAccelerationStructureGeometryTrianglesDataKHR& triangleData = geometry.geometry.triangles;
-
-      const bool usesIndices = blasEntry.modifiedGeometryData.usesIndices();
-
-      triangleData.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
-
-      if (usesIndices) {
-        triangleData.indexData.deviceAddress = blasEntry.modifiedGeometryData.indexBuffer.getDeviceAddress();
-        triangleData.indexType = blasEntry.modifiedGeometryData.indexBuffer.indexType();
-      } else {
-        triangleData.indexData.deviceAddress = 0;
-        triangleData.indexType = VK_INDEX_TYPE_NONE_KHR;
-      }
-
-      triangleData.vertexData.deviceAddress = blasEntry.modifiedGeometryData.positionBuffer.getDeviceAddress() + blasEntry.modifiedGeometryData.positionBuffer.offsetFromSlice();
-      triangleData.vertexStride = blasEntry.modifiedGeometryData.positionBuffer.stride();
-      triangleData.vertexFormat = blasEntry.modifiedGeometryData.positionBuffer.vertexFormat();
-      triangleData.maxVertex = blasEntry.modifiedGeometryData.vertexCount - 1;
-
-      VkAccelerationStructureBuildRangeInfoKHR buildRange = {};
-      buildRange.primitiveCount = blasEntry.modifiedGeometryData.calculatePrimitiveCount();
-      buildRange.primitiveOffset = 0;
-
+    const auto& mesh = blasEntry.modifiedGeometryData;
+    const auto geometry = triangleGeometry(mesh, instance.getGeometryFlags());
+    const bool split = splitsBillboards(instance, opacityMicromapManager);
+    const uint32_t count = split ? instance.getBillboardCount() : 1;
+    const uint32_t primitives = mesh.calculatePrimitiveCount();
+    assert(!split || (primitives & 1) == 0);
+    for (uint32_t b = 0; b < count; ++b) {
+      const auto range = triangleRange(mesh, primitives, split, b);
       blasEntry.buildGeometries.push_back(geometry);
-      blasEntry.buildRanges.push_back(buildRange);
-      instance.billboardIndices.push_back(0);
-      instance.indexOffsets.push_back(0);
+      blasEntry.buildRanges.push_back(range);
+      instance.billboardIndices.push_back(b);
+      instance.indexOffsets.push_back(split ? b * 6 : 0);
     }
   }
+
   int AccelManager::getCurrentFramePrimitiveIDPrefixSumBufferID() const {
     return m_device->getCurrentFrameId() & 0x1;
   }
@@ -538,6 +501,183 @@ namespace dxvk {
     return newlyShared;
   }
 
+  namespace {
+    VkBuildAccelerationStructureFlagsKHR mergedBuildFlags() {
+      return VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR |
+        additionalAccelerationStructureFlags();
+    }
+
+    bool needsDynamicBlas(const RtInstance& instance, size_t geometryCount, uint32_t primitives,
+                          uint32_t minimum, uint32_t maximum, bool forceMerge, bool minimizeMerging, bool shareRepeated) {
+      if (instance.surface.instancesToObject != nullptr) {
+        return true;
+      }
+      if (geometryCount > 1 || (!minimizeMerging && !shareRepeated && primitives < minimum) || forceMerge) {
+        return false;
+      }
+      const auto& mesh = *instance.getBlas();
+      return shareRepeated || mesh.input.getSkinningState().numBones != 0 || mesh.getLinkedInstances().size() > 1 ||
+        mesh.dynamicBlas != nullptr || primitives > maximum || minimizeMerging;
+    }
+
+    MergedBlasGeometry mergedGeometry(const RtInstance& instance, const VkAccelerationStructureGeometryKHR& geometry,
+                                      const VkAccelerationStructureBuildRangeInfoKHR& range, uint32_t billboard, uint32_t indexOffset,
+                                      const DxvkOpacityMicromap* pOmm, VkBuildAccelerationStructureFlagsKHR flags) {
+      const BlasEntry* pMesh = instance.getBlas();
+      const auto& mesh = pMesh->modifiedGeometryData;
+      auto triangles = geometry.geometry.triangles;
+      // The transform upload slot is scratch. Its 48 bytes are baked into the BLAS.
+      triangles.transformData.deviceAddress = 0;
+      const bool supported = geometry.geometryType == VK_GEOMETRY_TYPE_TRIANGLES_KHR && !geometry.pNext &&
+        triangles.pNext == (pOmm ? &pOmm->blasDesc : nullptr);
+      return {
+        { supported ? pMesh : nullptr,
+          { pMesh->geometryRevision, mesh.hashes[HashComponents::VertexPosition], mesh.hashes[HashComponents::Indices],
+            mesh.lastBoneHash, mesh.hashes[HashComponents::VertexShader], pOmm ? pOmm->sourceHash : kEmptyHash, pOmm,
+            flags, geometry.flags, triangles, range } },
+        instance.getVkInstance().transform, instance.getCacheIdentity(), mesh.positionBuffer.buffer().ptr(),
+        mesh.indexBuffer.buffer().ptr(), pMesh->input.getGeometryData().usesIndices() ? VK_PRIMITIVE_TOPOLOGY_MAX_ENUM : pMesh->input.getGeometryData().topology,
+        billboard, indexOffset
+      };
+    }
+  }
+
+  bool AccelManager::canRestoreBucket(CachedBucketState& cached, const InstanceManager& instances, const OpacityMicromapManager* pOmms,
+                                      std::unordered_set<RtInstance*>& liveSet) const {
+    const uint32_t frame = m_device->getCurrentFrameId();
+    if (!cached.assignedBlas.ptr() || frame - cached.assignedBlas->frameLastTouched > 1 ||
+        cached.inputs.empty() || cached.instanceSlots.size() != cached.instances.size()) {
+      return false;
+    }
+    const auto& live = instances.getInstanceTable();
+    const auto& [minimum, maximum, forceMerge, minimizeMerging, reuse, lowMemory, separateUnordered] = m_lastGroupingOptions;
+    const auto flags = mergedBuildFlags();
+    size_t gi = 0;
+    for (size_t i = 0; i < cached.instances.size(); ++i) {
+      uint32_t& slot = cached.instanceSlots[i];
+      // GC can swap slots, and renderer-created clones skip the destruction callback.
+      if (slot >= live.size() || live[slot] != cached.instances[i]) {
+        if (liveSet.empty()) {
+          liveSet.insert(live.begin(), live.end());
+        }
+        if (!liveSet.count(cached.instances[i])) {
+          return false;
+        }
+        slot = cached.instances[i]->getVectorIdx();
+      }
+      const RtInstance& instance = *live[slot];
+      if (instance.isMarkedForGC() || instance.isHidden() || !instance.getVkInstance().mask ||
+          !(mergedBucketKey(instance, true, frame) == cached.key)) {
+        return false;
+      }
+      const auto* pMesh = instance.getBlas();
+      const auto& mesh = pMesh->modifiedGeometryData;
+      const auto primitives = mesh.calculatePrimitiveCount();
+      const bool split = splitsBillboards(instance, pOmms);
+      const uint32_t count = split ? instance.getBillboardCount() : 1;
+      if (gi + count > cached.inputs.size() ||
+          needsDynamicBlas(instance, count, primitives, minimum, maximum, forceMerge, minimizeMerging, usesRepeatedBlas(instance.getBlas()))) {
+        return false;
+      }
+      auto geometry = triangleGeometry(mesh, instance.getGeometryFlags());
+      for (uint32_t b = 0; b < count; ++b, ++gi) {
+        const auto& built = cached.inputs[gi];
+        const auto* pOmm = static_cast<const DxvkOpacityMicromap*>(built.mesh.inputs.micromapObject);
+        if (pOmms ? !pOmms->matchesBinding(instance, b, instances, pOmm) : pOmm != nullptr) {
+          return false;
+        }
+        geometry.geometry.triangles.pNext = pOmm ? &pOmm->blasDesc : nullptr;
+        const uint32_t firstIndex = split ? b * 6 : 0;
+        const auto range = triangleRange(mesh, primitives, split, b);
+        if (!built.matches(mergedGeometry(instance, geometry, range, b, firstIndex, pOmm, flags))) {
+          return false;
+        }
+      }
+    }
+    return gi == cached.inputs.size();
+  }
+
+  void AccelManager::matchMergedBlases(const std::vector<std::unique_ptr<BlasBucket>>& buckets) {
+    const uint32_t frame = m_device->getCurrentFrameId();
+    const auto flags = mergedBuildFlags();
+    // Reserve every exact hit before a size-based pool allocation can select it for another bucket.
+    for (const auto& bucket : buckets) {
+      size_t omm = 0;
+      bucket->inputs.reserve(bucket->geometries.size());
+      for (size_t i = 0; i < bucket->geometries.size(); ++i) {
+        const auto& geometry = bucket->geometries[i];
+        const auto& instance = *bucket->originalInstances[i];
+        const DxvkOpacityMicromap* pOmm = nullptr;
+        if (omm < bucket->boundOmmBuffers.size() && geometry.geometry.triangles.pNext == &bucket->boundOmmBuffers[omm]->blasDesc) {
+          pOmm = bucket->boundOmmBuffers[omm++].ptr();
+        }
+        bucket->inputs.push_back(mergedGeometry(instance, geometry, bucket->ranges[i], bucket->instanceBillboardIndices[i],
+          bucket->indexOffsets[i], pOmm, flags));
+      }
+      if (bucket->originalInstances.empty()) {
+        continue;
+      }
+      auto previous = m_instanceBucketIndex.find(bucket->originalInstances.front());
+      if (previous == m_instanceBucketIndex.end()) {
+        continue;
+      }
+      const auto& cached = m_cachedBuckets[previous->second];
+      auto key = bucket->key;
+      key.changing = cached.key.changing; // Settling changes the grouping hint without changing any Vulkan inputs.
+      if (cached.assignedBlas.ptr() && frame - cached.assignedBlas->frameLastTouched <= 1 &&
+          key == cached.key && matchesMergedBlas(cached.inputs, bucket->inputs)) {
+        bucket->assignedBlas = cached.assignedBlas.ptr();
+        bucket->assignedBlas->frameLastTouched = frame;
+      }
+    }
+  }
+
+  void AccelManager::beginBucketStats(bool log, bool reuse) {
+    if (!log) {
+      if (m_logMergedBlas) {
+        m_bucketStats.clear();
+      }
+      m_logMergedBlas = false;
+      return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (!m_logMergedBlas || m_reuseMergedBlas != reuse) {
+      m_logMergedBlas = true;
+      m_bucketStats.clear();
+      m_statsStart = now;
+      return;
+    }
+    if (now - m_statsStart < std::chrono::seconds(10)) {
+      return;
+    }
+    for (const auto& [key, work] : m_bucketStats) {
+      const char* kind = "world";
+      if (key.customIndexFlags & CUSTOM_INDEX_IS_VIEW_MODEL) {
+        kind = "view-model";
+      } else if (key.usesUnorderedApproximations) {
+        kind = "unordered";
+      } else if (key.isSubsurface) {
+        kind = "subsurface";
+      }
+      Logger::info(str::format("[RTX Merged BLAS] reuseEnabled=", reuse, " kind=", kind, " changing=", key.changing,
+        " mask=", uint32_t(key.instanceMask), " flags=", key.instanceFlags, " custom=", key.customIndexFlags,
+        " sbt=", key.instanceShaderBindingTableRecordOffset, " unordered=", key.usesUnorderedApproximations, " sss=", key.isSubsurface,
+        " builds=", work.counts[0], " buildTriangles=", work.triangles[0], " updates=", work.counts[1],
+        " updateTriangles=", work.triangles[1], " reuses=", work.counts[2], " reuseTriangles=", work.triangles[2]));
+    }
+    m_bucketStats.clear();
+    m_statsStart = now;
+  }
+
+  void AccelManager::recordBucketWork(const MergedBlasBucketKey& key, MergedBlasWork work, uint64_t triangles) {
+    if (m_logMergedBlas) {
+      auto& stats = m_bucketStats[key];
+      const size_t index = static_cast<size_t>(work);
+      ++stats.counts[index];
+      stats.triangles[index] += triangles;
+    }
+  }
+
   void AccelManager::mergeInstancesIntoBlas(Rc<DxvkContext> ctx, 
                                             DxvkBarrierSet& execBarriers, 
                                             const std::vector<TextureRef>& textures,
@@ -553,11 +693,31 @@ namespace dxvk {
     const uint32_t maximum = RtxOptions::maxPrimsInMergedBLAS();
     const bool forceMerge = RtxOptions::forceMergeAllMeshes();
     const bool minimizeMerging = RtxOptions::minimizeBlasMerging();
-    const auto groupingOptions = std::make_tuple(minimum, maximum, forceMerge, minimizeMerging);
+    const bool reuse = reuseMergedBlas();
+    beginBucketStats(logMergedBlasStats(), reuse);
+    m_reuseMergedBlas = reuse;
+    const auto groupingOptions = std::make_tuple(minimum, maximum, forceMerge, minimizeMerging, reuse,
+      reuse && RtxOptions::lowMemoryGpu(), reuse && RtxOptions::enableSeparateUnorderedApproximations());
     const bool groupingChanged = m_lastGroupingOptions != groupingOptions;
     m_lastGroupingOptions = groupingOptions;
     static const uint32_t defaultMinimum = RtxOptions::minPrimsInDynamicBLASObject().getDefaultValue();
     const bool adaptive = !forceMerge && !minimizeMerging && minimum == defaultMinimum;
+
+    std::vector<bool> bucketDirty;
+    if (reuse) {
+      if (opacityMicromapManager) {
+        opacityMicromapManager->onFrameStart(ctx);
+        m_ommBindPending |= opacityMicromapManager->consumeNeedsBlasRebuild();
+        if (opacityMicromapManager->isActive()) {
+          opacityMicromapManager->processOmmCandidates(instanceManager, textures);
+        }
+      }
+      bucketDirty.reserve(m_cachedBuckets.size());
+      std::unordered_set<RtInstance*> liveSet;
+      for (auto& cached : m_cachedBuckets) {
+        bucketDirty.push_back(groupingChanged || !canRestoreBucket(cached, instanceManager, opacityMicromapManager, liveSet));
+      }
+    }
 
     // --- Full-skip fast path ---
     // If no scene changes occurred since the last build, we can reuse all cached
@@ -570,12 +730,14 @@ namespace dxvk {
       const uint64_t currentGeneration = instanceManager.getSceneGeneration();
       const bool sceneUnchanged = (currentGeneration == m_lastProcessedGeneration);
 
-      if (sceneUnchanged && !groupingChanged && !m_ommBindPending && !m_reorderedSurfaces.empty()) {
+      if (sceneUnchanged && !groupingChanged && !m_ommBindPending && !m_reorderedSurfaces.empty() &&
+          std::find(bucketDirty.begin(), bucketDirty.end(), true) == bucketDirty.end()) {
         m_sceneUnchangedThisFrame = true;
         // Touch only the merged BLASes the cached scene uses.
         // Replaced BLASes then age out of the pool, and release the micromaps they hold.
         for (CachedBucketState& cachedBucket : m_cachedBuckets) {
           if (cachedBucket.assignedBlas.ptr()) {
+            recordBucketWork(cachedBucket.key, MergedBlasWork::Reuse, cachedBucket.triangleCount);
             cachedBucket.assignedBlas->frameLastTouched = currentFrame;
             if (opacityMicromapManager) {
               opacityMicromapManager->markUsed(cachedBucket.assignedBlas->getBoundOmms());
@@ -596,7 +758,7 @@ namespace dxvk {
           m_reorderedSurfaces[i]->setSurfaceIndex(i);
         }
         // OMM still needs per-frame management
-        if (opacityMicromapManager) {
+        if (!reuse && opacityMicromapManager) {
           opacityMicromapManager->onFrameStart(ctx);
           // If OMM options changed, force a full BLAS rebuild
           if (opacityMicromapManager->consumeNeedsBlasRebuild()) {
@@ -633,7 +795,7 @@ namespace dxvk {
 
     const bool rebuildCachedBuckets = m_ommBindPending || groupingChanged;
     m_ommBindPending = false;
-    if (opacityMicromapManager) {
+    if (!reuse && opacityMicromapManager) {
       opacityMicromapManager->onFrameStart(ctx);
       // If OMM options changed in a way that requires BLAS rebuilds (e.g. binding
       // toggled off/on), force all buckets dirty next iteration.
@@ -660,15 +822,21 @@ namespace dxvk {
     // had a transform / material / geometry change, or if the BlasEntry was updated
     // this frame.  Otherwise the bucket is clean and can be fully restored from cache.
     const bool hasValidBucketCache = !m_cachedBuckets.empty();
-    std::vector<bool> bucketDirty;
-    bool anyBucketDirty = false;
+    if (reuse && newlyShared) {
+      // Reclassify before restoring any geometry placements promoted to the shared path.
+      for (size_t i = 0; i < m_cachedBuckets.size(); ++i) {
+        if (!bucketDirty[i]) {
+          const auto& members = m_cachedBuckets[i].instances;
+          bucketDirty[i] = std::any_of(members.begin(), members.end(), [this](RtInstance* p) { return usesRepeatedBlas(p->getBlas()); });
+        }
+      }
+    }
 
-    if (hasValidBucketCache) {
+    if (hasValidBucketCache && !reuse) {
       // When newly built OMMs need binding, force all buckets dirty so that
       // tryBindOpacityMicromap runs on every instance's BLAS rebuild.
       if (rebuildCachedBuckets) {
         bucketDirty.resize(m_cachedBuckets.size(), true);
-        anyBucketDirty = true;
       } else {
         std::unordered_set<RtInstance*> currentInstanceSet(instances.begin(), instances.end());
         bucketDirty.resize(m_cachedBuckets.size(), false);
@@ -678,7 +846,6 @@ namespace dxvk {
 
           if (cachedBucket.instances.size() != cachedBucket.instanceCacheIdentities.size()) {
             bucketDirty[bi] = true;
-            anyBucketDirty = true;
             continue;
           }
 
@@ -692,31 +859,19 @@ namespace dxvk {
             // touching the stale entry.
             if (currentInstanceSet.find(inst) == currentInstanceSet.end()) {
               bucketDirty[bi] = true;
-              anyBucketDirty = true;
               break;
             }
 
             if (inst->getCacheIdentity() != cachedBucket.instanceCacheIdentities[ii]) {
               bucketDirty[bi] = true;
-              anyBucketDirty = true;
               break;
             }
-
-            const uint32_t customIndexFlags = inst->getVkInstance().instanceCustomIndex & ~uint32_t(CUSTOM_INDEX_SURFACE_MASK);
-            const bool bucketKeyChanged =
-              inst->getVkInstance().mask != cachedBucket.tlasInstance.mask ||
-              inst->getVkInstance().instanceShaderBindingTableRecordOffset != cachedBucket.tlasInstance.instanceShaderBindingTableRecordOffset ||
-              inst->getVkInstance().flags != cachedBucket.tlasInstance.flags ||
-              customIndexFlags != cachedBucket.tlasInstance.instanceCustomIndex ||
-              inst->usesUnorderedApproximations() != cachedBucket.isUnordered ||
-              inst->isSubsurface() != cachedBucket.hasSssInstances;
 
             if (inst->isMarkedForGC() || inst->isHidden() || inst->isBlasDirty() ||
                 (newlyShared && usesRepeatedBlas(inst->getBlas())) ||
                 inst->getBlas()->frameLastUpdated == currentFrame ||
-                bucketKeyChanged) {
+                !(mergedBucketKey(*inst, false, currentFrame) == cachedBucket.key)) {
               bucketDirty[bi] = true;
-              anyBucketDirty = true;
               break;
             }
           }
@@ -779,7 +934,7 @@ namespace dxvk {
     }
 
     // Hash map for O(1) bucket lookup instead of O(buckets) linear search per instance
-    std::unordered_map<BlasBucketKey, BlasBucket*, BlasBucketKeyHash> bucketMap;
+    std::unordered_map<MergedBlasBucketKey, BlasBucket*, BlasBucketKeyHash> bucketMap;
 
     for (RtInstance* instance : instances) {
       if (instance->isHidden()) {
@@ -833,13 +988,11 @@ namespace dxvk {
       // are still valid from the previous frame.
       const bool blasGeometryChanged = (blasEntry->frameLastUpdated == currentFrame);
       const bool billboardGeometryChanged = instance->isBillboardGeometryDirty();
-      const bool usesSplitBillboardOmmGeometry =
-        blasEntry->modifiedGeometryData.usesIndices() &&
-        opacityMicromapManager &&
-        opacityMicromapManager->isActive() &&
-        OpacityMicromapManager::usesOpacityMicromap(*instance) &&
-        OpacityMicromapManager::usesSplitBillboardOpacityMicromap(*instance);
-      const uint32_t expectedGeometryCount = usesSplitBillboardOmmGeometry ? instance->getBillboardCount() : 1u;
+      const uint32_t expectedGeometryCount = splitsBillboards(*instance, opacityMicromapManager) ? instance->getBillboardCount() : 1u;
+      const uint32_t blasPrims = blasEntry->modifiedGeometryData.calculatePrimitiveCount();
+
+      const bool shareRepeated = adaptive && blasPrims < minimum && usesRepeatedBlas(blasEntry);
+      const bool dynamic = needsDynamicBlas(*instance, expectedGeometryCount, blasPrims, minimum, maximum, forceMerge, minimizeMerging, shareRepeated);
       const bool hasCachedGeometryInfo =
         blasEntry->buildGeometries.size() == expectedGeometryCount &&
         blasEntry->buildRanges.size() == expectedGeometryCount &&
@@ -850,28 +1003,11 @@ namespace dxvk {
           [instance](const VkAccelerationStructureGeometryKHR& geometry) {
             return geometry.flags != instance->getGeometryFlags();
           });
-      if (blasGeometryChanged || billboardGeometryChanged || geometryFlagsChanged || !hasCachedGeometryInfo) {
+      if ((reuse && !dynamic) || blasGeometryChanged || billboardGeometryChanged || geometryFlagsChanged || !hasCachedGeometryInfo) {
         fillGeometryInfoFromBlasEntry(*blasEntry, *instance, opacityMicromapManager);
       }
 
-      const uint32_t blasPrims = blasEntry->modifiedGeometryData.calculatePrimitiveCount();
-
-      const bool shareRepeated = adaptive && blasPrims < minimum && usesRepeatedBlas(blasEntry);
-
-      // Figure out if this blas should be a dynamic one
-      const bool requestDynamicBlas = shareRepeated || instance->surface.instancesToObject != nullptr ||    // Point instancer geometry is replicated many times in a scene, we want to reuse the BLAS memory for these objects
-                                      blasEntry->input.getSkinningState().numBones != 0 || // Skinned meshes are always desirable to give a dynamic BLAS, since we'll want to make use of BVH update for performance reasons
-                                      blasEntry->getLinkedInstances().size() > 1  ||       // Meshes that are used in instances multiple times should benefit from BLAS reuse
-                                      blasEntry->dynamicBlas != nullptr ||                 // If we already have a dynamic BLAS, keep using it.
-                                      blasPrims > maximum ||                 // Avoid large meshes ending up in the merged BLAS which is built every frame.  # prims is proportional to build cost.
-                                      minimizeMerging;                   // Option to attempt putting as many objects into dynamic BLAS as possible.
-
-      const bool forceMergedBlas = (blasEntry->buildGeometries.size() > 1 ||                                       // Currently we use multiple build geometries for particle billboards, which we prefer to merge into large BLAS
-                                    (!minimizeMerging && !shareRepeated && blasPrims < minimum) ||   // Avoid creating lots of small dynamic BLAS
-                                    forceMerge) &&                                          // Setting to force all meshes into the merged BLAS
-                                      instance->surface.instancesToObject == nullptr;                              // Never merge point instancer geometry
-
-      if (requestDynamicBlas && !forceMergedBlas) {
+      if (dynamic) {
         // Since this loop is iterating over instances, and instances can share BLAS, we will build these later after identifying unique ones.
         auto uniqueBlasIter = m_uniqueDynamicBlasIndex.find(blasEntry);
         if (uniqueBlasIter == m_uniqueDynamicBlasIndex.end()) {
@@ -893,38 +1029,22 @@ namespace dxvk {
 
         returnDynamicBlasToPool(*blasEntry, m_blasPool);
 
-        // Calculate the device address for the current instance's transform and write the transform data
-        // TODO: only do this for non-identity transforms
-        VkDeviceAddress transformDeviceAddress = m_transformBuffer->getDeviceAddress() + instanceTransforms.size() * sizeof(VkTransformMatrixKHR);
-        instanceTransforms.push_back(instance->getVkInstance().transform);
-
-        // Try to merge the instance into a compatible bucket using O(1) hash lookup
-        BlasBucketKey bucketKey = {};
-        bucketKey.instanceMask = instance->getVkInstance().mask;
-        bucketKey.instanceShaderBindingTableRecordOffset = instance->getVkInstance().instanceShaderBindingTableRecordOffset;
-        bucketKey.customIndexFlags = instance->getVkInstance().instanceCustomIndex & ~uint32_t(CUSTOM_INDEX_SURFACE_MASK);
-        bucketKey.instanceFlags = instance->getVkInstance().flags;
-        bucketKey.usesUnorderedApproximations = instance->usesUnorderedApproximations();
-        bucketKey.isSubsurface = instance->isSubsurface();
-
-        bool merged = false;
-        auto bucketIt = bucketMap.find(bucketKey);
-        if (bucketIt != bucketMap.end()) {
-          merged = bucketIt->second->tryAddInstance(instance, transformDeviceAddress);
+        VkDeviceAddress transformAddress = 0;
+        if (!m_reuseMergedBlas) {
+          transformAddress = m_transformBuffer->getDeviceAddress() + instanceTransforms.size() * sizeof(VkTransformMatrixKHR);
+          instanceTransforms.push_back(instance->getVkInstance().transform);
+          trackBlasBuildResources(ctx, execBarriers, blasEntry);
         }
 
-        // The instance couldn't be merged into any bucket - make a new one
-        if (!merged) {
-          auto newBucket = std::make_unique<BlasBucket>();
-          merged = newBucket->tryAddInstance(instance, transformDeviceAddress);
-          assert(merged);
-
-          bucketMap[bucketKey] = newBucket.get();
-          blasBuckets.push_back(std::move(newBucket));
+        const auto key = mergedBucketKey(*instance, m_reuseMergedBlas, currentFrame);
+        auto& pBucket = bucketMap[key];
+        if (!pBucket) {
+          auto bucket = std::make_unique<BlasBucket>();
+          bucket->key = key;
+          pBucket = bucket.get();
+          blasBuckets.push_back(std::move(bucket));
         }
-
-        // Track the lifetime and states of the source geometry buffers
-        trackBlasBuildResources(ctx, execBarriers, blasEntry);
+        pBucket->addInstance(instance, transformAddress);
       }
     }
 
@@ -1107,23 +1227,8 @@ namespace dxvk {
       trackBlasBuildResources(ctx, execBarriers, blasEntry);
     }
 
-    // Copy the instance transform data to the device (only needed on full rebuild path;
-    // dynamics-only path doesn't populate instanceTransforms for merged instances)
-    if (instanceTransforms.size() > 0) {
-      ctx->writeToBuffer(m_transformBuffer, 0, instanceTransforms.size() * sizeof(VkTransformMatrixKHR), instanceTransforms.data());
-
-      ctx->getCommandList()->trackResource<DxvkAccess::Write>(m_transformBuffer);
-      ctx->getCommandList()->trackResource<DxvkAccess::Read>(m_transformBuffer);
-
-      // Place a barrier on the transform buffer
-      DxvkBufferSliceHandle transformBufferSlice;
-      transformBufferSlice.handle = m_transformBuffer->getBufferRaw();
-      execBarriers.accessBuffer(
-        transformBufferSlice,
-        m_transformBuffer->info().stages,
-        m_transformBuffer->info().access,
-        VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
-        VK_ACCESS_SHADER_READ_BIT);
+    if (!reuse) {
+      uploadTransforms(ctx, execBarriers, instanceTransforms);
     }
 
     // --- Restore clean cached buckets and collect surfaces ---
@@ -1145,25 +1250,13 @@ namespace dxvk {
                                                    cached.indexOffsets.begin(), cached.indexOffsets.end());
 
         // Touch the BLAS so GC doesn't collect it, and mark its micromaps used, since this path does not rebind them
+        recordBucketWork(cached.key, MergedBlasWork::Reuse, cached.triangleCount);
         cached.assignedBlas->frameLastTouched = currentFrame;
         if (opacityMicromapManager) {
           opacityMicromapManager->markUsed(cached.assignedBlas->getBoundOmms());
         }
 
-        // Emit TLAS instance with updated surface offset
-        auto tlasInst = cached.tlasInstance;
-        tlasInst.instanceCustomIndex =
-          (tlasInst.instanceCustomIndex & ~uint32_t(CUSTOM_INDEX_SURFACE_MASK)) |
-          (surfaceOffset & uint32_t(CUSTOM_INDEX_SURFACE_MASK));
-
-        if (cached.isUnordered && RtxOptions::enableSeparateUnorderedApproximations()) {
-          m_mergedInstances[Tlas::Unordered].push_back(tlasInst);
-        } else {
-          m_mergedInstances[Tlas::Opaque].push_back(tlasInst);
-          if (cached.hasSssInstances) {
-            m_mergedInstances[Tlas::SSS].push_back(tlasInst);
-          }
-        }
+        addMergedBlas(cached.key, *cached.assignedBlas, surfaceOffset);
       }
     }
 
@@ -1226,7 +1319,7 @@ namespace dxvk {
     // --- Cache per-bucket state for future incremental rebuilds ---
     // Rebuild the cached bucket list: keep clean buckets as-is, replace dirty
     // buckets with fresh data from this frame's blasBuckets.
-    {
+    if (!reuse || !blasBuckets.empty() || std::find(bucketDirty.begin(), bucketDirty.end(), true) != bucketDirty.end()) {
       // Start with clean buckets from the previous cache
       std::vector<CachedBucketState> newCachedBuckets;
       m_instanceBucketIndex.clear();
@@ -1264,40 +1357,20 @@ namespace dxvk {
                 ++mesh->mergedBuildCopies;
               }
             }
+            if (reuse) {
+              cached.instanceSlots.push_back(inst->getVectorIdx());
+            }
             cached.instances.push_back(inst);
             cached.instanceCacheIdentities.push_back(inst->getCacheIdentity());
           }
         }
         cached.surfaces = bucket->originalInstances;
         cached.indexOffsets = bucket->indexOffsets;
-        cached.isUnordered = bucket->usesUnorderedApproximations;
-        cached.hasSssInstances = bucket->hasSssInstances;
+        cached.key = bucket->key;
+        cached.inputs = std::move(bucket->inputs);
+        cached.triangleCount = bucket->triangleCount;
 
-        // Capture the assigned BLAS (stored on bucket by createBlasBuffersAndInstances)
-        if (bucket->assignedBlas) {
-          for (auto& pooledBlas : m_blasPool) {
-            if (pooledBlas.ptr() == bucket->assignedBlas) {
-              cached.assignedBlas = pooledBlas;
-              break;
-            }
-          }
-        }
-
-        // Build TLAS instance template (surface offset will be adjusted when restored)
-        cached.tlasInstance = {};
-        if (cached.assignedBlas.ptr()) {
-          cached.tlasInstance.accelerationStructureReference = cached.assignedBlas->accelerationStructureReference;
-        }
-        cached.tlasInstance.flags = bucket->instanceFlags;
-        cached.tlasInstance.instanceShaderBindingTableRecordOffset = bucket->instanceShaderBindingTableRecordOffset;
-        cached.tlasInstance.mask = bucket->instanceMask;
-        cached.tlasInstance.instanceCustomIndex = bucket->customIndexFlags;
-        static float identityTransform[3][4] = {
-          { 1.f, 0.f, 0.f, 0.f },
-          { 0.f, 1.f, 0.f, 0.f },
-          { 0.f, 0.f, 1.f, 0.f }
-        };
-        memcpy(&cached.tlasInstance.transform, identityTransform, sizeof(VkTransformMatrixKHR));
+        cached.assignedBlas = bucket->assignedBlas;
 
         const uint32_t newIdx = static_cast<uint32_t>(newCachedBuckets.size());
         for (RtInstance* inst : cached.instances) {
@@ -1320,13 +1393,29 @@ namespace dxvk {
             " copies in the merged build, bones=", mesh->input.getSkinningState().numBones, ", vertex update=", mesh->frameLastUpdated == currentFrame));
       }
       m_cachedBuckets = std::move(newCachedBuckets);
+    }
+    m_cachedDynamicBlasEntries.clear();
+    for (uint32_t i = 0; i < m_uniqueDynamicBlasCount; ++i) {
+      m_cachedDynamicBlasEntries.insert(m_uniqueDynamicBlas[i].blasEntry);
+    }
+  }
 
-      // Update the dynamic BlasEntry set for the full-skip path
-      m_cachedDynamicBlasEntries.clear();
-      for (uint32_t uniqueBlasIdx = 0; uniqueBlasIdx < m_uniqueDynamicBlasCount; ++uniqueBlasIdx) {
-        const UniqueBlasInstances& uniqueBlasEntry = m_uniqueDynamicBlas[uniqueBlasIdx];
-        m_cachedDynamicBlasEntries.insert(uniqueBlasEntry.blasEntry);
-      }
+  void AccelManager::uploadTransforms(Rc<DxvkContext> ctx, DxvkBarrierSet& execBarriers, const std::vector<VkTransformMatrixKHR>& instanceTransforms) {
+    if (instanceTransforms.size() > 0) {
+      ctx->writeToBuffer(m_transformBuffer, 0, instanceTransforms.size() * sizeof(VkTransformMatrixKHR), instanceTransforms.data());
+
+      ctx->getCommandList()->trackResource<DxvkAccess::Write>(m_transformBuffer);
+      ctx->getCommandList()->trackResource<DxvkAccess::Read>(m_transformBuffer);
+
+      // Place a barrier on the transform buffer
+      DxvkBufferSliceHandle transformBufferSlice;
+      transformBufferSlice.handle = m_transformBuffer->getBufferRaw();
+      execBarriers.accessBuffer(
+        transformBufferSlice,
+        m_transformBuffer->info().stages,
+        m_transformBuffer->info().access,
+        VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+        VK_ACCESS_SHADER_READ_BIT);
     }
   }
 
@@ -1385,6 +1474,14 @@ namespace dxvk {
 
     // Create or find a matching BLAS for each bucket, then build it
     for (const auto& bucket : blasBuckets) {
+      if (bucket->assignedBlas) {
+        ctx->getCommandList()->trackResource<DxvkAccess::Read>(bucket->assignedBlas->accelStructure);
+        trackBoundOmms(ctx, *bucket->assignedBlas);
+        recordBucketWork(bucket->key, MergedBlasWork::Reuse, bucket->triangleCount);
+        addMergedBlas(bucket->key, *bucket->assignedBlas, bucket->reorderedSurfacesOffset);
+        continue;
+      }
+
       // Fill out the build info
       VkAccelerationStructureBuildGeometryInfoKHR buildInfo {};
       buildInfo.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
@@ -1407,7 +1504,7 @@ namespace dxvk {
         uint32_t paddedLastTouched = blas->frameLastTouched + 1 + (RtxOptions::enablePreviousTLAS() ? 1u : 0u); /* note: +2 because frameLastTouched is unsigned and init'd with UINT32_MAX, and keep the BLAS'es for one extra frame for previous TLAS access */
         if (bufferSize >= sizeInfo.accelerationStructureSize &&
             (!selectedBlas || bufferSize < selectedBlas->accelStructure->info().size) &&
-            paddedLastTouched <= currentFrame) {
+            (m_reuseMergedBlas ? currentFrame - blas->frameLastTouched >= (RtxOptions::enablePreviousTLAS() ? 2u : 1u) : paddedLastTouched <= currentFrame)) {
           selectedBlas = blas.ptr();
         }
       }
@@ -1465,7 +1562,7 @@ namespace dxvk {
       // the BlasEntry rather than device addresses, since double-buffered
       // vertex buffers can reuse the same address with different data.
       XXH64_hash_t newContentHash = kEmptyHash;
-      {
+      if (!m_reuseMergedBlas) {
         contentHashData.resize(bucket->geometries.size());
         if (!contentHashData.empty()) {
           std::memset(contentHashData.data(), 0, contentHashData.size() * sizeof(contentHashData[0]));
@@ -1502,6 +1599,8 @@ namespace dxvk {
                                  (newContentHash != kEmptyHash);
       selectedBlas->contentHash = newContentHash;
       bucket->submittedBuild = !canSkipBuild;
+      const auto work = buildInfo.mode == VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR ? MergedBlasWork::Update : MergedBlasWork::Build;
+      recordBucketWork(bucket->key, canSkipBuild ? MergedBlasWork::Reuse : work, bucket->triangleCount);
 
       if (!canSkipBuild) {
         // Use the selected BLAS for the build
@@ -1539,30 +1638,34 @@ namespace dxvk {
         trackBoundOmms(ctx, *selectedBlas);
       }
 
-      static float identityTransform[3][4] = {
-        { 1.f, 0.f, 0.f, 0.f },
-        { 0.f, 1.f, 0.f, 0.f },
-        { 0.f, 0.f, 1.f, 0.f }
-      };
+      addMergedBlas(bucket->key, *bucket->assignedBlas, bucket->reorderedSurfacesOffset);
+    }
+  }
 
-      // Append an instance of this merged BLAS to the merged instance list
-      VkAccelerationStructureInstanceKHR instance {};
-      instance.accelerationStructureReference = selectedBlas->accelerationStructureReference;
-      instance.flags = bucket->instanceFlags;
-      instance.instanceShaderBindingTableRecordOffset = bucket->instanceShaderBindingTableRecordOffset;
-      instance.mask = bucket->instanceMask;
-      instance.instanceCustomIndex =
-        (bucket->customIndexFlags & ~uint32_t(CUSTOM_INDEX_SURFACE_MASK)) |
-        (bucket->reorderedSurfacesOffset & uint32_t(CUSTOM_INDEX_SURFACE_MASK));
-      memcpy(static_cast<void*>(&instance.transform.matrix[0][0]), &identityTransform[0][0], sizeof(VkTransformMatrixKHR));
+  void AccelManager::addMergedBlas(const MergedBlasBucketKey& key, const PooledBlas& blas, uint32_t surfaceOffset) {
+    static constexpr float identityTransform[3][4] = {
+      { 1.f, 0.f, 0.f, 0.f },
+      { 0.f, 1.f, 0.f, 0.f },
+      { 0.f, 0.f, 1.f, 0.f }
+    };
 
-      if (bucket->usesUnorderedApproximations && RtxOptions::enableSeparateUnorderedApproximations()) {
-        m_mergedInstances[Tlas::Unordered].push_back(instance);
-      } else {
-        m_mergedInstances[Tlas::Opaque].push_back(instance);
-        if (bucket->hasSssInstances) {
-          m_mergedInstances[Tlas::SSS].push_back(instance);
-        }
+    // Append an instance of this merged BLAS to the merged instance list
+    VkAccelerationStructureInstanceKHR instance {};
+    instance.accelerationStructureReference = blas.accelerationStructureReference;
+    instance.flags = key.instanceFlags;
+    instance.instanceShaderBindingTableRecordOffset = key.instanceShaderBindingTableRecordOffset;
+    instance.mask = key.instanceMask;
+    instance.instanceCustomIndex =
+      (key.customIndexFlags & ~uint32_t(CUSTOM_INDEX_SURFACE_MASK)) |
+      (surfaceOffset & uint32_t(CUSTOM_INDEX_SURFACE_MASK));
+    memcpy(static_cast<void*>(&instance.transform.matrix[0][0]), &identityTransform[0][0], sizeof(VkTransformMatrixKHR));
+
+    if (key.usesUnorderedApproximations && RtxOptions::enableSeparateUnorderedApproximations()) {
+      m_mergedInstances[Tlas::Unordered].push_back(instance);
+    } else {
+      m_mergedInstances[Tlas::Opaque].push_back(instance);
+      if (key.isSubsurface) {
+        m_mergedInstances[Tlas::SSS].push_back(instance);
       }
     }
   }
@@ -1978,7 +2081,7 @@ namespace dxvk {
                                  const std::vector<std::unique_ptr<BlasBucket>>& blasBuckets,
                                  std::vector<VkAccelerationStructureBuildGeometryInfoKHR>& blasToBuild,
                                  std::vector<VkAccelerationStructureBuildRangeInfoKHR*>& blasRangesToBuild,
-                                 const std::vector<VkTransformMatrixKHR>& instanceTransforms,
+                                 std::vector<VkTransformMatrixKHR>& instanceTransforms,
                                  size_t& totalScratchMemory) {
     ScopedGpuProfileZone(ctx, "buildBLAS");
     // Upload surfaces before opacity micromap generation which reads the surface data on the GPU
@@ -2015,6 +2118,28 @@ namespace dxvk {
       }
 
       opacityMicromapManager->onBlasBuild(ctx);
+    }
+
+    if (m_reuseMergedBlas) {
+      matchMergedBlases(blasBuckets);
+      for (const auto& bucket : blasBuckets) {
+        if (bucket->assignedBlas) {
+          continue;
+        }
+        const RtInstance* pPrevious = nullptr;
+        VkDeviceAddress transformAddress = 0;
+        for (size_t i = 0; i < bucket->geometries.size(); ++i) {
+          RtInstance* pInstance = bucket->originalInstances[i];
+          if (pInstance != pPrevious) {
+            transformAddress = m_transformBuffer->getDeviceAddress() + instanceTransforms.size() * sizeof(VkTransformMatrixKHR);
+            instanceTransforms.push_back(pInstance->getVkInstance().transform);
+            trackBlasBuildResources(ctx, execBarriers, pInstance->getBlas());
+            pPrevious = pInstance;
+          }
+          bucket->geometries[i].geometry.triangles.transformData.deviceAddress = transformAddress;
+        }
+      }
+      uploadTransforms(ctx, execBarriers, instanceTransforms);
     }
 
     // Blas buffers must be created after opacity micromaps were generated to calculate correct acceleration structure sizes

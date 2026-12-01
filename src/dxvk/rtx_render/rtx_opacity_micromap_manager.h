@@ -307,7 +307,7 @@ namespace dxvk {
 
     VkDeviceSize getDeviceSize() const;
 
-    bool isCompatibleWithOmmRequest(const OmmRequest& ommRequest);
+    bool isCompatibleWithOmmRequest(const OmmRequest& ommRequest) const;
   };
 
   class OpacityMicromapMemoryManager : public CommonDeviceObject {
@@ -406,6 +406,8 @@ namespace dxvk {
     // Marks the cache items of the given bound micromaps as used this frame.
     // A BLAS reused without rebinding calls this, so that LRU eviction does not treat its micromaps as unused.
     void markUsed(const std::vector<Rc<DxvkOpacityMicromap>>& boundOmms);
+    bool matchesBinding(const RtInstance& instance, uint32_t billboard, const InstanceManager& instances,
+                        const void* pPinned) const;
 
     // Called once per frame to build pending Opacity Micromap items in Opacity Micromap Manager
     void buildOpacityMicromaps(Rc<DxvkContext> ctx, const std::vector<TextureRef>& textures, uint32_t lastCameraCutFrameId);

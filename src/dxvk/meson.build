@@ -316,6 +316,7 @@ dxvk_src = files([
   'rtx_render/rtx_model_layers.h',
   'rtx_render/rtx_material_data.h',
   'rtx_render/rtx_matrix_helpers.h',
+  'rtx_render/rtx_merged_blas.h',
   'rtx_render/rtx_mipmap.cpp',
   'rtx_render/rtx_mipmap.h',
   'rtx_render/rtx_mod_layer_policy.h',

@@ -1168,6 +1168,13 @@ struct BlasEntry {
 
   // Frame when the vertex data of this geometry was last updated, used to detect static geometries
   uint32_t frameLastUpdated = kInvalidFrameIndex;
+  // Multiple submissions can write the same GPU geometry within one device frame.
+  uint64_t geometryRevision = 0;
+
+  void markGeometryUpdated(uint32_t frame) {
+    frameLastUpdated = frame;
+    ++geometryRevision;
+  }
 
   // Scratch for counting actual merged GPU work. Reset after each individual BLAS submission pass.
   uint32_t mergedBuildCopies = 0;

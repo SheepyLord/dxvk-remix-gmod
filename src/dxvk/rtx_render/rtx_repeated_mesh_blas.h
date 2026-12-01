@@ -28,7 +28,7 @@ namespace dxvk {
 
   // Object-space inputs of one unsplit triangle geometry. Transforms of individual placements live in the TLAS.
   struct RepeatedMeshInputs {
-    uint32_t vertexRevision = 0;
+    uint64_t vertexRevision = 0;
     uint64_t positions = 0;
     uint64_t indices = 0;
     uint64_t bones = 0;
@@ -52,9 +52,9 @@ namespace dxvk {
     const void* owner = nullptr;
     RepeatedMeshInputs inputs {};
 
-    bool matches(const void* liveOwner, const RepeatedMeshInputs& current) const {
-      // Zero is Remix's unavailable content hash. Non-indexed meshes do not need an index hash.
-      const bool knownContent = current.positions != 0 && (current.triangles.indexType == VK_INDEX_TYPE_NONE_KHR || current.indices != 0);
+    bool matches(const void* liveOwner, const RepeatedMeshInputs& current, bool generatedIndices = false) const {
+      // A generated triangle list has no source index bytes. Its caller compares the generating topology and range.
+      const bool knownContent = current.positions != 0 && (generatedIndices || current.triangles.indexType == VK_INDEX_TYPE_NONE_KHR || current.indices != 0);
       return knownContent && liveOwner && owner == liveOwner && inputs.fields() == current.fields();
     }
   };

@@ -107,7 +107,7 @@ namespace dxvk {
     subdivisionLevel = static_cast<uint16_t>(fittedSubdivisionLevel);
   }
 
-  bool OpacityMicromapCacheItem::isCompatibleWithOmmRequest(const OmmRequest& ommRequest) {
+  bool OpacityMicromapCacheItem::isCompatibleWithOmmRequest(const OmmRequest& ommRequest) const {
     return ommRequest.ommFormat == ommFormat &&
            ommRequest.numTriangles == numTriangles;
   }
@@ -1648,6 +1648,22 @@ namespace dxvk {
     }
 
     return bindOpacityMicromap(ctx, instance, billboardIndex, targetGeometry, instanceManager, outBoundBuffer);
+  }
+
+  bool OpacityMicromapManager::matchesBinding(const RtInstance& instance, uint32_t billboard, const InstanceManager& instances,
+                                              const void* pPinned) const {
+    if (!isActive() || !OpacityMicromapOptions::enableBinding() || !usesOpacityMicromap(instance) ||
+        instance.surface.alphaBlendDissolve != AlphaBlendDissolve::None) {
+      return pPinned == nullptr;
+    }
+    const OmmRequest request(instance, instances, usesSplitBillboardOpacityMicromap(instance) ? billboard : OmmRequest::kInvalidIndex);
+    const auto item = m_ommCache.find(request.ommSrcHash);
+    if (item == m_ommCache.end() || !item->second.isCompatibleWithOmmRequest(request)) {
+      return pPinned == nullptr;
+    }
+    // Pending requests may become bindable during this submission, after the surfaces are uploaded.
+    return pPinned && item->second.cacheState == OpacityMicromapCacheState::eStep4_Ready &&
+      item->second.blasOmmBuffers.ptr() == pPinned;
   }
 
   void OpacityMicromapManager::markUsed(const std::vector<Rc<DxvkOpacityMicromap>>& boundOmms) {

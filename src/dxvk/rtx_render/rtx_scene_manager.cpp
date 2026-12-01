@@ -1834,7 +1834,7 @@ namespace dxvk {
     
     assert(result == ObjectCacheState::KBuildBVH);
 
-    pBlas->frameLastUpdated = m_device->getCurrentFrameId();
+    pBlas->markGeometryUpdated(m_device->getCurrentFrameId());
     m_instanceManager.notifySceneChanged();
 
     return result;
@@ -1863,7 +1863,7 @@ namespace dxvk {
     assert(result != ObjectCacheState::KBuildBVH);
 
     if (result == ObjectCacheState::kUpdateBVH) {
-      pBlas->frameLastUpdated = m_device->getCurrentFrameId();
+      pBlas->markGeometryUpdated(m_device->getCurrentFrameId());
       m_instanceManager.notifySceneChanged();
     }
     
@@ -2094,7 +2094,7 @@ namespace dxvk {
       pBlas->modifiedGeometryData.smoothNormalsApplied = true;
       // dispatchSmoothNormals() changes the vertex buffers, which need to be re-synced.
       syncLinkedInstances(pBlas);
-      pBlas->frameLastUpdated = pBlas->frameLastTouched;
+      pBlas->markGeometryUpdated(pBlas->frameLastTouched);
       m_instanceManager.notifySceneChanged();
     }
 
@@ -2108,7 +2108,7 @@ namespace dxvk {
         drawCallState.getGeometryData().blendWeightBuffer.defined() &&
         (result == ObjectCacheState::KBuildBVH || result == ObjectCacheState::kUpdateBVH)) {
       m_device->getCommon()->metaGeometryUtils().dispatchSkinning(drawCallState, pBlas->modifiedGeometryData);
-      pBlas->frameLastUpdated = pBlas->frameLastTouched;
+      pBlas->markGeometryUpdated(pBlas->frameLastTouched);
       m_instanceManager.notifySceneChanged();
     }
 

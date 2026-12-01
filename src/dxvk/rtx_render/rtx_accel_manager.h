@@ -21,6 +21,7 @@
 */
 #pragma once
 
+#include <chrono>
 #include <mutex>
 #include <vector>
 #include <unordered_set>
@@ -31,7 +32,8 @@
 #include "rtx_gpu_crash_recorder.h"
 #include "rtx_staging.h"
 #include "rtx_point_instancer_system.h"
-#include "rtx_repeated_mesh_blas.h"
+#include "rtx_merged_blas.h"
+#include "rtx_option.h"
 #include <tuple>
 #include "../util/util_vector.h"
 #include "../util/util_matrix.h"
@@ -55,15 +57,12 @@ class AccelManager : public CommonDeviceObject {
     std::vector<uint32_t> primitiveCounts {};
     std::vector<uint32_t> instanceBillboardIndices {};  // Billboard index within an instance's billboard array
     std::vector<uint32_t> indexOffsets {};              // Index offsets within geometry
-    uint8_t instanceMask = 0;
-    uint32_t instanceShaderBindingTableRecordOffset = 0;
-    uint32_t customIndexFlags = 0;
-    VkGeometryInstanceFlagsKHR instanceFlags = 0;
-    bool usesUnorderedApproximations = false;
+    MergedBlasBucketKey key {};
+    std::vector<MergedBlasGeometry> inputs;
+    uint64_t triangleCount = 0;
     uint32_t reorderedSurfacesOffset = UINT32_MAX;
     bool hasOmmInstances = false;
     bool submittedBuild = false;
-    bool hasSssInstances = false;
 
     // OMM buffers bound into this bucket's geometries (see tryBindOpacityMicromap).
     // createBlasBuffersAndInstances moves them onto the assigned BLAS when it builds or updates that BLAS,
@@ -74,44 +73,19 @@ class AccelManager : public CommonDeviceObject {
     // Stored here so the per-bucket cache can capture it after buildBlases.
     PooledBlas* assignedBlas = nullptr;
     
-    // Tries to add a geometry instance to the bucket. The addition is successful if either:
-    //   a) the bucket is empty,
-    //   b) the instance has the same mask etc. as all other instances in the bucket.
-    // The instance's transform is set on the bucket's copies of its geometries only.
-    bool tryAddInstance(RtInstance* instance, VkDeviceAddress transformDeviceAddress);
-  };
-
-  // Key for O(1) bucket lookup in the merged-BLAS path.
-  // Two instances can share a merged BLAS bucket iff they have identical keys.
-  struct BlasBucketKey {
-    uint32_t instanceShaderBindingTableRecordOffset = 0;
-    uint32_t customIndexFlags = 0;
-    VkGeometryInstanceFlagsKHR instanceFlags = 0;
-    uint8_t instanceMask = 0;
-    bool usesUnorderedApproximations = false;
-    bool isSubsurface = false;
-    uint8_t pad = 0;
-
-    bool operator==(const BlasBucketKey& other) const {
-      return instanceMask == other.instanceMask &&
-             instanceShaderBindingTableRecordOffset == other.instanceShaderBindingTableRecordOffset &&
-             customIndexFlags == other.customIndexFlags &&
-             instanceFlags == other.instanceFlags &&
-             usesUnorderedApproximations == other.usesUnorderedApproximations &&
-             isSubsurface == other.isSubsurface;
-    }
+    void addInstance(RtInstance* instance, VkDeviceAddress transformDeviceAddress);
   };
 
   struct BlasBucketKeyHash {
-    size_t operator()(const BlasBucketKey& k) const {
-      return static_cast<size_t>(hashStructByMemory<BlasBucketKey,
-          &BlasBucketKey::instanceShaderBindingTableRecordOffset,
-          &BlasBucketKey::customIndexFlags,
-          &BlasBucketKey::instanceFlags,
-          &BlasBucketKey::instanceMask,
-          &BlasBucketKey::usesUnorderedApproximations,
-          &BlasBucketKey::isSubsurface,
-          &BlasBucketKey::pad>(k));
+    size_t operator()(const MergedBlasBucketKey& k) const {
+      return static_cast<size_t>(hashStructByMemory<MergedBlasBucketKey,
+          &MergedBlasBucketKey::instanceShaderBindingTableRecordOffset,
+          &MergedBlasBucketKey::customIndexFlags,
+          &MergedBlasBucketKey::instanceFlags,
+          &MergedBlasBucketKey::instanceMask,
+          &MergedBlasBucketKey::usesUnorderedApproximations,
+          &MergedBlasBucketKey::isSubsurface,
+          &MergedBlasBucketKey::changing>(k));
     }
   };
 
@@ -121,6 +95,9 @@ class AccelManager : public CommonDeviceObject {
   };
 
 public:
+  RTX_OPTION("rtx", bool, reuseMergedBlas, true, "Reuse merged acceleration structures while their geometry, transforms and opacity micromaps match. Read each scene submission.");
+  RTX_OPTION("rtx", bool, logMergedBlasStats, false, "Log merged acceleration structure builds, updates and reuses with triangle counts per bucket kind every ten seconds.");
+
   AccelManager(AccelManager const&) = delete;
   AccelManager& operator=(AccelManager const&) = delete;
 
@@ -214,11 +191,15 @@ private:
                    const std::vector<std::unique_ptr<BlasBucket>>& blasBuckets, 
                    std::vector<VkAccelerationStructureBuildGeometryInfoKHR>& blasToBuild,
                    std::vector<VkAccelerationStructureBuildRangeInfoKHR*>& blasRangesToBuild,
-                   const std::vector<VkTransformMatrixKHR>& instanceTransforms,
+                   std::vector<VkTransformMatrixKHR>& instanceTransforms,
                    size_t& currentScratchOffset);
   
   void addBlas(RtInstance* instance, BlasEntry* blasEntry, const Matrix4* instanceToObject);
   void addPointInstancerBlas(RtInstance* rtInstance, BlasEntry* blasEntry);
+
+  void uploadTransforms(Rc<DxvkContext> ctx, DxvkBarrierSet& execBarriers, const std::vector<VkTransformMatrixKHR>& transforms);
+  void matchMergedBlases(const std::vector<std::unique_ptr<BlasBucket>>& buckets);
+  void addMergedBlas(const MergedBlasBucketKey& key, const PooledBlas& blas, uint32_t surfaceOffset);
 
   void createBlasBuffersAndInstances(Rc<DxvkContext> ctx, 
                                      const std::vector<std::unique_ptr<BlasBucket>>& blasBuckets,
@@ -254,7 +235,7 @@ private:
   };
   std::unordered_map<BlasEntry*, RepeatedBlasCandidate> m_repeatedBlases;
   // The two triangle cutoffs and both manual grouping switches invalidate any cached routing.
-  std::tuple<uint32_t, uint32_t, bool, bool> m_lastGroupingOptions {};
+  std::tuple<uint32_t, uint32_t, bool, bool, bool, bool, bool> m_lastGroupingOptions {};
   bool selectRepeatedBlases(const InstanceManager& instanceManager, uint32_t frame, uint32_t minimum, bool ommsActive);
   bool usesRepeatedBlas(BlasEntry* mesh) const;
 
@@ -287,13 +268,27 @@ private:
     std::vector<uint32_t> indexOffsets;
     // The PooledBlas assigned to this bucket (kept alive via Rc)
     Rc<PooledBlas> assignedBlas;
-    // TLAS instance template (surface offset must be adjusted each frame)
-    VkAccelerationStructureInstanceKHR tlasInstance {};
     // Which TLAS type(s) this bucket was emitted to
-    bool isUnordered = false;
-    bool hasSssInstances = false;
+    MergedBlasBucketKey key {};
+    std::vector<MergedBlasGeometry> inputs;
+    std::vector<uint32_t> instanceSlots;
+    uint64_t triangleCount = 0;
   };
+  bool canRestoreBucket(CachedBucketState& cached, const InstanceManager& instances, const OpacityMicromapManager* pOmms,
+                        std::unordered_set<RtInstance*>& liveSet) const;
   std::vector<CachedBucketState> m_cachedBuckets;
+  bool m_reuseMergedBlas = false;
+
+  enum class MergedBlasWork { Build, Update, Reuse };
+  struct BucketStats {
+    uint64_t counts[3] {};
+    uint64_t triangles[3] {};
+  };
+  std::unordered_map<MergedBlasBucketKey, BucketStats, BlasBucketKeyHash> m_bucketStats;
+  std::chrono::steady_clock::time_point m_statsStart {};
+  bool m_logMergedBlas = false;
+  void beginBucketStats(bool log, bool reuse);
+  void recordBucketWork(const MergedBlasBucketKey& key, MergedBlasWork work, uint64_t triangles);
 
   // Maps a merged instance pointer to its bucket index in m_cachedBuckets.
   // Allows O(1) "is this instance in a clean bucket?" check in the main loop.

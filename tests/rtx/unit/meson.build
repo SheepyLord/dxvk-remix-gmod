@@ -309,6 +309,12 @@ exe = executable('test_repeated_mesh_blas', files('test_repeated_mesh_blas.cpp')
 test('test_repeated_mesh_blas', exe)
 tests += exe
 
+exe = executable('test_merged_blas', files('test_merged_blas.cpp'),
+  include_directories: test_include_path,
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_merged_blas', exe)
+tests += exe
+
 exe = executable('test_memory_stats_data', files('test_memory_stats_data.cpp', '../../../src/dxvk/rtx_render/rtx_memory_stats_data.cpp'),
   win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_memory_stats_data', exe, args: [meson.current_build_dir() / 'memory-fixture'])
