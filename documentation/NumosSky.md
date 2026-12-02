@@ -200,7 +200,13 @@ finite path length and one-pixel limb coverage keep their ordinary values.
 The camera samples the regular finite-surface haze and screen clouds. A reflected or
 transmitted sky miss shades its final segment in PSR. It samples the existing far-air
 tables for its direction and ground distance, integrates height fog from the ray's
-own altitude, and composites the main premultiplied cloud dome. The ordinary PSR
+own altitude, and composites the main premultiplied cloud dome where a cloud layer
+lies between the ray's origin and the ground: its base below the origin, its top
+above the ground, faded across 50 m. The dome has no depth. From below every base
+it holds clouds past the ground, and an eye under the cloud frame's planet surface
+(a ground level measured on a roof over the player) sees the far side's deck through
+the planet there; the camera's composite clips its screen clouds at the ground for
+the same reason (`numos_ground_clouds.h`). The ordinary PSR
 throughput carries this light back to the first surface. The composite applies the
 camera-to-surface air there. The outgoing segment uses the atmosphere table baked
 at camera height and omits the post-depth near field's local lamps and scene shadows.

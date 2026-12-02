@@ -4261,6 +4261,11 @@ The emitted lights and the standalone library shaders keep their physical illumi
   far-air volumes. `rtx_numos.cpp` binds their sampled views for the G-buffer. Both
   reflection and transmission use their usual path radiance. The resource manager
   and composite no longer allocate, clear or read reflected-ground records.
+- `pass/numos/numos_ground_clouds.h` limits the reflection cloud dome over that ground
+  to a layer between the ray's origin and the ground, as the composite's depth test
+  limits the screen clouds. `test_numos_ground_clouds.cpp`, registered in
+  `tests/rtx/unit/meson.build`, checks the share, including an eye under the cloud
+  frame's planet surface.
 
 ### Enhanced No Horizon
 

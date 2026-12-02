@@ -396,6 +396,11 @@ exe = executable('test_sky_residency', files('test_sky_residency.cpp'),
 test('test_sky_residency', exe)
 tests += exe
 
+exe = executable('test_numos_ground_clouds', files('test_numos_ground_clouds.cpp'),
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_numos_ground_clouds', exe)
+tests += exe
+
 exe = executable('test_dlfg_hudless', files('test_dlfg_hudless.cpp'),
   win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_dlfg_hudless', exe)

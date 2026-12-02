@@ -2,6 +2,7 @@
 #pragma once
 
 #include "rtx/pass/numos/numos_ground.slangh"
+#include "rtx/pass/numos/numos_ground_clouds.h"
 
 // Shade the last reflected or transmitted segment while its actual ray is still
 // available. Both split paths then carry this radiance through their ordinary
@@ -31,10 +32,16 @@ float3 numosPsrSky(Ray ray) {
   const float3 scatter = numosAerialPerspectiveAlongRay(air, ray.direction, distance, NumosFarScatter,
     NumosFarTransmittance, enhanced_AtmosphereSkyViewSampler, airT);
   float3 ground = scatter + airT * numosBareGround(originKm, hit, skyArgs);
-  if (skyArgs.cloudSecondaryLutEnable != 0u) {
+  // The dome has no depth: only a layer between the origin and the ground lies in front of it.
+  const float originCloudKm = skyArgs.cameraWorldPosYUpKm.y + originKm.y;
+  const float cloudShare = skyArgs.cloudSecondaryLutEnable == 0u ? 0.f : numosGroundCloudShare(
+    originCloudKm, hit.originHeightKm, skyArgs.cloudAltitude, skyArgs.cloudAltitude + skyArgs.cloudThickness,
+    skyArgs.cloudLayer2Enable != 0u, skyArgs.cloudLayer2Altitude,
+    skyArgs.cloudLayer2Altitude + max(skyArgs.cloudLayer2Thickness, 1e-3f));
+  if (cloudShare > 0.f) {
     const float4 cloud = enhanced_sampleCloudDomeLutSmooth(enhanced_AtmosphereCloudSecondaryLut,
       enhanced_AtmosphereSkyViewSampler, enhanced_cloudDomeDirToUv(view), 0.f);
-    ground = cloud.rgb + cloud.a * ground;
+    ground = cloudShare * cloud.rgb + numosGroundCloudTransmittance(cloudShare, cloud.a) * ground;
   }
   ground *= cb.skyRadianceUnscale;
   ground *= calcVolumetricAttenuation(cb.volumeArgs, none, false, distance, ray.origin, ray.direction);
