@@ -4261,6 +4261,9 @@ The emitted lights and the standalone library shaders keep their physical illumi
   far-air volumes. `rtx_numos.cpp` binds their sampled views for the G-buffer. Both
   reflection and transmission use their usual path radiance. The resource manager
   and composite no longer allocate, clear or read reflected-ground records.
+- `rtx_numos.h` declares `rtx.atmosphere.numos.groundColor`, which `numos_night.h` carries as
+  `NumosNightArgs::groundAlbedo` (112 bytes) to `numosBareGround` in the composite and PSR.
+  `test_enhanced_sky.cpp` checks the layout, the default and the clamp.
 - `pass/numos/numos_ground_clouds.h` limits the reflection cloud dome over that ground
   to a layer between the ray's origin and the ground, as the composite's depth test
   limits the screen clouds. `test_numos_ground_clouds.cpp`, registered in

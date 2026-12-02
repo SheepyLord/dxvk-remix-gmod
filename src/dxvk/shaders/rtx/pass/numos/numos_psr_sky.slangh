@@ -31,7 +31,7 @@ float3 numosPsrSky(Ray ray) {
   float3 airT;
   const float3 scatter = numosAerialPerspectiveAlongRay(air, ray.direction, distance, NumosFarScatter,
     NumosFarTransmittance, enhanced_AtmosphereSkyViewSampler, airT);
-  float3 ground = scatter + airT * numosBareGround(originKm, hit, skyArgs);
+  float3 ground = scatter + airT * numosBareGround(originKm, hit, skyArgs, numosNight.groundAlbedo);
   // The dome has no depth: only a layer between the origin and the ground lies in front of it.
   const float originCloudKm = skyArgs.cameraWorldPosYUpKm.y + originKm.y;
   const float cloudShare = skyArgs.cloudSecondaryLutEnable == 0u ? 0.f : numosGroundCloudShare(

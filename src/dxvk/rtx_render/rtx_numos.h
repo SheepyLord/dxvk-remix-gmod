@@ -55,6 +55,10 @@ namespace dxvk {
 
     RTX_OPTION("rtx.atmosphere.numos", bool, nightSkyImage, true,
                "Show the Night sky editor's image in the Enhanced sky. Turn off to use the library's real stars and Milky Way.");
+    RTX_OPTION("rtx.atmosphere.numos", Vector3, groundColor, Vector3(0.16f, 0.21f, 0.28f),
+               "The color of the land the Enhanced sky draws below the horizon where the map has no ground of its own "
+               "(No horizon off), as a linear albedo per channel from 0 to 1. The default is a pale blue-grey close to the sky near the horizon. "
+               "rtx.atmosphere.numos.groundAlbedo still sets how much light the ground returns to the air and to cloud bases.");
 
     explicit RtxNumos(DxvkDevice* device);
     ~RtxNumos();

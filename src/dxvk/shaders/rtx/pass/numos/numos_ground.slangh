@@ -51,9 +51,10 @@ float numosGroundKeyTransmission(float3 ground, enhanced_AtmosphereArgs args) {
   return lerp(1.f, exp(-opticalDepth * args.cloudDensity), args.cloudShadowStrength);
 }
 
-// Pinned evalSkyGroundRadiance's Lambertian surface, before view extinction.
+// Pinned evalSkyGroundRadiance's Lambertian surface, before view extinction, with the host's
+// albedo per channel (rtx.atmosphere.numos.groundColor) in place of the library's grey.
 // Ground shadow coordinates use the cloud datum, which can differ from the sky's.
-float3 numosBareGround(float3 origin, NumosGroundHit hit, enhanced_AtmosphereArgs args) {
+float3 numosBareGround(float3 origin, NumosGroundHit hit, enhanced_AtmosphereArgs args, float3 albedo) {
   const float3 groundPos = hit.ground;
   const float3 planetCenter = float3(0.f, -(args.planetRadius + max(args.cameraAltitudeKm, 0.f)), 0.f);
   const float3 groundUp = normalize(groundPos - planetCenter);
@@ -124,5 +125,5 @@ float3 numosBareGround(float3 origin, NumosGroundHit hit, enhanced_AtmosphereArg
   }
   skyIrradianceOverPi *= 0.25f;
 
-  return args.groundAlbedo * (sunIrradiance * (1.0f / enhanced_kPi) + skyIrradianceOverPi);
+  return albedo * (sunIrradiance * (1.0f / enhanced_kPi) + skyIrradianceOverPi);
 }

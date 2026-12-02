@@ -36,7 +36,17 @@ struct NumosNightArgs {
   float eclipseStarFade;
   vec3 fullSun;          // Uneclipsed Sun in NUMOS's current pre-exposure, including at zero daylight.
   float totalityStarGain;
+  vec3 groundAlbedo;     // The plain below the horizon (rtx.atmosphere.numos.groundColor), linear, 0 to 1.
+  float groundPadding;
 };
+
+// The plain's albedo per channel, from rtx.atmosphere.numos.groundColor: each channel held to 0 to 1, as the
+// library holds its own grey groundAlbedo, which still sets the light the ground returns to the air and cloud bases.
+inline vec3 numosGroundAlbedo(vec3 color) {
+  return vec3(color.x < 0.f ? 0.f : (color.x > 1.f ? 1.f : color.x),
+              color.y < 0.f ? 0.f : (color.y > 1.f ? 1.f : color.y),
+              color.z < 0.f ? 0.f : (color.z > 1.f ? 1.f : color.z));
+}
 
 inline float numosNightFade(float start, float full, float depth) {
   const float f = (depth - start) / (full - start);

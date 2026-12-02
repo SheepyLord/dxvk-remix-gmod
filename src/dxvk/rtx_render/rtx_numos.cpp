@@ -65,7 +65,7 @@ namespace dxvk {
 
   namespace {
     constexpr size_t kNightArgsOffset = align(sizeof(numos::AtmosphereArgs), 256);
-    static_assert(sizeof(NumosNightArgs) == 96);
+    static_assert(sizeof(NumosNightArgs) == 112);
 
     numos::Vector3 toNumos(const Vector3& v) {
       return numos::Vector3(v.x, v.y, v.z);
@@ -755,6 +755,8 @@ namespace dxvk {
       ui.ready = true;
     }
     auto night = prepareNumosNight(ctx, imageNight, out, eclipse);
+    const Vector3 groundColor = RtxNumos::groundColor();
+    night.groundAlbedo = numosGroundAlbedo(vec3(groundColor.x, groundColor.y, groundColor.z));
     if (noHorizon) night.flags |= kNumosNoHorizon;
     else if (m_hazeActive && out.args.apFroxelSizeX > 0u) night.flags |= kNumosFiniteGround;
     ctx.writeToBuffer(m_argsBuffer, kNightArgsOffset, sizeof(night), &night);

@@ -101,7 +101,15 @@ static void checkSolarEclipse() {
 int main() {
   using namespace dxvk;
   using namespace enhancedSky;
-  static_assert(sizeof(NumosNightArgs) == 96 && offsetof(NumosNightArgs, flags) == 60 && offsetof(NumosNightArgs, fullSun) == 80);
+  static_assert(sizeof(NumosNightArgs) == 112 && offsetof(NumosNightArgs, flags) == 60 && offsetof(NumosNightArgs, fullSun) == 80 &&
+                offsetof(NumosNightArgs, groundAlbedo) == 96);
+  {
+    const Vector3 nearSky = RtxNumos::groundColor.getDefaultValue();
+    check(RtxNumos::groundColor.getFullName() == "rtx.atmosphere.numos.groundColor" &&
+          nearSky.x == .16f && nearSky.y == .21f && nearSky.z == .28f, "The plain below the horizon is near the sky's colour by default");
+    const vec3 held = numosGroundAlbedo(vec3(-.5f, .25f, 3.f));
+    check(held.x == 0.f && held.y == .25f && held.z == 1.f, "The plain's albedo is held to 0 to 1 per channel");
+  }
   checkSolarEclipse();
   check(RtxNumos::nightSkyImage.getFullName() == "rtx.atmosphere.numos.nightSkyImage" &&
         RtxNumos::nightSkyImage.getDefaultValue(), "Enhanced selects the night image by default");

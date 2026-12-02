@@ -184,7 +184,10 @@ on a map start or a change of weather.
 
 ## Below the horizon
 
-With Enhanced haze active a miss into the planet ends on its Lambertian ground. The
+With Enhanced haze active a miss into the planet ends on its Lambertian ground, whose
+albedo per channel is `rtx.atmosphere.numos.groundColor` (near the sky's colour by default;
+the library's grey `groundAlbedo` still drives the air's multiple scattering and the
+light the ground gives cloud bases). The
 sphere uses the sky's camera altitude, with cloud shadows evaluated in the cloud frame.
 The near root in sky kilometres is converted back to host units. The air then converts
 that distance using its own units per kilometre, so changing Haze World Scale changes

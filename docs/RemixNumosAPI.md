@@ -12,6 +12,7 @@ The Enhanced mist policy below controls how the two fog renderers share the view
 | Additional option below `rtx.atmosphere.numos.` | Use |
 |---|---|
 | `nightSkyImage` | True by default. Show the Night sky editor's four image layers. False selects the physical NUMOS stars and Milky Way. |
+| `groundColor` | 0.16, 0.21, 0.28 by default, a pale blue-grey close to the sky near the horizon. The linear albedo per channel of the plain below the horizon (No horizon off). The library's grey `groundAlbedo` still sets the light the ground returns to the air and to cloud bases. |
 | `worldChangeCount` | Change the counter when the map or world changes to invalidate ground measurements. |
 | `cloudMotionVectors` | Use the cloud's depth and motion where it covers a surface. |
 | `cloudMotionVectorCoverage` | Opacity threshold for choosing the cloud depth. |

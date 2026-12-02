@@ -354,7 +354,7 @@ float3 numosCompositeSkyPixel(uint2 pixel, float3 direction, float3 dome, bool l
   coverage = upperCloud;
   if (hit.coverage == 0.f) return upper;
 
-  const float3 ground = layerOnly ? 0.xxx : numosBareGround(0.xxx, hit, skyArgs);
+  const float3 ground = layerOnly ? 0.xxx : numosBareGround(0.xxx, hit, skyArgs, numosNight.groundAlbedo);
   float lowerCloud;
   const float3 lower = compositeOverSkyInternal(pixel, ground, false, numosKmToWorld(hit.km, skyArgs), lowerCloud);
   coverage = lerp(upperCloud, lowerCloud, hit.coverage);
