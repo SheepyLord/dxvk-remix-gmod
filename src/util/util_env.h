@@ -99,6 +99,17 @@ namespace dxvk::env {
    */
   std::string getExeName();
 
+  // NV-DXVK start: Garry's Mod's game under either executable name
+  /**
+   * \brief Whether this process is Garry's Mod's game
+   *
+   * gmod.exe on the x86-64 branch, gmod_win64.exe on the
+   * main, prerelease and dev branches: the rule is in
+   * util_gmod_exe.h.
+   * \returns \c true for Garry's Mod's game
+   */
+  bool isGarrysMod();
+  // NV-DXVK end
 
   /**
    * \brief Gets the executable name without the .exe

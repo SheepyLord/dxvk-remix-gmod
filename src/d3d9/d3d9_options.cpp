@@ -82,15 +82,12 @@ namespace dxvk {
     // NV-DXVK end
     this->evictManagedOnUnlock          = config.getOption<bool>        ("d3d9.evictManagedOnUnlock",          false);
     // NV-DXVK start: a server model precache is not a GPU texture use
-    auto appName = env::getExeName();
-    for (char& c : appName) {
-      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
+    // Garry's Mod's game under either executable name (gmod.exe, gmod_win64.exe): util_gmod_exe.h
+    const bool isGmod = env::isGarrysMod();
     this->deferManagedTextures = config.getOption<bool>("d3d9.deferManagedTextures",
-      appName == "gmod.exe", "DXVK_DEFER_MANAGED_TEXTURES");
+      isGmod, "DXVK_DEFER_MANAGED_TEXTURES");
     // NV-DXVK end
     // NV-DXVK start: R13 managed texture memory; automatic for GMod, off for other games
-    const bool isGmod = appName == "gmod.exe";
     this->managedTextureBudgetMiB = config.getOption<int32_t>("d3d9.managedTextureBudgetMiB",
       isGmod ? -1 : 0, "DXVK_MANAGED_TEXTURE_BUDGET_MIB");
     this->releaseManagedHostCopies = int32_t(managed_memory::parseMode(

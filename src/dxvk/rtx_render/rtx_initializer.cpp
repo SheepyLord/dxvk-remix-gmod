@@ -55,9 +55,11 @@ namespace dxvk {
     // so a launch without Chromium only waits once, and given up when the device goes away).
     template<typename Cancelled>
     void waitForEmbeddedChromium(const Cancelled& cancelled) {
-      if (env::getExeName() != "gmod.exe") {
+      // NV-DXVK start: Garry's Mod's game under either executable name (gmod.exe, gmod_win64.exe)
+      if (!env::isGarrysMod()) {
         return;
       }
+      // NV-DXVK end
       using clock = std::chrono::steady_clock;
       const auto deadline = clock::now() + std::chrono::seconds(20);
       while (!GetModuleHandleW(L"libcef.dll") && clock::now() < deadline && !cancelled()) {

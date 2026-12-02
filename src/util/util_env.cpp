@@ -22,6 +22,9 @@
 #include <numeric>
 
 #include "util_env.h"
+// NV-DXVK start: Garry's Mod's game under either executable name
+#include "util_gmod_exe.h"
+// NV-DXVK end
 // NV-DXVK start: get environment variable with a fallback
 #include "util_string.h"
 #include "config/config.h"
@@ -136,6 +139,13 @@ namespace dxvk::env {
 
     return currentProcessName;
   }
+
+  // NV-DXVK start: Garry's Mod's game under either executable name
+  bool isGarrysMod() {
+    static const bool s_isGarrysMod = isGarrysModExeName(getExeName());
+    return s_isGarrysMod;
+  }
+  // NV-DXVK end
 
   std::string getExeNameNoSuffix() {
     std::string exeName = env::getExeName();

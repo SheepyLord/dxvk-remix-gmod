@@ -4397,3 +4397,10 @@ The emitted lights and the standalone library shaders keep their physical illumi
 - A cached bucket is restored only when `canRestoreBucket` finds every member live (its instance table slot, not collected, not hidden, a mask), with the same key, routing, opacity micromap binding (`OpacityMicromapManager::matchesBinding`) and inputs. Removing an instance invalidates its own bucket only. With the option on, the opacity micromap frame start runs before these checks.
 - `rtx.logMergedBlasStats` defaults to False. It logs `[RTX Merged BLAS]` per bucket kind every ten seconds: builds, updates and reuses with their triangles.
 - False is the earlier path. `test_merged_blas.cpp` checks the identity: each field that must invalidate a match does.
+
+## Garry's Mod under either executable name
+
+- `src/util/util_gmod_exe.h` (fork-owned) holds the rule: `gmod`, `gmod_` and anything, or `gmod` and a number, with `.exe`, in any case. The x86-64 branch's 64-bit game is `gmod.exe`; the main, prerelease and dev branches' is `gmod_win64.exe`. `env::isGarrysMod()` in `src/util/util_env.{h,cpp}` applies it to this process once.
+- `src/d3d9/d3d9_options.cpp` takes the Garry's Mod defaults of `d3d9.deferManagedTextures`, `d3d9.managedTextureBudgetMiB`, `d3d9.releaseManagedHostCopies` and `d3d9.managedTextureLongIdleSeconds` from it, and `waitForEmbeddedChromium` in `src/dxvk/rtx_render/rtx_initializer.cpp` waits for Chromium under either name. Until then all of these were keyed on `gmod.exe` alone and were off on the other branches.
+- A configuration file's `[gmod.exe]` section still names one executable: `config.cpp` is unchanged. The GMod package ships no such section.
+- `test_gmod_exe_name.cpp` checks the rule.
