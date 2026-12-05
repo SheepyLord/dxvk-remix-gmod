@@ -40,6 +40,9 @@
 #include <rtxio/rtxioCompression.h>
 #endif
 #include <shlwapi.h>
+// NV-DXVK start: textures kept in .usdz archives (ADR 0340)
+#include <cwchar>
+// NV-DXVK end
 
 namespace dxvk {
 
@@ -143,6 +146,9 @@ namespace dxvk {
     HANDLE m_hFile{};
     HANDLE m_hMapping{};
     const uint8_t* m_lpBaseAddress{};
+    // NV-DXVK start: the mapped view, which starts before the DDS when it lies in an archive (ADR 0340)
+    const uint8_t* m_lpView{};
+    // NV-DXVK end
 
   private:
     AssetType type() const {
@@ -190,9 +196,11 @@ namespace dxvk {
         // NV-DXVK start: the view must hold all of the data parse() checked (R19). A file that shrank
         // since (a mod replaced on disk) would otherwise be read past the end of its mapping; the assert
         // that stood here is compiled out of release builds.
+        // ADR 0340: a DDS in an archive needs its own bytes, from where it starts, in the file.
         LARGE_INTEGER mappedSize {};
         if (!GetFileSizeEx(hFile, &mappedSize) || mappedSize.QuadPart < 0 ||
-            uint64_t(mappedSize.QuadPart) < m_dataOffset + m_dataSize) {
+            uint64_t(mappedSize.QuadPart) < m_baseOffset + m_dataOffset + m_dataSize ||
+            (m_baseOffset != 0 && uint64_t(mappedSize.QuadPart) < m_baseOffset + m_fileSize)) {
           ONCE(Logger::warn(str::format("DDS file is shorter than when it was read: ", m_filename)));
           CloseHandle(hFile);
           return nullptr;
@@ -207,9 +215,19 @@ namespace dxvk {
           return nullptr;
         }
 
-        LPVOID lpBaseAddress = MapViewOfFile(hMapping, 
-                                             FILE_MAP_READ, 0, 0, 0);
-        if (lpBaseAddress == NULL) {
+        // NV-DXVK start: a DDS in an archive maps only its own bytes, from the allocation granule it starts
+        // in (ADR 0340); a loose file is mapped whole, as before.
+        uint64_t viewStart = 0;
+        SIZE_T viewBytes = 0;
+        if (m_baseOffset != 0) {
+          SYSTEM_INFO system {};
+          GetSystemInfo(&system);
+          viewStart = m_baseOffset - m_baseOffset % system.dwAllocationGranularity;
+          viewBytes = SIZE_T(m_baseOffset - viewStart + m_fileSize);
+        }
+        LPVOID lpView = MapViewOfFile(hMapping, FILE_MAP_READ,
+                                      DWORD(viewStart >> 32), DWORD(viewStart & 0xFFFFFFFFull), viewBytes);
+        if (lpView == NULL) {
           ONCE(Logger::warn(str::format("MapViewOfFile fail (error=", GetLastError(), "): ", m_filename)));
           CloseHandle(hMapping);
           CloseHandle(hFile);
@@ -218,7 +236,9 @@ namespace dxvk {
 
         m_hFile = hFile;
         m_hMapping = hMapping;
-        m_lpBaseAddress = (const uint8_t*)lpBaseAddress;
+        m_lpView = (const uint8_t*)lpView;
+        m_lpBaseAddress = m_lpView + (m_baseOffset - viewStart);
+        // NV-DXVK end
       }
 
       return m_lpBaseAddress + dataOffset;
@@ -237,12 +257,15 @@ namespace dxvk {
 
     void releaseSource() override {
       if (m_hFile) {
-        UnmapViewOfFile(m_lpBaseAddress);
+        // NV-DXVK start: the view, which starts before the DDS in an archive (ADR 0340)
+        UnmapViewOfFile(m_lpView);
+        // NV-DXVK end
         CloseHandle(m_hMapping);
         CloseHandle(m_hFile);
         m_hFile = nullptr;
         m_hMapping = nullptr;
         m_lpBaseAddress = nullptr;
+        m_lpView = nullptr;
       }
 
       closeHandle();
@@ -255,12 +278,20 @@ namespace dxvk {
       uint64_t& offset64,
       size_t&   size) const override {
       // NV-DXVK start: 64-bit offsets; nothing placed for a subresource the file does not have (R19)
-      getDataPlacement(layer, face, level, offset64, size);
+      if (getDataPlacement(layer, face, level, offset64, size)) {
+        // ADR 0340: in the file, where a reader such as RTX IO opens it (info().filename)
+        offset64 += m_baseOffset;
+      }
       // NV-DXVK end
     }
 
-    bool load(const std::string& filename) {
-      if (parse(filename)) {
+    // NV-DXVK start: a DDS inside an archive (ADR 0340): base and length place it in the file, and identity
+    // (the loose path a mod references it by) names it, so each one is its own asset. A loose file is its
+    // own name.
+    bool load(const std::string& filename, uint64_t base = 0, uint64_t length = UINT64_MAX,
+              const std::string* identity = nullptr) {
+      if (parse(filename, base, length)) {
+    // NV-DXVK end
         m_info.type = type();
         m_info.compression = AssetCompression::None;
         m_info.format = static_cast<VkFormat>(m_format);
@@ -271,7 +302,9 @@ namespace dxvk {
         m_info.lastWriteTime = std::filesystem::last_write_time(m_filename);
         m_info.filename = m_filename.c_str();
 
-        m_hash = XXH64_std_hash<std::string> {}(m_filename);
+        // NV-DXVK start: an archive's DDS by the path it is referenced by (ADR 0340)
+        m_hash = XXH64_std_hash<std::string> {}(identity != nullptr ? *identity : m_filename);
+        // NV-DXVK end
 
         return true;
       }
@@ -730,10 +763,18 @@ namespace dxvk {
       // Find the packages
       std::error_code ec;
       std::vector<std::filesystem::directory_entry> packages;
+      // NV-DXVK start: textures kept in .usdz archives (ADR 0340)
+      std::vector<std::filesystem::directory_entry> archives;
+      // NV-DXVK end
       for (const auto& entry : std::filesystem::directory_iterator(searchPath, ec)) {
         if (entry.path().extension() == ".pkg" || entry.path().extension() == ".rtxio") {
           packages.push_back(entry);
         }
+        // NV-DXVK start: textures kept in .usdz archives (ADR 0340)
+        else if (_wcsicmp(entry.path().extension().c_str(), L".usdz") == 0) {
+          archives.push_back(entry);
+        }
+        // NV-DXVK end
       }
 
       // error_code overload: a mod directory that vanishes mid-reload only warns here.
@@ -758,6 +799,24 @@ namespace dxvk {
           Logger::warn(str::format("Corrupted package discovered at: ", fsEntry.path()));
         }
       }
+
+      // NV-DXVK start: textures kept in .usdz archives (ADR 0340), in natural order like the packages. An
+      // archive with no stored file (a USD layer packed with compression) serves nothing and is not kept.
+      std::sort(archives.begin(), archives.end(), [](const auto& a, const auto& b) {
+        return ::StrCmpLogicalW(a.path().filename().wstring().c_str(),
+                                b.path().filename().wstring().c_str()) < 0;
+      });
+      for (const auto& fsEntry : archives) {
+        auto archive = std::make_shared<UsdzArchive>();
+        if (!archive->open(fsEntry.path().string())) {
+          Logger::warn(str::format("Not a texture archive: ", fsEntry.path(), " (", archive->error(), ")"));
+        } else if (archive->size() != 0) {
+          Logger::info(str::format("Mounted a texture archive at: ", fsEntry.path(), " (", archive->size(),
+                                   " stored files, ", archive->skipped(), " left out)"));
+          entry.archives.emplace_back(std::move(archive));
+        }
+      }
+      // NV-DXVK end
     }
 
     for (const auto& [path, _] : oldEntries) {
@@ -851,6 +910,11 @@ namespace dxvk {
       std::for_each(filenameLower.begin(), filenameLower.end(), [](char& c) { c = tolower(c); });
     }
 
+    // NV-DXVK start: a texture found in a .usdz archive is read after the walk, outside the lock (ADR 0340)
+    std::shared_ptr<const UsdzArchive> archive;
+    UsdzArchive::Member member;
+    {
+    // NV-DXVK end
     // Held across the whole walk: a USD mod rebuild finishing on the render thread
     // mutates m_searchPaths, and this runs on another mod's rebuild worker. The
     // empty() early-out folded into the loop rather than read outside the lock.
@@ -879,7 +943,35 @@ namespace dxvk {
           return new PackagedAssetData(*it, assetIdx);
         }
       }
+
+      // NV-DXVK start: then the directory's .usdz archives, in reverse natural order like the packages
+      // (ADR 0340). Only DDS: the partial loader reads a member where it lies.
+      if (isDDS) {
+        for (auto it = itBase->archives.rbegin(); it != itBase->archives.rend() && archive == nullptr; ++it) {
+          if (const UsdzArchive::Member* found = (*it)->find(relativePath)) {
+            archive = *it;
+            member = *found;
+          }
+        }
+        if (archive != nullptr) {
+          break;
+        }
+      }
+      // NV-DXVK end
     }
+    // NV-DXVK start: ADR 0340
+    }
+
+    if (archive != nullptr) {
+      uint64_t offset = 0;
+      Rc<DdsTextureData> dds = new DdsTextureData;
+      if (archive->dataOffset(member, offset) && dds->load(archive->filename(), offset, member.size, &filename)) {
+        return dds;
+      }
+      Logger::warn(str::format("A texture in ", archive->filename(), " cannot be read: ", filename));
+      return nullptr;
+    }
+    // NV-DXVK end
 
     // NOTE: 'allowOnlyPartialDdsLoader' can be set to true,
     //       if a raw file is required for file streaming.

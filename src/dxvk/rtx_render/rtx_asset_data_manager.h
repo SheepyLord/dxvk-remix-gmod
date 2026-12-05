@@ -23,10 +23,16 @@
 
 #include <filesystem>
 #include <map>
+// NV-DXVK start: textures kept in .usdz archives (ADR 0340)
+#include <memory>
+// NV-DXVK end
 #include <mutex>
 #include "../util/util_singleton.h"
 #include "rtx_asset_data.h"
 #include "rtx_asset_package.h"
+// NV-DXVK start: textures kept in .usdz archives (ADR 0340)
+#include "rtx_usdz_archive.h"
+// NV-DXVK end
 
 namespace dxvk {
   enum class SearchPathPlacement {
@@ -47,6 +53,10 @@ namespace dxvk {
       std::string path;
       // Packages mounted from this directory.
       PackageSet packages;
+      // NV-DXVK start: the .usdz archives in this directory whose stored DDS members are textures a mod
+      // references as loose files beside them, searched after its packages (ADR 0340)
+      std::vector<std::shared_ptr<const UsdzArchive>> archives;
+      // NV-DXVK end
     };
 
     // Search paths in ascending precedence order: the LAST entry wins, matching the

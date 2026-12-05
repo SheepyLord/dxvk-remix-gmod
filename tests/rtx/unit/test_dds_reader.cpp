@@ -111,6 +111,9 @@ namespace {
     uint32_t depth() const { return m_depth; }
     uint64_t dataOffset() const { return m_dataOffset; }
     uint64_t dataSize() const { return m_dataSize; }
+    // ADR 0340
+    uint64_t baseOffset() const { return m_baseOffset; }
+    uint64_t ddsSize() const { return m_fileSize; }
     size_t faceSize() const { return m_sizeOfAllLevels; }
     size_t levelSize(size_t level) const { return m_levelSizes[level]; }
     size_t tableSize() const { return m_levelSizes.size(); }
@@ -233,6 +236,39 @@ int main(int argc, char** argv) {
   expectAccepted(fixture, file(rgba, 84), "RGBA8 4x4, 3 mips", 3, 1, 1, { 64, 16, 4 });
   // Trailing bytes are ignored.
   expectAccepted(fixture, file(rgba, 100), "RGBA8 4x4, 3 mips and trailing bytes", 3, 1, 1, { 64, 16, 4 });
+
+  // ADR 0340: a DDS inside a larger file, as a texture archive stores one. It is read at its offset, no
+  // further than its length, and its levels are placed relative to its own start.
+  {
+    const std::vector<char> dds = file(rgba, 84);
+    std::vector<char> wrapped(1000, 'x');
+    wrapped.insert(wrapped.end(), dds.begin(), dds.end());
+    wrapped.insert(wrapped.end(), 500, 'y');
+    const std::string path = fixture.write(wrapped);
+    Probe inside;
+    check(inside.parse(path, 1000, dds.size()), "a DDS 1000 bytes into a file: refused");
+    check(inside.levels() == 3 && inside.dataSize() == 84 && inside.baseOffset() == 1000 && inside.ddsSize() == dds.size(),
+          "a DDS 1000 bytes into a file: another layout");
+    uint64_t offset = 0;
+    size_t size = 0;
+    check(inside.place(0, 0, 0, offset, size) && offset == inside.dataOffset() && size == 64,
+          "a DDS 1000 bytes into a file: its first level is not placed from its own start");
+    check(inside.place(0, 0, 2, offset, size) && offset + size == inside.dataOffset() + 84,
+          "a DDS 1000 bytes into a file: its last level is not at the end of its data");
+    Probe toEnd;
+    check(toEnd.parse(path, 1000) && toEnd.ddsSize() == dds.size() + 500, "a DDS 1000 bytes into a file, to its end: refused");
+    Probe shorter;
+    check(!shorter.parse(path, 1000, dds.size() - 1), "a DDS given one byte less than it needs: accepted");
+    Probe early;
+    check(!early.parse(path, 999, dds.size()), "a DDS read from one byte before it: accepted");
+    Probe longer;
+    check(!longer.parse(path, 1000, wrapped.size()), "a length past the end of the file: accepted");
+    Probe beyond;
+    check(!beyond.parse(path, wrapped.size() + 1), "a start past the end of the file: accepted");
+    Probe whole;
+    check(whole.parse(fixture.write(dds)) && whole.baseOffset() == 0 && whole.ddsSize() == dds.size(),
+          "a loose file is no longer its own whole");
+  }
 
   // Legacy DXT1 8x8 with a mip count of 0: one level, as Microsoft's loaders read it (2x2 blocks of 8).
   Spec dxt1;

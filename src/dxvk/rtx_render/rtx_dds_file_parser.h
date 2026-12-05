@@ -49,7 +49,11 @@ namespace dxvk {
       closeHandle();
     }
 
-    bool parse(const std::string& filename) {
+    // NV-DXVK start: a DDS stored inside another file (ADR 0340): it starts at base and takes length
+    // bytes, which must lie in the file. Its offsets (getDataPlacement) stay relative to its start; the
+    // whole file is the DDS when base is 0 and length is left out.
+    bool parse(const std::string& filename, uint64_t base = 0, uint64_t length = UINT64_MAX) {
+    // NV-DXVK end
       using namespace gli::detail;
 
       m_filename = filename;
@@ -62,8 +66,14 @@ namespace dxvk {
       // whole layout fits in the table and in the file.
       if (_fseeki64(m_file, 0, SEEK_END) != 0)
         return false;
-      const int64_t fileSize = _ftelli64(m_file);
-      if (fileSize < 0 || _fseeki64(m_file, 0, SEEK_SET) != 0)
+      const int64_t wholeFile = _ftelli64(m_file);
+      // ADR 0340: from here on the file is the DDS's own bytes.
+      if (wholeFile < 0 || base > uint64_t(wholeFile))
+        return false;
+      if (length != UINT64_MAX && length > uint64_t(wholeFile) - base)
+        return false;
+      const uint64_t fileSize = length == UINT64_MAX ? uint64_t(wholeFile) - base : length;
+      if (_fseeki64(m_file, int64_t(base), SEEK_SET) != 0)
         return false;
 
       dds_header header;
@@ -95,6 +105,7 @@ namespace dxvk {
       static_assert(std::tuple_size<decltype(m_levelSizes)>::value >= dds_max_levels,
                     "The level table must hold every level dds_check_layout accepts");
       m_fileSize = uint64_t(fileSize);
+      m_baseOffset = base;
       m_dataOffset = dataOffset;
       m_format = format;
       m_width = layout.Width;
@@ -144,6 +155,10 @@ namespace dxvk {
 
     // NV-DXVK start: 64-bit file positions (R19)
     uint64_t m_fileSize = 0;
+    // NV-DXVK end
+    // NV-DXVK start: where the DDS starts in its file: 0 for a loose file, a member's offset in an archive
+    // (ADR 0340). m_fileSize is then the DDS's own bytes.
+    uint64_t m_baseOffset = 0;
     // NV-DXVK end
 
     uint32_t m_width = 0;

@@ -360,6 +360,13 @@ exe = executable('test_dds_reader', files('test_dds_reader.cpp'),
 test('test_dds_reader', exe, args: [meson.current_build_dir() / 'dds-fixture'])
 tests += exe
 
+# ADR 0340: textures kept in .usdz archives
+exe = executable('test_usdz_archive', files('test_usdz_archive.cpp'),
+  include_directories: test_include_path,
+  win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_usdz_archive', exe, args: [meson.current_build_dir() / 'usdz-fixture'])
+tests += exe
+
 exe = executable('test_rtx_option_threads', files('test_rtx_option_threads.cpp'),
   include_directories: test_include_path, dependencies: [d3d9_dep, test_unit_deps],
   link_with: [dxvk_lib], win_subsystem: 'console', override_options: ['cpp_std='+dxvk_cpp_std])
