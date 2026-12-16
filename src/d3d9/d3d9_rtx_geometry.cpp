@@ -407,25 +407,8 @@ namespace dxvk {
     if (!getVertexRegion(geoData.positionBuffer, vertexCount, vertexRegions[VertexRegions::Position]))
       return Future<GeometryHashes>(); //invalid
 
-    // Acquire prevents the staging allocator from re-using this memory
-    vertexRegions[VertexRegions::Position].ref->acquire(DxvkAccess::Read);
-    vertexRegions[VertexRegions::Position].ref->incRef();
-
-    if (getVertexRegion(geoData.texcoordBuffer, vertexCount, vertexRegions[VertexRegions::Texcoord])) {
-      vertexRegions[VertexRegions::Texcoord].ref->acquire(DxvkAccess::Read);
-      vertexRegions[VertexRegions::Texcoord].ref->incRef();
-    }
-
-    // Make sure we hold a ref to the index buffer while hashing.
-    const Rc<DxvkBuffer> indexBufferRef = geoData.indexBuffer.buffer();
-    if (indexBufferRef.ptr()) {
-      indexBufferRef->acquire(DxvkAccess::Read);
-      indexBufferRef->incRef();
-    }
-    const void* pIndexData = geoData.indexBuffer.defined() ? geoData.indexBuffer.mapPtr(0) : nullptr;
-    const size_t indexStride = geoData.indexBuffer.stride();
-    const size_t indexDataSize = indexCount * indexStride;
-
+    // NV-DXVK start (GMod): the hashes that need no geometry bytes come first, so a draw whose bytes were hashed
+    // before (reuseGeometryHashes) takes no holds and schedules only a copy of the stored hashes.
     // Assume the GPU changed the data via shaders, include the constant buffer data in hash
     XXH64_hash_t vertexShaderHash = kEmptyHash;
     if (m_parent->UseProgrammableVS() && useVertexCapture()) {
@@ -458,11 +441,40 @@ namespace dxvk {
       && m_parent->GetDXVKDevice()->getCommon()->getResources()
         .getRaytracingOutput().m_primaryObjectPicking.isValid();
 
+    std::shared_ptr<GeometryReuseEntry> reuse = findGeometryReuse(
+      geoData, maxIndexValue, geometryDescriptorHash, vertexLayoutHash, vertexShaderHash, collectDebugData);
+    m_geometryReuseDraw.entry = reuse;
+    if (reuse && reuse->hashesReady.load(std::memory_order_acquire)) {
+      return scheduleGeometryJob([reuse]() -> GeometryHashes {
+        return reuse->hashes;
+      });
+    }
+
+    // Acquire prevents the staging allocator from re-using this memory
+    vertexRegions[VertexRegions::Position].ref->acquire(DxvkAccess::Read);
+    vertexRegions[VertexRegions::Position].ref->incRef();
+
+    if (getVertexRegion(geoData.texcoordBuffer, vertexCount, vertexRegions[VertexRegions::Texcoord])) {
+      vertexRegions[VertexRegions::Texcoord].ref->acquire(DxvkAccess::Read);
+      vertexRegions[VertexRegions::Texcoord].ref->incRef();
+    }
+
+    // Make sure we hold a ref to the index buffer while hashing.
+    const Rc<DxvkBuffer> indexBufferRef = geoData.indexBuffer.buffer();
+    if (indexBufferRef.ptr()) {
+      indexBufferRef->acquire(DxvkAccess::Read);
+      indexBufferRef->incRef();
+    }
+    const void* pIndexData = geoData.indexBuffer.defined() ? geoData.indexBuffer.mapPtr(0) : nullptr;
+    const size_t indexStride = geoData.indexBuffer.stride();
+    const size_t indexDataSize = indexCount * indexStride;
+    // NV-DXVK end
+
     auto future = scheduleGeometryJob([vertexRegions, indexBufferRef = indexBufferRef.ptr(),
                                  pIndexData, indexStride, indexDataSize, indexCount,
                                  maxIndexValue, vertexShaderHash, geometryDescriptorHash,
                                  vertexLayoutHash, topology = geoData.topology,
-                                 collectDebugData]() -> GeometryHashes {
+                                 collectDebugData, reuse]() -> GeometryHashes {
       ScopedCpuProfileZone();
 
       GeometryHashes hashes;
@@ -489,6 +501,12 @@ namespace dxvk {
 
       hashes.precombine();
 
+      // NV-DXVK start (GMod): kept for the next draw of the same unchanged bytes (reuseGeometryHashes)
+      if (reuse) {
+        reuse->storeHashes(hashes);
+      }
+      // NV-DXVK end
+
       return hashes;
     });
     // NV-DXVK start (GMod): a worker queue that is full schedules nothing, and only the job released these holds; a
@@ -513,9 +531,22 @@ namespace dxvk {
   Future<AxisAlignedBoundingBox> D3D9Rtx::computeAxisAlignedBoundingBox(const RasterGeometry& geoData) {
     ScopedCpuProfileZone();
 
+    // NV-DXVK start (GMod): computeHash's lookup for this draw, if its bytes allow reuse (reuseGeometryHashes)
+    std::shared_ptr<GeometryReuseEntry> reuse = std::move(m_geometryReuseDraw.entry);
+    m_geometryReuseDraw.entry = nullptr;
+    // NV-DXVK end
+
     if (!RtxOptions::needsMeshBoundingBox()) {
       return Future<AxisAlignedBoundingBox>();
     }
+
+    // NV-DXVK start (GMod)
+    if (reuse && reuse->boundsReady.load(std::memory_order_acquire)) {
+      return scheduleGeometryJob([reuse]() -> AxisAlignedBoundingBox {
+        return reuse->bounds;
+      });
+    }
+    // NV-DXVK end
 
     const void* pVertexData = geoData.positionBuffer.mapPtr((size_t)geoData.positionBuffer.offsetFromSlice());
     const uint32_t vertexCount = geoData.vertexCount;
@@ -528,7 +559,7 @@ namespace dxvk {
     auto vertexBuffer = geoData.positionBuffer.buffer().ptr();
     vertexBuffer->incRef();
 
-    auto future = scheduleGeometryJob([pVertexData, vertexCount, vertexStride, vertexBuffer]()->AxisAlignedBoundingBox {
+    auto future = scheduleGeometryJob([pVertexData, vertexCount, vertexStride, vertexBuffer, reuse]()->AxisAlignedBoundingBox {
       ScopedCpuProfileZone();
 
 #if defined(_M_ARM64) || defined(_M_ARM64EC)
@@ -579,6 +610,12 @@ namespace dxvk {
 #endif
 
       vertexBuffer->decRef();
+
+      // NV-DXVK start (GMod): kept for the next draw of the same unchanged bytes (reuseGeometryHashes)
+      if (reuse) {
+        reuse->storeBounds(boundingBox);
+      }
+      // NV-DXVK end
 
       return boundingBox;
     });

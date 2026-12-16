@@ -5,6 +5,8 @@
 #include "../dxvk/dxvk_buffer.h"
 #include "../util/util_memoization.h"
 
+#include <atomic>
+
 namespace dxvk {
 
   /**
@@ -181,7 +183,14 @@ namespace dxvk {
     /**
     * \brief Sets whether or not the buffer was written to by the GPU
     */
-    inline void SetWrittenByGPU(bool state) { m_wasWrittenByGPU = state; }
+    inline void SetWrittenByGPU(bool state) {
+      m_wasWrittenByGPU = state;
+      // NV-DXVK start (GMod): ProcessVertices wrote the buffer's bytes.
+      if (state) {
+        markRemixWritten();
+      }
+      // NV-DXVK end
+    }
 
     inline uint32_t IncrementLockCount() { return ++m_lockCount; }
     inline uint32_t DecrementLockCount() {
@@ -239,6 +248,15 @@ namespace dxvk {
     RemixIboMemoizer remixMemoization;
     // NV-DXVK end
 
+    // NV-DXVK start (GMod): an identity no other buffer of the process ever has, and a count of the writes to the
+    // buffer's bytes (each lock that may write, each unlock, ProcessVertices). A draw's geometry hashes and bounds are
+    // a function of its buffers' bytes, so they are kept under these and reused while the counts stay the same
+    // (D3D9Rtx::GeometryReuse).
+    uint64_t remixUid() const { return m_remixUid; }
+    uint64_t remixWriteGeneration() const { return m_remixWriteGeneration.load(std::memory_order_acquire); }
+    void markRemixWritten() { m_remixWriteGeneration.fetch_add(1, std::memory_order_acq_rel); }
+    // NV-DXVK end
+
   private:
 
     Rc<DxvkBuffer> CreateBuffer() const;
@@ -279,6 +297,12 @@ namespace dxvk {
     uint32_t                    m_lockCount = 0;
 
     uint64_t                    m_seq = 0ull;
+
+    // NV-DXVK start (GMod): see remixUid
+    static uint64_t nextRemixUid();
+    const uint64_t              m_remixUid = nextRemixUid();
+    std::atomic<uint64_t>       m_remixWriteGeneration = { 0 };
+    // NV-DXVK end
 
   };
 

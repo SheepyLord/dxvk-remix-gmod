@@ -7,7 +7,11 @@
 #include "../util/util_threadpool.h"
 
 #include <array>
+#include <atomic>
+#include <cstring>
 #include <memory>
+#include <mutex>
+#include <unordered_map>
 #include <vector>
 #include <optional>
 
@@ -53,6 +57,9 @@ namespace dxvk {
     RTX_OPTION("rtx", bool, moveDrawCallState, true, "Transfer D3D9 draw resources through the command queue by moving their owning references.");
     RTX_OPTION("rtx", bool, streamlineGeometryJobSubmission, true, "Publish D3D9 geometry jobs directly into their worker queue using a single capacity check.");
     RTX_OPTION("rtx", bool, logDrawPreparation, false, "Log D3D9 draw path counts and summed submitting thread preparation time every ten seconds.");
+    // NV-DXVK start (GMod): see GeometryReuseKey
+    RTX_OPTION("rtx", bool, reuseGeometryHashes, true, "CPU performance optimization. A draw from static (not D3DUSAGE_DYNAMIC) vertex and index buffers whose bytes are unchanged since an earlier draw of the same ranges takes that draw's geometry hashes and bounding box, instead of hashing its geometry again on the geometry workers. Static scenery is hashed once instead of every frame.");
+    // NV-DXVK end
     RTX_OPTION("rtx", uint32_t, numGeometryProcessingThreads, 2, "The desired number of CPU threads to dedicate to geometry processing  Will be limited by the number of CPU cores.  There may be some advantage to lowering this number in games which are fairly simple and use a low number of draw calls per frame.  The default was determined by looking at a game with around 2000 draw calls per frame, and with a reasonably high average triangle count per draw.");
 
     // Copy of the parameters issued to D3D9 on DrawXXX
@@ -226,6 +233,11 @@ namespace dxvk {
       uint64_t moved = 0;
       uint64_t copied = 0;
       int64_t handoffTicks = 0;
+      // NV-DXVK start (GMod): reuseGeometryHashes
+      uint64_t reuseHits = 0;
+      uint64_t reuseMisses = 0;
+      uint64_t reuseIneligible = 0;
+      // NV-DXVK end
       bool attemptedJob = false;
     } m_drawStats;
 
@@ -325,6 +337,90 @@ namespace dxvk {
       D3D9CommonBuffer* pVBO = nullptr;
       bool canUseBuffer;
     };
+
+    // NV-DXVK start (GMod): reuse of a draw's geometry hashes and bounding box (reuseGeometryHashes).
+    // The hashes and the bounds are a function of the bytes they are computed from: the draw's position and texcoord
+    // elements, its rebased indices and its descriptor, layout and vertex shader hashes. A static buffer keeps its
+    // bytes until it is locked for writing or unlocked again (D3D9CommonBuffer::remixWriteGeneration), so a key of
+    // each source buffer's identity and write generation with the ranges and layouts read names the same bytes for
+    // as long as it matches. A draw whose key is found takes the stored results through a job that only copies them.
+    struct GeometryReuseSource {
+      const D3D9CommonBuffer* buffer = nullptr;
+      uint64_t offset = 0;        // bytes into the buffer's mapping of the first vertex's element
+      uint32_t stride = 0;
+      uint32_t type = 0;          // D3DDECLTYPE
+      bool orphan = false;        // the draw reads a discarded slice, not the buffer's current one
+    };
+    struct GeometryReuseKey {
+      uint64_t positionBuffer = 0;
+      uint64_t positionGeneration = 0;
+      uint64_t positionOffset = 0;
+      uint64_t texcoordBuffer = 0;
+      uint64_t texcoordGeneration = 0;
+      uint64_t texcoordOffset = 0;
+      uint64_t indexBuffer = 0;
+      uint64_t indexGeneration = 0;
+      uint64_t descriptorHash = 0;
+      uint64_t layoutHash = 0;
+      uint64_t vertexShaderHash = 0;
+      uint64_t rule = 0;
+      uint32_t positionStride = 0;
+      uint32_t positionType = 0;
+      uint32_t texcoordStride = 0;
+      uint32_t texcoordType = 0;
+      uint32_t vertexCount = 0;
+      uint32_t indexStart = 0;
+      uint32_t indexCount = 0;
+      uint32_t indexType = 0;
+      uint32_t topology = 0;
+      uint32_t maxIndex = 0;
+      // No padding: every member is compared and hashed as bytes.
+      bool operator==(const GeometryReuseKey& other) const { return std::memcmp(this, &other, sizeof(*this)) == 0; }
+    };
+    static_assert(sizeof(GeometryReuseKey) == 12 * 8 + 10 * 4, "GeometryReuseKey must have no padding");
+    struct GeometryReuseKeyHash {
+      size_t operator()(const GeometryReuseKey& key) const { return size_t(XXH3_64bits(&key, sizeof(key))); }
+    };
+    struct GeometryReuseEntry {
+      // Written once, by the first geometry job that finishes, then only read.
+      std::mutex store;
+      std::atomic<bool> hashesReady = false;
+      std::atomic<bool> boundsReady = false;
+      GeometryHashes hashes;
+      AxisAlignedBoundingBox bounds;
+      uint64_t lastUsedFrame = 0;   // the submitting thread's
+      void storeHashes(const GeometryHashes& value) {
+        std::lock_guard<std::mutex> lock(store);
+        if (!hashesReady.load(std::memory_order_relaxed)) {
+          hashes = value;
+          hashes.debugData = nullptr;
+          hashesReady.store(true, std::memory_order_release);
+        }
+      }
+      void storeBounds(const AxisAlignedBoundingBox& value) {
+        std::lock_guard<std::mutex> lock(store);
+        if (!boundsReady.load(std::memory_order_relaxed)) {
+          bounds = value;
+          boundsReady.store(true, std::memory_order_release);
+        }
+      }
+    };
+    struct GeometryReuseDraw {
+      GeometryReuseSource position;
+      GeometryReuseSource texcoord;
+      const D3D9CommonBuffer* indexBuffer = nullptr;
+      uint32_t indexStart = 0;
+      uint32_t indexType = 0;
+      std::shared_ptr<GeometryReuseEntry> entry;   // computeHash's lookup, for computeAxisAlignedBoundingBox
+    };
+    std::unordered_map<GeometryReuseKey, std::shared_ptr<GeometryReuseEntry>, GeometryReuseKeyHash> m_geometryReuse;
+    GeometryReuseDraw m_geometryReuseDraw;
+    uint64_t m_geometryReuseFrame = 0;
+    std::shared_ptr<GeometryReuseEntry> findGeometryReuse(const RasterGeometry& geoData, uint32_t maxIndexValue,
+                                                          XXH64_hash_t descriptorHash, XXH64_hash_t layoutHash,
+                                                          XXH64_hash_t vertexShaderHash, bool collectDebugData);
+    void pruneGeometryReuse();
+    // NV-DXVK end
 
     static bool isPrimitiveSupported(const D3DPRIMITIVETYPE PrimitiveType) {
       return (PrimitiveType == D3DPT_TRIANGLELIST || PrimitiveType == D3DPT_TRIANGLEFAN || PrimitiveType == D3DPT_TRIANGLESTRIP);

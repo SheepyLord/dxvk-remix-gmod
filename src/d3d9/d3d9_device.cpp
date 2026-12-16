@@ -5369,6 +5369,11 @@ namespace dxvk {
     if ((desc.Pool == D3DPOOL_DEFAULT || !(Flags & D3DLOCK_NO_DIRTY_UPDATE)) && !(Flags & D3DLOCK_READONLY))
       pResource->DirtyRange().Conjoin(lockRange);
 
+    // NV-DXVK start (GMod): the bytes may change from here; geometry hashes kept for the old ones no longer apply.
+    if (!(Flags & D3DLOCK_READONLY))
+      pResource->markRemixWritten();
+    // NV-DXVK end
+
     Rc<DxvkBuffer> mappingBuffer = pResource->GetBuffer<D3D9_COMMON_BUFFER_TYPE_MAPPING>();
 
     DxvkBufferSliceHandle physSlice;
@@ -5574,6 +5579,10 @@ namespace dxvk {
         D3D9CommonBuffer*       pResource) {
     ScopedCpuProfileZone();
     D3D9DeviceLock lock = LockDevice();
+
+    // NV-DXVK start (GMod): a draw made while the buffer was locked saw bytes the application was still writing.
+    pResource->markRemixWritten();
+    // NV-DXVK end
 
     if (pResource->DecrementLockCount() != 0)
       return D3D_OK;

@@ -359,6 +359,18 @@ namespace dxvk {
           ? ctx.pVBO->GetBuffer<D3D9_COMMON_BUFFER_TYPE_MAPPING>().ptr() : nullptr;
       }
 
+      // NV-DXVK start (GMod): where the hashed elements' bytes come from (reuseGeometryHashes)
+      if (targetBuffer == &geoData.positionBuffer || targetBuffer == &geoData.texcoordBuffer) {
+        GeometryReuseSource& source = targetBuffer == &geoData.positionBuffer
+          ? m_geometryReuseDraw.position : m_geometryReuseDraw.texcoord;
+        source.buffer = ctx.pVBO;
+        source.offset = uint64_t(vertexOffset) + element.Offset;
+        source.stride = ctx.stride;
+        source.type = element.Type;
+        source.orphan = !(ctx.buffer.getSliceHandle() == ctx.mappedSlice);
+      }
+      // NV-DXVK end
+
       if (targetBuffer != nullptr) {
         assert(!targetBuffer->defined());
 
@@ -827,6 +839,15 @@ namespace dxvk {
       return PrepareDrawFlag::PreserveDrawCallAndItsState;
     }
     const int vertexIndexOffset = static_cast<int>(firstVertex);
+
+    // NV-DXVK start (GMod): what this draw's geometry is read from, for reuseGeometryHashes
+    m_geometryReuseDraw = {};
+    if (indexContext.indexType != VK_INDEX_TYPE_NONE_KHR) {
+      m_geometryReuseDraw.indexBuffer = indexContext.ibo;
+      m_geometryReuseDraw.indexStart = drawContext.StartIndex;
+      m_geometryReuseDraw.indexType = uint32_t(indexContext.indexType);
+    }
+    // NV-DXVK end
 
     const bool scoped = D3D9BufferLockOptions::usePerBufferLockWait();
     // Render-target sky classification ignores the draw's skinning and can reject it before any workers start.
@@ -1540,7 +1561,9 @@ namespace dxvk {
         " ignored=", stats.ignored, " raster=", stats.raster, " raytraced=", stats.raytraced, " outOfMemory=", stats.outOfMemory,
         " categoryHits=", stats.categoryHits, " categoryMisses=", stats.categoryMisses, " categoryDirect=", stats.categoryDirect,
         " workerDirect=", stats.workerDirect, " workerLegacy=", stats.workerLegacy, " moved=", stats.moved, " copied=", stats.copied,
-        " handoffMs=", stats.handoffTicks * msPerTick));
+        " handoffMs=", stats.handoffTicks * msPerTick,
+        " reuseHits=", stats.reuseHits, " reuseMisses=", stats.reuseMisses, " reuseIneligible=", stats.reuseIneligible,
+        " reuseEntries=", m_geometryReuse.size()));
       const int64_t frequency = stats.frequency;
       stats = {};
       stats.frequency = frequency;
@@ -1712,6 +1735,94 @@ namespace dxvk {
     m_rtxInjectTriggered = true;
   }
 
+  // NV-DXVK start (GMod): reuseGeometryHashes
+  std::shared_ptr<D3D9Rtx::GeometryReuseEntry> D3D9Rtx::findGeometryReuse(
+      const RasterGeometry& geoData, uint32_t maxIndexValue, XXH64_hash_t descriptorHash, XXH64_hash_t layoutHash,
+      XXH64_hash_t vertexShaderHash, bool collectDebugData) {
+    const GeometryReuseDraw& draw = m_geometryReuseDraw;
+    auto ineligible = [this]() -> std::shared_ptr<GeometryReuseEntry> {
+      if (m_drawStats.frequency) {
+        ++m_drawStats.reuseIneligible;
+      }
+      return nullptr;
+    };
+    if (!reuseGeometryHashes() || collectDebugData) {
+      return ineligible();
+    }
+    // A static buffer that no lock holds: its bytes change only through a lock, which advances its generation.
+    auto usable = [](const D3D9CommonBuffer* buffer) {
+      return buffer != nullptr && !(buffer->Desc()->Usage & D3DUSAGE_DYNAMIC) && buffer->GetLockCount() == 0;
+    };
+    if (!usable(draw.position.buffer) || draw.position.orphan) {
+      return ineligible();
+    }
+    const bool texcoords = geoData.texcoordBuffer.defined();
+    if (texcoords && (!usable(draw.texcoord.buffer) || draw.texcoord.orphan)) {
+      return ineligible();
+    }
+    const bool indexed = geoData.indexBuffer.defined();
+    if (indexed && !usable(draw.indexBuffer)) {
+      return ineligible();
+    }
+
+    GeometryReuseKey key;
+    key.positionBuffer = draw.position.buffer->remixUid();
+    key.positionGeneration = draw.position.buffer->remixWriteGeneration();
+    key.positionOffset = draw.position.offset;
+    key.positionStride = draw.position.stride;
+    key.positionType = draw.position.type;
+    if (texcoords) {
+      key.texcoordBuffer = draw.texcoord.buffer->remixUid();
+      key.texcoordGeneration = draw.texcoord.buffer->remixWriteGeneration();
+      key.texcoordOffset = draw.texcoord.offset;
+      key.texcoordStride = draw.texcoord.stride;
+      key.texcoordType = draw.texcoord.type;
+    }
+    if (indexed) {
+      key.indexBuffer = draw.indexBuffer->remixUid();
+      key.indexGeneration = draw.indexBuffer->remixWriteGeneration();
+      key.indexStart = draw.indexStart;
+      key.indexType = draw.indexType;
+    }
+    key.indexCount = geoData.indexCount;
+    key.vertexCount = geoData.vertexCount;
+    key.maxIndex = maxIndexValue;
+    key.topology = uint32_t(geoData.topology);
+    key.descriptorHash = descriptorHash;
+    key.layoutHash = layoutHash;
+    key.vertexShaderHash = vertexShaderHash;
+    key.rule = uint64_t(RtxOptions::geometryHashGenerationRule().raw());
+
+    std::shared_ptr<GeometryReuseEntry>& slot = m_geometryReuse[key];
+    if (!slot) {
+      slot = std::make_shared<GeometryReuseEntry>();
+    }
+    slot->lastUsedFrame = m_geometryReuseFrame;
+    if (m_drawStats.frequency) {
+      ++(slot->hashesReady.load(std::memory_order_acquire) ? m_drawStats.reuseHits : m_drawStats.reuseMisses);
+    }
+    return slot;
+  }
+
+  void D3D9Rtx::pruneGeometryReuse() {
+    D3D9DeviceLock lock = m_parent->LockDevice();
+    // A key no draw looked up for this many frames belongs to a buffer that was written, released or not drawn.
+    constexpr uint64_t kIdleFrames = 600;
+    constexpr size_t kMaxEntries = size_t(1) << 18;
+    if (!reuseGeometryHashes() || m_geometryReuse.size() > kMaxEntries) {
+      m_geometryReuse.clear();
+      return;
+    }
+    for (auto it = m_geometryReuse.begin(); it != m_geometryReuse.end();) {
+      if (m_geometryReuseFrame - it->second->lastUsedFrame > kIdleFrames) {
+        it = m_geometryReuse.erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
+  // NV-DXVK end
+
   void D3D9Rtx::EndFrame(const Rc<DxvkImage>& targetImage, bool callInjectRtx) {
     const bool track = D3D9BufferLockOptions::usePerBufferLockWait();
     const bool logPreparation = logDrawPreparation();
@@ -1738,6 +1849,13 @@ namespace dxvk {
     m_seenCameraPositionsPrev = std::move(m_seenCameraPositions);
 
     m_stagedBones.clear();
+
+    // NV-DXVK start (GMod): reuseGeometryHashes keeps what recent frames drew
+    ++m_geometryReuseFrame;
+    if ((m_geometryReuseFrame & 63) == 0 || (!reuseGeometryHashes() && !m_geometryReuse.empty())) {
+      pruneGeometryReuse();
+    }
+    // NV-DXVK end
 
     // NV-DXVK start: R13 managed texture memory, once per presented second
     m_parent->ManageManagedTextureMemory();

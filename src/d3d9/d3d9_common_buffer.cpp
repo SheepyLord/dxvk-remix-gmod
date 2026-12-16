@@ -27,6 +27,13 @@
 
 
 namespace dxvk {
+  // NV-DXVK start (GMod): see remixUid; 0 is never handed out
+  uint64_t D3D9CommonBuffer::nextRemixUid() {
+    static std::atomic<uint64_t> s_next = { 1 };
+    return s_next.fetch_add(1, std::memory_order_relaxed);
+  }
+  // NV-DXVK end
+
   D3D9CommonBuffer::D3D9CommonBuffer(
           D3D9DeviceEx*      pDevice,
     const D3D9_BUFFER_DESC*  pDesc) 
