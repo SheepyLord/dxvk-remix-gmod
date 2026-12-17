@@ -208,3 +208,58 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | optical depth | 光学的厚さ |
 | preset transition | 天候の遷移 |
 | moon disc | 月の円盤 |
+
+## Settled for the upstream merge's texts (2026-12-17)
+
+Sparse rendering's Importance mode, the replacement BLAS build budget, static BLASes, texture-coordinate bounds,
+NRC's scene bounds, SHaRC's primary thin-opaque queries and the volumetrics' environment light sampling.
+
+| English | Japanese | Note |
+|---|---|---|
+| importance (sparse rendering) | 重要度 | importance sampling stays 重点サンプリング |
+| Importance mode / Uniform mode | 重要度モード / 均一モード | combo entries 重要度 / 均一; "Importance (2)" in a description -> 重要度 (2) |
+| signal importance | 信号の重要度 | |
+| term (of the importance) | 項 | テンポラル分散項, 影のエッジ項, エイリアシング項 |
+| temporal variance / temporal variance map | テンポラル分散 / テンポラル分散マップ | in a sentence "temporal standard deviation" -> 時間方向の標準偏差 |
+| temporal residual / temporal average | テンポラル残差 / テンポラル平均 | |
+| variance / standard deviation (Std Dev) / residual | 分散 / 標準偏差 / 残差 | |
+| shadow edge | 影のエッジ | |
+| reveal / revealed / reveal estimate | 出現 / 新たに現れた / 出現推定 | not 露出 (exposure) |
+| lean pass / lean GBuffer / full GBuffer | 簡易パス / 簡易 GBuffer / フル GBuffer | debug views "Sparse: Lean GBuffer X" -> スパース: 簡易 GBuffer の X |
+| guide (RR's guides) / guide depth | ガイド / ガイド深度 | Transmission Guide -> 透過ガイド |
+| settle / settle fade | 安定化 / 安定化フェード | "a region that stays quiet" -> 変化のない状態が続く領域 |
+| surprise / back-off (settle fade) | 急変 / 後退 | Propagate Surprises -> 急変を伝播 |
+| restart (history, statistics) | やり直し / やり直す | "reset" stays リセット; the labels use リセット |
+| history age | 履歴の経過フレーム数 | |
+| (disocclusion) age boost | (ディスオクルージョン) 直後のブースト | Disocclusion Age Weight / Frames -> ディスオクルージョン直後のウェイト / フレーム数 |
+| snapshot / successive differences | スナップショット / 連続差分 | |
+| noiseless content | ノイズのないコンテンツ | Discount Noiseless Content -> ノイズのないコンテンツを割り引いて評価 |
+| thin geometry / thin feature | 細いジオメトリ / 細い形状 | "thin opaque" stays 薄い不透明 |
+| PSR refractor | PSR 屈折面 | |
+| spill / cap (debug channels) | にじみ出し / 上限 | |
+| lightness (CIE L*) / illuminance | 明度 / 照度 | luminance stays 輝度 |
+| emitter (light-emitting surface) | 発光面 | particle emitters stay エミッター |
+| hold / hold frames | 保持 / 保持フレーム数 | |
+| Min X / Full X (ends of a ramp) | 最小 X / 効果最大の X | Full Visible Contrast (L*) -> 効果最大の可視コントラスト (L*) |
+| Blur X (checkbox) | X のぼかし | Blur Importance -> 重要度のぼかし |
+| boiling (RR noise) | ざわつき (ボイリング) | |
+| teal / purple / pink / brown (debug colours) | ティール / 紫 / ピンク / 茶 | cyan stays シアン |
+| compaction / compact / uncompacted | コンパクション / コンパクトに / コンパクション前の | not 圧縮 (compression) |
+| static BLAS | 静的 BLAS | |
+| admit / admission (BLAS build budget) | 受け入れる / 受け入れ | |
+| stutter | カクつき | |
+| UV bounds / texture-coordinate bounds | UV 範囲 / テクスチャ座標の範囲 | debug views: テクスチャ座標範囲の... |
+| texture atlas / trim sheet | テクスチャアトラス / トリムシート | |
+| scene bounds / half extent / recenter / wrap (positions) / pivot | シーン境界 / 半幅 / 中心を再設定 / 折り返す / ピボット | [Half Extents] -> [半幅単位] |
+| primary query / cell filter / spatiotemporal | プライマリクエリ / セルフィルター / 時空間 | |
+| (light) transport | 光の伝達 | |
+| first hit | 最初のヒット | |
+| environment light sampling / dome light | 環境光のサンプリング / ドームライト | |
+| Uniform Upper Hemisphere / Uniform Sphere | 上半球で均一 / 球全体で均一 | |
+| base reflectivity (F0) | 基本反射率 | |
+| NOT ENOUGH VIDEO MEMORY (toast) | ビデオメモリ不足 | |
+
+Kept in English on purpose: the render target census's use names in `d3d9_device.cpp` (bindRT, bindDS, setTexture,
+readbackSrc, ..., vkImage, preview; written to the log only) and the image debug names (Remix API octahedral normal,
+Remix API memory texture, primary world position raw, primary texcoords raw, primary normal F32, primary coverage,
+view distance foreground), like the other resource names.

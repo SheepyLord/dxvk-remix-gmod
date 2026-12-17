@@ -343,3 +343,65 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | optical depth | épaisseur optique |
 | preset transition | transition météo |
 | moon disc | disque lunaire |
+
+## Settled for the upstream merge's texts (2026-12-17)
+
+Sparse rendering (importance mode), BLAS build budget, texture budget, SHaRC and NRC primary queries.
+
+| English | French |
+|---|---|
+| sparse rendering (already in the catalog) | rendu clairsemé |
+| Sparse Rendering X / Sparse: X (debug view names) | Rendu clairsemé : x (also for the "Sparse:" lean GBuffer views) |
+| Uniform / Importance (sparse rendering modes); Importance mode: (tooltip prefix) | Uniforme / Importance; Mode Importance : |
+| importance, signal importance, importance map | importance, importance du signal, carte d'importance |
+| temporal variance (map), temporal residual, temporal average | variance temporelle (carte de variance temporelle), résidu temporel, moyenne temporelle |
+| history age, restart (statistics, history) | âge de l'historique, relancer / relance |
+| disocclusion, disoccluded | désocclusion, désocclus |
+| reveal, revealed, reveal estimate | révélation, révélé, estimation de révélation |
+| boost (importance), disocclusion age boost | renfort, renfort d'âge de désocclusion |
+| shadow edge (term) | bord d'ombre (terme de bord d'ombre); Shadow Edge (header) = Bords d'ombre |
+| boundary (in the direct lighting) | frontière |
+| lean pass, lean GBuffer, full GBuffer | passe allégée, GBuffer allégé, GBuffer complet |
+| guide (RR's guides, transmission guide) | guide (masc.): les guides de RR, guide de transmission |
+| settle, settle fade, settled, quiet (region) | stabilisation / se stabiliser, fondu de stabilisation, stabilisé, calme |
+| surprise, back-off (settle thresholds) | surprise, recul (faire reculer le fondu) |
+| snapshot | instantané |
+| successive differences | différences successives |
+| hold, held, Hold Frames | maintien, maintenu, Images de maintien |
+| thin geometry, thin feature, unstable thin feature | géométrie fine, élément fin, élément fin instable |
+| aliasing (sparse rendering term) | crénelage |
+| variance gate | porte de variance |
+| noiseless (content), Discount Noiseless Content | sans bruit, Minorer le contenu sans bruit |
+| share, spill, cap (noiseless share view) | part, débordement, plafond |
+| tap (texture or history read) | lecture |
+| falloff (signal falloff) | atténuation (atténuation du signal) |
+| crease, bevel, groove | pli, biseau, rainure |
+| depth step, lighting step | saut de profondeur, saut d'éclairage |
+| Min / Full ... (value where a term starts / reaches its weight) | ... min. / ... de plein effet |
+| direct illuminance | éclairement direct |
+| CIE L*, lightness, post-RR image | valeur CIE L*, clarté, image après RR |
+| scaled by 1/10 (debug display) | à l'échelle 1/10 |
+| PSR refractor | réfracteur PSR |
+| misregistration | défaut d'alignement |
+| rescale (importance to rates) | remise à l'échelle |
+| per 2x2 block, block averaging | par bloc 2x2, moyenne par bloc |
+| 16-bit float image, two-channel | image en flottants 16 bits, à deux canaux |
+| fence, bars, gaps, wire | clôture, barreaux, interstices, fil |
+| Teal (debug view colour) | Bleu sarcelle |
+| compaction, compacted, uncompacted | compactage, compacté, non compacté |
+| admission, admitted (BLAS build budget) | admission, admis |
+| static BLAS | BLAS statique |
+| build scratch | tampon de travail de la construction |
+| stutter | saccade |
+| texture-coordinate bounds, UV bounds, UV bounds looping | limites de coordonnées de texture, limites d'UV, bouclage dans les limites d'UV |
+| texture atlas, trim sheet | atlas de textures, trim sheet |
+| first hit | premier impact |
+| environment light sampling, upper hemisphere | échantillonnage de la lumière d'environnement, hémisphère supérieur |
+| half extent, scene pivot | demi-étendue, pivot de la scène |
+| wrap (positions into the scene bounds), alias onto each other | replier, se confondre par repliement |
+| thin-opaque surfaces, thin-opaque transport | surfaces opaques minces, transport à travers les opaques minces |
+| primary query; Query X for Thin Opaque in Primary View | requête primaire; Interroger X pour les opaques minces en vue primaire |
+| cell filter, Spatiotemporal, feedback, Cell Spatial Strength | filtre de cellules, Spatiotemporel, rétroaction, Force spatiale des cellules |
+| outdated driver | pilote obsolète |
+| NOT ENOUGH VIDEO MEMORY (toast title) | MÉMOIRE VIDÉO INSUFFISANTE |
+| d3d9 render target use names (bindDS, readbackSrc, ..., vkImage, preview, lock) and GPU image debug names (primary world position raw, primary texcoords raw, primary normal F32, primary coverage, view distance foreground, Remix API octahedral normal, Remix API memory texture) | unchanged (identifiers) |

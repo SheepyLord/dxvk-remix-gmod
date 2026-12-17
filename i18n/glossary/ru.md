@@ -248,3 +248,60 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | optical depth | оптическая толщина |
 | preset transition | переход погоды |
 | moon disc | лунный диск |
+
+## Settled for the upstream merge's texts (2026-12-17)
+
+Sparse rendering's importance mode, the BLAS build budget, NRC/SHaRC thin-opaque queries and texture-coordinate bounds.
+
+| English | Russian |
+|---|---|
+| sparse rendering modes Uniform / Importance | «Равномерный» / «По значимости»; a tooltip's "Importance mode:" is "Режим «По значимости»:" |
+| importance, signal importance, importance map | значимость, значимость сигнала, карта значимости |
+| per-pixel sampling rate | частота выборки на пиксель (sampling rate stays частота выборки) |
+| rescale (importance to rates) | перемасштабирование |
+| temporal variance (map), temporal residual | временная дисперсия (карта временной дисперсии), временной остаток |
+| term (of the importance) | член (член краёв теней, член алиасинга) |
+| shadow edge | края теней (plural in labels, headers and terms) |
+| reveal, revealed, reveal estimate | раскрытие, раскрытый / только что открывшийся, оценка раскрытия |
+| lean pass, lean GBuffer, lean block; full GBuffer | облегчённый проход, облегчённый G-буфер, блок облегчённого прохода; полный G-буфер |
+| guide, guides (Ray Reconstruction's guide buffers) | направляющие (глубина направляющих, направляющие пропускания) |
+| post-RR image | изображение после RR |
+| thin geometry, thin feature, unstable thin feature | тонкая геометрия, тонкая деталь, нестабильная тонкая деталь |
+| thin-opaque transport | перенос света в тонких непрозрачных материалах |
+| Primary View (thin-opaque cache queries) | при первичных попаданиях |
+| hold, held (thin geometry hold) | удержание, удерживаемый |
+| settle, settled, settle fade | стабилизация, стабилизировавшийся, угасание при стабилизации (fade is угасание, so it stays apart from falloff: затухание) |
+| surprise (a change far beyond the variance) | всплеск |
+| step back, back-off (the fade) | откатить, откат |
+| successive differences | последовательные разности |
+| snapshot | снимок |
+| noiseless content | контент без шума |
+| visible surface share; spill; cap | видимая доля поверхности; перетекание; предел |
+| age boost | усиление по возрасту (после дисокклюзии) |
+| PSR refractor | преломляющие поверхности PSR |
+| variance gate | отсечка по дисперсии |
+| crease, bevel, groove | излом, фаска, канавка |
+| tap (filter or history tap) | выборка |
+| half-life | период полураспада |
+| reach (in pixels) | охват |
+| compaction, (un)compacted (BLAS, active pixels) | уплотнение, (не)уплотнённый |
+| admit, admission (BLAS build budget) | допускать, допуск |
+| build scratch | временный буфер построения |
+| replacement mesh | меш-замена |
+| half extent; recenter; wrap (positions into the bounds) | полуразмер; перецентрировать; заворачивать |
+| scene pivot | опорная точка сцены |
+| dome light; environment light sampling | купольный источник света; сэмплирование света окружения |
+| texture-coordinate bounds, UV bounds | границы текстурных координат, границы UV |
+| texture atlas, trim sheet | текстурный атлас, трим-шит |
+| base reflectivity, normal incidence | базовая отражательная способность, нормальное падение |
+| low-memory GPU | GPU с малым объёмом памяти |
+| 16-bit float image | 16-битное изображение с плавающей запятой |
+| readback; the GPU is stalled | чтение данных с GPU; GPU простаивает |
+| misregistration | рассогласование |
+| Cyan / Teal / Magenta / Purple / Pink (debug legends) | голубой / бирюзовый / пурпурный / фиолетовый / розовый |
+
+Debug views named "Sparse Rendering X" or "Sparse: X" are "Разреженный рендеринг: x"; a tooltip that names one
+writes вид «Разреженный рендеринг: …». In status lines a count follows a colon or a dash ("замен — %u",
+"Замены в ожидании: %u"), so the noun does not depend on the number. Image debug names (primary world position raw,
+Remix API memory texture, ...) and the render-target-use log names (bindRT, readbackDst, ...) stay in English: the
+memory profiler lists every other resource name in English.

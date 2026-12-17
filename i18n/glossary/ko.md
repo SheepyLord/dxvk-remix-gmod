@@ -195,3 +195,46 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | optical depth | 광학 두께 |
 | preset transition | 날씨 전환 |
 | moon disc | 달 원반 |
+
+## Settled for the upstream merge's texts (2026-12-17)
+
+Sparse rendering's Importance mode, the BLAS build budget, static BLASes, texture-coordinate bounds, environment light
+sampling, the NRC scene bounds and the SHaRC primary queries.
+
+| English | Korean |
+|---|---|
+| Importance (sparse rendering mode), Importance mode / Uniform | 중요도, 중요도 모드 / 균일 |
+| signal importance / importance map / term (of the importance) | 신호 중요도 / 중요도 맵 / 항 (temporal variance term: 시간적 분산 항) |
+| temporal variance / temporal residual / temporal average | 시간적 분산 / 시간적 잔차 / 시간적 평균 |
+| history age, age term / age boost; boost | 히스토리 경과, 경과 항 / 경과 증폭; 증폭 (as Boost Emissives: 이미시브 증폭) |
+| reveal estimate / revealed / a reveal | 드러남 추정 / 새로 드러난 / 새로 드러남 |
+| lean pass, lean GBuffer, lean blocks / full GBuffer | 경량 패스, 경량 G버퍼, 경량 블록 / 전체 G버퍼 |
+| shadow edge | 그림자 경계 |
+| settle, settle fade, (fully) settled / quiet (region) | 안정화, 안정화 페이드, (완전히) 안정화된 / 잠잠한 |
+| surprise (settle fade) / back-off, step back | 급변 / 후퇴, 한 단계 되돌림 |
+| successive differences / snapshot | 연속 차분 / 스냅샷 |
+| tap (of a filter or a history read) | 탭 |
+| thin geometry / thin feature / unstable thin features | 얇은 지오메트리 / 얇은 형상 / 불안정한 얇은 형상 |
+| hold (thin geometry hold), Hold Frames / gate | 유지, 유지 프레임 수 / 게이트 |
+| noiseless content / Discount Noiseless Content | 노이즈 없는 콘텐츠 / 노이즈 없는 콘텐츠 차감 |
+| share (a proportion) / share of a budget | 비중 / 몫 (a frame's share of the BLAS budget: 할당량) |
+| visible surface share / visible contrast | 가시 표면 비중 / 가시 대비 |
+| Full (the end of a ramp: Full Visible Contrast, Full Std Dev) | 최대 적용 (최대 적용 가시 대비, 최대 적용 표준 편차) |
+| lightness (CIE L*) | 명도 (luminance stays 휘도, illuminance 조도) |
+| post-RR image / RR's guides, guide depth | RR 이후 이미지 / RR의 가이드, 가이드 깊이 |
+| rescale (importance to sampling rates) | 재조정 |
+| refractor / emitter (an emissive surface) | 굴절체 / 이미시브 표면 |
+| crease / bevel / groove | 꺾임 / 베벨 / 홈 |
+| Spatiotemporal | 시공간적 (Spatial stays 공간적) |
+| compaction / uncompacted (BLAS, active pixels) | 압축 / 압축 전 |
+| Static BLASes / admission, admitted (BLAS build budget) / build scratch | 정적 BLAS / 허용 / 빌드용 스크래치 메모리 |
+| stutter | 끊김 |
+| texture-coordinate bounds / UV bounds / UV Bounds Looping | 텍스처 좌표 경계 / UV 경계 / UV 경계 반복 |
+| texture atlas / trim sheet / tile (verb) | 텍스처 아틀라스 / 트림 시트 / 타일링 |
+| environment light sampling / Uniform Upper Hemisphere / Uniform Sphere | 환경 조명 샘플링 / 균일 상반구 / 균일 구 |
+| half extent / recenter / pivot / wrap (positions into bounds) | 절반 크기 / 중심 재설정 / 피벗 / 래핑 |
+| primary view (Query SHaRC for Thin Opaque in Primary View) | 1차 시점 |
+| thin-opaque transport | 얇은 불투명 광 전달 |
+| cell filter / normal incidence | 셀 필터 / 수직 입사 |
+| debug-view colours: Cyan, Teal, Magenta, Pink, Purple, Brown, Grey, Orange | 청록, 짙은 청록, 자홍, 분홍, 보라, 갈색, 회색, 주황 |
+| GameRT census log keys (bindRT, readbackDst, vkImage, ...) and GPU resource debug names (primary world position raw, Remix API memory texture, ...) | unchanged (the log keys never reach the translator; the memory profiler shows every other resource name in English) |

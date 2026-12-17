@@ -251,3 +251,65 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | optical depth | 光學厚度 |
 | preset transition | 天氣過渡 |
 | moon disc | 月面 |
+
+## Settled for the upstream merge's texts (2026-12-17)
+
+Sparse rendering's Importance mode, the BLAS build budget and static BLASes, texture budgets, SHaRC and NRC
+thin-opaque queries. Option descriptions of Importance mode start with 重要性模式：(the mode's combo entries are
+均勻 and 重要性; descriptions name them 均勻模式 / 重要性模式 and write `Uniform (1)` as 均勻 (1)).
+
+| English | zh-TW |
+|---|---|
+| sparse rendering; sampling rate / sample rate; per-pixel | 稀疏渲染；取樣率；逐像素 |
+| active pixel / active frame; inactive | 作用中像素 / 作用中畫格；非作用中 |
+| importance; signal importance; Importance mode | 重要性；訊號重要性；重要性模式 |
+| map (importance, temporal variance, shadow edge map) | 圖（重要性圖、時域變異數圖、陰影邊緣圖） |
+| temporal variance / temporal residual / standard deviation | 時域變異數 / 時域殘差 / 標準差 |
+| term (of the importance); boost | 項；增益 |
+| reveal / revealed; reveal estimate | 顯露 / 顯露的；顯露估計 |
+| history age; age boost | 歷史年齡；年齡增益 |
+| lean pass / lean GBuffer / lean blocks; full GBuffer | 精簡階段 / 精簡 GBuffer / 精簡區塊；完整 GBuffer |
+| guide(s) of Ray Reconstruction; guide depth | 引導資料；引導深度（Transmission Guide = 透射引導） |
+| post-RR (image, luminance) | RR 後（影像、亮度） |
+| shadow edge | 陰影邊緣 |
+| thin geometry / thin feature / thin occluder | 細薄幾何 / 細薄特徵 / 細薄遮擋物 |
+| hold / held signal; hold frames | 保持 / 保持訊號；保持畫格數 |
+| settle; settle fade; steps (the fade) back | 穩定；穩定淡出；（讓淡出）倒退 |
+| surprise / back-off (of the settle fade) | 突變 / 退回 |
+| snapshot; successive differences; moving average | 快照；連續差分；移動平均 |
+| noiseless content; discount (noiseless content) | 無雜訊內容；折減 |
+| spill / cap | 溢出 / 上限 |
+| layer (particles, portal rings in front of a surface) | 圖層 |
+| share (of a signal); share (of the budget) | 比例；份額 |
+| lightness (CIE L*) / illuminance | 明度 / 照度（luminance 仍為亮度） |
+| tap (filter or history tap) | 取樣點 |
+| step (in depth, density or lighting) | 落差 |
+| crease / bevel / groove | 折痕 / 倒角 / 凹槽 |
+| fence / bars / thin wire | 柵欄 / 欄杆 / 細線 |
+| grazing angle / oblique angle; sliver | 掠射角 / 斜角；細條 |
+| emitter (emissive surface); refractor | 自發光體；折射體 |
+| misregistration | 對位誤差 |
+| smear / re-sharpen (Ray Reconstruction) | 拖影 / 重新銳化 |
+| half-life; rounded up | 半衰期；無條件進位 |
+| separable Gaussian blur | 可分離高斯模糊 |
+| reduce (GPU reduction); readback; stall | 歸約；回讀；停頓 |
+| gate (aliasing variance gate); reach | 閘門；範圍 |
+| linear view Z | 線性檢視 Z |
+| compaction / compactly / uncompacted (BLAS, compacted pixel storage) | 壓縮 / 緊湊 / 未壓縮 |
+| admit / admission (BLAS build budget) | 放行 |
+| build scratch | 建置用的暫存空間 |
+| stutter | 卡頓 |
+| camera cut (short labels) | 切換鏡頭（句子中為攝影機切換鏡頭） |
+| texture-coordinate bounds / UV bounds; UV bounds looping | 紋理座標邊界 / UV 邊界；UV 邊界循環 |
+| texture atlas / trim sheet | 紋理圖集 / 修邊紋理 |
+| primary view; thin-opaque transport | 主要檢視；薄不透明光傳輸 |
+| cell (SHaRC cache cell); cell filter; Spatiotemporal | 格子；格子過濾；時空 |
+| scene-bounds half extent; scene pivot; recenter; wrap (positions) | 場景邊界半邊長；場景軸心點；重新置中；環繞 |
+| environment light sampling; dome light; upper hemisphere / sphere | 環境光取樣；穹頂光源；上半球 / 球面 |
+| base reflectivity; normal incidence | 基礎反射率；垂直入射 |
+| outdated driver; not enough video memory | 驅動程式過舊；顯示記憶體不足 |
+| colours in debug view legends: orange, teal, pink, brown, cyan, mid grey | 橘色、藍綠色、粉紅色、棕色、青色、中灰色 |
+
+Kept as they are: the render target use names of the `[GameRT]` log (`bindRT`, `readbackDst`, `vkImage`, `preview`,
+...) and the debug names of GPU images (`primary world position raw`, `view distance foreground`,
+`Remix API octahedral normal`, ...). They are identifiers and resource names, not menu text.

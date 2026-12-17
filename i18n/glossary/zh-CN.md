@@ -264,3 +264,64 @@ are localized; NRC and SHaRC remain the technical abbreviations.
 | optical depth | 光学厚度 |
 | preset transition | 天气过渡 |
 | moon disc | 月面 |
+
+## Settled for the upstream merge's texts (2026-12-17)
+
+Sparse rendering's Importance mode, static BLASes and the replacement BLAS build budget, the texture budget by GPU
+memory, NRC scene bounds, SHaRC thin-opaque primary queries, environment light sampling in volumetrics.
+
+| English | zh-CN | Notes |
+|---|---|---|
+| importance (sparse rendering) | 重要性 | Importance mode: 重要性模式; signal importance: 信号重要性; combo Uniform / Importance: 均匀 / 重要性 |
+| lean pass / lean GBuffer / lean block | 精简阶段 / 精简 GBuffer / 精简块 | GBuffer kept as the English writes it |
+| guide (RR's guide buffers) | 引导数据 | guide depth: 引导深度; Transmission Guide: 透射引导 |
+| temporal variance (map) / temporal residual | 时域方差（图） / 时域残差 | |
+| variance / standard deviation / statistics | 方差 / 标准差 / 统计量 | Std Dev in labels: 标准差 |
+| history age / age boost | 历史帧龄 / 帧龄增强 | as reservoir age: 帧龄 |
+| boost (n.) | 增强 | |
+| reveal / revealed / reveal estimate | 显露 / 新显露的 / 显露估计 | disocclusion stays 去遮挡 |
+| settle / settled / settle fade | 趋稳 / 稳定的 / 稳定渐弱 | Settle Factor: 稳定系数; Shift Settle Frames: 偏移稳定帧数 |
+| surprise (change far beyond the variance) | 突变 | Propagate Surprises: 传播突变 |
+| back-off / step back (the fade) | 回退 | |
+| hold (thin geometry hold) | 保持 | Hold Frames: 保持帧数 |
+| thin geometry / thin feature / thin occluder | 细小几何体 / 细小特征 / 细小遮挡物 | thin on screen; the thin-opaque material stays 薄不透明 |
+| aliasing (visual) | 走样 | resource aliasing stays 别名 |
+| tap (blur or history sample) | 采样点 | texel tap stays 纹素读取 |
+| successive differences | 连续差分 | Difference Lag Frames: 差分间隔帧数 |
+| snapshot | 快照 | |
+| noiseless content | 无噪内容 | Discount Noiseless Content: 无噪内容降权 |
+| layer (particles, portal rings in front of the primary surface) | 覆盖层 | a config layer stays 层 |
+| share / spill / cap | 占比 / 溢出 / 上限 | |
+| post-RR (image) | RR 后（图像） | |
+| lightness (CIE L*) / illuminance | 明度 / 照度 | luminance stays 亮度 |
+| full (the value at which a term reaches its weight) | 满权重 | Full Visible Contrast (L*): 满权重可见对比度 (L*) |
+| -aware | 感知 | Depth-Aware Smoothing: 深度感知平滑 |
+| step (in depth, density or lighting) | 阶跃 | Min Step Density: 最小阶跃密度 |
+| crease / bevel / groove | 折痕 / 倒角 / 凹槽 | |
+| a neighbour's say (in a term) | 权重 | |
+| refractor | 折射体 | PSR Refractor Weight: PSR 折射体权重 |
+| emitter (light-emitting surface) | 自发光体 | particle emitters stay 发射器 |
+| misregistration | 配准偏差 | |
+| reduce (GPU reduction) / readback | 归约 / 回读 | |
+| rescale | 重新缩放 | |
+| fence / bars / fence mesh / thin wire | 栅栏 / 栏杆 / 铁丝网 / 细线（电线） | |
+| static BLAS | 静态 BLAS | |
+| compaction / uncompacted | 压缩 / 未压缩 | BLAS compaction and sparse rendering's compacted storage |
+| admit / admission (BLAS build budget) | 放行 | Last admission: 上次放行 |
+| build scratch | 构建暂存区 | |
+| stutter | 卡顿 | |
+| NOT ENOUGH VIDEO MEMORY (toast) | 显存不足 | |
+| scene pivot / half extent / recenter | 场景中心点 / 半尺寸 / 重新居中 | NRC scene bounds |
+| wrap positions / alias onto each other | 环绕 / 相互混叠 | |
+| (cache) query / primary query | 查询 / 主查询 | |
+| cell filter / Spatiotemporal | 单元滤波 / 时空 | |
+| (light) transport | 光传输 | thin-opaque transport: 薄不透明光传输 |
+| environment light / dome light | 环境光 / 穹顶光源 | Uniform Upper Hemisphere / Uniform Sphere: 均匀上半球 / 均匀球面 |
+| stream (a candidate into ReSTIR's sampling) | 流式加入 | |
+| texture-coordinate bounds / UV bounds | 纹理坐标边界 / UV 边界 | UV Bounds Looping: UV 边界循环 |
+| texture atlas / trim sheet | 纹理图集 / 装饰条贴图 | |
+| first hit | 首次命中 | |
+| base reflectivity (F0) | 基础反射率 | |
+| (deg) in a label | （度） | as earlier labels |
+| "Debug." opening a description | 调试选项。 | |
+| log keys and Vulkan debug names the menus never show | kept verbatim | the render-target census keys (bindDS, readbackDst, ...), resource names (primary coverage, ...), Remix API texture names |
