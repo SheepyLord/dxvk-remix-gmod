@@ -64,6 +64,18 @@ static bool isBlendTypeEmissive(const BlendType type) {
   }
 }
 
+// Returns whether a blend type adds its source to an unattenuated destination.
+static bool isBlendTypeAdditive(const BlendType type) {
+  switch (type) {
+  default:
+    return false;
+  case BlendType::kAlphaEmissive:
+  case BlendType::kColorEmissive:
+  case BlendType::kEmissive:
+    return true;
+  }
+}
+
 static BlendType tryConvertToEmissive(const BlendType type) {
   switch (type) {
   case BlendType::kAlpha:
@@ -179,8 +191,9 @@ struct RtSurface {
     return transform;
   }
 
+  // eyeDataIndex is the surface's entry in the eye data buffer. The surface counts as an eye only with a valid index.
   void writeGPUData(unsigned char* data, std::size_t& offset, size_t surfaceIndex, uint64_t timeUs,
-      uint32_t gpuMaterialIndex = MATERIAL_INDEX_INVALID) const {
+      uint32_t gpuMaterialIndex = MATERIAL_INDEX_INVALID, uint32_t eyeDataIndex = eyeDataIndexInvalid) const {
     [[maybe_unused]] const std::size_t oldOffset = offset;
 
     // Note: Position buffer and surface material index are required for proper
@@ -201,7 +214,12 @@ struct RtSurface {
     flags0 |= hasParticleObjectPickingValues ? (1 << 2) : 0;
     // The texture flags' bits 19-30 hold the MMD alpha cutoff, so the alpha blend dissolve mode lives here.
     flags0 |= static_cast<uint16_t>((static_cast<uint32_t>(alphaBlendDissolve) & alphaBlendDissolveMask) << alphaBlendDissolveShift);
-    // NOTE: Spare flags bits here
+    // Upstream keeps these two in the texture flags (bits 15 and 23 there), which the fork fills with the radial iris
+    // mask, the MMD alpha flag and cutoff and the view-model flag. See Surface::isRaytracedRenderTargetScreenSpace and
+    // Surface::isAdditiveBlend.
+    flags0 |= isRaytracedRenderTargetScreenSpace ? (1 << 6) : 0;
+    flags0 |= alphaState.additiveBlend ? (1 << 7) : 0;
+    // NOTE: Spare flags bits here (8-15)
 
     writeGPUHelper(data, offset, flags0);
 
@@ -313,28 +331,16 @@ struct RtSurface {
     writeGPUHelper(data, offset, instanceToWorld.data[3].y);
     writeGPUHelper(data, offset, instanceToWorld.data[3].z);
 
-    if (eyeParams) {
-      // eye vectors are aliased with texture transform
-      writeGPUHelper(data, offset, eyeParams->eyeRightU[0]);
-      writeGPUHelper(data, offset, eyeParams->eyeRightU[1]);
-      writeGPUHelper(data, offset, eyeParams->eyeRightU[2]);
-      writeGPUHelper(data, offset, eyeParams->eyeViewModelMode);
-      writeGPUHelper(data, offset, eyeParams->eyeUpV[0]);
-      writeGPUHelper(data, offset, eyeParams->eyeUpV[1]);
-      writeGPUHelper(data, offset, eyeParams->eyeUpV[2]);
-      writeGPUHelper(data, offset, uint32_t{});
-    } else {
-      const Matrix4 composedTextureTransform = getTextureTransform(timeUs);
-      // Note: Only 2 rows of texture transform written for now due to limit of 2 element restriction.
-      writeGPUHelper(data, offset, composedTextureTransform.data[0].x);
-      writeGPUHelper(data, offset, composedTextureTransform.data[1].x);
-      writeGPUHelper(data, offset, composedTextureTransform.data[2].x);
-      writeGPUHelper(data, offset, composedTextureTransform.data[3].x);
-      writeGPUHelper(data, offset, composedTextureTransform.data[0].y);
-      writeGPUHelper(data, offset, composedTextureTransform.data[1].y);
-      writeGPUHelper(data, offset, composedTextureTransform.data[2].y);
-      writeGPUHelper(data, offset, composedTextureTransform.data[3].y);
-    }
+    const Matrix4 composedTextureTransform = getTextureTransform(timeUs);
+    // Note: Only 2 rows of texture transform written for now due to limit of 2 element restriction.
+    writeGPUHelper(data, offset, composedTextureTransform.data[0].x);
+    writeGPUHelper(data, offset, composedTextureTransform.data[1].x);
+    writeGPUHelper(data, offset, composedTextureTransform.data[2].x);
+    writeGPUHelper(data, offset, composedTextureTransform.data[3].x);
+    writeGPUHelper(data, offset, composedTextureTransform.data[0].y);
+    writeGPUHelper(data, offset, composedTextureTransform.data[1].y);
+    writeGPUHelper(data, offset, composedTextureTransform.data[2].y);
+    writeGPUHelper(data, offset, composedTextureTransform.data[3].y);
 
     std::uint32_t textureSpritesheetData = 0;
 
@@ -362,8 +368,11 @@ struct RtSurface {
     textureFlags |= ((static_cast<uint32_t>(textureAlphaArg2Source) & 0x3) << 9);
     textureFlags |= ((static_cast<uint32_t>(textureAlphaOperation)  & 0x7) << 11);
 
-    textureFlags |= eyeParams ? (1 << 14) : 0;
-    textureFlags |= eyeParams && eyeUseRadialIrisMask ? (1 << 15) : 0;
+    assert(eyeDataIndex <= eyeDataIndexInvalid);
+    const bool isEye = eyeParams && eyeDataIndex != eyeDataIndexInvalid;
+    textureFlags |= isEye ? (1 << 14) : 0;
+    // Upstream's render-target screen-space flag is bit 15 there; it lives in flags0 bit 6 here.
+    textureFlags |= isEye && eyeUseRadialIrisMask ? (1 << 15) : 0;
     textureFlags |= alphaState.isMmdAlpha ? (1u << 16) : 0;
 
     static_assert(static_cast<uint32_t>(TexGenMode::Count) <= 4);
@@ -371,6 +380,7 @@ struct RtSurface {
     // A 12-bit fixed-point cutoff stores 0..1 in steps of 1/2048, including exact 0.5.
     textureFlags |= uint32_t(alphaState.mmdAlphaCutoff) << 19;
     // Upstream's view-model flag is bit 22 there; bits 19-30 hold the MMD alpha cutoff here (surface.h).
+    // Upstream's alpha blend dissolve mode (bits 19-21 there) and additive blend flag (bit 23 there) live in flags0 here.
     textureFlags |= isViewModel ? (1u << 31) : 0;
 
     writeGPUHelper(data, offset, textureFlags);
@@ -380,16 +390,11 @@ struct RtSurface {
 
     writeGPUHelper(data, offset, clipPlane);
 
-    // eye origin
-    if (eyeParams) {
-      writeGPUHelper(data, offset, eyeParams->eyeballOrigin.x);
-      writeGPUHelper(data, offset, eyeParams->eyeballOrigin.y);
-      writeGPUHelper(data, offset, eyeParams->eyeballOrigin.z);
-    } else {
-      writeGPUHelper(data, offset, uint32_t{});
-      writeGPUHelper(data, offset, uint32_t{});
-      writeGPUHelper(data, offset, uint32_t{});
-    }
+    writeGPUHelper(data, offset, texcoordBoundsOffset);
+    writeGPUHelper(data, offset, texcoordBoundsBufferIndex);
+    // The stride takes the low 8 bits, so the eye data index fits in the same word.
+    assert(texcoordBoundsStride <= 0xFF);
+    writeGPUHelper(data, offset, (texcoordBoundsStride & 0xFF) | ((isEye ? eyeDataIndex : eyeDataIndexInvalid) << eyeDataIndexShift));
     assert(gpuMaterialIndex == MATERIAL_INDEX_INVALID || gpuMaterialIndex < MATERIAL_INDEX_MAX_VALUE);
     writeGPUHelper(data, offset, gpuMaterialIndex < MATERIAL_INDEX_MAX_VALUE ? gpuMaterialIndex : MATERIAL_INDEX_INVALID);
 
@@ -418,6 +423,10 @@ struct RtSurface {
   uint32_t color0Offset = 0;
   uint32_t color0Stride = 0;
 
+  uint32_t texcoordBoundsBufferIndex = kSurfaceInvalidBufferIndex;
+  uint32_t texcoordBoundsOffset = 0;
+  uint32_t texcoordBoundsStride = 0;
+
   uint32_t surfaceMaterialIndex = kSurfaceInvalidSurfaceMaterialIndex;
 
   uint16_t particlePickingBufferIndex = kSurfaceInvalidBufferIndex;
@@ -443,6 +452,7 @@ struct RtSurface {
   AlphaBlendDissolve alphaBlendDissolve = AlphaBlendDissolve::None;
   // Set on view-model instances, which the view-model perspective correction shrinks around the camera.
   bool isViewModel = false;
+  bool isRaytracedRenderTargetScreenSpace = false;
 
   RtTextureArgSource textureColorArg1Source = RtTextureArgSource::Texture;
   RtTextureArgSource textureColorArg2Source = RtTextureArgSource::None;
@@ -466,6 +476,9 @@ struct RtSurface {
         && color0Offset == surface.color0Offset
         && particlePickingBufferIndex == surface.particlePickingBufferIndex
         && particlePickingPrimitivesPerParticle == surface.particlePickingPrimitivesPerParticle
+        && texcoordBoundsBufferIndex == surface.texcoordBoundsBufferIndex
+        && texcoordBoundsOffset == surface.texcoordBoundsOffset
+        && texcoordBoundsStride == surface.texcoordBoundsStride
         && firstIndex == surface.firstIndex;
   }
 
@@ -573,14 +586,20 @@ struct RtSurface {
     bool isDecal = false;
     bool isMmdAlpha = false;
     uint16_t mmdAlphaCutoff = 0;
+    // Premultiplied alpha translates to an emissive blend type too, but attenuates its destination.
+    // Upstream places this right after isDecal; it follows the fork's MMD alpha members here.
+    bool additiveBlend = false;
+    // Explicit, so the struct has no implicit padding byte for the hashes to read.
+    uint8_t padding = 0;
   } alphaState;
 
   // Original draw call state
   DxvkBlendMode blendModeState;
 
   // Static validation to detect any changes that require an alignment re-check
-  static_assert(sizeof(AlphaState) == 12);
+  static_assert(sizeof(AlphaState) == 14);
   static_assert(offsetof(AlphaState, mmdAlphaCutoff) == 10);
+  static_assert(offsetof(AlphaState, additiveBlend) == 12);
 
   Matrix4 objectToWorld;
   Matrix4 prevObjectToWorld;

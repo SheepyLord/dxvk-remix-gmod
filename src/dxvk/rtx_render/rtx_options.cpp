@@ -23,7 +23,6 @@
 
 #include <filesystem>
 #include <mutex>
-#include <nvapi.h>
 #include "../imgui/imgui.h"
 #include "rtx_bridge_message_channel.h"
 #include "rtx_gpu_overrides.h"
@@ -69,9 +68,11 @@ namespace dxvk {
       const RtxOptionLayer* userLayer = RtxOptionLayer::getUserLayer();
       
       if (qualityLayer && userLayer) {
-        // Migrate ALL options from Quality layer to User layer (not just those with the flag)
-        // onChange callbacks run without the update mutex, while the game's thread can write the User layer.
+        // Callbacks run without the update mutex, which other threads hold while they write layer values
+        // (the game's thread writes the User layer). It is taken once: it is not recursive.
         std::lock_guard<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
+
+        // Migrate ALL options from Quality layer to User layer (not just those with the flag)
         const auto globalRtxOptions = RtxOptionImpl::getGlobalOptionMap();
         for (auto& [hash, optionPtr] : *globalRtxOptions) {
           optionPtr->moveLayerValue(qualityLayer, userLayer);
@@ -109,11 +110,7 @@ namespace dxvk {
 
   void RtxOptions::ViewModel::enableOnChange(DxvkDevice* device) {
     if (device) {
-      // applyPendingValues (which invokes this callback) runs after onFrameEnd,
-      // so no rendering is in flight and we can clear the scene immediately
-      // without a WFI or deferred clear.  Using a delayed clear here would cause
-      // a frame to render with the old scene but the new view model setting.
-      device->getCommon()->getSceneManager().clear(nullptr, false);
+      device->getCommon()->getSceneManager().requestClear();
     }
   }
 
@@ -280,47 +277,6 @@ namespace dxvk {
     }
   }
 
-  static bool queryNvidiaArchInfo(NV_GPU_ARCH_INFO& archInfo) {
-    NvAPI_Status status;
-    status = NvAPI_Initialize();
-    if (status != NVAPI_OK) {
-      return false;
-    }
-    
-    NvPhysicalGpuHandle nvGPUHandle[NVAPI_MAX_PHYSICAL_GPUS];
-    NvU32 GpuCount;
-    status = NvAPI_EnumPhysicalGPUs(nvGPUHandle, &GpuCount);
-    if (status != NVAPI_OK) {
-      return false;
-    }
-    
-    assert(GpuCount > 0);
-
-    archInfo.version = NV_GPU_ARCH_INFO_VER;
-    // Note: Currently only using the first returned GPU Handle. Ideally this should use the GPU Handle Vulkan is using
-    // though in the case of a mixed architecture multi-GPU system.
-    status = NvAPI_GPU_GetArchInfo(nvGPUHandle[0], &archInfo);
-    return status == NVAPI_OK;
-  }
-
-  NV_GPU_ARCHITECTURE_ID RtxOptions::getNvidiaArch() {
-    NV_GPU_ARCH_INFO archInfo;
-    if (queryNvidiaArchInfo(archInfo) == false) {
-      return NV_GPU_ARCHITECTURE_TU100;
-    }
-    
-    return archInfo.architecture_id;
-  }
-
-  NV_GPU_ARCH_IMPLEMENTATION_ID RtxOptions::getNvidiaChipId() {
-    NV_GPU_ARCH_INFO archInfo;
-    if (queryNvidiaArchInfo(archInfo) == false) {
-      return NV_GPU_ARCH_IMPLEMENTATION_TU100;
-    }
-    
-    return archInfo.implementation_id;
-  }
-
   void RtxOptions::updatePathTracerPreset(PathTracerPreset preset) {
     // Code-driven changes for path tracer preset (automatically routes to User layer when preset is Custom)
     RtxOptionLayerTarget layerTarget(RtxOptionEditTarget::Derived);
@@ -439,11 +395,7 @@ namespace dxvk {
                                  GpuOverrides::graphicsPresetName(*overridePreset), "."));
       }
 
-      // The NVAPI architecture query only runs when the discrete-GPU heuristics use it.
-      const bool isRtxSpark = GpuProfile::isRtxSpark();
-      const bool needsArch = !hasMatchingOverride && !isRtxSpark && vendorID == static_cast<uint32_t>(DxvkGpuVendor::Nvidia);
-      const uint32_t archId = needsArch ? static_cast<uint32_t>(getNvidiaArch()) : 0;
-      const AutoPresetDecision decision = selectAutoPreset(GpuProfile::getHardwareInfo(), overridePreset, archId);
+      const AutoPresetDecision decision = selectAutoPreset(GpuProfile::getHardwareInfo(), overridePreset);
       for (const std::string& line : decision.log) {
         Logger::info(line);
       }

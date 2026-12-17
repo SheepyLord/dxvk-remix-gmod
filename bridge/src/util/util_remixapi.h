@@ -26,6 +26,7 @@
 
 #include <remixapi/bridge_remix_api.h>
 
+#include <atomic>
 #include <typeinfo>
 #include <unordered_map>
 
@@ -46,13 +47,17 @@ struct Handle {
   }
 
 #ifdef REMIX_BRIDGE_CLIENT
-  static inline uint32_t nextUid = 1;
-  Handle() : uid(nextUid++) { }
+  // Handle allocation and batch validation can run concurrently before either command takes the queue lock.
+  static inline std::atomic<uint32_t> nextUid { 1 };
+  Handle() : uid(nextUid.fetch_add(1, std::memory_order_relaxed)) { }
   operator RemixApiHandleT() {
     return reinterpret_cast<RemixApiHandleT>((uintptr_t)uid);
   }
+  static bool isIssued(uint32_t id) {
+    return id > 0 && id < nextUid.load(std::memory_order_relaxed);
+  }
   bool isValid() const {
-    return (uid > 0) && (uid < nextUid);
+    return isIssued(uid);
   }
 #endif
 
@@ -82,6 +87,23 @@ using MaterialHandle = Handle<remixapi_MaterialHandle>;
 using MeshHandle = Handle<remixapi_MeshHandle>;
 using LightHandle = Handle<remixapi_LightHandle>;
 using SceneInstanceHandle = Handle<remixapi_SceneInstanceHandle>;
+using SceneLightHandle = Handle<remixapi_SceneLightHandle>;
+using TextureHandle = Handle<remixapi_TextureHandle>;
+using ConfigLayerHandle = Handle<remixapi_ConfigLayerHandle>;
+
+// UpdateTextureFromMemory sends the members separately and packs each patch's rows tightly.
+static_assert(sizeof(remixapi_TexturePatch) == (sizeof(void*) == 8 ? 32 : 28), "recheck Bridge member list here");
+static_assert(sizeof(remixapi_TextureBatchEntry) == (sizeof(void*) == 8 ? 24 : 12), "recheck Bridge member list here");
+static_assert(sizeof(remixapi_TexturePatchInfo) == (sizeof(void*) == 8 ? 32 : 16), "recheck Bridge member list here");
+
+static_assert(sizeof(void*) != 8 || sizeof(remixapi_ConfigVariableResolvedInfo) == 40, "recheck Bridge member list here");
+static_assert(sizeof(void*) != 4 || sizeof(remixapi_ConfigVariableResolvedInfo) == 20, "recheck Bridge member list here");
+
+// Reserve four words for the request's UID, key length, buffer flag and capacity.
+// A contiguous string can skip up to its own size when the ring wraps.
+constexpr size_t getMaxConfigStringSize(size_t ringWords) {
+  return ringWords > 4 ? (ringWords - 4) / 2 * sizeof(uint32_t) : 0;
+}
 
 struct AnyInfoPrototype {
   remixapi_StructType sType;
@@ -172,6 +194,10 @@ using LightInfoDome = bridge_util::Serializable<remixapi_LightInfoDomeEXT,false>
 using LightInfoUSD = bridge_util::Serializable<remixapi_LightInfoUSDEXT,false>;
 
 }
+
+// Returns the serialized size of the mesh info without its size prefix.
+// Surfaces can share vertex arrays, so the size can exceed the address space of a 32-bit client.
+uint64_t calcMeshInfoSize(const remixapi_MeshInfo& info);
 
 }
 

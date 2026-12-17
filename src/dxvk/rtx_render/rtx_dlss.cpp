@@ -198,6 +198,28 @@ namespace dxvk {
     height = mDLSSOutputSize[1];
   }
 
+  void DxvkDLSS::handleFeatureFailure(const char* pFeatureName) const {
+    // Ultra Performance needs the least memory, so it is tried before giving up on the upscaler.
+    std::string action;
+
+    if (mActualProfile != DLSSProfile::UltraPerf) {
+      Logger::err(str::format("[RTX] ", pFeatureName, " failed in ", dlssProfileToString(mActualProfile), " mode. Retrying in Ultra Performance mode."));
+      RtxOptions::qualityDLSS.setDeferred(DLSSProfile::UltraPerf);
+      action = str::format("Remix lowered the DLSS mode from ", dlssProfileToString(mActualProfile), " to Ultra Performance.");
+    } else {
+      Logger::err(str::format("[RTX] ", pFeatureName, " failed in Ultra Performance mode. Switching to TAA-U."));
+      RtxOptions::upscalerType.setDeferred(UpscalerType::TAAU);
+      action = "Remix switched the upscaler to TAA-U.";
+    }
+
+    showNGXFeatureFailure(m_device, str::format(pFeatureName, " failed to start"), action);
+  }
+
+  void DxvkDLSS::writeFallbackOutput(Rc<RtxContext>& ctx, const Resources::RaytracingOutput& rtOutput) {
+    RtxContext::blitImageHelper(ctx.ptr(), rtOutput.m_downscaled.compositeOutput.image(Resources::AccessType::Read),
+      rtOutput.m_finalOutput.resource(Resources::AccessType::Write).image, VK_FILTER_LINEAR);
+  }
+
   bool DxvkDLSS::useDlssAutoExposure() const {
     // Force internal auto-exposure when external exposure is not available
     const DxvkAutoExposure& autoExposure = device()->getCommon()->metaAutoExposure();
@@ -232,13 +254,12 @@ namespace dxvk {
 
     {
       // Hack to bypass ownership check for aliased resources
-      rtOutput.m_rayReconstructionHitDistance.view(Resources::AccessType::Write);
+      rtOutput.m_downscaled.rayReconstructionHitDistance.view(Resources::AccessType::Write);
     }
 
-    // This frame's output stays unwritten, and the switch takes effect on the next frame.
     if (!m_dlssContext) {
-      Logger::err("[RTX] DLSS context creation failed. Switching to TAA-U.");
-      RtxOptions::upscalerType.setDeferred(UpscalerType::TAAU);
+      handleFeatureFailure("DLSS");
+      writeFallbackOutput(ctx, rtOutput);
       return;
     }
 
@@ -252,12 +273,12 @@ namespace dxvk {
       float motionVectorScale[2] = { 1.f,1.f };
 
       std::vector<Rc<DxvkImageView>> pInputs = {
-        rtOutput.m_compositeOutput.view(Resources::AccessType::Read),
-        rtOutput.m_primaryScreenSpaceMotionVector.view,
-        rtOutput.m_primaryDepth.view,
+        rtOutput.m_downscaled.compositeOutput.view(Resources::AccessType::Read),
+        rtOutput.m_downscaled.primaryScreenSpaceMotionVector.view,
+        rtOutput.m_downscaled.primaryDepth.view,
         rtOutput.getCurrentPrimaryWorldPositionWorldTriangleNormal().view(Resources::AccessType::Read),
-        rtOutput.m_primaryAlbedo.view,
-        rtOutput.m_sharedBiasCurrentColorMask.view(Resources::AccessType::Read)
+        rtOutput.m_downscaled.primaryAlbedo.view,
+        rtOutput.m_downscaled.sharedBiasCurrentColorMask.view(Resources::AccessType::Read)
       };
 
       const DxvkAutoExposure& autoExposure = device()->getCommon()->metaAutoExposure();
@@ -266,7 +287,7 @@ namespace dxvk {
       }
 
       std::vector<Rc<DxvkImageView>> pOutputs = {
-        rtOutput.m_sharedBiasCurrentColorMask.view(Resources::AccessType::Write),
+        rtOutput.m_downscaled.sharedBiasCurrentColorMask.view(Resources::AccessType::Write),
         rtOutput.m_finalOutput.view(Resources::AccessType::Write)
       };
 
@@ -300,21 +321,21 @@ namespace dxvk {
 
       barriers.recordCommands(ctx->getCommandList());
 
-      auto motionVectorInput = &rtOutput.m_primaryScreenSpaceMotionVector;
-      auto depthInput = &rtOutput.m_primaryDepth;
+      auto motionVectorInput = &rtOutput.m_downscaled.primaryScreenSpaceMotionVector;
+      auto depthInput = &rtOutput.m_downscaled.primaryDepth;
       // Note: Texture contains specular albedo in this case as DLSS happens after demodulation
-      auto specularAlbedoInput = &rtOutput.m_primarySpecularAlbedo.resource(Resources::AccessType::Read);
+      auto specularAlbedoInput = &rtOutput.m_downscaled.primarySpecularAlbedo.resource(Resources::AccessType::Read);
       m_dlssContext->setWorldToViewMatrix(camera.getWorldToView());
       m_dlssContext->setViewToProjectionMatrix(camera.getViewToProjection());
 
       // Note: Add texture inputs added here to the pInputs array above to properly access the images.
       NGXDLSSContext::NGXBuffers buffers;
-      buffers.pUnresolvedColor = &rtOutput.m_compositeOutput.resource(Resources::AccessType::Read);
+      buffers.pUnresolvedColor = &rtOutput.m_downscaled.compositeOutput.resource(Resources::AccessType::Read);
       buffers.pResolvedColor = &rtOutput.m_finalOutput.resource(Resources::AccessType::Read);
       buffers.pMotionVectors = motionVectorInput;
       buffers.pDepth = depthInput;
       buffers.pExposure = &autoExposure.getExposureTexture();
-      buffers.pBiasCurrentColorMask = &rtOutput.m_sharedBiasCurrentColorMask.resource(Resources::AccessType::Read);
+      buffers.pBiasCurrentColorMask = &rtOutput.m_downscaled.sharedBiasCurrentColorMask.resource(Resources::AccessType::Read);
 
       NGXDLSSContext::NGXSettings settings;
       settings.resetAccumulation = resetHistory;
@@ -326,7 +347,9 @@ namespace dxvk {
       settings.motionVectorScale[0] = motionVectorScale[0];
       settings.motionVectorScale[1] = motionVectorScale[1];
 
-      m_dlssContext->evaluateDLSS(ctx, buffers, settings);
+      if (!m_dlssContext->evaluateDLSS(ctx, buffers, settings)) {
+        handleFeatureFailure("DLSS");
+      }
 
       for (auto output : pOutputs) {
         barriers.accessImage(
@@ -384,6 +407,9 @@ namespace dxvk {
       break;
     }
 
-    m_dlssContext->initialize(renderContext, mInputSize, mDLSSOutputSize, mIsHDR, mInverseDepth, mAutoExposure, false, dlssPreset, perfQuality);
+    // A context without a feature would leave the output unwritten, so it is dropped and dispatch() falls back.
+    if (!m_dlssContext->initialize(renderContext, mInputSize, mDLSSOutputSize, mIsHDR, mInverseDepth, mAutoExposure, false, dlssPreset, perfQuality)) {
+      m_dlssContext = nullptr;
+    }
   }
 }

@@ -332,10 +332,10 @@ namespace dxvk {
         rtOutput.m_finalOutput.resource(Resources::AccessType::Write).image,
         { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         { 0, 0, 0 },
-        rtOutput.m_compositeOutput.image(Resources::AccessType::Read),
+        rtOutput.m_downscaled.compositeOutput.image(Resources::AccessType::Read),
         { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         { 0, 0, 0 },
-        rtOutput.m_compositeOutputExtent);
+        rtOutput.m_downscaled.compositeOutputExtent);
       return;
     }
 
@@ -365,17 +365,17 @@ namespace dxvk {
         rtOutput.m_finalOutput.resource(Resources::AccessType::Write).image,
         { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         { 0, 0, 0 },
-        rtOutput.m_compositeOutput.image(Resources::AccessType::Read),
+        rtOutput.m_downscaled.compositeOutput.image(Resources::AccessType::Read),
         { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         { 0, 0, 0 },
-        rtOutput.m_compositeOutputExtent);
+        rtOutput.m_downscaled.compositeOutputExtent);
       return;
     }
 
     // Set up image barriers for FSR inputs and outputs
-    auto colorView = rtOutput.m_compositeOutput.view(Resources::AccessType::Read);
-    auto motionView = rtOutput.m_primaryScreenSpaceMotionVector.view;
-    auto depthView = rtOutput.m_primaryDepth.view;
+    auto colorView = rtOutput.m_downscaled.compositeOutput.view(Resources::AccessType::Read);
+    auto motionView = rtOutput.m_downscaled.primaryScreenSpaceMotionVector.view;
+    auto depthView = rtOutput.m_downscaled.primaryDepth.view;
     auto outputView = rtOutput.m_finalOutput.view(Resources::AccessType::Write);
 
     // Input barriers
@@ -429,8 +429,8 @@ namespace dxvk {
     m_jitterY = jitterOffset[1];
 
     // Get resolution info
-    uint32_t renderWidth = m_inputSize.width > 0 ? m_inputSize.width : rtOutput.m_compositeOutputExtent.width;
-    uint32_t renderHeight = m_inputSize.height > 0 ? m_inputSize.height : rtOutput.m_compositeOutputExtent.height;
+    uint32_t renderWidth = m_inputSize.width > 0 ? m_inputSize.width : rtOutput.m_downscaled.compositeOutputExtent.width;
+    uint32_t renderHeight = m_inputSize.height > 0 ? m_inputSize.height : rtOutput.m_downscaled.compositeOutputExtent.height;
     uint32_t displayWidth = m_fsrOutputSize.width > 0 ? m_fsrOutputSize.width : outputView->imageInfo().extent.width;
     uint32_t displayHeight = m_fsrOutputSize.height > 0 ? m_fsrOutputSize.height : outputView->imageInfo().extent.height;
 
@@ -512,10 +512,10 @@ namespace dxvk {
         rtOutput.m_finalOutput.resource(Resources::AccessType::Write).image,
         { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         { 0, 0, 0 },
-        rtOutput.m_compositeOutput.image(Resources::AccessType::Read),
+        rtOutput.m_downscaled.compositeOutput.image(Resources::AccessType::Read),
         { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         { 0, 0, 0 },
-        rtOutput.m_compositeOutputExtent);
+        rtOutput.m_downscaled.compositeOutputExtent);
     }
   }
 

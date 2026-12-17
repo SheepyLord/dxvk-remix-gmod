@@ -41,6 +41,7 @@
 
 using remixapi_MaterialHandle = struct remixapi_MaterialHandle_T*;
 using remixapi_MeshHandle = struct remixapi_MeshHandle_T*;
+using remixapi_TextureHandle = struct remixapi_TextureHandle_T*;
 
 namespace dxvk 
 {
@@ -146,6 +147,22 @@ struct ReplacementInstance {
 
   static constexpr uint32_t kInvalidReplacementIndex = UINT32_MAX;
 
+  // The placement a skinned draw's bones give its bounding box: the box's centre and the rotation and scale of the bones.
+  // Two poses turned differently about the same centre differ only in the axes.
+  struct Pose {
+    Vector3 center = Vector3(0.f);
+    Vector3 axes[3] = { Vector3(0.f), Vector3(0.f), Vector3(0.f) };
+
+    // Ranks how far another pose is from this one.
+    // The centre distance decides, and the axes only separate poses with equal centre distances.
+    std::pair<float, float> rank(const Pose& other) const {
+      return {
+        lengthSqr(center - other.center),
+        lengthSqr(axes[0] - other.axes[0]) + lengthSqr(axes[1] - other.axes[1]) + lengthSqr(axes[2] - other.axes[2])
+      };
+    }
+  };
+
   // Bundled hash/position/transform parameters used to look up or create a
   // ReplacementInstance. Constructed by callers from whatever source they have
   // (DrawCallState, D3DLIGHT9, ExternalDrawState).
@@ -171,6 +188,10 @@ struct ReplacementInstance {
     // Only the DrawCallState overload of findOrCreateReplacementInstance sets it.
     // It is declared last with a default, so positional aggregate initializers elsewhere stay valid.
     XXH64_hash_t originalMeshHash = kEmptyHash;
+    // The pose of a skinned draw, for skinned draws that can share one transform.
+    // Bones can carry the world placement, so a match's pose centre must be within the tracking distance.
+    // Of the instances that match the draw equally well by transform and centroid, the nearest pose wins.
+    std::optional<Pose> pose;
   };
 
   ReplacementInstance() = delete;
@@ -179,8 +200,8 @@ struct ReplacementInstance {
 
   // Per-submission update routing. Lookup-drift bits (Transform, VertexPosHash,
   // MaterialHash, Other) reflect LookupKey changes; cleared on the first exact-match
-  // lookup each frame. Dynamic-feature bits (ParticleSystem, EffectLight) are set
-  // during processDrawCallState and cleared only when entering the dynamic path.
+  // lookup each frame. Dynamic-feature bits are set while processing a draw and
+  // cleared on entry to the dynamic path.
   //
   // Note: distinct from boundingBoxDirty. That flag is a "pending work" signal
   // set externally and cleared by the consumer (recalculateBoundingBox).
@@ -194,6 +215,7 @@ struct ReplacementInstance {
     // These bits indicate that something in the previous frame's update required the next frame to be dynamic.
     ParticleSystem,
     TextureReleased, // The game destroyed a texture the bound material samples; rebind to the one it draws with now.
+    NewMeshRoot,
   };
   using DirtyFlags = Flags<DirtyFlag>;
   inline static const DirtyFlags kLookupDriftMask{
@@ -205,6 +227,7 @@ struct ReplacementInstance {
   inline static const DirtyFlags kDynamicFeatureMask{
     DirtyFlag::ParticleSystem,
     DirtyFlag::TextureReleased,
+    DirtyFlag::NewMeshRoot,
   };
   inline static const DirtyFlags kAllDirtyFlags = kLookupDriftMask | kDynamicFeatureMask;
 
@@ -226,6 +249,16 @@ struct ReplacementInstance {
   void setup(PrimInstance newRoot, size_t numPrims,
              std::shared_ptr<const ReplacementBucket> replacements);
 
+  void promoteMeshRoot(size_t index) {
+    if (root.getUntyped() == nullptr) {
+      assert(prims[index].getInstance() != nullptr);
+      root = prims[index];
+
+      // Give a graph reset after root creation one dynamic submission before preserving.
+      dirtyFlags.set(DirtyFlag::NewMeshRoot);
+    }
+  }
+
   // Frame-to-frame tracking fields (used by SceneManager two-level lookup)
   uint32_t id = 0;
   XXH64_hash_t identityHash = kEmptyHash;
@@ -238,6 +271,8 @@ struct ReplacementInstance {
   XXH64_hash_t vertexPositionHash = kEmptyHash;
   Vector3 centroid = Vector3(0.f);
   Vector3 prevCentroid = Vector3(0.f);
+  // See LookupKey::pose. Without one, the centroid.
+  Pose pose;
   const void* sourceVertexBufferAddress = nullptr; // Address of DXVK buffer object mapped to source D3D9 VB (L2 match key)
   uint32_t frameCreated = 0;
   uint32_t frameLastSeen = UINT32_MAX;
@@ -416,6 +451,7 @@ struct RaytraceGeometry {
   RaytraceBuffer normalBuffer;
   RaytraceBuffer texcoordBuffer;
   RaytraceBuffer color0Buffer;
+  RaytraceBuffer texcoordBoundsBuffer;
   RaytraceBuffer indexBuffer;
   RaytraceBuffer particlePickingBuffer;
   uint16_t particlePickingPrimitivesPerParticle = 0;
@@ -425,6 +461,7 @@ struct RaytraceGeometry {
   uint32_t normalBufferIndex = kSurfaceInvalidBufferIndex;
   uint32_t texcoordBufferIndex = kSurfaceInvalidBufferIndex;
   uint32_t color0BufferIndex = kSurfaceInvalidBufferIndex;
+  uint32_t texcoordBoundsBufferIndex = kSurfaceInvalidBufferIndex;
   uint32_t indexBufferIndex = kSurfaceInvalidBufferIndex;
   uint32_t particlePickingBufferIndex = kSurfaceInvalidBufferIndex;
 
@@ -464,6 +501,10 @@ struct RasterGeometry {
   // active palette size is carried by SkinningData::numBones.
   uint32_t numBonesReferenced = 0;
 
+  // rtx.bakeRigidReplacementSkinning: static replacement geometry that follows this bone of the draw, else -1.
+  // The bone's matrix moves it in its instance transform.
+  int32_t rigidBone = -1;
+
   // Hashed values
   VkPrimitiveTopology topology = VkPrimitiveTopology(0);
   VkCullModeFlags cullMode = VkCullModeFlags(0);
@@ -480,6 +521,7 @@ struct RasterGeometry {
   RasterBuffer normalBuffer;
   RasterBuffer texcoordBuffer;
   RasterBuffer color0Buffer;
+  RasterBuffer texcoordBoundsBuffer;
   RasterBuffer indexBuffer;
   RasterBuffer blendWeightBuffer;
   RasterBuffer blendIndicesBuffer;
@@ -533,6 +575,10 @@ struct RasterGeometry {
     if (color0Buffer.defined() && (!positionBuffer.matches(color0Buffer) || positionBuffer.stride() != color0Buffer.stride()))
       return false;
 
+    if (texcoordBoundsBuffer.defined() && (!positionBuffer.matches(texcoordBoundsBuffer) || positionBuffer.stride() != texcoordBoundsBuffer.stride())) {
+      return false;
+    }
+
     return true;
   }
 
@@ -550,6 +596,10 @@ struct RasterGeometry {
 
     if (color0Buffer.defined() && (color0Buffer.vertexFormat() != VK_FORMAT_B8G8R8A8_UNORM))
       return false;
+
+    if (texcoordBoundsBuffer.defined() && (texcoordBoundsBuffer.vertexFormat() != VK_FORMAT_R16G16B16A16_SFLOAT)) {
+      return false;
+    }
 
     return true;
   }
@@ -614,6 +664,9 @@ struct GeometryBufferData {
   uint32_t* vertexColorData;
   size_t vertexColorStride;
 
+  uint32_t* texcoordBoundsData;
+  size_t texcoordBoundsStride;
+
   GeometryBufferData(const RasterGeometry& geometryData) {
     if (geometryData.indexBuffer.defined()) {
       constexpr size_t indexSize = sizeof(uint16_t);
@@ -664,6 +717,15 @@ struct GeometryBufferData {
       vertexColorStride = 0;
       vertexColorData = nullptr;
     }
+
+    if (geometryData.texcoordBoundsBuffer.defined()) {
+      constexpr size_t texcoordBoundsSubElementSize = sizeof(std::uint32_t);
+      texcoordBoundsStride = geometryData.texcoordBoundsBuffer.stride() / texcoordBoundsSubElementSize;
+      texcoordBoundsData = (uint32_t*) geometryData.texcoordBoundsBuffer.mapPtr((size_t) geometryData.texcoordBoundsBuffer.offsetFromSlice());
+    } else {
+      texcoordBoundsStride = 0;
+      texcoordBoundsData = nullptr;
+    }
   }
 
   uint16_t getIndex(uint32_t i) const {
@@ -685,6 +747,10 @@ struct GeometryBufferData {
   uint32_t& getVertexColor(uint32_t index) const {
     return vertexColorData[index * vertexColorStride];
   }
+
+  uint32_t* getTexcoordBounds(uint32_t index) const {
+    return &texcoordBoundsData[index * texcoordBoundsStride];
+  }
 };
 
 
@@ -698,6 +764,10 @@ struct DrawCallTransforms {
   Vector4 clipPlane{ 0.f };
   TexGenMode texgenMode = TexGenMode::None;
   std::shared_ptr<const std::vector<Matrix4>> instancesToObject;
+  // Set for a rigid replacement baked with its bone B, where objectToWorld is O * B.
+  // Skinning turns normals by B, then the instance turns them by the inverse transpose of O.
+  // The instance gets the same from this matrix, the inverse transpose of O times B, instead of the inverse transpose of O * B.
+  std::optional<Matrix3> normalObjectToWorld;
 
   void sanitize() {
     if (objectToWorld[3][3] == 0.f) objectToWorld[3][3] = 1.f;
@@ -933,13 +1003,18 @@ struct DrawCallState {
   // Set for draws submitted through the Remix API rather than by the game.
   bool isExternalDraw = false;
 
+  // Set for the meshes of a mesh replacement, whose vertices come from the mod rather than the game.
+  bool isReplacementMesh = false;
+
   bool isDrawingToRaytracedRenderTarget = false;
   bool isUsingRaytracedRenderTarget = false;
+  bool isRaytracedRenderTargetScreenSpace = false; // Rays teleport to the render target camera, instead of being projected with UV
 
   void setRaytracedRenderTarget(const Rc<DxvkImage>& pImage) {
     raytracedRenderTargetImage = pImage;
     raytracedRenderTargetDescriptorHash = pImage != nullptr ? pImage->getDescriptorHash() : kEmptyHash;
     isUsingRaytracedRenderTarget = pImage != nullptr;
+    isRaytracedRenderTargetScreenSpace = false;
   }
 
   XXH64_hash_t getCapturedMaterialHash(XXH64_hash_t legacyMaterialHash) const {
@@ -1062,6 +1137,10 @@ struct DrawCallState {
     overrides.cullMode = overriddenCullMode;
   }
 
+  bool isGeometryOverriden() const {
+    return overrides.geometryData != nullptr;
+  }
+
 private:
   friend struct D3D9Rtx;
   friend struct RemixAPIPrivateAccessor;
@@ -1113,7 +1192,7 @@ struct PooledBlas : public RcObject {
   uint32_t frameLastTouched = kInvalidFrameIndex;
 
   // Hash of a bound opacity micromap
-  // Note: only used for tracking of OMMs for static BLASes
+  // Note: only used for tracking of OMMs for BLASes that belong to one geometry
   XXH64_hash_t opacityMicromapSourceHash = kEmptyHash;
   // Attachment presence from the actual last build, including dynamic BLASes returned to the pool.
   bool hasOmmAttachments = false;
@@ -1131,6 +1210,12 @@ struct PooledBlas : public RcObject {
   // unchanged, the GPU build can be skipped entirely.
   XXH64_hash_t contentHash = kEmptyHash;
 
+  // The frame of the last build, and the compacted size the GPU reported for it. The size is 0 until the report arrives.
+  uint32_t frameLastBuilt = kInvalidFrameIndex;
+  VkDeviceSize compactedSize = 0;
+  // Set by a build that allows compaction, until the BLAS is compacted or compaction is known not to happen.
+  bool awaitingCompaction = false;
+
   explicit PooledBlas();
   ~PooledBlas();
 
@@ -1145,7 +1230,7 @@ private:
   std::vector<Rc<DxvkOpacityMicromap>> m_boundOmms;
 };
 
-// Information about a geometry, such as vertex buffers, and possibly a static BLAS for that geometry
+// Information about a geometry, such as vertex buffers, and possibly a BLAS of its own for that geometry
 struct BlasEntry {
   // input contains legacy or replacements (the data can be on CPU or GPU)
   //  - Data on CPU is guaranteed to be alive during draw call's submission.
@@ -1179,14 +1264,55 @@ struct BlasEntry {
   // Scratch for counting actual merged GPU work. Reset after each individual BLAS submission pass.
   uint32_t mergedBuildCopies = 0;
 
-  Rc<PooledBlas> dynamicBlas = nullptr;
+  // A BLAS of this geometry alone, when it is not merged with others.
+  // This also holds a static BLAS, despite the name.
+  struct DynamicBlas {
+    Rc<PooledBlas> blas = nullptr;
+    // Holds the geometry flags that the BLAS bakes in.
+    VkGeometryFlagsKHR geometryFlags = 0;
+    // Holds the frameLastUpdated that the BLAS was last built or updated with.
+    // A geometry can change while all its instances are hidden, and this tells that its BLAS misses the change.
+    uint32_t geometryFrame = kInvalidFrameIndex;
+  };
+  // Holds a BLAS for each set of geometry flags that the instances of this geometry use.
+  std::vector<DynamicBlas> dynamicBlases;
+
+  // Is true when this geometry gets a static BLAS under rtx.staticBlas: a BLAS of its own, built once for trace speed and compacted. Skinned geometries do not get one.
+  // AccelManager decides it once per scene pass for all instances of the geometry, so that they all take the same route.
+  // It only holds for the scene pass in staticBlasPass, so use AccelManager::isStaticBlas to read it.
+  bool staticBlas = false;
+  // Holds the scene pass that last decided staticBlas.
+  uint32_t staticBlasPass = 0;
+  // Records whether that pass changed staticBlas.
+  bool staticBlasChanged = false;
+  // Records whether, in that pass, an instance of this geometry gets a BLAS of its own without a static BLAS (AccelManager::requestsOwnBlas).
+  // Only such a geometry, or one that had a static BLAS in the previous pass, can get a static BLAS.
+  bool staticBlasOwnRequested = false;
+  // Holds the scene pass in which an instance of this geometry splits it into one build geometry per billboard, to bind opacity micromaps per billboard.
+  // A BLAS of its own holds one build geometry, so in that pass all instances of the geometry are merged, whatever their geometry flags.
+  uint32_t splitLayoutPass = 0;
 
   std::vector<VkAccelerationStructureGeometryKHR> buildGeometries;
   std::vector<VkAccelerationStructureBuildRangeInfoKHR> buildRanges;
+  // Holds the frameLastUpdated that buildGeometries and buildRanges were filled with.
+  uint32_t buildGeometriesFrame = kInvalidFrameIndex;
 
   BlasEntry() = default;
 
   BlasEntry(const DrawCallState& input_);
+
+  // Returns the BLAS for these geometry flags.
+  // Adds one without a BLAS when there is none.
+  DynamicBlas& getDynamicBlas(VkGeometryFlagsKHR geometryFlags) {
+    for (DynamicBlas& dynamicBlas : dynamicBlases) {
+      if (dynamicBlas.geometryFlags == geometryFlags) {
+        return dynamicBlas;
+      }
+    }
+    DynamicBlas& dynamicBlas = dynamicBlases.emplace_back();
+    dynamicBlas.geometryFlags = geometryFlags;
+    return dynamicBlas;
+  }
 
   void cacheMaterial(const LegacyMaterialData& newMaterial) {
     if (input.getMaterialData().getHash() != newMaterial.getHash()) {
@@ -1232,7 +1358,7 @@ struct BlasEntry {
       "  cachedMaterials: ", m_materials.size(), "\n",
       "  buildGeometries: ", buildGeometries.size(), "\n",
       "  buildRanges: ", buildRanges.size(), "\n",
-      "  dynamicBlas: ", (dynamicBlas != nullptr ? "valid" : "null")));
+      "  dynamicBlases: ", dynamicBlases.size()));
     
     // Print main material info
     Logger::warn("=== Main Material Info ===");

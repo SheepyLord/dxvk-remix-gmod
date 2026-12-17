@@ -78,6 +78,8 @@ namespace pnext::detail {
     remixapi_MaterialInfoTranslucentEXT,
     remixapi_MaterialInfoOpaqueEXT,
     remixapi_MaterialInfoOpaqueSubsurfaceEXT,
+    remixapi_TextureFromMemoryInfo,
+    remixapi_TexturePatchInfo,
     remixapi_LightInfoSphereEXT,
     remixapi_LightInfoRectEXT,
     remixapi_LightInfoDiskEXT,
@@ -101,7 +103,8 @@ namespace pnext::detail {
     remixapi_CameraInfo,
     remixapi_CameraInfoParameterizedEXT,
     remixapi_CameraMediumInfo,
-    remixapi_TextureInfo
+    remixapi_TextureInfo,
+    remixapi_ConfigVariableResolvedInfo
   >;
 
   template< typename T > constexpr remixapi_StructType ToEnum                 = REMIXAPI_STRUCT_TYPE_NONE;
@@ -136,6 +139,9 @@ namespace pnext::detail {
   template<> constexpr auto ToEnum< remixapi_TextureInfo                    > = REMIXAPI_STRUCT_TYPE_TEXTURE_INFO;
   template<> constexpr auto ToEnum< remixapi_WaterSimInfo                   > = REMIXAPI_STRUCT_TYPE_WATER_SIM_INFO;
   template<> constexpr auto ToEnum< remixapi_WaterDisturbanceInfo           > = REMIXAPI_STRUCT_TYPE_WATER_DISTURBANCE_INFO;
+  template<> constexpr auto ToEnum< remixapi_TextureFromMemoryInfo          > = REMIXAPI_STRUCT_TYPE_TEXTURE_FROM_MEMORY_INFO;
+  template<> constexpr auto ToEnum< remixapi_TexturePatchInfo               > = REMIXAPI_STRUCT_TYPE_TEXTURE_PATCH_INFO;
+  template<> constexpr auto ToEnum< remixapi_ConfigVariableResolvedInfo     > = REMIXAPI_STRUCT_TYPE_CONFIG_VARIABLE_RESOLVED_INFO;
 
   template< typename T > struct Root                                         { using Type = T; /* by default, a root is self */ };
   template<>           struct Root< remixapi_MaterialInfoPortalEXT          >{ using Type = remixapi_MaterialInfo;              };

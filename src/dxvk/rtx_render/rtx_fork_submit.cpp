@@ -137,7 +137,7 @@ namespace fork_hooks {
     // supply their own drawCallID via remixapi_InstanceInfoObjectPickingEXT,
     // so we hash it in directly here.
     const bool objectPickingActive = device.getCommon()->getResources().getRaytracingOutput()
-      .m_primaryObjectPicking.isValid();
+      .m_downscaled.primaryObjectPicking.isValid();
     if (objectPickingActive && drawCall.drawCallID != 0) {
       auto meta = SceneManager::DrawCallMetaInfo {};
       if (textureHash != 0 && textureHash != kEmptyHash) {

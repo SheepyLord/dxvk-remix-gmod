@@ -391,9 +391,9 @@ namespace dxvk {
       ++m_lightTypeRanges[static_cast<uint32_t>(light.getType())].count;
       ++m_currentActiveLightCount;
 
-      // Note: Highest light index reserved for the invalid index sentinel.
-      if (m_currentActiveLightCount == LIGHT_INDEX_INVALID) {
-        ONCE(Logger::info(str::format("[RTX-Compatibility-Info] Raytracing support more than 65535 lights currently, skipping some lights for now.")));
+      // Note: The two highest light indices are reserved for the invalid index sentinel and the environment light.
+      if (m_currentActiveLightCount == LIGHT_INDEX_ENVIRONMENT) {
+        ONCE(Logger::info(str::format("[RTX-Compatibility-Info] Raytracing supports at most 65534 lights currently, skipping some lights for now.")));
         break;
       }
     }
@@ -538,29 +538,38 @@ namespace dxvk {
     if (m_currentActiveLightCount == 0)
       clear();
 
-    // Generate a GPU dome light if necessary
+    // NV-DXVK start: the API dome light the fork's lights activated this frame, kept for the sky compositor (upstream
+    // draws API domes into the sky matte and probe; the fork's persistent and batched domes never pass through
+    // RtxContext::commitExternalLightToRT). Its texture stays requested in full while the dome is active.
     {
-      // reset state
-      m_gpuDomeLightArgs.active = false;
-      m_gpuDomeLightArgs.radiance = Vector3(0.0f);
-      m_gpuDomeLightArgs.textureIndex = BINDING_INDEX_INVALID;
+      m_frameDomeLightHandle = nullptr;
       DomeLight activeDomeLight;
+      const remixapi_LightHandle activeHandle = m_externalActiveDomeLight;
       if (getActiveDomeLight(activeDomeLight)) {
-        // Ensures a texture stays in VidMem
         SceneManager& sceneManager = device()->getCommon()->getSceneManager();
-        sceneManager.trackTexture(activeDomeLight.texture, m_gpuDomeLightArgs.textureIndex, true, false);
+        uint32_t textureIndex = BINDING_INDEX_INVALID;
+        sceneManager.trackTexture(activeDomeLight.texture, textureIndex, true, false);
+        m_frameDomeLight = activeDomeLight;
+        m_frameDomeLightHandle = activeHandle;
+      }
+    }
+    // NV-DXVK end
 
-        if (m_gpuDomeLightArgs.textureIndex != BINDING_INDEX_INVALID) {
-          m_gpuDomeLightArgs.active = true;
-          m_gpuDomeLightArgs.radiance = activeDomeLight.radiance;
-          m_gpuDomeLightArgs.worldToLightTransform = activeDomeLight.worldToLight;
-        }
+    // Note: An API light that was not drawn has no slot in this light buffer, which the next frame maps from.
+    for (auto& [handle, light] : m_externalLights) {
+      if (m_externalActiveLightList.count(handle) == 0) {
+        light.setBufferIdx(kNewLightIdx);
       }
     }
 
     // Reset external active light list.
+    // NV-DXVK start: and the active dome light, which flushPendingLightMutations sets again for the next frame
     m_externalActiveDomeLight = nullptr;
+    // NV-DXVK end
     m_externalActiveLightList.clear();
+
+    // Note: A removed light's buffer index only maps to the buffer that was just replaced.
+    m_removedExternalLights.clear();
   }
 
   static const float kNotSimilar = -1.f;
@@ -801,10 +810,14 @@ namespace dxvk {
   }
 
   void LightManager::addExternalLight(remixapi_LightHandle handle, const RtLight& rtlight) {
+    // A light created again before its removal applies keeps its buffer index and stable identity, and with them its
+    // RTXDI history: removeExternalLight queues the erase, which is cancelled here.
     cancelPendingExternalLightErase(handle);
+    m_externalLights.insert(m_removedExternalLights.extract(handle));
+
     auto found = m_externalLights.find(handle);
     if (found != m_externalLights.end()) {
-      // Existing light - preserve temporal data for static lights
+      // Existing light - preserve temporal data for static lights (the buffer index and the stable identity as well)
       fork_hooks::updateLightStaticSleep(
         &found->second, rtlight, m_device, kInvalidExternallyTrackedLightId);
     } else {
@@ -814,9 +827,12 @@ namespace dxvk {
   }
 
   void LightManager::removeExternalLight(remixapi_LightHandle handle) {
+    // The erase is queued and applied at the start of the next prepareSceneData (flushPendingLightMutations),
+    // so the light, and the dome light of the handle, stay until then.
     fork_hooks::disableExternalLightQueue(*this, handle);
   }
 
+  // NV-DXVK start: the active API dome light's shader arguments (the Enhanced sky gives way to it)
   bool LightManager::getActiveDomeLight(DomeLight& domeLightOut) {
     if (m_externalActiveDomeLight == nullptr) {
       return false;
@@ -839,16 +855,11 @@ namespace dxvk {
     return true;
   }
 
-  const DomeLightArgs& LightManager::getDomeLightArgs() {
-    const remixapi_LightHandle activeDomeLightHandle = m_externalActiveDomeLight;
-    DomeLight activeDomeLight;
-    if (!getActiveDomeLight(activeDomeLight) && activeDomeLightHandle != nullptr) {
-      m_gpuDomeLightArgs.active = false;
-      m_gpuDomeLightArgs.radiance = Vector3(0.0f);
-      m_gpuDomeLightArgs.textureIndex = BINDING_INDEX_INVALID;
-    }
+  // NV-DXVK end
 
-    return m_gpuDomeLightArgs;
+  const DomeLight* LightManager::getExternalDomeLight(remixapi_LightHandle handle) const {
+    const auto found = m_externalDomeLights.find(handle);
+    return found != m_externalDomeLights.end() ? &found->second : nullptr;
   }
 
   void LightManager::addExternalDomeLight(remixapi_LightHandle handle, const DomeLight& domeLight) {
@@ -864,7 +875,7 @@ namespace dxvk {
   }
 
   void LightManager::addExternalLightInstance(remixapi_LightHandle enabledLight) {
-    // Queue activation to be applied at frame start
+    // Queue activation to be applied at frame start, for a dome light as well (flushPendingLightMutations)
     m_pendingExternalActiveLights.insert(enabledLight);
   }
 

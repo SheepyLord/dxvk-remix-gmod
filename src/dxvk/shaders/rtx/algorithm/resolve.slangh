@@ -331,11 +331,13 @@ void resolveVertexFinalContinue<T : IBasePayloadState>(
   }
   else
   {
-    // Note: This will cause slight floating point error along the ray as the origin is shifted around without updating the direction,
-    // but it is likely fine. Ideally the tMin value instead could just be updated, but the hardware may not start the ray at tMin, resulting in excessive work.
+    // Resolve loops continue from the offset origin unless continueAlongRay is set and the offset skips any surface that is closer behind the hit than the offset.
     // Note: Triangle normal always faces the viewer, so using it negated will always allow the ray to be pushed through the triangle hit. This is important to properly offset
     // the ray to allow it to continue, using the ray direction instead will not work on triangles at a grazing angle.
     resolveVertexState.origin = rayOffsetSurfaceOriginHelper(surfaceInteraction, true);
+
+    // Continuing along the ray keeps every surface behind the hit but the next segment traverses from the original ray origin.
+    resolveVertexState.continueAlongRay = resolveVertexState.continueResolving;
   }
 }
 
@@ -402,7 +404,9 @@ float resolveVertex<T: IBasePayloadState>(
   // Visibility rays are expected not to start from RayPortal surfaces, and thus only RayPortal path is force enabled
   const bool forceEnableResolveRayPortal = false,
   const bool useStochasticAlphaBlend = false,
-  const bool computeRenderTargetMotion = false)
+  const bool computeRenderTargetMotion = false,
+  // Attenuation in front of the vertex that the caller keeps out of radianceAttenuation. Only the portal ring's opacity test reads it.
+  const vec3 precedingAttenuation = vec3(1.0f))
 {
   const Camera camera = cb.camera;
   bool teleport = false;
@@ -499,6 +503,23 @@ float resolveVertex<T: IBasePayloadState>(
       polymorphicType == surfaceMaterialTypeOpaque)
   {
     const OpaqueSurfaceMaterial opaqueSurfaceMaterial = opaqueSurfaceMaterialCreate(memoryPolymorphicSurfaceMaterial);
+
+#ifdef RESOLVE_FULLY_OPAQUE_GEOMETRY_ONLY
+    // A fully opaque hit needs no texture samples. Its zeroed interaction lets the guide project the mesh without displacement.
+    // A raytraced render target still evaluates opacity because a transparent camera surface continues the resolve.
+    if (surface.isFullyOpaque &&
+        !(cb.enableRaytracedRenderTarget && (opaqueSurfaceMaterial.flags & OPAQUE_SURFACE_MATERIAL_FLAG_IS_RAYTRACED_RENDER_TARGET)))
+    {
+      polymorphicSurfaceMaterialInteraction = (PolymorphicSurfaceMaterialInteraction)0;
+      polymorphicSurfaceMaterialInteraction.type = surfaceMaterialTypeOpaque;
+      pomOpaqueSurfaceEncountered = opaqueSurfaceMaterial.hasValidDisplacement();
+      isRaytracedRenderTarget = false;
+
+      resolveVertexFinalHit(resolveVertexState);
+
+      return 1.0f;
+    }
+#endif
 
     OpaqueSurfaceMaterialInteraction opaqueSurfaceMaterialInteraction =
       opaqueSurfaceMaterialInteractionCreate(opaqueSurfaceMaterial, surface, surfaceInteraction, rayInteraction);
@@ -712,6 +733,7 @@ float resolveVertex<T: IBasePayloadState>(
 
         // Note: Must call resolve final on any return which expects resolving to continue.
         resolveVertexFinalContinue(ray, surfaceInteraction, teleport, teleportMatrix, resolveVertexState);
+        resolveVertexState.continueAlongRay = false;
 
         return 1.0f;
       }
@@ -775,7 +797,7 @@ float resolveVertex<T: IBasePayloadState>(
 
     // Assume the portal ring is opaque
     const float opaqueThreshold = 0.02;
-    if (calcBt709Luminance(radianceAttenuation) < opaqueThreshold)
+    if (calcBt709Luminance(precedingAttenuation * radianceAttenuation) < opaqueThreshold)
     {
       resolveVertexFinalHit(resolveVertexState);
     }
@@ -978,9 +1000,13 @@ float resolveVertexUnorderedParticles<
   inout vec3 radianceAttenuation, inout vec3 emissiveRadiance,
   out uint numInteractions,
   out int surfaceIndex,
-  inout bool decalCandidateSeen)
+  inout bool decalCandidateSeen,
+  out float backgroundTransmittance)
 {
   surfaceIndex = -1;
+
+  // Additive layers add light without blocking the background, so they are left out of this product.
+  backgroundTransmittance = 1.0f;
 
   float opacityTransmittance = 1.0f;
 
@@ -1159,9 +1185,10 @@ float resolveVertexUnorderedParticles<
       continue;
     }
 
+    // The approximations read only albedo, opacity, emission and position, so these hits skip tangents, motion and POM.
     if (isTriangle)
     {
-      surfaceInteraction = surfaceInteractionCreate<SurfaceGenerateTangents>(surface, rayInteraction, ray);
+      surfaceInteraction = surfaceInteractionCreateWithoutMotion<SurfaceIgnoreTangents>(surface, rayInteraction, ray);
     }
 
     if (!evalViewDistance(cb.viewDistanceArgs, cb.isZUp, cb.camera, surfaceInteraction.position) || isSurfaceClipped(surface, surfaceInteraction))
@@ -1181,7 +1208,7 @@ float resolveVertexUnorderedParticles<
       const OpaqueSurfaceMaterial opaqueSurfaceMaterial = opaqueSurfaceMaterialCreate(memoryPolymorphicSurfaceMaterial);
 
       const OpaqueSurfaceMaterialInteraction opaqueSurfaceMaterialInteraction =
-        opaqueSurfaceMaterialInteractionCreate(opaqueSurfaceMaterial, surface, surfaceInteraction, rayInteraction);
+        opaqueSurfaceMaterialInteractionCreate(opaqueSurfaceMaterial, surface, surfaceInteraction, rayInteraction, false);
 
       evaluateOpaqueApproximations(
         resolveMode | resolveModeForceOpacityLightingApprox,
@@ -1214,6 +1241,10 @@ float resolveVertexUnorderedParticles<
 
     currentRadianceAttenuation = mix(1.0f, currentRadianceAttenuation, blendFactor);
     opacityTransmittance *= currentRadianceAttenuation;
+    if (!surface.isAdditiveBlend)
+    {
+      backgroundTransmittance *= saturate(currentRadianceAttenuation);
+    }
     currentEmissiveRadiance = mix(vec3(0.0f), currentEmissiveRadiance, blendFactor);
 
     if (any(currentEmissiveRadiance > 0.0f))
@@ -1533,6 +1564,12 @@ void resolveVertexUnordered<
 
     const bool isDecal = isTriangle && surfaceIsDecal(surface);
 
+    // Without particles only decals are handled, so other hits are skipped before their interactions are built.
+    if (!ENABLE_PARTICLES && !isDecal)
+    {
+      continue;
+    }
+
 #ifndef RAY_TRACING_PRIMARY_RAY
     // Back-facing opaque decals never contribute.
     // Primary rays still create their materials, because material creation writes sampler feedback and debug views.
@@ -1544,7 +1581,8 @@ void resolveVertexUnordered<
 
     if (isTriangle)
     {
-      surfaceInteraction = surfaceInteractionCreate<SurfaceGenerateTangents>(surface, rayInteraction, ray);
+      // Decals need tangents for their normals and displacement.
+      surfaceInteraction = surfaceInteractionCreateWithoutMotion<SurfaceGenerateTangents>(surface, rayInteraction, ray);
     }
 
     // Test the hit surface against view distance and ignored surface clipping
@@ -1575,8 +1613,9 @@ void resolveVertexUnordered<
     {
       const OpaqueSurfaceMaterial opaqueSurfaceMaterial = opaqueSurfaceMaterialCreate(memoryPolymorphicSurfaceMaterial);
 
+      // Only decals use POM. Other hits only feed the approximations, as in resolveVertexUnorderedParticles.
       const OpaqueSurfaceMaterialInteraction opaqueSurfaceMaterialInteraction =
-        opaqueSurfaceMaterialInteractionCreate(opaqueSurfaceMaterial, surface, surfaceInteraction, rayInteraction);
+        opaqueSurfaceMaterialInteractionCreate(opaqueSurfaceMaterial, surface, surfaceInteraction, rayInteraction, isDecal);
 
       if (ENABLE_DECALS && isDecal)
       {

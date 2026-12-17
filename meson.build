@@ -98,6 +98,10 @@ if dxvk_is_msvc
     add_project_arguments('/DNO_AVX', language : 'cpp')
   endif
 
+  # NV-DXVK start: the fork's menus and upstream's together put dxvk_imgui.cpp over the default object format's section limit
+  add_project_arguments('/bigobj', language : 'cpp')
+  # NV-DXVK end
+
   if get_option('buildtype') == 'release'
     add_global_arguments('/Zi', language : 'cpp')
     add_global_arguments('/FS', language : 'cpp')
@@ -318,21 +322,6 @@ if lib_dbghelp.found()
   dxvk_extradep += lib_dbghelp
 endif
 
-if enable_rtxio == true
-  if dxvk_is_woa
-    rtxio_bin_path = join_paths(global_src_root_norm, 'external/rtxio_arm64/bin')
-    rtxio_lib = dxvk_compiler.find_library('rtxio', dirs : join_paths(global_src_root_norm, 'external/rtxio_arm64/lib'))
-    rtxio_include_path = include_directories('external/rtxio_arm64/include')
-  else
-    rtxio_bin_path = join_paths(global_src_root_norm, 'external/rtxio/bin')
-    rtxio_lib = dxvk_compiler.find_library('rtxio', dirs : join_paths(global_src_root_norm, 'external/rtxio/lib'))
-    rtxio_include_path = include_directories('external/rtxio/include')
-  endif
-
-  external_dll_paths += rtxio_bin_path
-  dxvk_extradep += rtxio_lib
-endif
-
 # Shader Compile Tools
 if build_os == 'windows'
   glsl_compiler = find_program('external/glslangvalidator/glslangValidator')
@@ -429,6 +418,21 @@ endif
 # different set of arguments.
 # Note: Append -binary to the runtime shader command arguments to output SPIR-V in binary form rather than as C headers.
 rtx_shaders_runtime_command_arguments = rtx_shaders_command_arguments + [ '-binary' ]
+rtx_shader_runtime_output_directory = rtx_shader_output_directory
+
+# Shader Debug Info
+# Note: Debug info makes the SPIR-V far too large to embed as C headers, so these shaders are written as .spv files to their own directory
+# and the runtime loads them from there. The later -output overrides the earlier one because argparse keeps the last value.
+# The runtime recompilation uses the same flags and directory so reloaded shaders keep their debug info.
+if get_option('enable_shader_debug_info')
+  rtx_shader_debug_output_directory = join_paths(current_build_dir_norm, 'src/dxvk/rtx_shaders_debug')
+  rtx_shaders_debug_command_arguments = rtx_shaders_command_arguments + [ '-output', rtx_shader_debug_output_directory, '-binary', '-debuginfo' ]
+  rtx_shaders_runtime_command_arguments += [ '-output', rtx_shader_debug_output_directory, '-debuginfo' ]
+  rtx_shader_runtime_output_directory = rtx_shader_debug_output_directory
+
+  add_global_arguments('/DREMIX_SHADER_DEBUG_INFO_PATH="' + rtx_shader_debug_output_directory + '"', language : 'cpp')
+  vs_project_defines += 'REMIX_SHADER_DEBUG_INFO_PATH="' + rtx_shader_debug_output_directory + '";'
+endif
 
 # Runtime Shader Recompilation Definitions
 # Note: Runtime shader recompilation requires various paths and script arguments as constant strings, so this information is generated
@@ -440,8 +444,8 @@ add_global_arguments(cpp_define_prefix + 'RUNTIME_SHADER_RECOMPILATION_PYTHON_AR
 vs_project_defines += 'RUNTIME_SHADER_RECOMPILATION_PYTHON_ARGUMENTS="' + rtx_shaders_runtime_command_argument_string + '";'
 add_global_arguments(cpp_define_prefix + 'RUNTIME_SHADER_RECOMPILATION_SHADER_SOURCE_PATH="' + rtx_shader_source_directory + '"', language : 'cpp')
 vs_project_defines += 'RUNTIME_SHADER_RECOMPILATION_SHADER_SOURCE_PATH="' + rtx_shader_source_directory + '";'
-add_global_arguments(cpp_define_prefix + 'RUNTIME_SHADER_RECOMPILATION_SPIRV_BINARY_OUTPUT_PATH="' + rtx_shader_output_directory + '"', language : 'cpp')
-vs_project_defines += 'RUNTIME_SHADER_RECOMPILATION_SPIRV_BINARY_OUTPUT_PATH="' + rtx_shader_output_directory + '";'
+add_global_arguments(cpp_define_prefix + 'RUNTIME_SHADER_RECOMPILATION_SPIRV_BINARY_OUTPUT_PATH="' + rtx_shader_runtime_output_directory + '"', language : 'cpp')
+vs_project_defines += 'RUNTIME_SHADER_RECOMPILATION_SPIRV_BINARY_OUTPUT_PATH="' + rtx_shader_runtime_output_directory + '";'
 
 exe_ext = ''
 dll_ext = ''

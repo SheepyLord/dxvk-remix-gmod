@@ -96,6 +96,10 @@ static const uint32_t alphaBlendDissolveMask = 0x7u;
 // Upstream keeps it at bit 19 of the texture flags, which hold the MMD alpha cutoff here.
 static const uint32_t alphaBlendDissolveShift = 3u;
 
+// Surface::eyeDataIndex of a surface without eye data. The index takes the upper 24 bits of a word.
+static const uint32_t eyeDataIndexInvalid = 0xFFFFFFu;
+static const uint32_t eyeDataIndexShift = 8u;
+
 // How a surface converted by rtx.enableAlphaBlendDissolve chooses the pixels it keeps as it fades, see rtx.alphaBlendDissolvePattern.
 enum class AlphaBlendDissolvePattern : uint32_t {
   // Keeps a pixel where its coverage exceeds blue noise.

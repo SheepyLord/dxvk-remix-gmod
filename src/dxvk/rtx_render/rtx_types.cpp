@@ -149,6 +149,7 @@ namespace dxvk {
       , vertexPositionHash(key.vertexPositionHash)
       , centroid(key.worldPos)
       , prevCentroid(key.worldPos)
+      , pose(key.pose.value_or(Pose { key.worldPos }))
       , frameCreated(frameId)
       , textureTransform(key.textureTransform)
       , texgenMode(key.texgenMode) {

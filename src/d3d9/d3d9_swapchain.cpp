@@ -284,28 +284,30 @@ namespace dxvk {
         PostMessageW(window, WM_ACTIVATEAPP, 1, GetCurrentThreadId());
     }
 
-    // Safe from bSkipSwapchainActions as we're just getting a handle that shouldn't
-    // be invalidated
-    auto& gui = windowData.swapchain->getDxvkDevice()->getCommon()->getImgui();
+    {
+      // The device reference keeps the UI alive while it handles the message.
+      const auto device = windowData.swapchain->getDxvkDevice();
+      auto& gui = device->getCommon()->getImgui();
 
-    if (message == WM_SETCURSOR) {
-      // If ImGui is initialized and wants to capture mouse
-      if (gui.isInit() && ImGui::GetIO().WantCaptureMouse) {
-        // Let ImGui handle the cursor
-        if (ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam)) {
-          return TRUE;  // Prevent further processing
+      if (message == WM_SETCURSOR) {
+        // If ImGui is initialized and wants to capture mouse
+        if (gui.isInit() && ImGui::GetIO().WantCaptureMouse) {
+          // Let ImGui handle the cursor
+          if (ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam)) {
+            return TRUE;  // Prevent further processing
+          }
+        } else if (windowData.proc) {
+          // Otherwise, let the game handle it
+          return CallCharsetFunction(
+            CallWindowProcW, CallWindowProcA, unicode,
+            windowData.proc, window, message, wParam, lParam);
         }
-      } else if (windowData.proc) {
-        // Otherwise, let the game handle it
-        return CallCharsetFunction(
-          CallWindowProcW, CallWindowProcA, unicode,
-          windowData.proc, window, message, wParam, lParam);
+        return FALSE;
       }
-      return FALSE;
-    }
 
-    if(gui.isInit()) {
-      gui.wndProcHandler(window, message, wParam, lParam);
+      if (gui.isInit()) {
+        gui.wndProcHandler(window, message, wParam, lParam);
+      }
     }
 
     if(!bSkipSwapchainActions) {

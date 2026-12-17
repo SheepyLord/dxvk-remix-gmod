@@ -111,7 +111,7 @@ namespace dxvk {
       static std::mutex mutex;
       return mutex;
     }
-    static bool isInitialized() { return s_isInitialized; }
+    static bool isInitialized() { return s_isInitialized.load(std::memory_order_acquire); }
 
     // Counts changes to any option's resolved value. Polling it costs one atomic load, so code that keeps its own
     // copies of resolved values can check it often and take the update mutex only after something changed.
@@ -129,10 +129,12 @@ namespace dxvk {
     static RtxOptionImpl* getOptionByFullName(const std::string& fullName);
     
     // Called by RtxOptions during initialization
-    static void setInitialized(bool initialized) { s_isInitialized = initialized; }
+    static void setInitialized(bool initialized) { s_isInitialized.store(initialized, std::memory_order_release); }
 
   private:
-    static bool s_isInitialized;
+    // Is atomic because Remix API calls read it from application threads while Startup sets it.
+    // A reader that sees true also sees the layers that were loaded before it was set.
+    static std::atomic<bool> s_isInitialized;
     // Set once any reader has taken a snapshot; after that, registration must copy the map. Guarded by the snapshot mutex.
     static bool s_registryShared;
     static std::atomic<uint64_t> s_anyResolvedRevision;
@@ -188,7 +190,7 @@ namespace dxvk {
       mutable GenericValue value; // The actual option value (owned by this struct)
       OptionType optionType = OptionType::Bool; // Type of value, used for proper cleanup
       mutable float blendStrength = 1.0f; // Blend weight, which allows smooth interpolation between overlapping option layers.
-      mutable float blendThreshold = 0.5; // Blending strength threshold for this option layer. Only applicable to non-float variables. The option is enabled only when the blend strength exceeds this threshold.
+      mutable float blendThreshold = 0.5; // Blending strength threshold for this option layer. Only applicable to non-float variables. The option is enabled when the blend strength reaches this threshold.
     };
 
   public:
@@ -230,6 +232,10 @@ namespace dxvk {
     // Public helper methods - used by documentation and layer management
     const GenericValue* getGenericValue(const RtxOptionLayer* layer) const;
     std::string genericValueToString(const GenericValue& value) const;
+    static std::string genericValueToString(OptionType type, const GenericValue& value);
+    // Parses conf-file text with the Config parsers.
+    // Returns false when the text does not parse, in which case value may be partly written.
+    static bool parseValue(OptionType type, const std::string& text, GenericValue& value);
     std::string getResolvedValueAsString() const;
     const GenericValue& getResolvedValue() const { tagInvalidationScope(); return m_resolvedValue; }
     // Counts changes to this option's resolved value. Writers increment it under the update mutex.
@@ -241,7 +247,8 @@ namespace dxvk {
     
     // Layer value operations. Caller holds the update mutex, except where noted.
     void readOptionLayer(const RtxOptionLayer& optionLayer);
-    // Reads the option from options into layer, as the Remix API's SetConfigVariable does. Takes the update mutex.
+    // Reads the option from options into layer. Takes the update mutex. The Remix API's SetConfigVariable goes through
+    // RtxOptionManager::setValueFromString instead (upstream's API write path); the fork's tests set layers with this.
     // NV-DXVK (GMod): false, with the layer as it was, when the value fails to parse (a malformed hash list threw).
     bool readOption(const Config& options, const RtxOptionLayer* layer);
     bool loadFromEnvironmentVariable(const RtxOptionLayer* envLayer, std::string* outValue = nullptr);

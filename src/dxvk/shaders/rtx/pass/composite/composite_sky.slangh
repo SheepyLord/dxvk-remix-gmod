@@ -443,10 +443,12 @@ void applyCloudMotionVectors(uvec2 pixelCoordinate, float cloudCoverage, bool ca
   const float cloudDepth = missDepth >= 0.5f ? min(projectedDepth, missDepth) : max(projectedDepth, missDepth);
 
   const vec2 ndc = cameraPixelCoordinateToNDC(cb.camera, pixelCoordinate);
-  // For an antipodal cloud the apparent position is reflected about each frame's eye.
-  const float3 previousCloud = opposite ? cloudPosition + 2.f * (cameraGetPreviousWorldPosition(cb.camera)
-                                        - cameraGetWorldPosition(cb.camera)) : cloudPosition;
-  const vec2 cloudMotion = cameraCalcMotionVectorPixel(cb.camera, ndc, cameraWorldPosToPrevNDC(cb.camera, previousCloud));
+  // Reprojected in translated world space, as upstream's motion vectors are (4046a839b): the cloud's offset from the
+  // camera, and its motion to the previous frame. An antipodal cloud's apparent position is reflected about each
+  // frame's eye, so it moves by twice the camera's motion; others do not move.
+  const vec3 cloudMotionWorld = opposite ? 2.f * cb.camera.previousCameraPositionDelta : vec3(0.f);
+  const vec2 cloudMotion = cameraCalcMotionVectorPixel(cb.camera, ndc,
+    cameraTranslatedWorldPosToPrevNDC(cb.camera, direction * distanceWorld, cloudMotionWorld));
 
   const bool cloudDominates = weight >= 0.5f;
   PrimaryScreenSpaceMotionVector[pixelCoordinate] = lerp(PrimaryScreenSpaceMotionVector[pixelCoordinate], cloudMotion, weight);

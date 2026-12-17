@@ -22,7 +22,8 @@
 
 test_unit_deps = [ dxvk_deps, dxvk_extradep, util_dep, tracy_dep ]
 
-test_env = environment({'MALLOC_PERTURB_': '0'})
+# No unit test needs the RTX shader prewarm, and with a cold driver cache it slows device shutdown.
+test_env = environment({'MALLOC_PERTURB_': '0', 'RTX_ASYNC_SHADER_PREWARMING': '0'})
 
 # include remix deps on the search path
 foreach external_dll : external_dll_paths
@@ -45,6 +46,18 @@ render_target_motion_cpu = custom_target('render_target_motion_cpu',
 exe = executable('test_render_target_motion', files('test_render_target_motion.cpp'), render_target_motion_cpu,
   win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
 test('test_render_target_motion', exe, env : test_env)
+tests += exe
+
+# Compile the production specular albedo estimates to CPU code for a lobe sampling regression test.
+specular_sampling_albedo_cpu = custom_target('specular_sampling_albedo_cpu',
+  input : 'test_specular_sampling_albedo.slang',
+  output : 'specular_sampling_albedo_cpu.cpp',
+  depfile : 'specular_sampling_albedo_cpu.d',
+  command : [slang_compiler, '@INPUT@', '-I', shader_directory,
+    '-target', 'cpp', '-entry', 'testSpecularSamplingAlbedo', '-Wno-30081', '-depfile', '@DEPFILE@', '-o', '@OUTPUT@'])
+exe = executable('test_specular_sampling_albedo', files('test_specular_sampling_albedo.cpp'), specular_sampling_albedo_cpu,
+  win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
+test('test_specular_sampling_albedo', exe, env : test_env)
 tests += exe
 
 render_target_motion_integration_cpu = custom_target('render_target_motion_integration_cpu',
@@ -123,8 +136,16 @@ exe = executable('test_pending_slot_queues',  files('test_pending_slot_queues.cp
 test('test_pending_slot_queues', exe, env: test_env)
 tests += exe
 
+exe = executable('test_blas_build_budget',  files('test_blas_build_budget.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_blas_build_budget', exe, env: test_env)
+tests += exe
+
 exe = executable('test_capture_termination_guard',  files('test_capture_termination_guard.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_capture_termination_guard', exe, env: test_env)
+tests += exe
+
+exe = executable('test_sentry_tags',  files('test_sentry_tags.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_sentry_tags', exe, env: test_env)
 tests += exe
 
 exe = executable('test_bindless_buffer_mirror',  files('test_bindless_buffer_mirror.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
@@ -137,6 +158,10 @@ tests += exe
 
 exe = executable('test_documentation',  files('test_documentation.cpp'), include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_documentation', exe, env: test_env, priority : -50, args: d3d9_dll.full_path())
+tests += exe
+
+exe = executable('test_remix_api_scene_lights',  files('test_remix_api_scene_lights.cpp'), include_directories : remix_api_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_remix_api_scene_lights', exe, env: test_env, priority : -50, args: d3d9_dll.full_path(), depends: d3d9_dll, timeout : 120)
 tests += exe
 
 exe = executable('test_graph_documentation',  files('test_graph_documentation.cpp'), include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
@@ -191,6 +216,13 @@ exe = executable('test_graph_usd_parser',  files('graph/test_component.h', 'grap
 test('test_graph_usd_parser', exe, env: test_env)
 tests += exe
 
+exe = executable('test_replacement_graph_lifetime', files('test_replacement_graph_lifetime.cpp'),
+  include_directories : test_include_path, dependencies : [ test_unit_deps, d3d9_dep ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options : ['cpp_std='+dxvk_cpp_std])
+test('test_replacement_graph_lifetime', exe, env: test_env)
+test('test_replacement_graph_submission', exe, args : ['--submit'], env : test_env, suite : 'gpu')
+test('test_replacement_graph_budget', exe, args : ['--budget'], env : test_env, suite : 'gpu')
+tests += exe
+
 exe = executable('test_hot_reload', files('test_hot_reload.cpp'),
   include_directories : test_include_path, dependencies : [ test_unit_deps, d3d9_dep ], link_with: [ dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_hot_reload', exe, env: test_env)
@@ -237,8 +269,31 @@ exe = executable('test_instance_description',  files('test_instance_description.
 test('test_instance_description', exe, env: test_env)
 tests += exe
 
+exe = executable('test_config_layer_api',  files('test_config_layer_api.cpp'),
+  include_directories : [ test_include_path, remix_api_include_path ], dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ] , win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_config_layer_api', exe, env: test_env)
+test('test_config_menu_api', exe, args: ['--menu'], env: test_env, suite: 'gpu', timeout: 120)
+tests += exe
+
 exe = executable('test_f16tof32',  files('test_f16tof32.cpp'),  include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_f16tof32', exe, env: test_env)
+tests += exe
+
+# The test shader is compiled here with the RTX shader flags, so it stays out of the shipped shader set.
+camera_reprojection_test_spv = custom_target('camera_reprojection_test_spv',
+  input : 'camera_reprojection_test.comp.slang',
+  output : 'camera_reprojection_test.spv',
+  depfile : 'camera_reprojection_test.d',
+  command : [slang_compiler, '-entry', 'main', '-target', 'spirv', '-zero-initialize',
+    '-emit-spirv-directly', '-D__SLANG__', '-matrix-layout-column-major', '-Wno-30081', '-fvk-use-scalar-layout',
+    '-I', shader_directory, '-depfile', '@DEPFILE@', '@INPUT@', '-o', '@OUTPUT@'])
+camera_reprojection_test_header = custom_target('camera_reprojection_test_header',
+  input : camera_reprojection_test_spv,
+  output : 'camera_reprojection_test_spv.h',
+  command : [python_interpreter, files('../../../scripts-common/shader_xxd.py'), '-i', '@INPUT@', '-o', '@OUTPUT@'])
+exe = executable('test_camera_reprojection_gpu', files('test_camera_reprojection_gpu.cpp'), camera_reprojection_test_header,
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_camera_reprojection_gpu', exe, env: test_env, suite: 'gpu', timeout: 60)
 tests += exe
 
 exe = executable('test_gpu_profile', files('test_gpu_profile.cpp'),
@@ -266,9 +321,24 @@ exe = executable('test_texture_transform', files('test_texture_transform.cpp'),
 test('test_texture_transform', exe, env: test_env)
 tests += exe
 
+exe = executable('test_external_texture_refcount', files('test_external_texture_refcount.cpp'),
+  include_directories : [ test_include_path, remix_api_include_path ], dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_external_texture_refcount', exe, env: test_env)
+tests += exe
+
 exe = executable('test_remix_api_version', files('test_remix_api_version.cpp'),
   include_directories : [ test_include_path, remix_api_include_path ], dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_remix_api_version', exe, env: test_env)
+tests += exe
+
+exe = executable('test_remix_api_texture', files('test_remix_api_texture.cpp'),
+  include_directories : [ test_include_path, remix_api_include_path ], dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_remix_api_texture', exe, env: test_env)
+tests += exe
+
+exe = executable('test_remix_api_texture_gpu', files('test_remix_api_texture_gpu.cpp'),
+  include_directories : [ test_include_path, remix_api_include_path ], dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_remix_api_texture_gpu', exe, env: test_env, suite: 'gpu', timeout: 120)
 tests += exe
 
 exe = executable('test_memory_diagnostics', files('test_memory_diagnostics.cpp'),
@@ -284,6 +354,32 @@ foreach scenario : ['fallback', 'fallback-driver']
   test('test_memory_allocator_' + scenario, exe, args : ['--allocator-' + scenario],
     env : test_env, suite : 'gpu', timeout : 120, is_parallel : false)
 endforeach
+tests += exe
+
+exe = executable('test_resize_memory', files('test_resize_memory.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_resize_memory', exe, env: test_env, suite : 'gpu', timeout : 120, is_parallel : false)
+test('test_resize_memory_heap_cap', exe, args : ['--heap-cap'], env: test_env, suite : 'gpu', timeout : 120, is_parallel : false)
+tests += exe
+
+exe = executable('test_ngx_memory', files('test_ngx_memory.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+# After a failed create, NGX leaks about 600 MB for RR and holds 100-640 MB for NR until the next release.
+# Those tests pass unexpectedly once NGX fixes it.
+foreach feature : ['dlss', 'rr', 'nr', 'fg']
+  test('test_ngx_memory_' + feature, exe, args : [feature], env: test_env, suite : 'ngx_memory', timeout : 300, is_parallel : false,
+    should_fail : feature in ['rr', 'nr'])
+endforeach
+tests += exe
+
+# The NGX memory tests fill video memory, which can freeze a workstation, so a plain `meson test` skips them.
+# Run them with `meson test --setup ngx_memory --suite ngx_memory`.
+add_test_setup('default', exclude_suites : ['ngx_memory'], is_default : true)
+add_test_setup('ngx_memory')
+
+exe = executable('test_shader_manager_sharing', files('test_shader_manager_sharing.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_shader_manager_sharing', exe, env: test_env, suite : 'gpu')
 tests += exe
 
 if dxvk_is_x64 and get_option('remix_with_shim')
@@ -521,8 +617,17 @@ exe = executable('test_particle_system_lookup', files('test_particle_system_look
 test('test_particle_system_lookup', exe, env: test_env)
 tests += exe
 
+exe = executable('test_instance_manager_gc', files('test_instance_manager_gc.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_instance_manager_gc', exe, env: test_env)
+tests += exe
+
 exe = executable('test_visible_set_serialize', files('test_visible_set_serialize.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_visible_set_serialize', exe, env: test_env)
+tests += exe
+
+exe = executable('test_sentry_database', files('test_sentry_database.cpp'), include_directories : test_include_path, dependencies : test_unit_deps, win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_sentry_database', exe, env: test_env)
 tests += exe
 
 exe = executable('test_particle_object_picking', files('test_particle_object_picking.cpp'),
@@ -540,6 +645,11 @@ endif
 exe = executable('test_particle_spawn_mask', files('test_particle_spawn_mask.cpp'),
   include_directories : [ test_include_path, remix_api_include_path ], dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
 test('test_particle_spawn_mask', exe, env: test_env)
+tests += exe
+
+exe = executable('test_sky_transforms_gpu', files('test_sky_transforms_gpu.cpp'),
+  include_directories : test_include_path, dependencies : [ d3d9_dep, test_unit_deps ], link_with: [ d3d9_dll, dxvk_lib ], win_subsystem : 'console', override_options: ['cpp_std='+dxvk_cpp_std])
+test('test_sky_transforms_gpu', exe, env: test_env, suite: 'gpu', timeout: 60)
 tests += exe
 
 alias_target('unit_tests', tests)

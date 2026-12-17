@@ -328,9 +328,16 @@ namespace dxvk {
 
     bool hasDLFGFailed() const;
     // The swapchain replaces the DLFG presenter on its next present.
-    void markDLFGFailed() { m_hasDLFGFailed = true; }
+    // Tells the user the first time, and again only after a preset change has retried frame generation.
+    void markDLFGFailed();
 
     bool supportsPresentMetering() const;
+
+    RTX_OPTION("rtx.dlfg", bool, useFirstHitMotionAndDepth, false,
+               "Gives frame generation the motion vector and depth of the first hit for pixels resolved by primary surface replacement (PSR).\n"
+               "Frame generation takes one vector and depth per pixel, and the PSR resolve leaves those of the last hit it reaches. For glass that is what is seen through the glass, or its reflection.\n"
+               "With this option the pixel keeps the motion and depth of the glass instead. The denoiser, ray reconstruction and the other passes keep the PSR values.\n"
+               "Content that moves on its own behind glass or in a reflection is then not interpolated with its own motion.");
 
     // returns the maximum number of interpolated frames we can generate on the current system
     uint32_t getMaxSupportedInterpolatedFrameCount();

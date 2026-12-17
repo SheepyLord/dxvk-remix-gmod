@@ -19,11 +19,14 @@ namespace dxvk {
       bool raster;
     };
 
-    Expired onPresent(bool release, SkyMode mode, bool replacesGameSky, bool standardDiagnostic, Clock::time_point now) {
+    // apiSkyLayers: Remix API sky layers (upstream's sky compositor) drew into the sky matte and probe, which are then in
+    // use whatever the sky mode.
+    Expired onPresent(bool release, SkyMode mode, bool replacesGameSky, bool standardDiagnostic, Clock::time_point now,
+                      bool apiSkyLayers = false) {
       return {
         m_standard.update(release && mode != SkyMode::Numos && !standardDiagnostic, now),
         m_enhanced.update(release && mode != SkyMode::Enhanced, now),
-        m_raster.update(release && (mode == SkyMode::Numos || (mode == SkyMode::Enhanced && replacesGameSky)), now),
+        m_raster.update(release && !apiSkyLayers && (mode == SkyMode::Numos || (mode == SkyMode::Enhanced && replacesGameSky)), now),
       };
     }
 

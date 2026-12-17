@@ -92,10 +92,12 @@ SssTracingResult traceSssRay(
   const uint8_t rayMask,
   const uint rayFlags)
 {
+  // Note: Hits are forced opaque, since the loop below never commits candidate hits. Without it, alpha-tested subsurface
+  // geometry (such as a surface dissolved by rtx.enableAlphaBlendDissolve) would be missed by every subsurface ray.
   RayQuery<0> rayQuery = RayQuery<0>();
   rayQuery.TraceRayInline(
       sssTLAS,
-      rayFlags, rayMask,
+      rayFlags | RAY_FLAG_FORCE_OPAQUE, rayMask,
       rayToRayDesc(sssSampleRay)
   );
 
@@ -178,7 +180,7 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
   /// Create interaction
 
   const float rand = getNextSampleBlueNoise(randomState);
-  const vec3 diskNormalWorldSpace = (rand <= 0.5f) ? opaqueSurfaceMaterialInteraction.shadingNormal : minimalRayInteraction.viewDirection;
+  const vec3 diskNormalWorldSpace = (rand < 0.5f) ? opaqueSurfaceMaterialInteraction.shadingNormal : minimalRayInteraction.viewDirection;
 
   RTXCR_SubsurfaceInteraction subsurfaceInteraction =
     RTXCR_CreateSubsurfaceInteraction(minimalSurfaceInteraction.position, diskNormalWorldSpace, minimalSurfaceInteraction.geometryTangent, minimalSurfaceInteraction.geometryBitangent);
@@ -292,6 +294,12 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
     const float3 sssBssrdf = RTXCR_EvalBssrdf(subsurfaceSample, float3(sssLightSample.radiance), float(normalDotInputDirection));
 
     // Trace Visibilty Ray
+    float4 texcoordBounds = 0..xxxx;
+    if (cb.enableUvBoundsLooping)
+    {
+      texcoordBounds = SharedTextureCoordBounds[compactedCoordinate];
+    }
+
     const VisibilityResult visibility = traceVisibilityRay<visibilityModeEnablePom | visibilityModeAccurateHitDistance | visibilityModeEnableTranslucentMaterials | visibilityModeEnableSubsurfaceMaterials>(
       sssMinimalSurfaceInteraction,
       sssLightSample.position, rayMask,
@@ -299,7 +307,8 @@ SssDiffusionProfileResult evalSssDiffusionProfile(
       minimalRayInteraction.coneRadius, viewRay.spreadAngle, 1.0, geometryFlags.isViewModel, false,
       primarySurfaceIndex, SharedTextureCoord[compactedCoordinate],
       false,
-      opaqueSurfaceMaterialInteraction.shadingNormal);
+      opaqueSurfaceMaterialInteraction.shadingNormal, true,
+      texcoordBounds);
 
     // Current sample is not visible by the sample light, continue on the next sample
     if (visibility.hasOpaqueHit)
@@ -439,6 +448,12 @@ float3 evalSingleScatteringTransmission(
       /// Visibility Check
 
       // Trace Visibilty Ray
+      float4 texcoordBounds = 0..xxxx;
+      if (cb.enableUvBoundsLooping)
+      {
+        texcoordBounds = SharedTextureCoordBounds[compactedCoordinate];
+      }
+
       const VisibilityResult visibility = traceVisibilityRay<visibilityModeEnablePom | visibilityModeAccurateHitDistance | visibilityModeEnableTranslucentMaterials | visibilityModeEnableSubsurfaceMaterials>(
         transmissionTracingResult.sssMinimalSurfaceInteraction,
         transmissionLightSample.position, rayMask,
@@ -446,7 +461,8 @@ float3 evalSingleScatteringTransmission(
         minimalRayInteraction.coneRadius, viewRay.spreadAngle, 1.0, geometryFlags.isViewModel, false,
         primarySurfaceIndex, SharedTextureCoord[compactedCoordinate],
         false,
-        opaqueSurfaceMaterialInteraction.shadingNormal);
+        opaqueSurfaceMaterialInteraction.shadingNormal, true,
+        texcoordBounds);
 
       // Current sample is not visible by the sample light, continue on the next sample
       if (visibility.hasOpaqueHit)
@@ -548,6 +564,12 @@ float3 evalSingleScatteringTransmission(
       /// Visibility Check
 
       // Trace Visibilty Ray
+      float4 texcoordBounds = 0..xxxx;
+      if (cb.enableUvBoundsLooping)
+      {
+        texcoordBounds = SharedTextureCoordBounds[compactedCoordinate];
+      }
+
       const VisibilityResult singleScatteringVisibility = traceVisibilityRay<visibilityModeEnablePom | visibilityModeAccurateHitDistance | visibilityModeEnableTranslucentMaterials | visibilityModeEnableSubsurfaceMaterials>(
         singleScatteringTracingResult.sssMinimalSurfaceInteraction,
         singleScatteringLightSample.position, rayMask,
@@ -555,7 +577,8 @@ float3 evalSingleScatteringTransmission(
         minimalRayInteraction.coneRadius, viewRay.spreadAngle, 1.0, geometryFlags.isViewModel, false,
         primarySurfaceIndex, SharedTextureCoord[compactedCoordinate],
         false,
-        opaqueSurfaceMaterialInteraction.shadingNormal);
+        opaqueSurfaceMaterialInteraction.shadingNormal, true,
+        texcoordBounds);
 
       // Current sample is not visible by the sample light, continue on the next sample
       if (singleScatteringVisibility.hasOpaqueHit)

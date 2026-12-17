@@ -48,7 +48,7 @@
 #include "rtx/pass/interleave_geometry.h"
 
 namespace dxvk {
-  static constexpr uint32_t kMaxInterleavedComponents = 3 + 3 + 2 + 1;
+  static constexpr uint32_t kMaxInterleavedComponents = 3 + 3 + 2 + 1 + 2;
 
   // Defined within an unnamed namespace to ensure unique definition across binary
   namespace {
@@ -136,6 +136,7 @@ namespace dxvk {
       STRUCTURED_BUFFER(INTERLEAVE_GEOMETRY_BINDING_NORMAL_INPUT)
       STRUCTURED_BUFFER(INTERLEAVE_GEOMETRY_BINDING_TEXCOORD_INPUT)
       STRUCTURED_BUFFER(INTERLEAVE_GEOMETRY_BINDING_COLOR0_INPUT)
+      STRUCTURED_BUFFER(INTERLEAVE_GEOMETRY_BINDING_TEXCOORD_BOUNDS_INPUT)
       END_PARAMETER()
     };
 
@@ -347,6 +348,12 @@ namespace dxvk {
       const VkExtent3D workgroups = util::computeBlockCount(VkExtent3D { params.numVertices, 1, 1 }, VkExtent3D { 128, 1, 1 });
       ctx->dispatch(workgroups.width, workgroups.height, workgroups.depth);
       ctx->getCommandList()->trackResource<DxvkAccess::Read>(cb.buffer());
+
+      // Bind empty resources to these bind points so device mem can be freed
+      ctx->bindResourceBuffer(BINDING_POSITION_INPUT, {});
+      ctx->bindResourceBuffer(BINDING_NORMAL_INPUT, {});
+      ctx->bindResourceBuffer(BINDING_BLEND_WEIGHT_INPUT, {});
+      ctx->bindResourceBuffer(BINDING_BLEND_INDICES_INPUT, {});
     } else {
       const float* srcPosition = reinterpret_cast<float*>(drawCallState.getGeometryData().positionBuffer.mapPtr(0));
       const float* srcNormal = reinterpret_cast<float*>(drawCallState.getGeometryData().normalBuffer.mapPtr(0));
@@ -366,7 +373,8 @@ namespace dxvk {
         skinning(idx, &dstPosition[0], &dstNormal[0], srcPosition, srcBlendWeight, srcBlendIndices, srcNormal, params);
 
         ctx->writeToBuffer(geo.positionBuffer.buffer(), geo.positionBuffer.offsetFromSlice() + idx * geo.positionBuffer.stride(), sizeof(dstPosition), &dstPosition[0]);
-        ctx->writeToBuffer(geo.normalBuffer.buffer(), geo.normalBuffer.offsetFromSlice() + idx * geo.normalBuffer.stride(), sizeof(dstNormal), &dstNormal[0]);
+        const size_t normalSize = params.useOctahedralNormals ? sizeof(dstNormal[0]) : sizeof(dstNormal);
+        ctx->writeToBuffer(geo.normalBuffer.buffer(), geo.normalBuffer.offsetFromSlice() + idx * geo.normalBuffer.stride(), normalSize, &dstNormal[0]);
       }
     }
     ++m_skinningCommands;
@@ -560,8 +568,7 @@ namespace dxvk {
     ctx->bindResourceView(BINDING_BAKE_OPACITY_MICROMAP_SECONDARY_OPACITY_INPUT,
                           secondaryOpacityTexture ? secondaryOpacityTexture->getImageView() : opacityTexture.getImageView(), nullptr);
     ctx->bindResourceSampler(BINDING_BAKE_OPACITY_MICROMAP_SECONDARY_OPACITY_INPUT, secondaryOpacitySampler);
-    ctx->bindResourceBuffer(BINDING_BAKE_OPACITY_MICROMAP_BINDING_SURFACE_DATA_INPUT,
-                            DxvkBufferSlice(device()->getCommon()->getSceneManager().getSurfaceBuffer()));
+    ctx->bindResourceBuffer(BINDING_BAKE_OPACITY_MICROMAP_BINDING_SURFACE_DATA_INPUT, DxvkBufferSlice());
     ctx->bindResourceBuffer(BINDING_BAKE_OPACITY_MICROMAP_ARRAY_OUTPUT,
                             DxvkBufferSlice(opacityMicromapBuffer, 0, opacityMicromapBuffer->info().size));
 
@@ -696,6 +703,35 @@ namespace dxvk {
     return (vertexCount < 64 * 1024) ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32;
   }
 
+  RtxGeometryUtils::BlasInputLayout RtxGeometryUtils::getBlasInputLayout(const RasterGeometry& input, const RasterGeometry& vertexSource, bool forceNormals) {
+    BlasInputLayout layout {};
+    layout.verticesReadableInPlace = vertexSource.isVertexDataInterleaved() && vertexSource.areFormatsGpuFriendly() && !forceNormals;
+    layout.indicesReadableInPlace = input.isTopologyRaytraceReady();
+    // Vertices that cannot be read in place are interleaved into the optimal stride.
+    layout.vertexStride = layout.verticesReadableInPlace ? vertexSource.positionBuffer.stride() : computeOptimalVertexStride(vertexSource, forceNormals);
+    return layout;
+  }
+
+  uint32_t RtxGeometryUtils::getBlasIndexCount(const RasterGeometry& input, const BlasInputLayout& layout) {
+    return layout.indicesReadableInPlace ? input.indexCount : getOptimalTriangleListSize(input);
+  }
+
+  VkIndexType RtxGeometryUtils::getBlasIndexType(const RasterGeometry& input, const BlasInputLayout& layout) {
+    return layout.indicesReadableInPlace ? input.indexBuffer.indexType() : getOptimalIndexFormat(input.vertexCount);
+  }
+
+  size_t RtxGeometryUtils::getFirstBuildBufferBytes(const RasterGeometry& input, const BlasInputLayout& layout, bool readsPromotedGeometry) {
+    size_t bytes = 0;
+    if (firstBuildCopiesIndices(layout, readsPromotedGeometry)) {
+      const size_t indexStride = getBlasIndexType(input, layout) == VK_INDEX_TYPE_UINT16 ? 2 : 4;
+      bytes += align(size_t(getBlasIndexCount(input, layout)) * indexStride, CACHE_LINE_SIZE);
+    }
+    if (firstBuildCopiesVertices(layout, readsPromotedGeometry, false)) {
+      bytes += align(size_t(input.vertexCount) * layout.vertexStride, CACHE_LINE_SIZE);
+    }
+    return bytes;
+  }
+
   bool RtxGeometryUtils::cacheIndexDataOnGPU(const Rc<DxvkContext>& ctx, const RasterGeometry& input, RaytraceGeometry& output) {
     ScopedCpuProfileZone();
     // Handle index buffer replacement - since the BVH builder does not support legacy primitive topology
@@ -792,6 +828,10 @@ namespace dxvk {
 
     if (desc.hasColor0) 
       output.color0Buffer = RaytraceBuffer(targetSlice, desc.color0Offset, desc.stride, VK_FORMAT_B8G8R8A8_UNORM);
+
+    if (desc.hasTexcoordBounds) {
+      output.texcoordBoundsBuffer = RaytraceBuffer(targetSlice, desc.texcoordBoundsOffset, desc.stride, VK_FORMAT_R16G16B16A16_SFLOAT);
+    }
   }
 
   void RtxGeometryUtils::processGeometryBuffers(const RasterGeometry& input, RaytraceGeometry& output) {
@@ -807,6 +847,10 @@ namespace dxvk {
 
     if (input.color0Buffer.defined())
       output.color0Buffer = RaytraceBuffer(slice, input.color0Buffer.offsetFromSlice(), input.color0Buffer.stride(), input.color0Buffer.vertexFormat());
+
+    if (input.texcoordBoundsBuffer.defined()) {
+      output.texcoordBoundsBuffer = RaytraceBuffer(slice, input.texcoordBoundsBuffer.offsetFromSlice(), input.texcoordBoundsBuffer.stride(), input.texcoordBoundsBuffer.vertexFormat());
+    }
   }
 
   size_t RtxGeometryUtils::computeOptimalVertexStride(const RasterGeometry& input, bool forceNormals) {
@@ -823,6 +867,10 @@ namespace dxvk {
 
     if (input.color0Buffer.defined()) {
       stride += sizeof(uint32_t);
+    }
+
+    if (input.texcoordBoundsBuffer.defined()) {
+      stride += sizeof(uint32_t) * 2;
     }
 
     assert(stride <= kMaxInterleavedComponents * sizeof(float) && "Maximum number of interleaved components needs update.");
@@ -908,6 +956,18 @@ namespace dxvk {
         ONCE(Logger::warn(str::format("[rtx-interleaver] Unsupported color0 buffer format (", args.color0Format, "), skipping color0")));
       }
     }
+    args.hasTexcoordBounds = input.texcoordBoundsBuffer.defined();
+    if (args.hasTexcoordBounds) {
+      mustUseGPU |= input.texcoordBoundsBuffer.isPendingGpuWrite() || input.texcoordBoundsBuffer.mapPtr() == nullptr;
+      assert(input.texcoordBoundsBuffer.offsetFromSlice() % 4 == 0);
+      args.texcoordBoundsOffset = input.texcoordBoundsBuffer.offsetFromSlice() / 4;
+      args.texcoordBoundsStride = input.texcoordBoundsBuffer.stride() / 4;
+      args.texcoordBoundsFormat = input.texcoordBoundsBuffer.vertexFormat();
+      if (args.texcoordBoundsFormat != VK_FORMAT_R16G16B16A16_SFLOAT) {
+        ONCE(Logger::warn(str::format("[rtx-interleaver] Unsupported texcoord bounds buffer format (", args.texcoordBoundsFormat, "), skipping texcoord bounds")));
+        args.hasTexcoordBounds = false;
+      }
+    }
 
     args.minVertexIndex = 0;
     assert(output.stride % 4 == 0);
@@ -928,6 +988,9 @@ namespace dxvk {
         ctx->bindResourceBuffer(INTERLEAVE_GEOMETRY_BINDING_TEXCOORD_INPUT, input.texcoordBuffer);
       if (args.hasColor0)
         ctx->bindResourceBuffer(INTERLEAVE_GEOMETRY_BINDING_COLOR0_INPUT, input.color0Buffer);
+      if (args.hasTexcoordBounds) {
+        ctx->bindResourceBuffer(INTERLEAVE_GEOMETRY_BINDING_TEXCOORD_BOUNDS_INPUT, input.texcoordBoundsBuffer);
+      }
 
       ctx->setPushConstantBank(DxvkPushConstantBank::RTX);
 
@@ -947,9 +1010,10 @@ namespace dxvk {
       args.normalOffset = 0;
       args.texcoordOffset = 0;
       args.color0Offset = 0;
+      args.texcoordBoundsOffset = 0;
 
       for (uint32_t i = 0; i < input.vertexCount; i++) {
-        interleaver::interleave(i, dst, inputData.positionData, inputData.normalData, inputData.texcoordData, inputData.vertexColorData, args);
+        interleaver::interleave(i, dst, inputData.positionData, inputData.normalData, inputData.texcoordData, inputData.vertexColorData, inputData.texcoordBoundsData, args);
       }
 
       ctx->writeToBuffer(output.buffer, 0, input.vertexCount * output.stride, dst);
@@ -976,6 +1040,12 @@ namespace dxvk {
       output.hasColor0 = true;
       output.color0Offset = offset;
       offset += sizeof(uint32_t);
+    }
+
+    if (args.hasTexcoordBounds) {
+      output.hasTexcoordBounds = true;
+      output.texcoordBoundsOffset = offset;
+      offset += sizeof(uint32_t) * 2;
     }
   }
 

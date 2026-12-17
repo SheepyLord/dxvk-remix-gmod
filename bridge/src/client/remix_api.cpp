@@ -20,22 +20,26 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <limits>
 
 #include "log/log.h"
 #include "util_bridgecommand.h"
 #include "util_devicecommand.h"
 #include "util_remixapi.h"
+#include "util_uploadparts.h"
+#include "../../../src/util/util_remix_api_texture.h"
 #include "../../../src/util/util_remix_api_version.h"
+#include "../../../src/dxvk/shaders/rtx/concept/surface/surface_shared.h"
 
 using namespace remixapi::util;
 
 namespace remixapi {
 
 namespace {
-
-uint64_t g_appRemixApiVersion = 0;
 
 bool isRemixApiVersionCompatible(uint64_t appVersion) {
   constexpr uint64_t kCompiledVersion = REMIXAPI_VERSION_MAKE(
@@ -111,20 +115,8 @@ void sendMaterialInfo(ClientMessage& c, const remixapi_MaterialInfo& info, const
       case REMIXAPI_STRUCT_TYPE_MATERIAL_INFO_OPAQUE_EXT:
       {
         auto* pOpaqueMat = static_cast<const remixapi_MaterialInfoOpaqueEXT* const>(infoItr);
-        remixapi_MaterialInfoOpaqueEXT opaqueMat = { };
-        if (g_appRemixApiVersion < REMIXAPI_VERSION_MAKE(0, 6, 5)) {
-          std::memcpy(&opaqueMat, pOpaqueMat, offsetof(remixapi_MaterialInfoOpaqueEXT, enableDlssControlMask));
-          opaqueMat.enableDlssControlMask = true;
-          opaqueMat.dlssControlMaskIntensity = 1.f;
-          opaqueMat.dlssControlMaskToneStrength = 1.f;
-          opaqueMat.dlssControlMaskStructuralStrength = 1.f;
-        } else if (g_appRemixApiVersion < REMIXAPI_VERSION_MAKE(0, 6, 6)) {
-          std::memcpy(&opaqueMat, pOpaqueMat, offsetof(remixapi_MaterialInfoOpaqueEXT, textureScrollRate));
-        } else {
-          opaqueMat = *pOpaqueMat;
-        }
         send(c, Bool::True); 
-        serializeAndSend<serialize::MaterialInfoOpaque>(c, opaqueMat);
+        serializeAndSend<serialize::MaterialInfoOpaque>(c, *pOpaqueMat);
         break;
       }
       case REMIXAPI_STRUCT_TYPE_MATERIAL_INFO_OPAQUE_SUBSURFACE_EXT:
@@ -137,14 +129,8 @@ void sendMaterialInfo(ClientMessage& c, const remixapi_MaterialInfo& info, const
       case REMIXAPI_STRUCT_TYPE_MATERIAL_INFO_TRANSLUCENT_EXT:
       {
         auto* pTranslucentMat = static_cast<const remixapi_MaterialInfoTranslucentEXT* const>(infoItr);
-        remixapi_MaterialInfoTranslucentEXT translucentMat = { };
-        if (g_appRemixApiVersion < REMIXAPI_VERSION_MAKE(0, 6, 6)) {
-          std::memcpy(&translucentMat, pTranslucentMat, offsetof(remixapi_MaterialInfoTranslucentEXT, textureScrollRate));
-        } else {
-          translucentMat = *pTranslucentMat;
-        }
         send(c, Bool::True);
-        serializeAndSend<serialize::MaterialInfoTranslucent>(c, translucentMat);
+        serializeAndSend<serialize::MaterialInfoTranslucent>(c, *pTranslucentMat);
         break;
       }
       case REMIXAPI_STRUCT_TYPE_MATERIAL_INFO_PORTAL_EXT:
@@ -296,7 +282,15 @@ remixapi_ErrorCode REMIXAPI_CALL remixapi_CreateMesh(
   remixapi_MeshHandle*     out_handle) {
 
   ASSERT_REMIXAPI_PFN_TYPE(remixapi_CreateMesh);
-  assert(info->sType == REMIXAPI_STRUCT_TYPE_MESH_INFO);
+  // The server does not send the runtime's result back, so the client rejects the meshes that the runtime rejects.
+  if (!info || !out_handle || info->sType != REMIXAPI_STRUCT_TYPE_MESH_INFO ||
+      info->surfaces_count == 0 || info->surfaces_values == nullptr) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+  // The serialized mesh and its 32-bit size prefix must fit the 32-bit size that the bridge sends.
+  if (calcMeshInfoSize(*info) > std::numeric_limits<uint32_t>::max() - sizeof(uint32_t)) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
 
   MeshHandle newHandle;
   {
@@ -396,85 +390,100 @@ remixapi_ErrorCode REMIXAPI_CALL remixapi_SceneInstanceRemove(remixapi_SceneInst
   return REMIXAPI_ERROR_CODE_SUCCESS;
 }
 
+// Sends a light info and its extensions.
+// Each extension is preceded by a true Bool, and a false Bool ends the list.
+void sendLightInfo(ClientMessage& c, const remixapi_LightInfo& info, const char* pCaller) {
+  serializeAndSend<serialize::LightInfo>(c, info);
+
+  const void* infoItr = &info;
+  while (auto* const pNext = getPNext(infoItr)) {
+    infoItr = pNext;
+    switch (getSType(infoItr)) {
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_SPHERE_EXT:
+      {
+        auto* pSphere = static_cast<const remixapi_LightInfoSphereEXT* const>(infoItr);
+        send(c, Bool::True);
+        serializeAndSend<serialize::LightInfoSphere>(c, *pSphere);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_RECT_EXT:
+      {
+        auto* pRect = static_cast<const remixapi_LightInfoRectEXT* const>(infoItr);
+        send(c, Bool::True);
+        serializeAndSend<serialize::LightInfoRect>(c, *pRect);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DISK_EXT:
+      {
+        auto* pDisk = static_cast<const remixapi_LightInfoDiskEXT* const>(infoItr);
+        send(c, Bool::True);
+        serializeAndSend<serialize::LightInfoDisk>(c, *pDisk);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_CYLINDER_EXT:
+      {
+        auto* pCylinder = static_cast<const remixapi_LightInfoCylinderEXT* const>(infoItr);
+        send(c, Bool::True);
+        serializeAndSend<serialize::LightInfoCylinder>(c, *pCylinder);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DISTANT_EXT:
+      {
+        auto* pDistant = static_cast<const remixapi_LightInfoDistantEXT* const>(infoItr);
+        send(c, Bool::True);
+        serializeAndSend<serialize::LightInfoDistant>(c, *pDistant);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DOME_EXT:
+      {
+        auto* pDome = static_cast<const remixapi_LightInfoDomeEXT* const>(infoItr);
+        send(c, Bool::True);
+        serializeAndSend<serialize::LightInfoDome>(c, *pDome);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_USD_EXT:
+      {
+        auto* pUSD = static_cast<const remixapi_LightInfoUSDEXT* const>(infoItr);
+        send(c, Bool::True);
+        serializeAndSend<serialize::LightInfoUSD>(c, *pUSD);
+        break;
+      }
+      default:
+      {
+        Logger::warn(format_string("[%s] Unknown sType. Skipping.", pCaller));
+        break;
+      }
+    }
+  }
+  send(c, Bool::False);
+}
+
 remixapi_ErrorCode REMIXAPI_CALL remixapi_CreateLight(
   const remixapi_LightInfo* info,
   remixapi_LightHandle*     out_handle) {
     
   ASSERT_REMIXAPI_PFN_TYPE(remixapi_CreateLight);
-  assert(info->sType == REMIXAPI_STRUCT_TYPE_LIGHT_INFO);
+  if (!info || !out_handle || info->sType != REMIXAPI_STRUCT_TYPE_LIGHT_INFO) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+  // The server does not send the runtime's result back, so the client rejects the domes that the runtime rejects.
+  for (const void* pNext = getPNext(info); pNext != nullptr; pNext = getPNext(pNext)) {
+    if (getSType(pNext) == REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DOME_EXT) {
+      const auto* pDome = static_cast<const remixapi_LightInfoDomeEXT*>(pNext);
+      if (!std::isfinite(pDome->opacity) ||
+          pDome->blendType < static_cast<int>(BlendType::kMinValue) ||
+          pDome->blendType > static_cast<int>(BlendType::kMaxValue)) {
+        return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+      }
+      break;
+    }
+  }
 
   LightHandle newHandle;
   {
     ClientMessage c(Commands::RemixApi_CreateLight);
 
-    serializeAndSend<serialize::LightInfo>(c, *info);
-    
-    // For each valid pNext, we will send a true-valued bool to indicate that
-    // server must read another extension. If it reads false, it knows that it
-    // is done reading.
-    // send(c, Bool::True); -> CONTINUE
-    // send(c, Bool::False); -> STOP
-    const void* infoItr = info;
-    while (auto* const pNext = getPNext(infoItr)) {
-      infoItr = pNext;
-      switch (getSType(infoItr)) {
-        case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_SPHERE_EXT:
-        {
-          auto* pSphere = static_cast<const remixapi_LightInfoSphereEXT* const>(infoItr);
-          send(c, Bool::True);
-          serializeAndSend<serialize::LightInfoSphere>(c, *pSphere);
-          break;
-        }
-        case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_RECT_EXT:
-        {
-          auto* pRect = static_cast<const remixapi_LightInfoRectEXT* const>(infoItr);
-          send(c, Bool::True);
-          serializeAndSend<serialize::LightInfoRect>(c, *pRect);
-          break;
-        }
-        case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DISK_EXT:
-        {
-          auto* pDisk = static_cast<const remixapi_LightInfoDiskEXT* const>(infoItr);
-          send(c, Bool::True);
-          serializeAndSend<serialize::LightInfoDisk>(c, *pDisk);
-          break;
-        }
-        case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_CYLINDER_EXT:
-        {
-          auto* pCylinder = static_cast<const remixapi_LightInfoCylinderEXT* const>(infoItr);
-          send(c, Bool::True);
-          serializeAndSend<serialize::LightInfoCylinder>(c, *pCylinder);
-          break;
-        }
-        case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DISTANT_EXT:
-        {
-          auto* pDistant = static_cast<const remixapi_LightInfoDistantEXT* const>(infoItr);
-          send(c, Bool::True);
-          serializeAndSend<serialize::LightInfoDistant>(c, *pDistant);
-          break;
-        }
-        case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DOME_EXT:
-        {
-          auto* pDome = static_cast<const remixapi_LightInfoDomeEXT* const>(infoItr);
-          send(c, Bool::True);
-          serializeAndSend<serialize::LightInfoDome>(c, *pDome);
-          break;
-        }
-        case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_USD_EXT:
-        {
-          auto* pUSD = static_cast<const remixapi_LightInfoUSDEXT* const>(infoItr);
-          send(c, Bool::True);
-          serializeAndSend<serialize::LightInfoUSD>(c, *pUSD);
-          break;
-        }
-        default:
-        {
-          Logger::warn("[remixapi_CreateLight] Unknown sType. Skipping.");
-          break;
-        }
-      }
-    }
-    send(c, Bool::False);
+    sendLightInfo(c, *info, "remixapi_CreateLight");
     sendHandle(c, newHandle);
   }
 
@@ -509,6 +518,180 @@ remixapi_ErrorCode REMIXAPI_CALL remixapi_DrawLightInstance(remixapi_LightHandle
   return REMIXAPI_ERROR_CODE_SUCCESS;
 }
 
+remixapi_ErrorCode REMIXAPI_CALL remixapi_SceneLightAdd(
+  const remixapi_LightInfo*  info,
+  remixapi_SceneLightHandle* out_handle) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_SceneLightAdd);
+  if (!info || info->sType != REMIXAPI_STRUCT_TYPE_LIGHT_INFO || !out_handle) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+
+  SceneLightHandle newHandle;
+  {
+    ClientMessage c(Commands::RemixApi_SceneLightAdd);
+    sendLightInfo(c, *info, "remixapi_SceneLightAdd");
+    sendHandle(c, newHandle);
+  }
+
+  *out_handle = newHandle;
+
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_SceneLightUpdate(
+  remixapi_SceneLightHandle handle,
+  const remixapi_LightInfo* info) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_SceneLightUpdate);
+  SceneLightHandle lightHandle(handle);
+  if (!lightHandle.isValid() || !info || info->sType != REMIXAPI_STRUCT_TYPE_LIGHT_INFO) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+  {
+    ClientMessage c(Commands::RemixApi_SceneLightUpdate);
+    sendHandle(c, lightHandle);
+    sendLightInfo(c, *info, "remixapi_SceneLightUpdate");
+  }
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_SceneLightRemove(remixapi_SceneLightHandle handle) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_SceneLightRemove);
+  SceneLightHandle lightHandle(handle);
+  if (!lightHandle.isValid()) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+  {
+    ClientMessage c(Commands::RemixApi_SceneLightRemove);
+    sendHandle(c, lightHandle);
+  }
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_CreateTextureFromFile(
+  remixapi_Path           filePath,
+  remixapi_TextureHandle* out_handle) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_CreateTextureFromFile);
+  if (!filePath || !out_handle) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+
+  TextureHandle newHandle;
+  {
+    ClientMessage c(Commands::RemixApi_CreateTextureFromFile);
+    send(c, filePath);
+    sendHandle(c, newHandle);
+  }
+
+  *out_handle = newHandle;
+
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_DestroyTexture(remixapi_TextureHandle handle) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_DestroyTexture);
+  TextureHandle textureHandle(handle);
+  if (!textureHandle.isValid()) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+  {
+    ClientMessage c(Commands::RemixApi_DestroyTexture);
+    sendHandle(c, textureHandle);
+  }
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
+// Each part repeats the header and names its byte range in the tightly packed rows.
+template<typename Image, typename SendHeader>
+bool sendTexturePixels(Commands::D3D9Command command, const Image& image, size_t size, SendHeader sendHeader) {
+  for (size_t partOffset = 0; partOffset < size;) {
+    const size_t partSize = std::min(bridge_util::kMaxUploadPartBytes, size - partOffset);
+    ClientMessage c(command);
+    sendHeader(c, partOffset);
+    c.send_many(partOffset, partSize);
+    for (size_t blobOffset = partOffset; blobOffset < partOffset + partSize;) {
+      const size_t blobSize = std::min(bridge_util::kMaxUploadBlobBytes, partOffset + partSize - blobOffset);
+      uint8_t* pBlob = c.begin_data_blob(blobSize);
+      if (pBlob == nullptr) {
+        return false;
+      }
+      remixapi_texture::copyPackedPixels(image, blobOffset, blobSize, pBlob);
+      c.end_data_blob();
+      blobOffset += blobSize;
+    }
+    partOffset += partSize;
+  }
+  return true;
+}
+
+// The client sends the members of remixapi_TextureFromMemoryInfo one by one.
+// It packs the rows tightly, so the server does not need rowPitch.
+static_assert(sizeof(void*) != 8 || sizeof remixapi_TextureFromMemoryInfo == 56, "recheck Bridge member list here");
+static_assert(sizeof(void*) != 4 || sizeof remixapi_TextureFromMemoryInfo == 48, "recheck Bridge member list here");
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_CreateTextureFromMemory(
+  const remixapi_TextureFromMemoryInfo* info,
+  remixapi_TextureHandle*               out_handle) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_CreateTextureFromMemory);
+  if (!info || !out_handle || !info->pixelData) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+  // The server does not send the runtime's result back, so the client rejects the textures that the runtime rejects.
+  // Only the server's log reports a width or height above the GPU's limit, or a format the GPU cannot generate mips for.
+  const size_t pixelDataSize = remixapi_texture::pixelDataSize(*info);
+  if (pixelDataSize == 0) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+
+  TextureHandle newHandle;
+  const auto sendHeader = [&](ClientMessage& c, size_t) {
+    sendHandle(c, newHandle);
+    send(c, info->hash);
+    c.send_many(info->width, info->height, info->format, info->purpose, info->flags);
+  };
+  if (!sendTexturePixels(Commands::RemixApi_CreateTextureFromMemory, *info, pixelDataSize, sendHeader)) {
+    return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+  }
+
+  *out_handle = newHandle;
+
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_UpdateTextureFromMemory(const remixapi_TexturePatchInfo* pInfo) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_UpdateTextureFromMemory);
+  if (!remixapi_texture::validateBatch(pInfo)) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+
+  // Check all IDs before sending any pixels. The handle constructor asserts on unissued IDs.
+  for (uint32_t i = 0; i < pInfo->entryCount; ++i) {
+    if (!TextureHandle::isIssued(reinterpret_cast<uintptr_t>(pInfo->entries[i].handle))) {
+      return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+    }
+  }
+
+  // Parts of concurrent batches can interleave. The first command's UID identifies the whole batch.
+  UID batchId = 0;
+  for (uint32_t i = 0; i < pInfo->entryCount; ++i) {
+    const auto& entry = pInfo->entries[i];
+    const TextureHandle handle(entry.handle);
+    for (uint32_t j = 0; j < entry.patchCount; ++j) {
+      const auto& patch = entry.patches[j];
+      const auto sendHeader = [&](ClientMessage& c, size_t partOffset) {
+        if (i == 0 && j == 0 && partOffset == 0) {
+          batchId = c.get_uid();
+        }
+        const bool lastPatch = i + 1 == pInfo->entryCount && j + 1 == entry.patchCount;
+        c.send_many(batchId, j == 0, lastPatch, handle.uid, patch.dstX, patch.dstY, patch.width, patch.height, patch.format);
+      };
+      if (!sendTexturePixels(Commands::RemixApi_UpdateTextureFromMemory, patch, remixapi_texture::pixelDataSize(patch), sendHeader)) {
+        return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+      }
+    }
+  }
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
 remixapi_ErrorCode REMIXAPI_CALL remixapi_SetConfigVariable(const char* var, const char* value) {
   ASSERT_REMIXAPI_PFN_TYPE(remixapi_SetConfigVariable);
   if (!var || !value) {
@@ -518,6 +701,115 @@ remixapi_ErrorCode REMIXAPI_CALL remixapi_SetConfigVariable(const char* var, con
     ClientMessage c(Commands::RemixApi_SetConfigVariable);
     send(c, var);
     send(c, value);
+  }
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_GetConfigVariableResolved(remixapi_ConfigVariableResolvedInfo* pInfo) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_GetConfigVariableResolved);
+  if (!pInfo || pInfo->sType != REMIXAPI_STRUCT_TYPE_CONFIG_VARIABLE_RESOLVED_INFO || !pInfo->key || pInfo->key[0] == '\0') {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+  const size_t keySize = std::strlen(pInfo->key) + 1;
+  if (keySize > getMaxConfigStringSize(DeviceBridge::getWriterChannel().data->get_total_size())) {
+    return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+  }
+
+  UID currentUID = 0;
+  {
+    ClientMessage c(Commands::RemixApi_GetConfigVariableResolved);
+    currentUID = c.get_uid();
+    c.send_data(static_cast<uint32_t>(keySize), pInfo->key);
+    c.send_many(pInfo->value != nullptr, pInfo->value ? pInfo->valueSize : 0);
+  }
+  if (Result::Success != DeviceBridge::waitForCommand(Commands::Bridge_Response, 0, nullptr, true, currentUID)) {
+    Logger::err("[remixapi_GetConfigVariableResolved] No response from server.");
+    return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+  }
+
+  auto status = static_cast<remixapi_ErrorCode>(DeviceBridge::get_data());
+  if (status == REMIXAPI_ERROR_CODE_SUCCESS && pInfo->value) {
+    void* pValue = nullptr;
+    const uint32_t size = DeviceBridge::get_data(&pValue);
+    if (!pValue || !size || size > pInfo->valueSize || static_cast<const char*>(pValue)[size - 1] != '\0') {
+      status = REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+    } else {
+      std::memcpy(pInfo->value, pValue, size);
+      pInfo->valueSize = size;
+    }
+  } else if (status == REMIXAPI_ERROR_CODE_SUCCESS || status == REMIXAPI_ERROR_CODE_BUFFER_TOO_SMALL) {
+    pInfo->valueSize = DeviceBridge::get_data();
+  }
+  DeviceBridge::consumeResponse();
+  return status;
+}
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_AcquireConfigLayer(
+  const char*                 path,
+  float                       priority,
+  float                       blendThreshold,
+  remixapi_ConfigLayerHandle* out_handle) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_AcquireConfigLayer);
+  if (!path || !out_handle) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+
+  // Every call gets its own handle, which holds one reference to the runtime's layer.
+  ConfigLayerHandle newHandle;
+  UID currentUID = 0;
+  {
+    ClientMessage c(Commands::RemixApi_AcquireConfigLayer);
+    currentUID = c.get_uid();
+    send(c, path);
+    send(c, priority);
+    send(c, blendThreshold);
+    sendHandle(c, newHandle);
+  }
+
+  // The server replies with the runtime's result, which tells a missing file from a loaded one.
+  // The runtime waits for its render thread, so this waits as long as device creation does, not for the short ack timeout.
+  if (Result::Success != DeviceBridge::waitForCommand(Commands::Bridge_Response, 0, nullptr, true, currentUID)) {
+    Logger::err("[remixapi_AcquireConfigLayer] No response from server.");
+    return REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+  }
+  const auto status = static_cast<remixapi_ErrorCode>(DeviceBridge::get_data());
+  DeviceBridge::consumeResponse();
+  if (status != REMIXAPI_ERROR_CODE_SUCCESS) {
+    return status;
+  }
+
+  *out_handle = newHandle;
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_SetConfigLayerBlending(
+  remixapi_ConfigLayerHandle handle,
+  float                      strength,
+  float                      blendThreshold) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_SetConfigLayerBlending);
+  ConfigLayerHandle layerHandle(handle);
+  // The server does not send the runtime's result back, so the client rejects the values that the runtime rejects.
+  if (!layerHandle.isValid() || !std::isfinite(strength) || !std::isfinite(blendThreshold)) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+  {
+    ClientMessage c(Commands::RemixApi_SetConfigLayerBlending);
+    sendHandle(c, layerHandle);
+    send(c, strength);
+    send(c, blendThreshold);
+  }
+  return REMIXAPI_ERROR_CODE_SUCCESS;
+}
+
+remixapi_ErrorCode REMIXAPI_CALL remixapi_ReleaseConfigLayer(remixapi_ConfigLayerHandle handle) {
+  ASSERT_REMIXAPI_PFN_TYPE(remixapi_ReleaseConfigLayer);
+  ConfigLayerHandle layerHandle(handle);
+  if (!layerHandle.isValid()) {
+    return REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+  }
+  {
+    ClientMessage c(Commands::RemixApi_ReleaseConfigLayer);
+    sendHandle(c, layerHandle);
   }
   return REMIXAPI_ERROR_CODE_SUCCESS;
 }
@@ -645,6 +937,17 @@ extern "C" {
       interf.SceneInstanceUpdate = remixapi_SceneInstanceUpdate;
       interf.SceneInstanceRemove = remixapi_SceneInstanceRemove;
       interf.UpdateMaterial = remixapi_UpdateMaterial;
+      interf.SceneLightAdd = remixapi_SceneLightAdd;
+      interf.SceneLightUpdate = remixapi_SceneLightUpdate;
+      interf.SceneLightRemove = remixapi_SceneLightRemove;
+      interf.CreateTextureFromFile = remixapi_CreateTextureFromFile;
+      interf.DestroyTexture = remixapi_DestroyTexture;
+      interf.AcquireConfigLayer = remixapi_AcquireConfigLayer;
+      interf.SetConfigLayerBlending = remixapi_SetConfigLayerBlending;
+      interf.ReleaseConfigLayer = remixapi_ReleaseConfigLayer;
+      interf.CreateTextureFromMemory = remixapi_CreateTextureFromMemory;
+      interf.UpdateTextureFromMemory = remixapi_UpdateTextureFromMemory;
+      interf.GetConfigVariableResolved = remixapi_GetConfigVariableResolved;
       interf.dxvk_CreateD3D9 = remixapi_dxvk_CreateD3D9;
       interf.dxvk_RegisterD3D9Device = remixapi_dxvk_RegisterD3D9Device;
       // Fork-added Remix API entry points. dxvk-remix's d3d9.dll implements
@@ -670,7 +973,6 @@ extern "C" {
     }
 
     remixapi_version::writeClientInterface(interf, info->version, out_result);
-    remixapi::g_appRemixApiVersion = info->version;
     remixapi::g_bInterfaceInitialized = true;
 
     return REMIXAPI_ERROR_CODE_SUCCESS;

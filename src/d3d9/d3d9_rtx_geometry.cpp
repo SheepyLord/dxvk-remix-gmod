@@ -439,7 +439,7 @@ namespace dxvk {
 
     const bool collectDebugData = RtxOptions::enableInstrumentation()
       && m_parent->GetDXVKDevice()->getCommon()->getResources()
-        .getRaytracingOutput().m_primaryObjectPicking.isValid();
+        .getRaytracingOutput().m_downscaled.primaryObjectPicking.isValid();
 
     std::shared_ptr<GeometryReuseEntry> reuse = findGeometryReuse(
       geoData, maxIndexValue, geometryDescriptorHash, vertexLayoutHash, vertexShaderHash, collectDebugData);

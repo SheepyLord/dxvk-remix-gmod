@@ -28,10 +28,13 @@
 #include <pxr/usd/usd/stage.h>
 #include <pxr/usd/usdGeom/mesh.h>
 #include <pxr/usd/usdGeom/subset.h>
+#include <pxr/usd/usdGeom/pointInstancer.h>
+#include <pxr/usd/usd/primRange.h>
 #include <pxr/usd/usdSkel/bindingAPI.h>
 #include <pxr/usd/usdShade/materialBindingAPI.h>
 #include <pxr/usd/sdf/fileFormat.h>
 #include <pxr/usd/ar/resolverScopedCache.h>
+#include <pxr/usd/ar/resolver.h>
 #include <pxr/base/plug/registry.h>
 #include <pxr/usd/usdGeom/tokens.h>
 #include <pxr/usd/sdf/attributeSpec.h>
@@ -231,6 +234,60 @@ uint64_t getMaterialHash(const pxr::UsdPrim& prim, const pxr::UsdPrim& shader) {
 
 } // namespace remix
 
+namespace {
+
+// A graph node input that may point at a file
+struct GraphInputFile {
+  std::string input;  // attribute path, for the log
+  std::string value;  // the authored path
+  std::string source; // the file it resolves to, empty if none
+};
+
+// Returns the token inputs of the active OmniGraph nodes with the files they resolve to.
+// They are anchored at their authoring layer, as the runtime does (rtx_graph_usd_parser.cpp, resolveAssetPath).
+std::vector<GraphInputFile> findGraphInputFiles(const pxr::UsdStageRefPtr& stage) {
+  static const pxr::TfToken kGraphNodeType("OmniGraphNode");
+
+  pxr::ArResolver& resolver = pxr::ArGetResolver();
+  std::vector<GraphInputFile> files;
+
+  // Note: overs are visited too, replacement graphs sit under over prims
+  for (const pxr::UsdPrim& prim : pxr::UsdPrimRange::Stage(stage, pxr::UsdPrimIsActive)) {
+    if (prim.GetTypeName() != kGraphNodeType) {
+      continue;
+    }
+
+    for (const pxr::UsdAttribute& attr : prim.GetAttributes()) {
+      pxr::TfToken value;
+      if (!pxr::TfStringStartsWith(attr.GetName().GetString(), "inputs:") ||
+          attr.GetTypeName() != pxr::SdfValueTypeNames->Token || !attr.Get(&value) || value.IsEmpty()) {
+        continue;
+      }
+
+      const auto propertyStack = attr.GetPropertyStack(pxr::UsdTimeCode::Default());
+      if (propertyStack.empty()) {
+        continue;
+      }
+
+      const pxr::ArResolvedPath layerPath(propertyStack.front()->GetLayer()->GetRealPath());
+      const std::string source = resolver.Resolve(resolver.CreateIdentifier(value.GetString(), layerPath));
+
+      files.push_back({ attr.GetPath().GetString(), value.GetString(), source });
+    }
+  }
+
+  return files;
+}
+
+// Returns whether the file is inside the folder, which ends with a separator
+bool isInFolder(const std::string& file, const std::string& folder) {
+  const std::string filePath = std::filesystem::path(file).make_preferred().string();
+  const std::string folderPath = std::filesystem::path(folder).make_preferred().string();
+  return _strnicmp(filePath.c_str(), folderPath.c_str(), folderPath.length()) == 0;
+}
+
+} // namespace
+
 class UsdProcessor {
 public:
   struct Config {
@@ -247,10 +304,13 @@ public:
     bool convertToBinary = false;
     bool update = false;
     bool processAllMaterials = true;
+    bool splitRigidParts = false;
   };
 
   virtual ~UsdProcessor() = default;
-  virtual void process(const std::string& stagePath) = 0;
+
+  // Returns false when the conversion fails.
+  virtual bool process(const std::string& stagePath) = 0;
 };
 
 template<bool kConvertingToUsdg>
@@ -260,6 +320,7 @@ class UsdgConverter : public UsdProcessor {
 
   std::shared_ptr<dxvk::AssetPackage> m_package;
 
+  // Existing packages, which are read-only.
   std::list<std::shared_ptr<dxvk::AssetPackage>> m_auxPackages;
   std::shared_ptr<dxvk::AssetPackage> m_imagePackage;
   std::shared_ptr<dxvk::AssetPackage> m_geometryPackage;
@@ -277,6 +338,9 @@ class UsdgConverter : public UsdProcessor {
   std::unordered_set<uint64_t> m_processedAssetSet;
   std::list<std::string> m_tmpFilesToRemove;
 
+  // Split packages created by this conversion.
+  std::list<std::shared_ptr<dxvk::AssetPackage>> m_newPackages;
+
   int32_t m_imageCompressionLevel = 8;
   int32_t m_geometryCompressionLevel = 0;
   size_t m_imagePkgSplit = 0;
@@ -289,6 +353,7 @@ class UsdgConverter : public UsdProcessor {
   bool m_extractImages = true;
   bool m_update = false;
   bool m_processAllMaterials = true;
+  bool m_splitRigidParts = false;
 
   bool shouldProcessImages() const {
     return m_imageCompressionLevel >= 0;
@@ -333,14 +398,16 @@ class UsdgConverter : public UsdProcessor {
     if (m_imagePackage && (m_imageDataSize > m_imagePkgSplit || force)) {
       m_writer->finalizePackage(m_imagePackage);
 
-      m_auxPackages.emplace_back(std::move(m_imagePackage));
+      m_imagePackage.reset();
     }
 
     if (!m_imagePackage) {
       auto packageFilename = getNextPackageName();
       m_imagePackage = m_writer->createPackage(packageFilename);
 
-      if (!m_imagePackage) {
+      if (m_imagePackage) {
+        m_newPackages.push_back(m_imagePackage);
+      } else {
         Logger::err(str::format("Fatal: unable to create image package at ", packageFilename));
       }
 
@@ -365,14 +432,16 @@ class UsdgConverter : public UsdProcessor {
     if (m_geometryPackage && (m_geometryDataSize > m_geometryPkgSplit || force)) {
       m_writer->finalizePackage(m_geometryPackage);
 
-      m_auxPackages.emplace_back(std::move(m_geometryPackage));
+      m_geometryPackage.reset();
     }
 
     if (!m_geometryPackage) {
       auto packageFilename = getNextPackageName();
       m_geometryPackage = m_writer->createPackage(packageFilename);
 
-      if (!m_geometryPackage) {
+      if (m_geometryPackage) {
+        m_newPackages.push_back(m_geometryPackage);
+      } else {
         Logger::err(str::format("Fatal: unable to create geometry package at ", packageFilename));
       }
 
@@ -472,7 +541,8 @@ class UsdgConverter : public UsdProcessor {
       }
     }
 
-    if (m_package) {
+    // A conversion writes m_package, so it is searched only when unpacking.
+    if (!kConvertingToUsdg && m_package) {
       const uint32_t assetIdx = m_package->findAsset(cpath);
       if (assetIdx != dxvk::AssetPackage::kNoAssetIdx) {
         outPackage = m_package;
@@ -547,6 +617,12 @@ class UsdgConverter : public UsdProcessor {
       const std::string& strPath = path.GetResolvedPath();
       if (!strPath.empty()) {
         auto name = Canonize(strPath.substr(m_basePath.length()));
+
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(strPath, ec)) {
+          Logger::warn(str::format("\tSkipping image: ", name, " (", ec ? ec.message() : "not a regular file", ")"));
+          return;
+        }
 
         if (m_update) {
           std::shared_ptr<dxvk::AssetPackage> package;
@@ -691,11 +767,28 @@ class UsdgConverter : public UsdProcessor {
     }
   }
 
-  void serializeMesh(const pxr::UsdPrim& prim) {
+  // Returns whether the meshes of the replacement under the root are split into rigid parts.
+  // A replacement with a graph is not split, as UsdMod::Impl::canSplitRigidParts decides.
+  // A replacement with a point instancer is not split either.
+  // The runtime does not split the instancer's prototypes, since its fast path draws them whole
+  // (see rtx.enableReplacementInstancerMeshRendering).
+  // It splits the replacement's other meshes, and the prototypes when the fast path is disabled, as it loads them.
+  bool canSplitRigidParts(const pxr::UsdPrim& root) {
+    static const pxr::TfToken kGraphPrimType("OmniGraph");
+
+    for (const pxr::UsdPrim& prim : pxr::UsdPrimRange(root, pxr::UsdPrimIsActive)) {
+      if (prim.GetTypeName() == kGraphPrimType || prim.IsA<pxr::UsdGeomPointInstancer>()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void serializeMesh(const pxr::UsdPrim& prim, bool splitRigidParts) {
     std::unique_ptr<lss::UsdMeshImporter> processedMesh;
 
     try {
-      processedMesh = std::make_unique<lss::UsdMeshImporter>(prim, m_maxBones);
+      processedMesh = std::make_unique<lss::UsdMeshImporter>(prim, m_maxBones, splitRigidParts);
     }
     catch (dxvk::DxvkError e) {
       Logger::err(e.message());
@@ -836,6 +929,28 @@ class UsdgConverter : public UsdProcessor {
       fixupUSDAPath(path);
 
       storeBuffer(path + "/" + usdg::kIndicesName, submesh.indexBuffer);
+
+      // The submesh's own indices stay, for the replacements that do not split it.
+      // On update, a submesh without parts loses the dictionary
+      // that the earlier conversion may have left.
+      if (submesh.parts.empty()) {
+        if (m_update) {
+          usdg::SubmeshParts::clear(primSpec);
+        }
+      } else {
+        usdg::SubmeshParts parts;
+        for (size_t i = 0; i < submesh.parts.size(); ++i) {
+          const lss::UsdMeshImporter::SubMesh& part = submesh.parts[i];
+          const dxvk::AxisAlignedBoundingBox& bounds = part.boundingBox;
+          parts.addPart(part.rigidBone,
+            { bounds.minPos.x, bounds.minPos.y, bounds.minPos.z },
+            { bounds.maxPos.x, bounds.maxPos.y, bounds.maxPos.z });
+
+          storeBuffer(path + "/" + usdg::GetSubmeshPartBufferName(i, usdg::kVerticesName), part.vertexData);
+          storeBuffer(path + "/" + usdg::GetSubmeshPartBufferName(i, usdg::kIndicesName), part.indexBuffer);
+        }
+        parts.serialize(primSpec);
+      }
 
       if (m_clearBakedData) {
         usdg::ClearAttribute(submesh.prim, kIndices);
@@ -1098,7 +1213,9 @@ class UsdgConverter : public UsdProcessor {
   }
 
   // Process a mesh.
-  void processMesh(const pxr::UsdPrim& prim) {
+  // A mesh shared by several replacements is serialized once,
+  // so the first replacement to reach it decides whether it is split.
+  void processMesh(const pxr::UsdPrim& prim, bool splitRigidParts) {
     const uint64_t usdOriginHash = remix::getStrongestOpinionatedPathHash(prim);
 
     if (m_processedPrimSet.count(usdOriginHash) != 0) {
@@ -1108,7 +1225,7 @@ class UsdgConverter : public UsdProcessor {
     m_processedPrimSet.insert(usdOriginHash);
 
     if (kConvertingToUsdg) {
-      serializeMesh(prim);
+      serializeMesh(prim, splitRigidParts);
     } else {
       if (usdg::IsBaked(prim)) {
         deserializeMesh(prim);
@@ -1120,9 +1237,10 @@ class UsdgConverter : public UsdProcessor {
     }
   }
 
-  void processRootPrim(pxr::UsdPrim& rootPrim) {
+  // With splitRigidParts, the skinned meshes under the prim are split into rigid parts.
+  void processRootPrim(pxr::UsdPrim& rootPrim, bool splitRigidParts) {
     if (rootPrim.IsA<pxr::UsdGeomMesh>()) {
-      processMesh(rootPrim);
+      processMesh(rootPrim, splitRigidParts);
 
       if (!m_processAllMaterials) {
         processMaterialUser(rootPrim);
@@ -1137,7 +1255,63 @@ class UsdgConverter : public UsdProcessor {
 
     auto descendents = rootPrim.GetFilteredDescendants(pxr::UsdPrimIsActive);
     for (auto desc : descendents) {
-      processRootPrim(desc);
+      processRootPrim(desc, splitRigidParts);
+    }
+  }
+
+  // Copies the files graph inputs point at (e.g. RtxOptionLayer configs) next to the package.
+  // In a package, the runtime anchors a layer's relative path at the package folder, so the copies sit where it looks.
+  void copyGraphInputFiles(const pxr::UsdStageRefPtr& stage) {
+    const std::filesystem::path packageDir = std::filesystem::absolute(m_package->getBaseFilename()).parent_path();
+    std::error_code error;
+    // The package folder may be the mod folder found through a symlink
+    const bool packingIntoModFolder =
+      isInFolder((packageDir / "").string(), m_basePath) || std::filesystem::equivalent(packageDir, m_basePath, error);
+    std::unordered_map<std::string, std::string> sourceByTarget;
+
+    for (const GraphInputFile& file : findGraphInputFiles(stage)) {
+      // Hash, enum and option name inputs are tokens too, so only values that look like paths are reported
+      if (file.source.empty()) {
+        if (file.value.find_first_of("/\\") != std::string::npos || pxr::TfStringEndsWith(file.input, "Path")) {
+          Logger::warn(str::format("Graph input ", file.input, " = '", file.value, "' does not resolve to a file."));
+        }
+        continue;
+      }
+
+      // Layers are in the package already
+      if (!std::filesystem::is_regular_file(file.source, error) || pxr::SdfFileFormat::FindByExtension(file.source)) {
+        continue;
+      }
+
+      // Only the mod's own files are copied, and only into the package folder
+      const std::filesystem::path relative = std::filesystem::path(file.value).lexically_normal();
+      if (relative.has_root_path() || *relative.begin() == ".." || !isInFolder(file.source, m_basePath)) {
+        Logger::warn(str::format("Graph input ", file.input, " = '", file.value, "' is outside the mod folder, not copied."));
+        continue;
+      }
+
+      const std::filesystem::path target = packageDir / relative;
+      if (std::filesystem::equivalent(file.source, target, error)) {
+        continue;
+      }
+
+      // A target holds one file, and a file of the mod is never replaced
+      const auto [entry, isNewTarget] = sourceByTarget.emplace(target.string(), file.source);
+      if (!isNewTarget && entry->second == file.source) {
+        continue;
+      }
+      if (!isNewTarget || (packingIntoModFolder && std::filesystem::exists(target, error))) {
+        Logger::warn(str::format("Graph input ", file.input, " = '", file.value, "' would replace ", target.string(), ", not copied."));
+        continue;
+      }
+
+      std::filesystem::create_directories(target.parent_path(), error);
+      if (!std::filesystem::copy_file(file.source, target, std::filesystem::copy_options::overwrite_existing, error)) {
+        Logger::err(str::format("Unable to copy graph input file ", file.source, " to ", target.string(), ": ", error.message()));
+        continue;
+      }
+
+      Logger::info(str::format("Copied graph input file: ", relative.string()));
     }
   }
 
@@ -1258,14 +1432,39 @@ class UsdgConverter : public UsdProcessor {
     processLayer(rootLayer);
   }
 
+  // Removes the packages written by this conversion and restores the original package of an update.
+  void rollBack() {
+    for (const auto& package : m_newPackages) {
+      m_writer->removePackageFiles(package);
+    }
+
+    m_writer->removePackageFiles(m_package);
+
+    if (m_update) {
+      std::filesystem::rename(m_tmpFilesToRemove.front(), m_package->getBaseFilename());
+      m_tmpFilesToRemove.pop_front();
+      Logger::err("The USDG update failed. The original package is restored.");
+    } else {
+      Logger::err("The USDG conversion failed. No package is written.");
+    }
+  }
+
   // Carries the descriptors of the unchanged assets of the original package into the new one.
-  // The data stays in the original resource volumes. Assets that were re-added are not carried over.
+  // The data stays in the original resource volumes.
+  // Assets that were re-added are not carried over, unless they failed to package.
   void transferBaseAssets() {
     if (!m_update) {
       return;
     }
 
     auto basePackage = m_auxPackages.front();
+
+    // A failed asset is known only after its job has finished.
+    for (const auto& package : m_newPackages) {
+      m_writer->waitPackageJobs(package);
+    }
+
+    m_writer->waitPackageJobs(m_package);
 
     auto isOverridden = [this, basePackage](const std::string& name) {
       for (const auto& package : m_auxPackages) {
@@ -1278,8 +1477,8 @@ class UsdgConverter : public UsdProcessor {
         }
       }
 
-      for (const auto& package : { m_imagePackage, m_geometryPackage }) {
-        if (package && package->findAsset(name) != dxvk::AssetPackage::kNoAssetIdx) {
+      for (const auto& package : m_newPackages) {
+        if (package->findAsset(name) != dxvk::AssetPackage::kNoAssetIdx) {
           return true;
         }
       }
@@ -1363,10 +1562,12 @@ class UsdgConverter : public UsdProcessor {
         m_auxPackages.emplace_back(std::move(package));
       }
 
-      // If updating - find the index of last package
+      // An update continues after the highest index of the existing update packages.
       if (m_update) {
-        if (auto updatePtr = strstr(entryString.c_str(), "update_")) {
-          m_auxPackageIndex = atoi(updatePtr + strlen("update_"));
+        const std::string prefix = m_outputPackagePath.filename().string() + "_";
+        const std::string filename = entry.path().filename().string();
+        if (filename.rfind(prefix, 0) == 0) {
+          m_auxPackageIndex = std::max<int32_t>(m_auxPackageIndex, atoi(filename.c_str() + prefix.length()) + 1);
         }
       }
     }
@@ -1383,8 +1584,9 @@ public:
   UsdgConverter(const std::string& dstUsdgFilename, const Config& config);
   ~UsdgConverter() override = default;
 
-  void process(const std::string& stageFile) override {
+  bool process(const std::string& stageFile) override {
     uint64_t startUs = NowCountUs();
+    bool succeeded = true;
 
     // Load stage
     pxr::ArResolverScopedCache scopedCache;
@@ -1393,7 +1595,7 @@ public:
     if (!stage) {
       Logger::err(str::format("Fatal: unable to open a ", kConvertingToUsdg ? "USD" : "USDG",
                               " stage at ", stageFile));
-      return;
+      return false;
     }
 
     g_stageTimeUs = NowCountUs() - startUs;
@@ -1410,7 +1612,7 @@ public:
 
     // Mount packages
     if (!mountStagePackages(stage, stageFile)) {
-      return;
+      return false;
     }
 
     // Process geometry
@@ -1420,7 +1622,9 @@ public:
       for (auto child : children) {
         uint64_t hash = remix::getModelHash(child);
         if (hash != 0) {
-          processRootPrim(child);
+          const bool splitRigidParts = kConvertingToUsdg &&
+            m_splitRigidParts && shouldProcessGeometry() && canSplitRigidParts(child);
+          processRootPrim(child, splitRigidParts);
         }
       }
     }
@@ -1436,6 +1640,8 @@ public:
 
     // Process layers and finalize the package
     if (kConvertingToUsdg) {
+      // Note: before the layers, as with -binary they point the stage at layer files that do not exist yet
+      copyGraphInputFiles(stage);
       processStageLayers(stage);
 
       // Carry over the unchanged assets of the original package
@@ -1447,20 +1653,29 @@ public:
       // Finalize image package if any
       if (m_imagePackage) {
         m_writer->finalizePackage(m_imagePackage);
-        m_auxPackages.emplace_back(std::move(m_imagePackage));
+        m_imagePackage.reset();
       }
 
       // Finalize geometry package if any
       if (m_geometryPackage) {
         m_writer->finalizePackage(m_geometryPackage);
-        m_auxPackages.emplace_back(std::move(m_geometryPackage));
+        m_geometryPackage.reset();
       }
 
-      for (auto& package : m_auxPackages) {
-        m_writer->waitPackageCompletion(package);
+      // A discarded split package is fine, but the main package must be written.
+      for (const auto& package : m_newPackages) {
+        if (m_writer->waitPackageCompletion(package) == PackageResult::Failed) {
+          succeeded = false;
+        }
       }
 
-      m_writer->waitPackageCompletion(m_package);
+      if (m_writer->waitPackageCompletion(m_package) != PackageResult::Written) {
+        succeeded = false;
+      }
+
+      if (!succeeded) {
+        rollBack();
+      }
 
       for (auto file : m_tmpFilesToRemove) {
         std::filesystem::remove(file);
@@ -1485,6 +1700,8 @@ public:
       Logger::info(str::format("USD stage parse time: ", g_stageTimeUs, " us"));
       Logger::info(str::format("total time: ", g_totalTimeUs, " us"));
     }
+
+    return succeeded;
   }
 };
 
@@ -1499,6 +1716,7 @@ UsdgConverter<true>::UsdgConverter(const std::string& dstUsdgFilename, const Con
   m_maxBones = std::clamp(config.maxBoneCount, 2, 16);
   m_update = config.update;
   m_processAllMaterials = config.processAllMaterials;
+  m_splitRigidParts = config.splitRigidParts;
 
   if (m_update) {
     m_extractor = std::make_unique<AssetPackageExtractor>();
@@ -1602,6 +1820,8 @@ int main(int argc, char* argv[]) {
         "    -b N    : Maximum bone influence count per vertex. Default - 4.\n"
         "    -binary : Convert USDA into binary USD. Default - false.\n"
         "    -gm     : Process materials only in geometry nodes. Default - false.\n"
+        "    -split  : Split skinned meshes into rigid and blended parts. Default - false.\n"
+        "              A replacement with an active OmniGraph or point instancer is packaged with all its meshes unsplit.\n"
         "\n"
         "unpack command options:\n"
         "    -ni     : Do not extract images.\n"
@@ -1675,6 +1895,9 @@ int main(int argc, char* argv[]) {
     } else if (0 == strcmp(argv[arg], "-binary")) {
       config.convertToBinary = true;
       ++arg;
+    } else if (0 == strcmp(argv[arg], "-split")) {
+      config.splitRigidParts = true;
+      ++arg;
     } else {
       break;
     }
@@ -1698,6 +1921,11 @@ int main(int argc, char* argv[]) {
   }
 
   if (mode == 3) config.update = true;
+
+  if (arg >= argc) {
+    showUsage();
+    return -1;
+  }
 
   const std::string srcFilename = argv[arg];
   std::string dstFilename = arg + 1 < argc ? argv[arg + 1] : "";
@@ -1723,7 +1951,9 @@ int main(int argc, char* argv[]) {
       processor = std::make_unique<UsdgConverter<false>>(dstFilename, config);
     }
 
-    processor->process(srcFilename);
+    if (!processor->process(srcFilename)) {
+      return -1;
+    }
   } catch (const dxvk::DxvkError& e) {
     Logger::err(str::format("Fatal exception: ", e.message()));
     return -1;

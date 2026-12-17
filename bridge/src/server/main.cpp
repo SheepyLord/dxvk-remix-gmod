@@ -24,6 +24,7 @@
 #include "version.h"
 #include "module_processing.h"
 #include "remix_api.h"
+#include "texture_upload.h"
 
 #include "util_bridge_assert.h"
 #include "util_circularbuffer.h"
@@ -50,6 +51,7 @@
 #include "config/global_options.h"
 #include "server_options.h"
 #include "../client/client_options.h"
+#include "../../../src/util/util_remix_api_texture.h"
 
 #include "../tracy/tracy.hpp"
 #include <algorithm>
@@ -154,6 +156,17 @@ struct PendingSurfaceLock {
 };
 std::unordered_map<uint32_t, PendingSurfaceLock> gPendingSurfaceLocks;
 
+// RemixApi_CreateTextureFromMemory uploads whose last part has not arrived yet, by bridge texture handle.
+// The info of the first part describes the texture.
+struct PendingTextureUpload {
+  remixapi_TextureFromMemoryInfo info;
+  std::vector<uint8_t> pixels;
+  size_t receivedBytes = 0;
+};
+std::unordered_map<uint32_t, PendingTextureUpload> gPendingTextureUploads;
+
+PendingTextureBatches gPendingTextureBatches;
+
 // Mapping between client and server pointer addresses
 std::unordered_map<uint32_t, IDirect3DDevice9*> gpD3DDevices;
 std::unordered_map<uint32_t, IDirect3DResource9*> gpD3DResources; // For Textures, Buffers, and Surfaces
@@ -179,6 +192,8 @@ bool gbBridgeRunning = true;
 HANDLE hWait;
 
 namespace {
+constexpr auto readTextureData = [](auto... args) { return DeviceBridge::get_data(args...); };
+
 template<typename SerializableT>
 static void deserializeFromQueue(SerializableT& serializableT) {
   static_assert(is_serializable_v<SerializableT>, "deserializeRemixApiT(...)  may only be called with defined Serializable<T> types");
@@ -190,6 +205,22 @@ static void deserializeFromQueue(SerializableT& serializableT) {
   serializableT = std::move(dslz);
 }
 
+// Replaces a bridge texture handle with the Remix one.
+// A null handle stays null.
+// A handle without a Remix texture, such as one from a failed create, becomes null.
+void mapTextureHandle(remixapi_TextureHandle& handle, const char* pCommand) {
+  if (handle == nullptr) {
+    return;
+  }
+  const auto it = TextureHandle::s_handleMap.find(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(handle)));
+  if (it == TextureHandle::s_handleMap.end()) {
+    Logger::err(format_string("[%s] Invalid texture handle!", pCommand));
+    handle = nullptr;
+    return;
+  }
+  handle = it->second;
+}
+
 // Holds the deserialized extensions of a material info, so they need no heap allocations.
 struct MaterialExtensions {
   serialize::MaterialInfoOpaque opaque;
@@ -198,7 +229,8 @@ struct MaterialExtensions {
   serialize::MaterialInfoPortal portal;
 };
 
-// Reads a material info and its extensions from the queue, and chains the extensions to the info.
+// Reads a material info and its extensions from the queue, chains the extensions to the info,
+// and replaces the bridge texture handles with the Remix ones.
 void pullMaterialInfo(serialize::MaterialInfo& matInfo, MaterialExtensions& exts, const char* pCommand) {
   memset(&exts, 0, sizeof(MaterialExtensions));
 
@@ -251,6 +283,17 @@ void pullMaterialInfo(serialize::MaterialInfo& matInfo, MaterialExtensions& exts
       }
     }
     bMatExtExists = remixapi::pullBool();
+  }
+
+  for (remixapi_TextureHandle* pTexture : { &matInfo.albedoTexture, &matInfo.normalTexture, &matInfo.tangentTexture,
+                                            &matInfo.emissiveTexture, &exts.opaque.roughnessTexture,
+                                            &exts.opaque.metallicTexture, &exts.opaque.heightTexture,
+                                            &exts.opaqueSubsurface.subsurfaceTransmittanceTexture,
+                                            &exts.opaqueSubsurface.subsurfaceThicknessTexture,
+                                            &exts.opaqueSubsurface.subsurfaceSingleScatteringAlbedoTexture,
+                                            &exts.opaqueSubsurface.subsurfaceRadiusTexture,
+                                            &exts.translucent.transmittanceTexture }) {
+    mapTextureHandle(*pTexture, pCommand);
   }
 }
 
@@ -361,6 +404,100 @@ void pullInstanceInfo(serialize::InstanceInfo& instInfo, InstanceExtensions& ext
     }
     bInstExtExists = remixapi::pullBool();
   }
+}
+
+// Holds the deserialized extensions of a light info, so they need no heap allocations.
+struct LightExtensions {
+  serialize::LightInfoSphere sphere;
+  serialize::LightInfoRect rect;
+  serialize::LightInfoDisk disk;
+  serialize::LightInfoCylinder cylinder;
+  serialize::LightInfoDistant distant;
+  serialize::LightInfoDome dome;
+  serialize::LightInfoUSD usd;
+};
+
+// Reads a light info and its extensions from the queue, chains the extensions to the info,
+// and replaces the bridge texture handle of a dome light with the Remix one.
+void pullLightInfo(serialize::LightInfo& lightInfo, LightExtensions& exts, const char* pCommand) {
+  memset(&exts, 0, sizeof(LightExtensions));
+
+  const auto lightSType = remixapi::pullSType();
+  assert(lightSType == REMIXAPI_STRUCT_TYPE_LIGHT_INFO);
+  deserializeFromQueue(lightInfo);
+  lightInfo.pNext = nullptr;
+
+  bool bLightExtExists = remixapi::pullBool();
+  auto* pInfoProto = &getInfoProto(lightInfo);
+  while(bLightExtExists) {
+    const auto extSType = remixapi::pullSType();
+    switch (extSType) {
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_SPHERE_EXT:
+      {
+        assert(!exts.sphere.pNext);
+        deserializeFromQueue(exts.sphere);
+        pInfoProto->pNext = &(exts.sphere);
+        pInfoProto = &getInfoProto(exts.sphere);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_RECT_EXT:
+      {
+        assert(!exts.rect.pNext);
+        deserializeFromQueue(exts.rect);
+        pInfoProto->pNext = &(exts.rect);
+        pInfoProto = &getInfoProto(exts.rect);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DISK_EXT:
+      {
+        assert(!exts.disk.pNext);
+        deserializeFromQueue(exts.disk);
+        pInfoProto->pNext = &(exts.disk);
+        pInfoProto = &getInfoProto(exts.disk);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_CYLINDER_EXT:
+      {
+        assert(!exts.cylinder.pNext);
+        deserializeFromQueue(exts.cylinder);
+        pInfoProto->pNext = &(exts.cylinder);
+        pInfoProto = &getInfoProto(exts.cylinder);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DISTANT_EXT:
+      {
+        assert(!exts.distant.pNext);
+        deserializeFromQueue(exts.distant);
+        pInfoProto->pNext = &(exts.distant);
+        pInfoProto = &getInfoProto(exts.distant);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DOME_EXT:
+      {
+        assert(!exts.dome.pNext);
+        deserializeFromQueue(exts.dome);
+        pInfoProto->pNext = &(exts.dome);
+        pInfoProto = &getInfoProto(exts.dome);
+        break;
+      }
+      case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_USD_EXT:
+      {
+        assert(!exts.usd.pNext);
+        deserializeFromQueue(exts.usd);
+        pInfoProto->pNext = &(exts.usd);
+        pInfoProto = &getInfoProto(exts.usd);
+        break;
+      }
+      default:
+      {
+        Logger::warn(format_string("[%s] Unknown sType. Skipping.", pCommand));
+        break;
+      }
+    }
+    bLightExtExists = remixapi::pullBool();
+  }
+
+  mapTextureHandle(exts.dome.colorTexture, pCommand);
 }
 }
 
@@ -3299,95 +3436,9 @@ void ProcessDeviceCommandQueue() {
 
       case RemixApi_CreateLight:
       {
-        // Rather than allocate deserialized struct extensions on the heap,
-        // allocate them locally, since we know only one instance will be
-        // supported at a time
-        struct LightExtensions {
-          serialize::LightInfoSphere sphere;
-          serialize::LightInfoRect rect;
-          serialize::LightInfoDisk disk;
-          serialize::LightInfoCylinder cylinder;
-          serialize::LightInfoDistant distant;
-          serialize::LightInfoDome dome;
-          serialize::LightInfoUSD usd;
-        } exts;
-        memset(&exts, 0, sizeof(LightExtensions));
-
-        const auto lightSType = remixapi::pullSType();
-        assert(lightSType == REMIXAPI_STRUCT_TYPE_LIGHT_INFO);
         serialize::LightInfo lightInfo;
-        deserializeFromQueue(lightInfo);
-        lightInfo.pNext = nullptr;
-
-        bool bLightExtExists = remixapi::pullBool();
-        auto* pInfoProto = &getInfoProto(lightInfo);
-        while(bLightExtExists) {
-          const auto extSType = remixapi::pullSType();
-          switch (extSType) {
-            case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_SPHERE_EXT:
-            {
-              assert(!exts.sphere.pNext);
-              deserializeFromQueue(exts.sphere);
-              pInfoProto->pNext = &(exts.sphere);
-              pInfoProto = &getInfoProto(exts.sphere);
-              break;
-            }
-            case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_RECT_EXT:
-            {
-              assert(!exts.rect.pNext);
-              deserializeFromQueue(exts.rect);
-              pInfoProto->pNext = &(exts.rect);
-              pInfoProto = &getInfoProto(exts.rect);
-              break;
-            }
-            case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DISK_EXT:
-            {
-              assert(!exts.disk.pNext);
-              deserializeFromQueue(exts.disk);
-              pInfoProto->pNext = &(exts.disk);
-              pInfoProto = &getInfoProto(exts.disk);
-              break;
-            }
-            case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_CYLINDER_EXT:
-            {
-              assert(!exts.cylinder.pNext);
-              deserializeFromQueue(exts.cylinder);
-              pInfoProto->pNext = &(exts.cylinder);
-              pInfoProto = &getInfoProto(exts.cylinder);
-              break;
-            }
-            case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DISTANT_EXT:
-            {
-              assert(!exts.distant.pNext);
-              deserializeFromQueue(exts.distant);
-              pInfoProto->pNext = &(exts.distant);
-              pInfoProto = &getInfoProto(exts.distant);
-              break;
-            }
-            case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_DOME_EXT:
-            {
-              assert(!exts.dome.pNext);
-              deserializeFromQueue(exts.dome);
-              pInfoProto->pNext = &(exts.dome);
-              pInfoProto = &getInfoProto(exts.dome);
-              break;
-            }
-            case REMIXAPI_STRUCT_TYPE_LIGHT_INFO_USD_EXT:
-            {
-              assert(!exts.usd.pNext);
-              deserializeFromQueue(exts.usd);
-              pInfoProto->pNext = &(exts.usd);
-              pInfoProto = &getInfoProto(exts.usd);
-              break;
-            }
-            default:
-            {
-              Logger::warn("[RemixApi_CreateLight] Unknown sType. Skipping.");
-              break;
-            }
-          }
-          bLightExtExists = remixapi::pullBool();
-        }
+        LightExtensions exts;
+        pullLightInfo(lightInfo, exts, "RemixApi_CreateLight");
 
         auto bridgeHandle = DeviceBridge::get_data();
         remixapi_LightHandle lightHandle = nullptr;
@@ -3434,6 +3485,46 @@ void ProcessDeviceCommandQueue() {
         std::string value_str((const char*) value_ptr, value_size);
 
         remixapi::g_remix.SetConfigVariable(var_str.c_str(), value_str.c_str());
+        break;
+      }
+
+      case RemixApi_GetConfigVariableResolved:
+      {
+        void* pKey = nullptr;
+        const uint32_t keySize = DeviceBridge::get_data(&pKey);
+        const uint32_t wantsValue = DeviceBridge::get_data();
+        const uint32_t capacity = DeviceBridge::get_data();
+        auto info = remixapi_ConfigVariableResolvedInfo_init();
+        info.key = static_cast<const char*>(pKey);
+        std::string value;
+        remixapi_ErrorCode status = REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+        if (!info.key || !keySize || info.key[keySize - 1] != '\0') {
+          status = REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS;
+        } else if (remixapi::g_remix.GetConfigVariableResolved) {
+          // Allocate only the size reported by the runtime. The value can grow between reads.
+          info.value = wantsValue ? value.data() : nullptr;
+          status = remixapi::g_remix.GetConfigVariableResolved(&info);
+          while (status == REMIXAPI_ERROR_CODE_BUFFER_TOO_SMALL || status == REMIXAPI_ERROR_CODE_SUCCESS) {
+            if (info.valueSize > getMaxConfigStringSize(DeviceBridge::getWriterChannel().data->get_total_size())) {
+              status = REMIXAPI_ERROR_CODE_GENERAL_FAILURE;
+              break;
+            }
+            if (status == REMIXAPI_ERROR_CODE_SUCCESS || info.valueSize > capacity) {
+              break;
+            }
+            value.resize(info.valueSize);
+            info.value = value.data();
+            status = remixapi::g_remix.GetConfigVariableResolved(&info);
+          }
+        }
+
+        ServerMessage c(Commands::Bridge_Response, currentUID);
+        c.send_data(static_cast<uint32_t>(status));
+        if (status == REMIXAPI_ERROR_CODE_SUCCESS && wantsValue) {
+          c.send_data(info.valueSize, info.value);
+        } else if (status == REMIXAPI_ERROR_CODE_SUCCESS || status == REMIXAPI_ERROR_CODE_BUFFER_TOO_SMALL) {
+          c.send_data(info.valueSize);
+        }
         break;
       }
 
@@ -3520,6 +3611,195 @@ void ProcessDeviceCommandQueue() {
         } else {
           if (remixapi::g_remix.SceneInstanceRemove) {
             remixapi::g_remix.SceneInstanceRemove(handle);
+          }
+          handle.invalidate();
+        }
+        break;
+      }
+
+      case RemixApi_SceneLightAdd:
+      {
+        serialize::LightInfo lightInfo;
+        LightExtensions exts;
+        pullLightInfo(lightInfo, exts, "RemixApi_SceneLightAdd");
+
+        auto bridgeHandle = DeviceBridge::get_data();
+        remixapi_SceneLightHandle remixApiHandle = nullptr;
+        if (remixapi::g_remix.SceneLightAdd &&
+            remixapi::g_remix.SceneLightAdd(&lightInfo, &remixApiHandle) == REMIXAPI_ERROR_CODE_SUCCESS) {
+          SceneLightHandle(bridgeHandle, remixApiHandle);
+        } else {
+          Logger::err("[RemixApi_SceneLightAdd] Remix API call failed!");
+        }
+        break;
+      }
+
+      case RemixApi_SceneLightUpdate:
+      {
+        SceneLightHandle handle(DeviceBridge::get_data());
+        serialize::LightInfo lightInfo;
+        LightExtensions exts;
+        pullLightInfo(lightInfo, exts, "RemixApi_SceneLightUpdate");
+        if (!handle.isValid()) {
+          Logger::err("[RemixApi_SceneLightUpdate] Invalid scene light handle!");
+        } else if (remixapi::g_remix.SceneLightUpdate) {
+          if (remixapi::g_remix.SceneLightUpdate(handle, &lightInfo) != REMIXAPI_ERROR_CODE_SUCCESS) {
+            Logger::err("[RemixApi_SceneLightUpdate] Remix API call failed!");
+          }
+        }
+        break;
+      }
+
+      case RemixApi_SceneLightRemove:
+      {
+        SceneLightHandle handle(DeviceBridge::get_data());
+        if (!handle.isValid()) {
+          Logger::err("[RemixApi_SceneLightRemove] Invalid scene light handle!");
+        } else {
+          if (remixapi::g_remix.SceneLightRemove) {
+            remixapi::g_remix.SceneLightRemove(handle);
+          }
+          handle.invalidate();
+        }
+        break;
+      }
+
+      case RemixApi_CreateTextureFromFile:
+      {
+        void* pPath = nullptr;
+        const uint32_t pathSize = DeviceBridge::getReaderChannel().data->pull(&pPath);
+        const std::wstring path(static_cast<const wchar_t*>(pPath), pathSize / sizeof(wchar_t));
+
+        auto bridgeHandle = DeviceBridge::get_data();
+        remixapi_TextureHandle remixApiHandle = nullptr;
+        if (remixapi::g_remix.CreateTextureFromFile &&
+            remixapi::g_remix.CreateTextureFromFile(path.c_str(), &remixApiHandle) == REMIXAPI_ERROR_CODE_SUCCESS) {
+          TextureHandle(bridgeHandle, remixApiHandle);
+        } else {
+          Logger::err("[RemixApi_CreateTextureFromFile] Remix API call failed!");
+        }
+        break;
+      }
+
+      case RemixApi_CreateTextureFromMemory:
+      {
+        // Each part repeats the info and carries one byte range of the pixels as blobs, see util_uploadparts.h.
+        // The first part starts the upload, and the last one creates the texture.
+        const uint32_t bridgeHandle = DeviceBridge::get_data();
+        remixapi_TextureFromMemoryInfo info = {};
+        {
+          info.sType = REMIXAPI_STRUCT_TYPE_TEXTURE_FROM_MEMORY_INFO;
+          DeviceBridge::copy_data(info.hash);
+          info.width = DeviceBridge::get_data();
+          info.height = DeviceBridge::get_data();
+          info.format = static_cast<remixapi_ImageFormat>(DeviceBridge::get_data());
+          info.purpose = static_cast<remixapi_TexturePurpose>(DeviceBridge::get_data());
+          info.flags = DeviceBridge::get_data();
+        }
+        const uint32_t partOffset = DeviceBridge::get_data();
+        const uint32_t partSize = DeviceBridge::get_data();
+
+        PendingTextureUpload& upload = gPendingTextureUploads[bridgeHandle];
+        if (partOffset == 0) {
+          upload = { info, std::vector<uint8_t>(remixapi_texture::pixelDataSize(info)) };
+        }
+        std::vector<uint8_t>& pixels = upload.pixels;
+        const size_t partEnd = size_t(partOffset) + partSize;
+        if (!pullTexturePart(readTextureData, partOffset, partSize, upload.receivedBytes, &pixels)) {
+          Logger::err(format_string("[RemixApi_CreateTextureFromMemory] Bytes %zu to %zu of texture handle %u do not follow "
+                                    "its %zu received bytes of %zu.", size_t(partOffset), partEnd, bridgeHandle,
+                                    upload.receivedBytes, pixels.size()));
+          gPendingTextureUploads.erase(bridgeHandle);
+          break;
+        }
+        upload.receivedBytes = partEnd;
+        if (partEnd < pixels.size()) {
+          break;
+        }
+
+        upload.info.pixelData = pixels.data();
+        remixapi_TextureHandle remixApiHandle = nullptr;
+        if (remixapi::g_remix.CreateTextureFromMemory &&
+            remixapi::g_remix.CreateTextureFromMemory(&upload.info, &remixApiHandle) == REMIXAPI_ERROR_CODE_SUCCESS) {
+          TextureHandle(bridgeHandle, remixApiHandle);
+        } else {
+          Logger::err("[RemixApi_CreateTextureFromMemory] Remix API call failed!");
+        }
+        gPendingTextureUploads.erase(bridgeHandle);
+        break;
+      }
+
+      case RemixApi_UpdateTextureFromMemory:
+      {
+        pullTextureUpdate(readTextureData, currentUID, gPendingTextureBatches, TextureHandle::s_handleMap, remixapi::g_remix.UpdateTextureFromMemory);
+        break;
+      }
+
+      case RemixApi_DestroyTexture:
+      {
+        // A failed create leaves its ID unmapped, and the handle constructor asserts on an unmapped ID.
+        const uint32_t uid = DeviceBridge::get_data();
+        if (TextureHandle::s_handleMap.find(uid) == TextureHandle::s_handleMap.cend()) {
+          Logger::err("[RemixApi_DestroyTexture] Invalid texture handle!");
+          break;
+        }
+        TextureHandle handle(uid);
+        if (remixapi::g_remix.DestroyTexture) {
+          remixapi::g_remix.DestroyTexture(handle);
+        }
+        handle.invalidate();
+        break;
+      }
+
+      case RemixApi_AcquireConfigLayer:
+      {
+        void* pPath = nullptr;
+        const uint32_t pathSize = DeviceBridge::getReaderChannel().data->pull(&pPath);
+        const std::string path(static_cast<const char*>(pPath), pathSize);
+        float priority = 0.0f;
+        float blendThreshold = 0.0f;
+        DeviceBridge::copy_data(priority);
+        DeviceBridge::copy_data(blendThreshold);
+        auto bridgeHandle = DeviceBridge::get_data();
+
+        remixapi_ConfigLayerHandle remixApiHandle = nullptr;
+        remixapi_ErrorCode status = REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+        if (remixapi::g_remix.AcquireConfigLayer) {
+          status = remixapi::g_remix.AcquireConfigLayer(path.c_str(), priority, blendThreshold, &remixApiHandle);
+        }
+        if (status == REMIXAPI_ERROR_CODE_SUCCESS) {
+          ConfigLayerHandle(bridgeHandle, remixApiHandle);
+        } else {
+          Logger::err("[RemixApi_AcquireConfigLayer] Remix API call failed!");
+        }
+        ServerMessage c(Commands::Bridge_Response, currentUID);
+        c.send_data(static_cast<uint32_t>(status));
+        break;
+      }
+
+      case RemixApi_SetConfigLayerBlending:
+      {
+        ConfigLayerHandle handle(DeviceBridge::get_data());
+        float strength = 0.0f;
+        float blendThreshold = 0.0f;
+        DeviceBridge::copy_data(strength);
+        DeviceBridge::copy_data(blendThreshold);
+        if (!handle.isValid()) {
+          Logger::err("[RemixApi_SetConfigLayerBlending] Invalid config layer handle!");
+        } else if (remixapi::g_remix.SetConfigLayerBlending) {
+          remixapi::g_remix.SetConfigLayerBlending(handle, strength, blendThreshold);
+        }
+        break;
+      }
+
+      case RemixApi_ReleaseConfigLayer:
+      {
+        ConfigLayerHandle handle(DeviceBridge::get_data());
+        if (!handle.isValid()) {
+          Logger::err("[RemixApi_ReleaseConfigLayer] Invalid config layer handle!");
+        } else {
+          if (remixapi::g_remix.ReleaseConfigLayer) {
+            remixapi::g_remix.ReleaseConfigLayer(handle);
           }
           handle.invalidate();
         }

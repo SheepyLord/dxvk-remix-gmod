@@ -44,8 +44,10 @@ namespace dxvk {
     camera.prevWorldToProjectionJittered = matrix(camera.prevWorldToProjectionJittered) * prevEyeReflection;
     camera.prevTranslatedWorldToView = flip * matrix(camera.prevTranslatedWorldToView);
     camera.prevTranslatedWorldToProjection = matrix(camera.prevTranslatedWorldToProjection) * flip;
-    static_assert(sizeof(camera) == sizeof(inputs.camera));
-    std::memcpy(&inputs.camera, &camera, sizeof(camera));
+    // Remix's Camera is NUMOS's copy with upstream's previousCameraPositionDelta and pad0 appended (16 bytes);
+    // NUMOS reads the shared part only, so that part is what is copied.
+    static_assert(sizeof(camera) == sizeof(inputs.camera) + 16);
+    std::memcpy(&inputs.camera, &camera, sizeof(inputs.camera));
     std::memcpy(inputs.viewToWorld, &camera.viewToWorld, sizeof(inputs.viewToWorld));
     inputs.cameraForward = inputs.cameraForward * -1.f;
     inputs.opaqueTlas = 0;

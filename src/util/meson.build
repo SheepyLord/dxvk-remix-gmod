@@ -57,6 +57,8 @@ util_src = files([
 
   'util_crash_report.h',
 
+  'util_sentry_database.h',
+
   'util_threadpool.h',
   'util_atomic_queue.h',
   'util_worker_idle.h',
@@ -65,6 +67,7 @@ util_src = files([
   'util_renderprocessor.h',
   
   'util_version.h',
+  'util_remix_api_texture.h',
   'util_remix_api_version.h',
 
   'util_global_time.cpp',

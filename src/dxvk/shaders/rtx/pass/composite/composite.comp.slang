@@ -58,13 +58,6 @@
 #include "rtx/pass/composite/composite_sky.slangh"
 #endif
 
-float3 sampleDomeLightTexture(Sampler2D<float3> DomeLight, float3 worldDirection, float4x4 worldToDomeLightTransform)
-{
-  float3 domeSampleDirection = mul(worldToDomeLightTransform, float4(worldDirection, 0.0f)).xyz;
-  float2 sampleUV = cartesianDirectionToLatLongSphere(domeSampleDirection);
-  return DomeLight.SampleLevel(sampleUV, 0).xyz;
-}
-
 void preCompositeDebugView(uint2 pixelCoordinate, uint2 compactedCoordinate, bool pixelIsActive)
 {
   // Debug views that need to run before the active early-out so they cover every pixel.
@@ -92,7 +85,28 @@ void preCompositeDebugView(uint2 pixelCoordinate, uint2 compactedCoordinate, boo
   case DEBUG_VIEW_SPARSE_RENDERING_ACTIVE_PIXELS_OUTPUT_SCALE:
   {
     const float rate = SparseRenderingPixelSamplingRate[pixelCoordinate];
-    storeInDebugView(pixelCoordinate, rate > 0.f ? 1.0 / rate : 0.f);
+    storeInDebugView(pixelCoordinate, rate > 0.f ? calculateRadianceScaleFromSamplingRate(rate, cb.sparseRenderingArgs) : 0.f);
+    break;
+  }
+
+  // Shows the rate relative to its 5x5 neighborhood's average, halved, so mid grey is an even density and white is twice it.
+  case DEBUG_VIEW_SPARSE_RENDERING_RATE_CONTRAST:
+  {
+    const int2 maxPixel = int2(cb.camera.resolution) - 1;
+    float rateSum = 0.0f;
+    [unroll]
+    for (int y = -2; y <= 2; ++y)
+    {
+      [unroll]
+      for (int x = -2; x <= 2; ++x)
+      {
+        rateSum += SparseRenderingPixelSamplingRate[clamp(int2(pixelCoordinate) + int2(x, y), int2(0, 0), maxPixel)];
+      }
+    }
+
+    const float averageRate = rateSum / 25.0f;
+    const float rate = SparseRenderingPixelSamplingRate[pixelCoordinate];
+    storeInDebugView(pixelCoordinate, averageRate > 0.0f ? 0.5f * rate / averageRate : 0.0f);
     break;
   }
 
@@ -669,7 +683,8 @@ void applyVolumetricLighting(
   radianceOutput += remodulatedTotalSecondaryRadiance * volumeAttenuation;
 }
 
-void applySkyContribution(
+// Returns the sky radiance it added.
+vec3 applySkyContribution(
   uint2 pixelCoordinate,
   CameraDirections primaryRayDirections,
   bool primaryMiss,
@@ -686,15 +701,25 @@ void applySkyContribution(
   // A zero scale marks an inactive sparse miss, whose sky comes from ray reconstruction.
   if (!primaryMiss || radianceScale == 0.f)
   {
-    return;
+    return vec3(0.0f);
   }
 
   vec3 skyContribution;
 #if COMPOSITE_SKY_PROVIDER
+  // The Remix API's sky layers (its dome light and sky meshes) replace the sky behind the clouds.
+  // Upstream rasterizes them into the sky matte and the sky probe, and composites them from there.
   vec3 domeLightRadiance = vec3(0.0f);
-  if (cb.domeLightArgs.active)
+  if (cb.skyHostOverride)
   {
-    domeLightRadiance = cb.domeLightArgs.radiance * sampleDomeLightTexture(SkyLight, primaryRayDirections.worldDirection, cb.domeLightArgs.worldToLightTransform);
+    if (cb.skyUseProbeForPrimaryRays)
+    {
+      domeLightRadiance = cb.skyBrightness * SkyProbe.SampleLevel(primaryRayDirections.worldDirection, 0);
+    }
+    else
+    {
+      const vec2 screenUV = cameraPixelCoordinateToScreenUV(cb.camera, pixelCoordinate);
+      domeLightRadiance = cb.skyBrightness * SkyLight.SampleLevel(screenUV, 0);
+    }
   }
   const vec3 skyWeight = volumeAttenuation * skyThroughput;
   skyContribution = skyWeight * compositePrimarySky(
@@ -704,17 +729,11 @@ void applySkyContribution(
     skyLayer += skyWeight * compositeSkyLayerOverSky(pixelCoordinate, primaryRayDirections.worldDirection, cameraMiss) * radianceScale;
   }
 #else
-  if (!cb.domeLightArgs.active)
-  {
-    // Sky radiance (rasterized SkyProbe cubemap for skyMode==0, Hillaire
-    // atmosphere for skyMode==1) is already accumulated into SharedRadiance
-    // by the primary-miss handler in geometry_resolver.slangh. Adding SkyMatte
-    // here as well double-counts the sky (NV-DXVK fork bug since sync 1448e4e77).
-    return;
-  }
-
-  skyContribution = cb.domeLightArgs.radiance * sampleDomeLightTexture(SkyLight, primaryRayDirections.worldDirection, cb.domeLightArgs.worldToLightTransform) * volumeAttenuation;
-
+  // Sky radiance (the rasterized sky matte or SkyProbe cubemap for skyMode==0, which also hold
+  // the Remix API's sky layers, and the Hillaire atmosphere for skyMode==1) is already accumulated
+  // into SharedRadiance by the primary-miss handler in geometry_resolver.slangh. Adding SkyMatte
+  // here as well double-counts the sky (NV-DXVK fork bug since sync 1448e4e77).
+  skyContribution = vec3(0.0f);
 #endif
 
   if (cb.sparseRenderingArgs.mode != SparseRenderingMode::Off &&
@@ -724,6 +743,7 @@ void applySkyContribution(
   }
 
   radianceOutput += skyContribution;
+  return skyContribution;
 }
 
 // Aerial perspective (Hillaire EGSR 2020, Section 5.4): the atmosphere's
@@ -745,8 +765,9 @@ void applyAerialPerspective(
   vec3 volumeAttenuation,
   inout vec3 radianceOutput)
 {
+  // The Remix API's sky layers replace the atmosphere's sky, so they take its air with it.
   if (cb.atmosphereArgs.aerialPerspectiveLutSize == 0 ||
-      cb.domeLightArgs.active ||
+      cb.skyHostOverride ||
       primaryMiss ||
       viewDistance <= 0.0f)
   {
@@ -787,14 +808,17 @@ void applyAerialPerspective(
   radianceOutput = radianceOutput * transmittance + inScatter;
 }
 
+// Returns the transmittance of the fog, and outputs the fog radiance blended in.
 float applyFog(
   float viewDistance,
   float radianceScale,
 #if COMPOSITE_SKY_PROVIDER
   bool primaryMiss,
 #endif
-  inout vec3 radianceOutput)
+  inout vec3 radianceOutput,
+  out vec3 fogRadiance)
 {
+  fogRadiance = vec3(0.0f);
   if (cb.volumeArgs.enable)
   {
     return 1.0f; // Volumetric fog is applied in volume integration
@@ -819,6 +843,7 @@ float applyFog(
 
   // Blend fog over output
   radianceOutput = lerp(radianceOutput, fogColor.rgb, fogColor.a);
+  fogRadiance = fogColor.rgb * fogColor.a;
 
   return 1.0f - fogColor.a;
 }
@@ -840,7 +865,7 @@ float calculateRadianceScale(uint2 pixelCoordinate, bool pixelIsActive, bool pri
     return 0.f;
   }
 
-  return calculateRadianceScaleFromSamplingRate(SparseRenderingPixelSamplingRate[pixelCoordinate]);
+  return calculateRadianceScaleFromSamplingRate(SparseRenderingPixelSamplingRate[pixelCoordinate], cb.sparseRenderingArgs);
 }
 
 // Volumetric in-scatter is integrated at active pixels independently of sparse sky composition; full-rate volumetrics need no scale.
@@ -854,7 +879,7 @@ float calculateVolumetricRadianceScale(uint2 pixelCoordinate, bool pixelIsActive
     return 1.f;
   }
 
-  return calculateRadianceScaleFromSamplingRate(SparseRenderingPixelSamplingRate[pixelCoordinate]);
+  return calculateRadianceScaleFromSamplingRate(SparseRenderingPixelSamplingRate[pixelCoordinate], cb.sparseRenderingArgs);
 }
 
 vec4 compositeResult(
@@ -868,7 +893,8 @@ vec4 compositeResult(
   out float cloudCoverage,
   out vec3 skyLayer,
 #endif
-  out float controlMaskTransmittance)
+  out float controlMaskTransmittance,
+  out float noiselessLuminance)
 {
   RNG randomState = createRNG(pixelCoordinate, cb.frameIdx, 0);
 
@@ -955,6 +981,17 @@ vec4 compositeResult(
   // Note: The primary hit accumulated radiance value is not affected by the throughput (rather takes attenuation into account
   // while accumulating already), so it can be added in here without issue.
   radianceOutput += remodulatedTotalPrimaryRadiance * volumeAttenuation;
+
+  // Tracks the part of the radiance that comes from sampling, through the same affine steps as the radiance.
+  // The rest is what composite renders at every pixel whether or not it is active.
+  vec3 sampledRadiance = (remodulatedTotalPrimaryRadiance + remodulatedTotalSecondaryRadiance) * volumeAttenuation;
+  const bool sparseVolumetrics = primaryMiss
+    ? bool(cb.sparseRenderingArgs.enableSparseVolumetricsPrimaryMiss)
+    : bool(cb.sparseRenderingArgs.enableSparseVolumetricsPrimaryHit);
+  if (sparseVolumetrics)
+  {
+    sampledRadiance += volumetricPreintegratedRadiance * volumetricRadianceScale;
+  }
 
   // Note: Shared radiance should always be pre-attenuated so no need to factor that in here - it contains multiple layers of signal so each contribution must be attenuated inline.
   radianceOutput += sharedRadiance;
@@ -1043,18 +1080,29 @@ vec4 compositeResult(
 
   alphaBlendOutput += alphaBlendEmission;
 
-  // The attenuation in front of the sky is compacted, so inactive pixels take its dense luminance.
-  const vec3 skyThroughput = pixelIsActive
-    ? saturate(primaryAttenuation)
-    : vec3(foreground.attenuation);
+  // Foreground particles transmit only part of the sky behind them, and additive layers none of it (upstream's 90ede8a5c).
+  // The sky's transmission is dense, so inactive pixels read it as well as active ones.
+  const vec3 skyThroughput = saturate(unpackAttenuation(PrimarySkyAttenuation[pixelCoordinate]));
 #endif
 
   // Add sky radiance
-  applySkyContribution(pixelCoordinate, primaryRayDirections, primaryMiss, radianceScale, volumeAttenuation,
+  // Under sparse miss composition, the sky and the fog at a miss are sampled.
+  const bool isSparseMiss = primaryMiss && cb.sparseRenderingArgs.enableSparsePrimaryRayMissComposition;
 #if COMPOSITE_SKY_PROVIDER
-    skyThroughput, true, cloudCoverage, skyLayer,
+  const vec3 skyContribution =
+    applySkyContribution(pixelCoordinate, primaryRayDirections, primaryMiss, radianceScale, volumeAttenuation,
+      skyThroughput, true, cloudCoverage, skyLayer,
+      radianceOutput);
+#else
+  // Foreground particles transmit only part of the sky behind them.
+  const vec3 skyAttenuation = primaryMiss ? volumeAttenuation * unpackAttenuation(PrimarySkyAttenuation[pixelCoordinate]) : volumeAttenuation;
+  const vec3 skyContribution =
+    applySkyContribution(pixelCoordinate, primaryRayDirections, primaryMiss, radianceScale, skyAttenuation, radianceOutput);
 #endif
-    radianceOutput);
+  if (isSparseMiss)
+  {
+    sampledRadiance += skyContribution;
+  }
 
 #if COMPOSITE_SKY_PROVIDER
   if (primaryMiss && radianceScale == 0.0f)
@@ -1066,40 +1114,80 @@ vec4 compositeResult(
 
   // Blend distant primary surfaces into the sky, keeping the volumetric inscattering in front of them
   // WARN: 'rtx.sparseRendering.enableSparsePrimaryRayMissComposition' ON makes the fade end shimmer against the sky
-  if (cb.viewDistanceArgs.distanceMode == viewDistanceModeCoherentNoiseSmoothPrimary && !primaryMiss)
+  bool blendIntoSky = cb.viewDistanceArgs.distanceMode == viewDistanceModeCoherentNoiseSmoothPrimary && !primaryMiss;
+
+  // A PSR pixel that stores the miss view Z fades only when the view distance discarded the hit of its path.
+  // A PSR path that left the scene already holds its attenuated sky.
+  if (blendIntoSky && primaryLinearViewZ == cb.primaryDirectMissLinearViewZ)
+  {
+    blendIntoSky = packedFlagGet(PrimarySurfaceFlags[pixelCoordinate], kPrimarySurfaceFlagDiscardedPSRHit);
+  }
+
+  if (blendIntoSky)
   {
     const vec3 worldPosition = cameraGetWorldPosition(cb.camera) + primaryRayDirections.worldDirection * viewDistance;
-    vec3 skyRadiance = volumetricPreintegratedRadiance * volumetricRadianceScale;
-    // The sky is attenuated as infinitely distant, as at primary misses.
-    const VolumeDefinitionCamera volumeCamera = cb.volumeArgs.cameras[froxelVolumeMain];
-    const vec3 skyVolumeAttenuation = volumeAttenuation * calcVolumetricAttenuation(
-      cb.volumeArgs, volumeCamera, true, 0.0f, worldToTranslatedWorld(volumeCamera, worldPosition), primaryRayDirections.worldDirection);
+    const float fade = calcViewDistanceFade(cb.viewDistanceArgs, cb.isZUp, cb.camera, worldPosition);
+    if (fade > 0.0f)
+    {
+      // Only the distant surface fades. Particles in front of it keep their emission and transmission.
+      // PrimarySkyAttenuation holds the sky's transmission through the layers in front of the first surface, saved before PSR.
+      const vec3 foregroundRadiance = unpackSharedExponent(ViewDistanceForeground[pixelCoordinate]);
+      const vec3 foregroundTransmission = unpackAttenuation(PrimarySkyAttenuation[pixelCoordinate]);
+      vec3 skyRadiance = foregroundRadiance + volumetricPreintegratedRadiance * volumetricRadianceScale;
+      // The sky is attenuated as infinitely distant, as at primary misses.
+      const VolumeDefinitionCamera volumeCamera = cb.volumeArgs.cameras[froxelVolumeMain];
+      const vec3 skyVolumeAttenuation = volumeAttenuation * calcVolumetricAttenuation(
+        cb.volumeArgs, volumeCamera, true, 0.0f, worldToTranslatedWorld(volumeCamera, worldPosition), primaryRayDirections.worldDirection);
 #if COMPOSITE_SKY_PROVIDER
-    float fadedCloudCoverage = 0.0f;
-    vec3 fadedSkyLayer = vec3(0.0f);
+      // The sky provider takes the foreground's transmission as its throughput, as at primary misses.
+      float fadedCloudCoverage = 0.0f;
+      vec3 fadedSkyLayer = vec3(0.0f);
+      const vec3 fadedSkyContribution =
+        applySkyContribution(pixelCoordinate, primaryRayDirections, true, radianceScale, skyVolumeAttenuation,
+          saturate(foregroundTransmission), false, fadedCloudCoverage, fadedSkyLayer,
+          skyRadiance);
+#else
+      const vec3 fadedSkyContribution =
+        applySkyContribution(pixelCoordinate, primaryRayDirections, true, radianceScale, skyVolumeAttenuation * foregroundTransmission, skyRadiance);
 #endif
-    applySkyContribution(pixelCoordinate, primaryRayDirections, true, radianceScale, skyVolumeAttenuation,
+      radianceOutput = lerp(radianceOutput, skyRadiance, fade);
 #if COMPOSITE_SKY_PROVIDER
-      vec3(1.0f), false, fadedCloudCoverage, fadedSkyLayer,
+      cloudCoverage = lerp(cloudCoverage, fadedCloudCoverage, fade);
+      skyLayer = lerp(skyLayer, fadedSkyLayer, fade);
 #endif
-      skyRadiance);
-    const float skyFade = calcViewDistanceFade(cb.viewDistanceArgs, cb.isZUp, cb.camera, worldPosition);
-    radianceOutput = lerp(radianceOutput, skyRadiance, skyFade);
-#if COMPOSITE_SKY_PROVIDER
-    cloudCoverage = lerp(cloudCoverage, fadedCloudCoverage, skyFade);
-    skyLayer = lerp(skyLayer, fadedSkyLayer, skyFade);
-#endif
+
+      // The sampled part fades toward the sky's own sampled part, as the misses above count it.
+      vec3 skySampledRadiance = vec3(0.0f);
+      if (sparseVolumetrics)
+      {
+        skySampledRadiance += volumetricPreintegratedRadiance * volumetricRadianceScale;
+      }
+      if (cb.sparseRenderingArgs.enableSparsePrimaryRayMissComposition)
+      {
+        skySampledRadiance += fadedSkyContribution;
+      }
+      sampledRadiance = lerp(sampledRadiance, skySampledRadiance, fade);
+    }
   }
 
   // Apply fog
+  vec3 fogRadiance;
 #if COMPOSITE_SKY_PROVIDER
-  const float fogTransmittance = applyFog(viewDistance, radianceScale, primaryMiss, radianceOutput);
+  const float fogTransmittance = applyFog(viewDistance, radianceScale, primaryMiss, radianceOutput, fogRadiance);
   skyLayer = skyLayer * fogTransmittance * backgroundAlpha + alphaBlendLayer;
 #else
-  const float fogTransmittance = applyFog(viewDistance, radianceScale, radianceOutput);
+  const float fogTransmittance = applyFog(viewDistance, radianceScale, radianceOutput, fogRadiance);
 #endif
+  sampledRadiance *= fogTransmittance;
+  if (isSparseMiss)
+  {
+    sampledRadiance += fogRadiance;
+  }
   controlMaskTransmittance = calcBt709Luminance(saturate(controlMaskVolumeAttenuation));
   controlMaskTransmittance *= fogTransmittance * backgroundAlpha;
+
+  // The alpha-blended foreground borrows its lighting from active neighbors, so it counts as sampled.
+  noiselessLuminance = calcBt709Luminance(max((radianceOutput - sampledRadiance) * backgroundAlpha, vec3(0.0f)));
 
   if (cb.enableCoverageAov != 0) {
     PrimaryCoverage[pixelCoordinate] = saturate(1.0f - PrimaryCoverage[pixelCoordinate] * backgroundAlpha);
@@ -1177,6 +1265,7 @@ void main(uint2 threadIndex : SV_DispatchThreadID, uint2 localIndex : SV_GroupTh
   }
 
   float controlMaskTransmittance;
+  float noiselessLuminance;
 #if COMPOSITE_SKY_PROVIDER
   float cloudCoverage;
   vec3 skyLayer;
@@ -1186,7 +1275,12 @@ void main(uint2 threadIndex : SV_DispatchThreadID, uint2 localIndex : SV_GroupTh
 #if COMPOSITE_SKY_PROVIDER
     cloudCoverage, skyLayer,
 #endif
-    controlMaskTransmittance);
+    controlMaskTransmittance, noiselessLuminance);
+
+  if (cb.sparseRenderingArgs.importanceArgs.useNoiselessShare)
+  {
+    NoiselessLuminanceOutput[pixelCoordinate] = noiselessLuminance;
+  }
 
 #if COMPOSITE_SKY_PROVIDER
   applyCloudMotionVectors(pixelCoordinate, cloudCoverage, primaryMiss);

@@ -1084,7 +1084,7 @@ namespace dxvk {
 
     const bool collectSkinningDebug = RtxOptions::enableInstrumentation()
       && m_parent->GetDXVKDevice()->getCommon()->getResources()
-        .getRaytracingOutput().m_primaryObjectPicking.isValid();
+        .getRaytracingOutput().m_downscaled.primaryObjectPicking.isValid();
 
     auto future = scheduleGeometryJob([boneMatrices, nMat, blendIndices, blendWeights, numBonesPerVertex, vertexCount, collectSkinningDebug, observedMaxBone]()->SkinningData {
       ScopedCpuProfileZone();
@@ -1365,6 +1365,32 @@ namespace dxvk {
             useStageTextureFactorBlending = false;
             useMultipleStageTextureFactorBlending = false;
           }
+        }
+      }
+
+      // Rays teleport to a screen-space camera without texcoords.
+      uint8_t* pCameraStage = nullptr;
+      uint32_t stageCount = 0;
+      for (uint8_t& stage : texcoordIndexToStage) {
+        if (stage == kInvalidStage) {
+          continue;
+        }
+        const auto& data = d3d9State().textureStages[stage];
+        const bool isCameraSpaceTexgen = (data[DXVK_TSS_TEXCOORDINDEX] & TCIMask) == D3DTSS_TCI_CAMERASPACEPOSITION;
+        const bool isProjected = (data[DXVK_TSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED) != 0;
+        const D3D9CommonTexture* pTexture = GetCommonTexture(d3d9State().textures[stage]);
+        const bool isCameraTexture = pTexture->GetImage() == m_activeDrawCallState.raytracedRenderTargetImage;
+        if (isCameraSpaceTexgen && isProjected && isCameraTexture) {
+          pCameraStage = &stage;
+        }
+        ++stageCount;
+      }
+      if (pCameraStage != nullptr) {
+        m_activeDrawCallState.isRaytracedRenderTargetScreenSpace = true;
+        // A camera that is the only texture stays texture 0, for replacement lookup, capture and raster fallback.
+        if (stageCount > 1) {
+          // Empty the camera's slot. The loop below skips it, so the next texture, such as a mask, becomes texture 0.
+          *pCameraStage = kInvalidStage;
         }
       }
     }

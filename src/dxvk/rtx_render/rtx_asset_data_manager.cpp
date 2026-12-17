@@ -105,7 +105,12 @@ namespace dxvk {
         m_info.mipLevels = m_texture.levels();
         m_info.mininumLevelsToUpload = std::min(uint32_t(kMipLevelsToCache), m_info.mipLevels);
         m_info.numLayers = m_texture.layers();
-        m_info.lastWriteTime = std::filesystem::last_write_time(m_filename);
+        // The error_code overload makes a file that is deleted or renamed after parsing fail the load instead of throwing.
+        std::error_code ec;
+        m_info.lastWriteTime = std::filesystem::last_write_time(m_filename, ec);
+        if (ec) {
+          return false;
+        }
         m_info.filename = m_filename.c_str();
 
         m_hash = XXH64_std_hash<std::string> {}(m_filename);
@@ -299,7 +304,12 @@ namespace dxvk {
         m_info.mipLevels = m_levels;
         m_info.mininumLevelsToUpload = std::min(int(kMipLevelsToCache), m_levels);
         m_info.numLayers = m_layers;
-        m_info.lastWriteTime = std::filesystem::last_write_time(m_filename);
+        // The error_code overload makes a file that is deleted or renamed after parsing fail the load instead of throwing.
+        std::error_code ec;
+        m_info.lastWriteTime = std::filesystem::last_write_time(m_filename, ec);
+        if (ec) {
+          return false;
+        }
         m_info.filename = m_filename.c_str();
 
         // NV-DXVK start: an archive's DDS by the path it is referenced by (ADR 0340)
@@ -490,8 +500,10 @@ namespace dxvk {
       m_hash ^= XXH3_64bits(&m_assetIdx, sizeof(m_assetIdx));
     }
 
-    AssetType type() const {
-      switch (m_assetDesc->type) {
+    // Returns the runtime type of a package entry.
+    // Returns Unknown for entries that are not images or buffers, such as USD layers, which only the USD resolver reads.
+    static AssetType toAssetType(AssetPackage::AssetDesc::Type type) {
+      switch (type) {
       case AssetPackage::AssetDesc::Type::BUFFER:
         return AssetType::Buffer;
       case AssetPackage::AssetDesc::Type::IMAGE_1D:
@@ -501,14 +513,18 @@ namespace dxvk {
         return AssetType::Image2D;
       case AssetPackage::AssetDesc::Type::IMAGE_3D:
         return AssetType::Image3D;
+      case AssetPackage::AssetDesc::Type::RAW_FILE:
       case AssetPackage::AssetDesc::Type::UNKNOWN:
       default:
-        break;
+        return AssetType::Unknown;
       }
+    }
 
-      assert(0 && "Unknown asset type");
-
-      return AssetType::Unknown;
+    AssetType type() const {
+      const AssetType assetType = toAssetType(m_assetDesc->type);
+      // findAsset skips the entries that have no runtime type.
+      assert(assetType != AssetType::Unknown && "Unknown asset type");
+      return assetType;
     }
 
     AssetCompression compression() const {
@@ -560,8 +576,28 @@ namespace dxvk {
         }
 #endif
 
+        // Callers copy the size the asset declares, which an uncompressed blob must cover.
+        // That is the buffer's width, the loose mip's size, or the whole packed tail of mips.
+        if (blobDesc->compression == 0) {
+          size_t requiredSize;
+          if (type() == AssetType::Buffer) {
+            requiredSize = m_info.extent.width;
+          } else if (!isTail) {
+            requiredSize = getImageLayerSize(m_info.format, m_info.extent, level);
+          } else {
+            buildTailLayout();
+            requiredSize = getTailOffset(m_assetDesc->numMips);
+          }
+
+          if (blobDesc->size < requiredSize) {
+            throw DxvkError("Packaged asset data is shorter than its declared size.");
+          }
+        }
+
         std::vector<uint8_t> data(blobDesc->size);
-        m_package->readDataBlob(blobIdx, data.data(), data.size());
+        if (m_package->readDataBlob(blobIdx, data.data(), data.size()) != data.size()) {
+          throw DxvkError("Unable to read asset data from the package.");
+        }
 
 #ifdef WITH_RTXIO
         if (blobDesc->compression == RTXIO_COMPRESSION_GDEFLATE_1_0) {
@@ -940,6 +976,13 @@ namespace dxvk {
       for (auto it = packages.rbegin(); it != packages.rend(); ++it) {
         uint32_t assetIdx = (*it)->findAsset(relativePath);
         if (AssetPackage::kNoAssetIdx != assetIdx) {
+          const AssetPackage::AssetDesc* desc = (*it)->getAssetDesc(assetIdx);
+          if (desc != nullptr && PackagedAssetData::toAssetType(desc->type) == AssetType::Unknown) {
+            const LogLevel level = RtxOptions::Automation::suppressAssetLoadingErrors() ? LogLevel::Warn : LogLevel::Error;
+            Logger::log(level, str::format("Skipped ", relativePath, " in package ", (*it)->getFilename(),
+                                           " because it is not stored as an image or buffer."));
+            continue;
+          }
           return new PackagedAssetData(*it, assetIdx);
         }
       }

@@ -24,6 +24,7 @@
 
 #include "dxvk_device.h"
 #include "rtx_dlfg.h"
+#include "rtx_ngx_wrapper.h"
 #include "rtx_nsight_capture.h"
 
 namespace {
@@ -65,6 +66,12 @@ namespace dxvk {
 
   bool DxvkDLFG::hasDLFGFailed() const {
     return m_hasDLFGFailed && !s_dlfgPresetRequest.load();
+  }
+
+  void DxvkDLFG::markDLFGFailed() {
+    if (!m_hasDLFGFailed.exchange(true)) {
+      showNGXFeatureFailure(m_device, "DLSS Frame Generation failed", "Remix turned DLSS Frame Generation off.");
+    }
   }
 
   template<uint numBarriers>
@@ -853,7 +860,8 @@ namespace dxvk {
           if (!swapchainAcquire(swapchainImage)) {
             // got an error, bail until it's handled
             commandList->reset();
-            continue;
+            // A later successful acquire would reset m_lastPresentStatus and record into the reset command list.
+            break;
           }
 
           // NV-DXVK start: HUD-less frame generation input (GMod)
@@ -1498,7 +1506,7 @@ namespace dxvk {
       if (requestedPreset && (requestedPreset != s_dlfgPreset.load() || m_hasDLFGFailed)) {
         if (m_device->vkd()->vkQueueWaitIdle(m_device->queues().__DLFG_QUEUE.queueHandle) != VK_SUCCESS) {
           Logger::err("DLFG runtime preset: failed to drain the FG queue");
-          m_hasDLFGFailed = true;
+          markDLFGFailed();
           return false;
         }
         s_dlfgPreset = requestedPreset;
@@ -1516,7 +1524,7 @@ namespace dxvk {
       m_dlfgContext = m_device->getCommon()->metaNGXContext().createDLFGContext();
       m_contextDirty = true;
       if (!m_dlfgContext) {
-        m_hasDLFGFailed = true;
+        markDLFGFailed();
         return false;
       }
     }
@@ -1535,7 +1543,7 @@ namespace dxvk {
 
       if (m_device->vkd()->vkQueueWaitIdle(m_device->queues().__DLFG_QUEUE.queueHandle) != VK_SUCCESS) {
         Logger::err("DxvkDLFG::dispatch: vkQueueWaitIdle failed");
-        m_hasDLFGFailed = true;
+        markDLFGFailed();
         return false;
       }
 
@@ -1545,7 +1553,7 @@ namespace dxvk {
                                 m_currentDisplaySize,
                                 outputImage->info().format,
                                 s_dlfgPreset.load() == kLitePreset)) {
-        m_hasDLFGFailed = true;
+        markDLFGFailed();
         return false;
       }
       m_contextDirty = false;
@@ -1585,7 +1593,7 @@ namespace dxvk {
       switch (res) {
       case NGXDLFGContext::EvaluateResult::Failure:
         Logger::err("NGX DLFG evaluate failed");
-        m_hasDLFGFailed = true;
+        markDLFGFailed();
         return false;
 
       case NGXDLFGContext::EvaluateResult::Success:

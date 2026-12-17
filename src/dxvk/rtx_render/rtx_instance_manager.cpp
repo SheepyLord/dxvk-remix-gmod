@@ -19,6 +19,7 @@
 * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 * DEALINGS IN THE SOFTWARE.
 */
+#include <algorithm>
 #include <assert.h>
 #include <atomic>
 #include <cstring>
@@ -203,7 +204,7 @@ namespace dxvk {
   namespace {
     template<int RtInstanceSize> struct CheckRtInstanceSize {
       // The second line of the build error should contain the new size of RtInstance in the template argument, i.e. `dxvk::CheckRtInstanceSize<newSize>`
-      static_assert(RtInstanceSize == 832,"RtInstance size has changed. Fix the copy constructor above this message, then update the expected size.");
+      static_assert(RtInstanceSize == 848,"RtInstance size has changed. Fix the copy constructor above this message, then update the expected size.");
     };
     CheckRtInstanceSize<sizeof(RtInstance)> _rtInstanceSizeTest;
   }
@@ -231,6 +232,9 @@ namespace dxvk {
     surface.color0BufferIndex   = geo.color0BufferIndex;
     surface.color0Offset        = geo.color0Buffer.offsetFromSlice();
     surface.color0Stride        = geo.color0Buffer.stride();
+    surface.texcoordBoundsBufferIndex = geo.texcoordBoundsBufferIndex;
+    surface.texcoordBoundsOffset = geo.texcoordBoundsBuffer.offsetFromSlice();
+    surface.texcoordBoundsStride = geo.texcoordBoundsBuffer.stride();
     surface.texcoordBufferIndex = geo.texcoordBufferIndex;
     surface.texcoordOffset      = geo.texcoordBuffer.offsetFromSlice();
     surface.texcoordStride      = geo.texcoordBuffer.stride();
@@ -358,7 +362,8 @@ namespace dxvk {
 
   void RtInstance::teleportWithHistory(const Matrix4& oldToNew) {
     surface.objectToWorld = oldToNew * surface.objectToWorld;
-    surface.normalObjectToWorld = transpose(inverse(Matrix3(surface.objectToWorld)));
+    // Composed with the existing matrix, which a rigid part of a bone-driven replacement sets to turn normals as skinning does.
+    surface.normalObjectToWorld = transpose(inverse(Matrix3(oldToNew))) * surface.normalObjectToWorld;
     surface.prevObjectToWorld = oldToNew * surface.prevObjectToWorld;
     onTransformChanged();
     m_blasDirty = true;
@@ -757,6 +762,14 @@ namespace dxvk {
     eraseFromMap(m_persistentPlayerModelClones);
   }
 
+  void InstanceManager::eraseFrameListEntries(RtInstance* dying) {
+    auto eraseFromList = [dying](std::vector<RtInstance*>& list) {
+      list.erase(std::remove(list.begin(), list.end(), dying), list.end());
+    };
+    eraseFromList(m_viewModelCandidates);
+    eraseFromList(m_playerModelInstances);
+  }
+
 #ifndef NDEBUG
   void InstanceManager::releaseDestroyedInstanceQuarantine() {
     while (!m_destroyedInstanceQuarantine.empty()) {
@@ -790,6 +803,7 @@ namespace dxvk {
         // If this instance is tracked in a persistent map (as key or value),
         // remove the entry so we don't leave a dangling pointer.
         erasePersistentMapEntries(pInstance);
+        eraseFrameListEntries(pInstance);
 
         // NOTE: pInstance is now the (previously) last element
         std::swap(pInstance, m_instances.back());
@@ -898,6 +912,7 @@ namespace dxvk {
     bool blendEnabled = false;
     BlendType blendType = BlendType::kColor;
     bool invertedBlend = false;
+    bool attenuatesDestination = false;
 
     // Note: Use the Opaque Material Data's blend state information directly if requested,
     // otherwise derive the alpha blend state from the drawcall (via its legacy material data).
@@ -913,6 +928,7 @@ namespace dxvk {
       const auto colorBlendOp = drawCall.getMaterialData().blendMode.colorBlendOp;
 
       blendEnabled = true; // Note: Set to false later for cases which don't need it
+      attenuatesDestination = dstColorBlendFactor != VkBlendFactor::VK_BLEND_FACTOR_ONE;
 
       if (colorBlendOp == VkBlendOp::VK_BLEND_OP_ADD) {
         if (srcColorBlendFactor == VkBlendFactor::VK_BLEND_FACTOR_ONE && dstColorBlendFactor == VkBlendFactor::VK_BLEND_FACTOR_ZERO) {
@@ -1039,6 +1055,7 @@ namespace dxvk {
       out.invertedBlend = invertedBlend;
       // Note: Emissive blend flag must match which blend types are expected to use emissive override in the shader to appear emissive.
       out.emissiveBlend = isBlendTypeEmissive(blendType);
+      out.additiveBlend = isBlendTypeAdditive(blendType) && !attenuatesDestination;
 
       // Handle Particle/Decal Flags
       // Note: Particles/Decals currently require blending be enabled, be it through the game's original draw call (if legacy alpha state is used),
@@ -1289,6 +1306,7 @@ namespace dxvk {
         currentInstance.surface.associatedGeometryHash = drawCall.getHash(RtxOptions::geometryAssetHashRule());
         currentInstance.surface.isTextureFactorBlend = drawCall.getMaterialData().isTextureFactorBlend;
         currentInstance.surface.isVertexColorBakedLighting = drawCall.getMaterialData().isVertexColorBakedLighting;
+        currentInstance.surface.isRaytracedRenderTargetScreenSpace = drawCall.isRaytracedRenderTargetScreenSpace;
         currentInstance.surface.isMotionBlurMaskOut = currentInstance.testCategoryFlags(InstanceCategories::IgnoreMotionBlur);
 
         // Note: Skip the spritesheet adjustment logic in the surface interaction when using Ray Portal materials as this logic
@@ -1593,6 +1611,11 @@ namespace dxvk {
           currentInstance.m_blasDirty = true;
         }
 
+        // A static part moved by a bone turns its normals as skinning would (see DrawCallTransforms::normalObjectToWorld)
+        if (drawCall.getTransformData().normalObjectToWorld) {
+          currentInstance.surface.normalObjectToWorld = *drawCall.getTransformData().normalObjectToWorld;
+        }
+
         currentInstance.surface.textureTransform = composeTextureTransform(drawCall.getTransformData().textureTransform,
                                                                            textureScale, textureOffset, textureRotation);
 
@@ -1648,7 +1671,12 @@ namespace dxvk {
       currentInstance.m_vkInstance.flags |= VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR;
     } else if (currentInstance.isOpaque() && !currentInstance.surface.alphaState.isFullyOpaque && currentInstance.surface.alphaState.isBlendingDisabled) {
       // Alpha-tested geometry goes to the primary TLAS as non-opaque geometry with potential duplicate hits.
-      currentInstance.m_geometryFlags = 0;
+      // A surface cut only by dissolve keeps the flags of its opaque state, so that a fade does not give its BLAS mixed flags
+      // and does not blow up the merged BLAS. Its instance flags still send every hit to the dissolve
+      // (see determineInstanceFlags), and it binds no opacity micromap.
+      const bool cutOnlyByDissolve = currentInstance.surface.alphaBlendDissolve != AlphaBlendDissolve::None &&
+                                     currentInstance.surface.alphaState.alphaTestType == AlphaTestType::kAlways;
+      currentInstance.m_geometryFlags = cutOnlyByDissolve ? VK_GEOMETRY_OPAQUE_BIT_KHR : 0;
     } else if (currentInstance.isOpaque() && !currentInstance.surface.alphaState.isFullyOpaque) {
       // Alpha-blended geometry goes to the primary TLAS as non-opaque geometry with no duplicate hits.
       currentInstance.m_geometryFlags = VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR;
@@ -1854,7 +1882,7 @@ namespace dxvk {
       // Existing persistent instance — sync surface/material data from the
       // reference while preserving the corrected transform for change detection.
       viewModelInstance = it->second;
-      viewModelInstance->updateFromReference(reference);
+      viewModelInstance->updateFromReference(reference, RtxOptions::ViewModel::perspectiveCorrection());
       notifySceneChanged();
     } else {
       // First time seeing this reference — create a new persistent instance.
@@ -1890,12 +1918,14 @@ namespace dxvk {
       if (isOrdinary(corrected) && isOrdinary(prevCorrected)) {
         viewModelInstance->teleport(corrected, prevCorrected);
 
+        // The correction C turns the normals of the reference by C^-T. The reference's own normal matrix is kept,
+        // as it is not always the inverse transpose of its transform (see DrawCallTransforms::normalObjectToWorld).
+        const Matrix3 eyeBasisCorrection = transpose(inverse(Matrix3(perspectiveCorrection)));
+        viewModelInstance->surface.normalObjectToWorld = eyeBasisCorrection * reference.surface.normalObjectToWorld;
+
         if (auto& eyeParams = viewModelInstance->surface.eyeParams) {
           // Eye UVs are world-space plane projections, so move their origin with the geometry
           // and transform U/V by the inverse transpose, without normalizing away iris scale.
-          // Reuse (C * M)^-T from teleport: (C * M)^-T * M^T = C^-T.
-          const Matrix3 eyeBasisCorrection = viewModelInstance->surface.normalObjectToWorld
-                                          * transpose(Matrix3(reference.getTransform()));
           const Vector4d eyeOrigin(Vector3d(eyeParams->eyeballOrigin), 1.0);
           eyeParams->eyeballOrigin = Vector3((perspectiveCorrection * eyeOrigin).xyz());
           eyeParams->eyeRightU = eyeBasisCorrection * eyeParams->eyeRightU;
@@ -1909,6 +1939,11 @@ namespace dxvk {
         }
       } else {
         ONCE(Logger::info("[RTX-Compatibility-Info] Unexpected values in the perspective-corrected transform of a view model. Fallback to geometry modification"));
+
+        // The geometry carries the correction, so the instance follows the reference's own transforms.
+        viewModelInstance->teleport(reference.getTransform(), reference.getPrevTransform());
+        viewModelInstance->surface.normalObjectToWorld = reference.surface.normalObjectToWorld;
+
         // Only need to run this on BVH op (maybe this could be moved to geometry processing?)
         if (viewModelInstance->getBlas()->frameLastUpdated == frameId) {
           const auto worldToObject = inverse(reference.getTransform());
@@ -2798,7 +2833,7 @@ namespace dxvk {
 
       // If there are enough vertices left in the strip to fit one more beam, after the separator pair,
       // skip the separator and load the first two indices of the next beam.
-      if (index <= geometryData.indexCount - 8) {
+      if (geometryData.indexCount - static_cast<uint32_t>(index) >= 8) {
         index += 4;
         indices[0] = bufferData.getIndex(index);
         indices[1] = bufferData.getIndex(index + 1);

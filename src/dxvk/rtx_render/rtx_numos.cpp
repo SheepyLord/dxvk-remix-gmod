@@ -107,6 +107,9 @@ namespace dxvk {
         TEXTURE2D(COMPOSITE_ACTIVE_LOCAL_PIXEL_COORDS_INPUT)
         TEXTURE2D(COMPOSITE_TILE_ACTIVE_COUNTS_INPUT)
         TEXTURE2D(COMPOSITE_PRIMARY_SURFACE_FLAGS_INPUT)
+        // Upstream's composite inputs (90ede8a5c, a6ef4a65e), which composite.comp.slang reads in both variants
+        TEXTURE2D(COMPOSITE_PRIMARY_SKY_ATTENUATION_INPUT)
+        TEXTURE2D(COMPOSITE_VIEW_DISTANCE_FOREGROUND_INPUT)
         TEXTURE2DARRAY(COMPOSITE_BLUE_NOISE_TEXTURE)
         SAMPLER3D(COMPOSITE_VALUE_NOISE_SAMPLER)
         SAMPLER2D(COMPOSITE_SKY_LIGHT_TEXTURE)
@@ -163,6 +166,8 @@ namespace dxvk {
         RW_TEXTURE2D(COMPOSITE_RAY_RECONSTRUCTION_HIT_DISTANCE_OUTPUT)
         RW_TEXTURE2D(COMPOSITE_DLSS_NR_CONTROL_MASK_OUTPUT)
         RW_TEXTURE2D(COMPOSITE_PRIMARY_COVERAGE_OUTPUT)
+        // Upstream's sparse rendering output (0ae9e35af), which composite.comp.slang writes in both variants
+        RW_TEXTURE2D(COMPOSITE_NOISELESS_LUMINANCE_OUTPUT)
       END_PARAMETER()
     };
 
@@ -172,7 +177,10 @@ namespace dxvk {
 
     constexpr float kMinDistantHalfAngle = 0.0005f;
 
-    static_assert(sizeof(Camera) == sizeof(numos::Camera), "Remix's Camera and NUMOS's copy of it differ");
+    // Remix's Camera is NUMOS's copy with upstream's previousCameraPositionDelta and pad0 appended (4046a839b, 16 bytes);
+    // NUMOS reads the shared part only, so that part is what is copied.
+    static_assert(offsetof(Camera, flags) == offsetof(numos::Camera, flags), "Remix's Camera and NUMOS's copy of it differ");
+    static_assert(sizeof(Camera) == sizeof(numos::Camera) + 16, "Remix's Camera grew past NUMOS's copy by more than upstream's 16 bytes");
     static_assert(sizeof(numos::Camera::viewToWorld) == 16 * sizeof(float), "NUMOS mat4 is not 16 floats");
 
     std::vector<uint8_t> readFile(const std::string& path) {
@@ -255,7 +263,7 @@ namespace dxvk {
 
     void classifyLowerClouds(RtxContext& ctx, const Resources::RaytracingOutput& scene, const Rc<DxvkBuffer>& skyBuffer) {
       ScopedGpuProfileZone(&ctx, "Lower cloud visibility");
-      const auto& depth = scene.m_primaryLinearViewZ.view;
+      const auto& depth = scene.m_downscaled.primaryLinearViewZ.view;
       const VkExtent3D extent = util::computeBlockCount(depth->imageInfo().extent,
         VkExtent3D { NUMOS_LOWER_TILE_PIXELS, NUMOS_LOWER_TILE_PIXELS, 1 });
       if (!lowerTiles.isValid() || lowerTiles.image->info().extent != extent) {
@@ -629,7 +637,7 @@ namespace dxvk {
     const bool weatherHaze = settings.aerialPerspective;
 
     SceneManager& sceneManager = ctx.getSceneManager();
-    m_hostSkyOverride = sceneManager.getLightManager().getDomeLightArgs().active;
+    m_hostSkyOverride = constants.skyHostOverride != 0;
 
     const auto& remixFog = ctx.getCommonObjects()->metaGlobalVolumetrics();
     if (remixFog.numosPolicy().exclusiveRemix()) {
@@ -679,7 +687,7 @@ namespace dxvk {
       shaderCamera.projectionToPrevProjectionJittered = prevViewToProjectionJittered * prevWorldToView
         * camera.getViewToWorld(/*freecam=*/true) * camera.getProjectionToViewJittered();
     }
-    std::memcpy(&inputs.camera, &shaderCamera, sizeof(Camera));
+    std::memcpy(&inputs.camera, &shaderCamera, sizeof(numos::Camera));
     std::memcpy(inputs.viewToWorld, &inputs.camera.viewToWorld, sizeof(inputs.viewToWorld));
     std::memcpy(inputs.projectionToView, &inputs.camera.projectionToView, sizeof(inputs.projectionToView));
     inputs.cameraPosition = toNumos(camera.getPosition(/*freecam=*/true));
@@ -778,12 +786,12 @@ namespace dxvk {
     ScopedGpuProfileZone(&ctx, "NUMOS Clouds");
 
     Impl& impl = *m_impl;
-    const numos::GpuHandle linearViewZ = impl.gpu.setExternalView(kLinearViewZView, rtOutput.m_primaryLinearViewZ.view);
+    const numos::GpuHandle linearViewZ = impl.gpu.setExternalView(kLinearViewZView, rtOutput.m_downscaled.primaryLinearViewZ.view);
     impl.renderer.dispatchPostDepth(impl.gpu, linearViewZ, rtOutput.m_raytraceArgs.primaryDirectMissLinearViewZ);
     // Zero is a miss even for a pixel covered by real geometry in the main view.
     if (impl.antipode) {
       const auto cloud = impl.gpu.getView(impl.antipode->outputs().cloudRender);
-      if (cloud != nullptr && cloud->imageInfo().extent == rtOutput.m_primaryLinearViewZ.image->info().extent &&
+      if (cloud != nullptr && cloud->imageInfo().extent == rtOutput.m_downscaled.primaryLinearViewZ.image->info().extent &&
           !rtOutput.m_raytraceArgs.debugView) {
         impl.classifyLowerClouds(ctx, rtOutput, m_argsBuffer);
       }
@@ -876,17 +884,17 @@ namespace dxvk {
       RtxOptions::isDLSSEnabled() && ctx.getCommonObjects()->metaDLSS().isBiasCurrentColorEnabled();
 
     ctx.bindResourceView(COMPOSITE_SKY_FOREGROUND_INPUT, rtOutput.m_skyForeground.view, nullptr);
-    ctx.bindResourceView(COMPOSITE_SKY_SECONDARY_HIT_DISTANCE_INPUT, rtOutput.m_secondaryHitDistance.view, nullptr);
+    ctx.bindResourceView(COMPOSITE_SKY_SECONDARY_HIT_DISTANCE_INPUT, rtOutput.m_downscaled.secondaryHitDistance.view, nullptr);
     ctx.bindResourceView(COMPOSITE_SKY_BIAS_MASK_INPUT_OUTPUT, args.skyWriteBiasMask
-      ? rtOutput.m_sharedBiasCurrentColorMask.view(Resources::AccessType::ReadWrite)
+      ? rtOutput.m_downscaled.sharedBiasCurrentColorMask.view(Resources::AccessType::ReadWrite)
       : nullptr, nullptr);
-    ctx.bindResourceView(COMPOSITE_SKY_DEPTH_INPUT_OUTPUT, rtOutput.m_primaryDepth.view, nullptr);
-    ctx.bindResourceView(COMPOSITE_SKY_MOTION_VECTOR_INPUT_OUTPUT, rtOutput.m_primaryScreenSpaceMotionVector.view, nullptr);
+    ctx.bindResourceView(COMPOSITE_SKY_DEPTH_INPUT_OUTPUT, rtOutput.m_downscaled.primaryDepth.view, nullptr);
+    ctx.bindResourceView(COMPOSITE_SKY_MOTION_VECTOR_INPUT_OUTPUT, rtOutput.m_downscaled.primaryScreenSpaceMotionVector.view, nullptr);
     ctx.bindResourceView(COMPOSITE_SKY_DEPTH_DLSSRR_INPUT_OUTPUT, args.useRayReconstruction
-      ? rtOutput.m_primaryDepthDLSSRR.view(Resources::AccessType::ReadWrite)
+      ? rtOutput.m_downscaled.primaryDepthDLSSRR.view(Resources::AccessType::ReadWrite)
       : nullptr, nullptr);
     ctx.bindResourceView(COMPOSITE_SKY_MOTION_VECTOR_DLSSRR_INPUT_OUTPUT, args.useRayReconstruction
-      ? rtOutput.m_primaryScreenSpaceMotionVectorDLSSRR.view
+      ? rtOutput.m_downscaled.primaryScreenSpaceMotionVectorDLSSRR.view
       : nullptr, nullptr);
 
     const OutputBinder binder(ctx, &gpu);

@@ -55,7 +55,7 @@ At frame begin the device resolves the Enhanced `volumetrics` policy and the pla
 
 Value 2 keeps the original rule. While the player's switch is on, the adapter clears `aerialPerspective` and `fogVisibilityMeters` in the frame settings. Cloud distance haze is part of the cloud march. All three policies leave the player's saved options alone.
 
-`skyHazeActive` needs aerial perspective, no dome light, and a camera outside of media. While it is set, every `calculateFog` site is skipped.
+`skyHazeActive` needs aerial perspective, no API sky layer this frame (a dome light or a mesh of the Sky category drawn through the Remix API, which upstream's sky compositor puts in the sky; `RaytraceArgs::skyHostOverride`), and a camera outside of media. While it is set, every `calculateFog` site is skipped.
 
 | Composite path | Haze distance |
 |---|---|

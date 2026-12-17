@@ -29,6 +29,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <string>
 
 #ifndef REMIXAPI_ASSERT
 #include <cassert>
@@ -38,6 +39,26 @@
 
 namespace remix {
   namespace detail {
+    // A texture handle of CreateTextureFromFile or CreateTextureFromMemory as the path that names it on the fork's API
+    // line, where materials and dome lights take paths: "0x" and the handle in hex. A null handle is no texture.
+    inline std::filesystem::path textureHandlePath(remixapi_TextureHandle handle) {
+      const uint64_t value = static_cast< uint64_t >(reinterpret_cast< uintptr_t >(handle));
+      if (value == 0) {
+        return {};
+      }
+      constexpr wchar_t kDigits[] = L"0123456789ABCDEF";
+      std::wstring text = L"0x";
+      bool started = false;
+      for (int shift = 60; shift >= 0; shift -= 4) {
+        const uint32_t digit = static_cast< uint32_t >(value >> shift) & 0xF;
+        if (digit != 0 || started) {
+          text += kDigits[digit];
+          started = true;
+        }
+      }
+      return text;
+    }
+
     template<typename T, std::size_t Expected>
     struct StaticSizeCheck {
       static constexpr std::size_t expected = Expected;
@@ -214,12 +235,23 @@ namespace remix {
     Result< void >                    DrawLightInstance(remixapi_LightHandle handle);
     // Deferred update of an analytical light definition. Applied on render thread.
     Result< void >                    UpdateLightDefinition(remixapi_LightHandle handle, const remixapi_LightInfo& info);
+    Result< remixapi_SceneLightHandle > SceneLightAdd(const remixapi_LightInfo& info);
+    Result< void >                    SceneLightUpdate(remixapi_SceneLightHandle handle, const remixapi_LightInfo& info);
+    Result< void >                    SceneLightRemove(remixapi_SceneLightHandle handle);
     Result< void >                    SetConfigVariable(const char* key, const char* value);
     Result< void >                    SetGameValue(const char* key, const char* value);
     remixapi_ErrorCode                GetGameValue(const char* key, char* out_buffer, uint32_t in_buffer_size, uint32_t* out_actual_size);
     Result< void >                    AddTextureHash(const char* textureCategory, const char* textureHash);
     Result< void >                    RemoveTextureHash(const char* textureCategory, const char* textureHash);
     Result< remixapi_TextureHandle >  CreateTexture(const remixapi_TextureInfo& info);
+    Result< std::string >             GetConfigVariableResolved(const char* key);
+    Result< remixapi_ConfigLayerHandle > AcquireConfigLayer(const char* path, float priority, float blendThreshold);
+    Result< void >                    SetConfigLayerBlending(remixapi_ConfigLayerHandle handle, float strength, float blendThreshold);
+    Result< void >                    ReleaseConfigLayer(remixapi_ConfigLayerHandle handle);
+
+    Result< remixapi_TextureHandle >  CreateTextureFromMemory(const remixapi_TextureFromMemoryInfo& info);
+    Result< void >                    UpdateTextureFromMemory(const remixapi_TexturePatchInfo& info);
+    Result< remixapi_TextureHandle >  CreateTextureFromFile(remixapi_Path filePath);
     Result< void >                    DestroyTexture(remixapi_TextureHandle handle);
 
     // DXVK interoperability
@@ -264,7 +296,7 @@ namespace remix {
         return status;
       }
 
-      static_assert(sizeof(remixapi_Interface) == 376,
+      static_assert(sizeof(remixapi_Interface) == 57 * sizeof(void*),
                     "Change version, update C++ wrapper when adding new functions");
 
       remix::Interface interfaceInCpp = {};
@@ -356,6 +388,55 @@ namespace remix {
       return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
     }
     return m_CInterface.DestroyTexture(handle);
+  }
+
+  inline Result< std::string > Interface::GetConfigVariableResolved(const char* key) {
+    if (!m_CInterface.GetConfigVariableResolved) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    std::string value(64, '\0');
+    while (true) {
+      remixapi_ConfigVariableResolvedInfo info = remixapi_ConfigVariableResolvedInfo_init();
+      info.key = key;
+      info.value = value.data();
+      info.valueSize = static_cast< uint32_t >(value.size());
+      const remixapi_ErrorCode status = m_CInterface.GetConfigVariableResolved(&info);
+      if (status == REMIXAPI_ERROR_CODE_BUFFER_TOO_SMALL) {
+        value.resize(info.valueSize);
+        continue;
+      }
+      if (status != REMIXAPI_ERROR_CODE_SUCCESS) {
+        return status;
+      }
+      value.resize(info.valueSize - 1);
+      return value;
+    }
+  }
+
+  inline Result< remixapi_ConfigLayerHandle > Interface::AcquireConfigLayer(const char* path, float priority, float blendThreshold) {
+    if (!m_CInterface.AcquireConfigLayer) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    remixapi_ConfigLayerHandle handle = nullptr;
+    remixapi_ErrorCode status = m_CInterface.AcquireConfigLayer(path, priority, blendThreshold, &handle);
+    if (status != REMIXAPI_ERROR_CODE_SUCCESS) {
+      return status;
+    }
+    return handle;
+  }
+
+  inline Result< void > Interface::SetConfigLayerBlending(remixapi_ConfigLayerHandle handle, float strength, float blendThreshold) {
+    if (!m_CInterface.SetConfigLayerBlending) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    return m_CInterface.SetConfigLayerBlending(handle, strength, blendThreshold);
+  }
+
+  inline Result< void > Interface::ReleaseConfigLayer(remixapi_ConfigLayerHandle handle) {
+    if (!m_CInterface.ReleaseConfigLayer) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    return m_CInterface.ReleaseConfigLayer(handle);
   }
 
   inline Result< void > Interface::Present(const remixapi_PresentInfo* info) {
@@ -461,13 +542,22 @@ namespace remix {
       cpp_roughnessTexture = std::move(v);
       roughnessTexture = cpp_roughnessTexture.c_str();
     }
+    void set_roughnessTexture(remixapi_TextureHandle v) {
+      set_roughnessTexture(detail::textureHandlePath(v));
+    }
     void set_metallicTexture(std::filesystem::path v) {
       cpp_metallicTexture = std::move(v);
       metallicTexture = cpp_metallicTexture.c_str();
     }
+    void set_metallicTexture(remixapi_TextureHandle v) {
+      set_metallicTexture(detail::textureHandlePath(v));
+    }
     void set_heightTexture(std::filesystem::path v) {
       cpp_heightTexture = std::move(v);
       heightTexture = cpp_heightTexture.c_str();
+    }
+    void set_heightTexture(remixapi_TextureHandle v) {
+      set_heightTexture(detail::textureHandlePath(v));
     }
     void set_thinFilmThickness(const std::optional< float >& v) {
       detail::assign_if(thinFilmThickness_hasvalue, thinFilmThickness_value, v);
@@ -554,17 +644,29 @@ namespace remix {
       cpp_subsurfaceTransmittanceTexture = std::move(v);
       subsurfaceTransmittanceTexture = cpp_subsurfaceTransmittanceTexture.c_str();
     }
+    void set_subsurfaceTransmittanceTexture(remixapi_TextureHandle v) {
+      set_subsurfaceTransmittanceTexture(detail::textureHandlePath(v));
+    }
     void set_subsurfaceThicknessTexture(std::filesystem::path v) {
       cpp_subsurfaceThicknessTexture = std::move(v);
       subsurfaceThicknessTexture = cpp_subsurfaceThicknessTexture.c_str();
+    }
+    void set_subsurfaceThicknessTexture(remixapi_TextureHandle v) {
+      set_subsurfaceThicknessTexture(detail::textureHandlePath(v));
     }
     void set_subsurfaceSingleScatteringAlbedoTexture(std::filesystem::path v) {
       cpp_subsurfaceSingleScatteringAlbedoTexture = std::move(v);
       subsurfaceSingleScatteringAlbedoTexture = cpp_subsurfaceSingleScatteringAlbedoTexture.c_str();
     }
+    void set_subsurfaceSingleScatteringAlbedoTexture(remixapi_TextureHandle v) {
+      set_subsurfaceSingleScatteringAlbedoTexture(detail::textureHandlePath(v));
+    }
     void set_subsurfaceRadiusTexture(std::filesystem::path v) {
       cpp_subsurfaceRadiusTexture = std::move(v);
       subsurfaceRadiusTexture = cpp_subsurfaceRadiusTexture.c_str();
+    }
+    void set_subsurfaceRadiusTexture(remixapi_TextureHandle v) {
+      set_subsurfaceRadiusTexture(detail::textureHandlePath(v));
     }
 
   private:
@@ -634,6 +736,9 @@ namespace remix {
     void set_transmittanceTexture(std::filesystem::path v) {
       cpp_transmittanceTexture = std::move(v);
       transmittanceTexture = cpp_transmittanceTexture.c_str();
+    }
+    void set_transmittanceTexture(remixapi_TextureHandle v) {
+      set_transmittanceTexture(detail::textureHandlePath(v));
     }
     void set_thinWallThickness(const std::optional< float >& v) {
       detail::assign_if(thinWallThickness_hasvalue, thinWallThickness_value, v);
@@ -723,17 +828,29 @@ namespace remix {
       cpp_albedoTexture = std::move(v);
       albedoTexture = cpp_albedoTexture.c_str();
     }
+    void set_albedoTexture(remixapi_TextureHandle v) {
+      set_albedoTexture(detail::textureHandlePath(v));
+    }
     void set_normalTexture(std::filesystem::path v) {
       cpp_normalTexture = std::move(v);
       normalTexture = cpp_normalTexture.c_str();
+    }
+    void set_normalTexture(remixapi_TextureHandle v) {
+      set_normalTexture(detail::textureHandlePath(v));
     }
     void set_tangentTexture(std::filesystem::path v) {
       cpp_tangentTexture = std::move(v);
       tangentTexture = cpp_tangentTexture.c_str();
     }
+    void set_tangentTexture(remixapi_TextureHandle v) {
+      set_tangentTexture(detail::textureHandlePath(v));
+    }
     void set_emissiveTexture(std::filesystem::path v) {
       cpp_emissiveTexture = std::move(v);
       emissiveTexture = cpp_emissiveTexture.c_str();
+    }
+    void set_emissiveTexture(remixapi_TextureHandle v) {
+      set_emissiveTexture(detail::textureHandlePath(v));
     }
 
   private:
@@ -1181,7 +1298,10 @@ namespace remix {
       pNext = nullptr;
       transform = {};
       colorTexture = {};
-      STATIC_ASSERT_SIZEOF(remixapi_LightInfoDomeEXT, 72);
+      // 0.1000.4: the dome is drawn over the sky, as upstream's wrapper sets it. Set 0 to keep it out of the sky.
+      opacity = 1.0f;
+      blendType = 0;
+      STATIC_ASSERT_SIZEOF(remixapi_LightInfoDomeEXT, 80);
     }
 
     LightInfoDomeEXT(const LightInfoDomeEXT& other)
@@ -1217,11 +1337,16 @@ namespace remix {
       cpp_colorTexture = std::move(v);
       colorTexture = cpp_colorTexture.c_str();
     }
+    void set_colorTexture(remixapi_TextureHandle v) {
+      set_colorTexture(detail::textureHandlePath(v));
+    }
+    void set_opacity(float v) { opacity = v; }
+    void set_blendType(int v) { blendType = v; }
 
   private:
     void cpp_fixPointers() {
       colorTexture = cpp_colorTexture.c_str();
-      STATIC_ASSERT_SIZEOF(remixapi_LightInfoDomeEXT, 72);
+      STATIC_ASSERT_SIZEOF(remixapi_LightInfoDomeEXT, 80);
     }
 
     std::filesystem::path cpp_colorTexture {};
@@ -1270,6 +1395,32 @@ namespace remix {
       return m_CInterface.UpdateLightDefinition(handle, &info);
     }
     return REMIXAPI_ERROR_CODE_GET_PROC_ADDRESS_FAILURE;
+  }
+
+  inline Result< remixapi_SceneLightHandle > Interface::SceneLightAdd(const remixapi_LightInfo& info) {
+    if (!m_CInterface.SceneLightAdd) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    remixapi_SceneLightHandle handle = nullptr;
+    const remixapi_ErrorCode status = m_CInterface.SceneLightAdd(&info, &handle);
+    if (status != REMIXAPI_ERROR_CODE_SUCCESS) {
+      return status;
+    }
+    return handle;
+  }
+
+  inline Result< void > Interface::SceneLightUpdate(remixapi_SceneLightHandle handle, const remixapi_LightInfo& info) {
+    if (!m_CInterface.SceneLightUpdate) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    return m_CInterface.SceneLightUpdate(handle, &info);
+  }
+
+  inline Result< void > Interface::SceneLightRemove(remixapi_SceneLightHandle handle) {
+    if (!m_CInterface.SceneLightRemove) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    return m_CInterface.SceneLightRemove(handle);
   }
 
   namespace detail {
@@ -1367,5 +1518,36 @@ namespace remix {
     return m_CInterface.pick_HighlightObjects(objectPickingValues_values,
                                               objectPickingValues_count,
                                               colorR, colorG, colorB);
+  }
+
+  inline Result< remixapi_TextureHandle > Interface::CreateTextureFromMemory(const remixapi_TextureFromMemoryInfo& info) {
+    if (!m_CInterface.CreateTextureFromMemory) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    remixapi_TextureHandle handle = nullptr;
+    remixapi_ErrorCode status = m_CInterface.CreateTextureFromMemory(&info, &handle);
+    if (status != REMIXAPI_ERROR_CODE_SUCCESS) {
+      return status;
+    }
+    return handle;
+  }
+
+  inline Result< void > Interface::UpdateTextureFromMemory(const remixapi_TexturePatchInfo& info) {
+    if (!m_CInterface.UpdateTextureFromMemory) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    return m_CInterface.UpdateTextureFromMemory(&info);
+  }
+
+  inline Result< remixapi_TextureHandle > Interface::CreateTextureFromFile(remixapi_Path filePath) {
+    if (!m_CInterface.CreateTextureFromFile) {
+      return REMIXAPI_ERROR_CODE_NOT_INITIALIZED;
+    }
+    remixapi_TextureHandle handle = nullptr;
+    remixapi_ErrorCode status = m_CInterface.CreateTextureFromFile(filePath, &handle);
+    if (status != REMIXAPI_ERROR_CODE_SUCCESS) {
+      return status;
+    }
+    return handle;
   }
 }

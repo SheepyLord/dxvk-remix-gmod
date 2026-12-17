@@ -301,6 +301,8 @@ namespace dxvk {
     {
       hashSourceData.materialHash = instance.getMaterialHash();
       hashSourceData.alphaState = instance.surface.alphaState;
+      // The flag only affects the sky behind the surface, not its opacity, so it must not split identical bakes.
+      hashSourceData.alphaState.additiveBlend = false;
       hashSourceData.textureColorArg1Source = instance.surface.textureColorArg1Source;
       hashSourceData.textureColorArg2Source = instance.surface.textureColorArg2Source;
       hashSourceData.textureColorOperation = instance.surface.textureColorOperation;
@@ -1135,6 +1137,37 @@ namespace dxvk {
     addBarriersForBuiltOMMs(ctx);
   }
 
+  // Patching an image leaves the material and the OMM cache key unchanged.
+  struct OpacitySources {
+    OpacityMicromapSource* pPrimary;
+    OpacityMicromapSource* pSecondary;
+
+    bool isPatched() const {
+      return (pPrimary && pPrimary->isPatched()) || (pSecondary && pSecondary->isPatched());
+    }
+
+    void markBound() const {
+      if (pPrimary) {
+        pPrimary->markBound();
+      }
+      if (pSecondary) {
+        pSecondary->markBound();
+      }
+    }
+  };
+
+  static OpacitySources getOpacitySources(const RtInstance& instance, const std::vector<TextureRef>& textures) {
+    const auto getSource = [&](uint32_t index) -> OpacityMicromapSource* {
+      if (index >= textures.size() || textures[index].getManagedTexture().ptr()) {
+        return nullptr;
+      }
+      auto* pView = textures[index].getImageView();
+      return pView ? &pView->image()->getOpacityMicromapSource() : nullptr;
+    };
+    return { getSource(instance.getAlbedoOpacityTextureIndex()),
+             instance.getMaterialType() == MaterialDataType::RayPortal ? getSource(instance.getSecondaryOpacityTextureIndex()) : nullptr };
+  }
+
   static bool isIndexOfFullyResidentTexture(uint32_t index, const std::vector<TextureRef>& textures) {
     if (index == BINDING_INDEX_INVALID) {
       return false;
@@ -1485,6 +1518,12 @@ namespace dxvk {
         }
       }
 
+      if (getOpacitySources(*inst, textures).isPatched()) {
+        ommInstanceData.usesOMM = false;
+        m_ommCandidates.erase(inst);
+        continue;
+      }
+
       // Textures not resident yet — defer.
       if (!areInstanceTexturesResident(*inst, textures)) {
         keepCandidateForRetry(inst);
@@ -1661,6 +1700,10 @@ namespace dxvk {
     if (item == m_ommCache.end() || !item->second.isCompatibleWithOmmRequest(request)) {
       return pPinned == nullptr;
     }
+    // bindOpacityMicromap binds nothing from an image patched through the Remix API, so a BLAS that pins a micromap baked before the patch is stale.
+    if (getOpacitySources(instance, m_device->getCommon()->getTextureManager().getTextureTable()).isPatched()) {
+      return pPinned == nullptr;
+    }
     // Pending requests may become bindable during this submission, after the surfaces are uploaded.
     return pPinned && item->second.cacheState == OpacityMicromapCacheState::eStep4_Ready &&
       item->second.blasOmmBuffers.ptr() == pPinned;
@@ -1716,6 +1759,11 @@ namespace dxvk {
       return kEmptyHash;
     }
 
+    const auto sources = getOpacitySources(instance, m_device->getCommon()->getTextureManager().getTextureTable());
+    if (sources.isPatched()) {
+      return kEmptyHash;
+    }
+
     ommCacheItem.lastUseFrameIndex = m_device->getCurrentFrameId();
 
     // Make the item most recently used
@@ -1732,6 +1780,7 @@ namespace dxvk {
     case OpacityMicromapCacheState::eStep3_Built:
     case OpacityMicromapCacheState::eStep4_Ready:
     {
+      sources.markBound();
       targetGeometry.geometry.triangles.pNext = &ommCacheItem.blasOmmBuffers->blasDesc;
       boundOMM = true;
       m_numBoundOMMs++;
@@ -1977,6 +2026,9 @@ namespace dxvk {
       return OmmResult::Failure;
     }
 
+    if (getOpacitySources(instance, textures).isPatched()) {
+      return OmmResult::Rejected;
+    }
     if (!areInstanceTexturesResident(instance, textures)) {
       return OmmResult::DependenciesUnavailable;
     }

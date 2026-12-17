@@ -197,7 +197,7 @@ namespace dxvk {
     }
   }
 
-  bool RtxOptionImpl::s_isInitialized = false;
+  std::atomic<bool> RtxOptionImpl::s_isInitialized { false };
   bool RtxOptionImpl::s_registryShared = false;
   std::atomic<uint64_t> RtxOptionImpl::s_anyResolvedRevision { 0 };
 
@@ -329,7 +329,11 @@ namespace dxvk {
   }
 
   std::string RtxOptionImpl::genericValueToString(const GenericValue& value) const {
-    switch (m_type) {
+    return genericValueToString(m_type, value);
+  }
+
+  std::string RtxOptionImpl::genericValueToString(OptionType type, const GenericValue& value) {
+    switch (type) {
     case OptionType::Bool: return Config::generateOptionString(value.b);
     case OptionType::Int: return Config::generateOptionString(value.i);
     case OptionType::Float: return Config::generateOptionString(value.f);
@@ -343,6 +347,38 @@ namespace dxvk {
     case OptionType::String: return *value.string;
     default:
       return "unknown type";
+    }
+  }
+
+  bool RtxOptionImpl::parseValue(OptionType type, const std::string& text, GenericValue& value) {
+    switch (type) {
+    case OptionType::Bool: return Config::parseOptionValue(text, value.b);
+    case OptionType::Int: return Config::parseOptionValue(text, value.i);
+    case OptionType::Float: return Config::parseOptionValue(text, value.f);
+    case OptionType::Vector2: return Config::parseOptionValue(text, *value.v2);
+    case OptionType::Vector3: return Config::parseOptionValue(text, *value.v3);
+    case OptionType::Vector2i: return Config::parseOptionValue(text, *value.v2i);
+    case OptionType::Vector4: return Config::parseOptionValue(text, *value.v4);
+    case OptionType::String: return Config::parseOptionValue(text, *value.string);
+    case OptionType::VirtualKeys: return Config::parseOptionValue(text, *value.virtualKeys);
+    case OptionType::HashSet:
+    case OptionType::HashVector: {
+      std::vector<std::string> hashStrings;
+      Config::parseOptionValue(text, hashStrings);
+      // The hash parsers throw on text that is not a hexadecimal number.
+      try {
+        if (type == OptionType::HashSet) {
+          value.hashSet->parseFromStrings(hashStrings);
+        } else {
+          fillHashVector(hashStrings, *value.hashVector);
+        }
+      } catch (const std::exception&) {
+        return false;
+      }
+      return true;
+    }
+    default:
+      return false;
     }
   }
 
@@ -554,54 +590,7 @@ namespace dxvk {
       return false;
     }
     
-    // Parse the environment variable value based on the option type
-    bool success = false;
-    switch (m_type) {
-    case OptionType::Bool:
-      success = Config::parseOptionValue(envVarValue, layerValue->b);
-      break;
-    case OptionType::Int:
-      success = Config::parseOptionValue(envVarValue, layerValue->i);
-      break;
-    case OptionType::Float:
-      success = Config::parseOptionValue(envVarValue, layerValue->f);
-      break;
-    case OptionType::Vector2:
-      success = Config::parseOptionValue(envVarValue, *layerValue->v2);
-      break;
-    case OptionType::Vector3:
-      success = Config::parseOptionValue(envVarValue, *layerValue->v3);
-      break;
-    case OptionType::Vector2i:
-      success = Config::parseOptionValue(envVarValue, *layerValue->v2i);
-      break;
-    case OptionType::Vector4:
-      success = Config::parseOptionValue(envVarValue, *layerValue->v4);
-      break;
-    case OptionType::String:
-      success = Config::parseOptionValue(envVarValue, *layerValue->string);
-      break;
-    case OptionType::VirtualKeys:
-      success = Config::parseOptionValue(envVarValue, *layerValue->virtualKeys);
-      break;
-    case OptionType::HashSet: {
-      std::vector<std::string> hashStrings;
-      success = Config::parseOptionValue(envVarValue, hashStrings);
-      layerValue->hashSet->parseFromStrings(hashStrings);
-      break;
-    }
-    case OptionType::HashVector: {
-      std::vector<std::string> hashStrings;
-      success = Config::parseOptionValue(envVarValue, hashStrings);
-      fillHashVector(hashStrings, *layerValue->hashVector);
-      break;
-    }
-    default:
-      Logger::warn(str::format("[RTX Option]: Unsupported type for environment variable: ", getFullName()));
-      return false;
-    }
-    
-    if (!success) {
+    if (!parseValue(m_type, envVarValue, *layerValue)) {
       Logger::warn(str::format("[RTX Option]: Environment variable failed to parse: ", getFullName()));
       return false;
     }

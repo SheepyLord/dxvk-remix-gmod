@@ -252,19 +252,6 @@ struct Surface
       data12 = asuint(newValue[1]);
     }
   }
-  // NOTE: eyeball right/up vectors are aliased with a texture transform
-  property vec3 eyeBasisU
-  {
-    get { return asfloat(data11.xyz); }
-  }
-  property vec3 eyeBasisV
-  {
-    get { return asfloat(data12.xyz); }
-  }
-  property uint eyeCorrectionIndex
-  {
-    get { return data11.w; }
-  }
 
   // Buffers
 
@@ -316,9 +303,10 @@ struct Surface
     set { data0b.z = newValue ? packedFlagSet(data0b.z, 1 << 1) : packedFlagUnset(data0b.z, 1 << 1); }
   }
 
-  // flags0 bit 2 (data0b.z) is FREE again. It briefly held isDecalCategory (fork —
-  // 2026-06-18), a blend-independent decal flag read by the cloud-shadow zenith
-  // gate; that gate and flag were removed 2026-06-19 when the cloud shadow moved
+  // flags0 (data0b.z) bits: 0 normalsEncoded, 1 isVertexColorBakedLighting, 2 hasParticleObjectPickingValues,
+  // 3-5 alphaBlendDissolve, 6 isRaytracedRenderTargetScreenSpace, 7 isAdditiveBlend; 8-15 are free.
+  // Bit 2 briefly held isDecalCategory (fork — 2026-06-18), a blend-independent decal flag read by the
+  // cloud-shadow zenith gate; that gate and flag were removed 2026-06-19 when the cloud shadow moved
   // onto the sun term in the NEE (no geometry test needed any more).
 
   property uint16_t hashPacked
@@ -380,6 +368,30 @@ struct Surface
   {
     get { return (uint8_t) (data2.y >> 24) & 0xFF; }
     set { data2.y = (data2.y & 0x00FFFFFF) | (uint32_t(newValue & 0xFF) << 24); }
+  }
+
+  property uint texcoordBoundsOffset
+  {
+    get { return data15.x; }
+    set { data15.x = newValue; }
+  }
+
+  property uint16_t texcoordBoundsBufferIndex
+  {
+    get { return uint16_t(data15.y); }
+    set { data15.y = uint32_t(newValue); }
+  }
+
+  property uint8_t texcoordBoundsStride
+  {
+    get { return uint8_t(data15.z & 0xFF); }
+    set { data15.z = (data15.z & ~0xFFu) | uint32_t(newValue); }
+  }
+
+  // Index into the eyes buffer. Only meaningful when isEye.
+  property uint eyeDataIndex
+  {
+    get { return data15.z >> eyeDataIndexShift; }
   }
 
   property uint firstIndex
@@ -503,6 +515,13 @@ struct Surface
     set { data13.z = newValue ? packedFlagSet(data13.z, 1 << 15) : packedFlagUnset(data13.z, 1 << 15); }
   }
 
+  // Kept in flags0 (data0b.z) bit 6, because the fork's radial iris mask holds the texture flags' bit 15 that upstream uses.
+  property bool isRaytracedRenderTargetScreenSpace
+  {
+    get { return packedFlagGet(data0b.z, 1 << 6); }
+    set { data0b.z = newValue ? packedFlagSet(data0b.z, 1 << 6) : packedFlagUnset(data0b.z, 1 << 6); }
+  }
+
   // Set on surfaces converted by rtx.enableAlphaBlendDissolve, see calculateAlphaBlendDissolve.
   // Kept in flags0 (data0b.z), because the texture flags' bits 19-30 hold the MMD alpha cutoff.
   property uint8_t alphaBlendDissolve
@@ -517,6 +536,14 @@ struct Surface
   {
     get { return packedFlagGet(data13.z, 1u << 31); }
     set { data13.z = newValue ? packedFlagSet(data13.z, 1u << 31) : packedFlagUnset(data13.z, 1u << 31); }
+  }
+
+  // Note: Indicates a blend whose destination factor is one, unlike premultiplied alpha, which shares its emissive blend type.
+  // Kept in flags0 (data0b.z) bit 7, because the texture flags' bits 19-30 hold the MMD alpha cutoff (upstream uses bit 23 there).
+  property bool isAdditiveBlend
+  {
+    get { return packedFlagGet(data0b.z, 1 << 7); }
+    set { data0b.z = newValue ? packedFlagSet(data0b.z, 1 << 7) : packedFlagUnset(data0b.z, 1 << 7); }
   }
 
   property uint tFactor
@@ -555,12 +582,6 @@ struct Surface
   property uint16_t particlePickingPrimitivesPerParticle
   {
     get { return uint16_t(data2.x >> 16); }
-  }
-
-  // See RtEyeParams::eyeballOrigin (rtx_materials.h) for what this is decoded from.
-  property vec3 eyeOrigin
-  {
-    get { return asfloat(data15.xyz); }
   }
 
   // Index into the surfaceMaterials table.
@@ -604,6 +625,7 @@ struct SurfaceInteraction : MinimalSurfaceInteraction
 
   vec3 motion = 0..xxx;
   vec2 textureCoordinates = 0..xx;
+  vec4 textureCoordinateBounds = 0..xxxx;
   vec2 textureGradientX = 0..xx;
   vec2 textureGradientY = 0..xx;
   vec3 rawTangent = 0.f;

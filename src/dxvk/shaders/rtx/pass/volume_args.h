@@ -31,6 +31,14 @@ static const uint froxelVolumePortal0 = 1;
 static const uint froxelVolumePortal1 = 2;
 static const uint froxelVolumeCount = 3;
 
+// The directions that volumetric environment light sampling draws from, see rtx.volumetrics.environmentLightSamplingDistribution.
+enum class EnvironmentLightSamplingDistribution : uint {
+  UniformUpperHemisphere = 0,
+  UniformSphere,
+
+  Count
+};
+
 // Note: Ensure 16B alignment
 struct VolumeArgs {
   VolumeDefinitionCamera cameras[froxelVolumeCount];
@@ -102,7 +110,8 @@ struct VolumeArgs {
   uint resetHistory;
   // Upstream translucent-shadow support for volumetrics.
   uint16_t enableTranslucentShadows;
-  uint16_t pad0;
+  // Upstream's environment light sampling takes the 16 bits the fork left as padding here.
+  uint16_t environmentLightSamplingEnabled;
   // Gain on the sun term inside the volumetric integral (fork).
   float fogSunVisibilityGain;
   // Gain on the volumetric froxel cache as read by surface consumers
@@ -110,9 +119,10 @@ struct VolumeArgs {
   // Was a hardcoded 0.0 ("kConsumerMultiplier") that left alpha-blended
   // particles unlit.
   float volumetricConsumerGain;
+  // Upstream keeps this where the fork's sun visibility gain is; it takes the fork's first padding word instead.
+  EnvironmentLightSamplingDistribution environmentLightSamplingDistribution;
   // Pad the merged (upstream + fork) tail back to a 16-byte boundary so the
   // shared C++/shader CB layout keeps sizeof(VolumeArgs) % 16 == 0.
-  uint pad1;
   uint pad2;
   uint pad3;
 };

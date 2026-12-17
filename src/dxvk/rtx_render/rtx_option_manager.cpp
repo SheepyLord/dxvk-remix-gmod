@@ -70,7 +70,8 @@ namespace dxvk {
   RtxOptionLayer* RtxOptionManager::acquireLayer(
     const std::string& configPath, const RtxOptionLayerKey& layerKey,
     float blendStrength, float blendThreshold,
-    bool isSystemLayer, const Config* config, bool modLayer) {
+    bool isSystemLayer, const Config* config, bool initiallyEnabled,
+    ConfigFileLoadFailureBehavior fileLoadFailureBehavior, bool modLayer) {
     
     std::lock_guard<std::mutex> lock(s_layerMutex);
     
@@ -121,8 +122,14 @@ namespace dxvk {
     if (config) {
       layer = std::make_unique<RtxOptionLayer>(*config, configPath, effectiveLayerKey, blendStrength, blendThreshold);
     } else if (!configPath.empty()) {
+      // loaded: read whole, or no file (an empty configuration). fileRead: read whole, and the file exists.
       bool loaded = false;
-      layer = std::make_unique<RtxOptionLayer>(Config::getOptionLayerConfig(configPath, &loaded), configPath, effectiveLayerKey, blendStrength, blendThreshold);
+      bool fileRead = false;
+      Config loadedConfig = Config::getOptionLayerConfig(configPath, &loaded, &fileRead);
+      if (!fileRead && fileLoadFailureBehavior == ConfigFileLoadFailureBehavior::Fail) {
+        return nullptr;
+      }
+      layer = std::make_unique<RtxOptionLayer>(loadedConfig, configPath, effectiveLayerKey, blendStrength, blendThreshold);
       if (!loaded) {
         // An existing file that could not be read must not be replaced by this session's values.
         layer->m_readFailed = true;
@@ -141,6 +148,7 @@ namespace dxvk {
     // Insert into the registry. Its file is read; what follows changes the registry and every option's layer
     // values, which other threads read and write holding only the update mutex.
     RtxOptionLayer* result = layer.get();
+    result->m_enabled = initiallyEnabled;
     std::lock_guard<std::mutex> updateLock(RtxOptionImpl::getUpdateMutex());
     layerMap.emplace(result->getLayerKey(), std::move(layer));
     
@@ -189,7 +197,8 @@ namespace dxvk {
       Logger::err(str::format("[RTX Option]: A mod's option layer was not loaded from '", configPath, "': ", reason, "."));
       return nullptr;
     }
-    return acquireLayer(configPath, layerKey, blendStrength, blendThreshold, false, nullptr, true);
+    return acquireLayer(configPath, layerKey, blendStrength, blendThreshold, false, nullptr, true,
+                        ConfigFileLoadFailureBehavior::CreateEmptyLayer, true);
   }
   // NV-DXVK end
 
@@ -219,6 +228,9 @@ namespace dxvk {
   }
 
   void RtxOptionManager::applyPendingValues(DxvkDevice* device, bool forceOnChange) {
+    // API writes wait until the onChange callbacks have settled, so none can arrive between resolve passes.
+    std::lock_guard<std::mutex> apiWriteLock(s_apiWriteMutex);
+
     // First, process all pending layer changes (blend strength requests, enable/disable)
     {
       // Layers cannot be acquired or released while queued dynamic edits are matched to them.
@@ -231,20 +243,20 @@ namespace dxvk {
         optionLayerPtr->applyPendingChanges();
       }
 
-      applyDynamicValueRequests();
+      applyValueRequests();
     }
 
     // Then resolve dirty options and invoke callbacks
-    constexpr static int32_t maxResolves = 4;
     int32_t numResolves = 0;
 
     // Other threads mark options dirty too (the Remix API, the menu). The lock is released only while callbacks run,
     // which may set options: a mark that arrives meanwhile is resolved by the next pass, so with no callbacks to run
-    // nothing can arrive, and only a pass that runs callbacks can lead to the next one and up to maxResolves.
+    // nothing can arrive, and only a pass that runs callbacks can lead to the next one and up to kMaxResolves.
+    // It stays held from the last check of the dirty map until the map is cleared.
     std::unique_lock<std::mutex> lock(RtxOptionImpl::getUpdateMutex());
 
     // Iteratively resolve dirty options, invoke callbacks, repeat until none left
-    while (numResolves < maxResolves) {
+    while (numResolves < kMaxResolves) {
       auto& dirtyOptions = getDirtyOptionMap();
 
       // Need a second array to invoke onChange callbacks after updating values
@@ -285,10 +297,10 @@ namespace dxvk {
     }
 
 #if RTX_OPTION_DEBUG_LOGGING
-    const bool unresolvedChanges = numResolves == maxResolves && !getDirtyOptionMap().empty();
+    const bool unresolvedChanges = numResolves == kMaxResolves && !getDirtyOptionMap().empty();
     if (unresolvedChanges) {
       auto& dirtyOptions = getDirtyOptionMap();
-      Logger::warn(str::format("Dirty RtxOptions remaining after ", maxResolves, " passes, suggesting cyclic dependency."));
+      Logger::warn(str::format("Dirty RtxOptions remaining after ", kMaxResolves, " passes, suggesting cyclic dependency."));
       for (auto& rtxOption : dirtyOptions) {
         Logger::warn(str::format("- Abandoned resolve of option ", rtxOption.second->m_name));
       }
@@ -563,6 +575,7 @@ This file is auto-generated by RTX Remix. To regenerate it, run Remix with `DXVK
     return true;
   }
 
+  std::mutex RtxOptionManager::s_apiWriteMutex;
   std::mutex RtxOptionManager::s_layerMutex;
 
   void RtxOptionManager::releaseLayer(const RtxOptionLayer* layer) {

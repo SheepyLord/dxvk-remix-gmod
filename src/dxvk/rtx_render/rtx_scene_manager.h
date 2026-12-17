@@ -48,6 +48,7 @@
 #include "rtx_light_manager.h"
 #include "rtx_instance_manager.h"
 #include "rtx_accel_manager.h"
+#include "rtx_blas_build_budget.h"
 #include "rtx_ray_portal_manager.h"
 #include "rtx_bindless_resource_manager.h"
 #include "rtx_objectpicking.h"
@@ -66,6 +67,7 @@ struct AssetReplacer;
 class OpacityMicromapManager;
 class TerrainBaker;
 class WeatherBlender;
+class RtxSkyCompositor;
 
 // The resource cache can be *searched* by other users
 class ResourceCache {
@@ -207,6 +209,7 @@ public:
   Rc<DxvkBuffer> getVolumeMaterialBuffer() const;
   Rc<DxvkBuffer> getSurfaceBuffer() const;
   Rc<DxvkBuffer> getSurfaceMappingBuffer() const;
+  Rc<DxvkBuffer> getEyeDataBuffer() const;
   Rc<DxvkBuffer> getCurrentFramePrimitiveIDPrefixSumBuffer() const;
   Rc<DxvkBuffer> getLastFramePrimitiveIDPrefixSumBuffer() const;
   Rc<DxvkBuffer> getBillboardsBuffer() const;
@@ -220,6 +223,7 @@ public:
   
   const InstanceManager& getInstanceManager() const { return m_instanceManager; }
   const AccelManager& getAccelManager() const { return m_accelManager; }
+  const BlasBuildBudget& getBlasBuildBudget() const { return m_blasBuildBudget; }
   const LightManager& getLightManager() const { return m_lightManager; }
   const GraphManager& getGraphManager() const { return m_graphManager; }
   const RayPortalManager& getRayPortalManager() const { return m_rayPortalManager; }
@@ -229,10 +233,16 @@ public:
   GraphManager& getGraphManager() { return m_graphManager; }
   std::unique_ptr<AssetReplacer>& getAssetReplacer() { return m_pReplacer; }
   TerrainBaker& getTerrainBaker() { return *m_terrainBaker.get(); }
+  RtxSkyCompositor& getSkyCompositor() { return *m_skyCompositor; }
 
   WeatherBlender* getWeatherBlender() const { return m_weatherBlender.get(); }
 
   // Scene utility functions
+  void invalidateOpacityMicromapBindings() {
+    m_accelManager.invalidateOpacityMicromapBindings();
+    m_instanceManager.notifySceneChanged();
+  }
+
   static Vector3 getSceneUp();
   static Vector3 getSceneForward();
   static Vector3 calculateSceneRight();
@@ -265,11 +275,19 @@ public:
 
   // ISceneManager but not really
   void clear(Rc<DxvkContext> ctx, bool needWfi);
+  // Requests a clear from an option callback.
+  // The ending frame is not submitted yet and still uses the scene, so the clear has to flush it first.
+  void requestClear();
+  // Clears the scene after flushing the context and waiting for the GPU, if a clear was requested.
+  // The context may be null only before anything has been rendered, and then the clear does not wait.
+  void clearIfRequested(const Rc<DxvkContext>& ctx);
+  // Unbinds the resources released by a clear() that had no context, such as the one during initialization.
+  void releaseClearedBindings(DxvkContext& ctx) { m_accelManager.releaseClearedBindings(ctx); }
   // Clears only the ReplacementInstances whose buckets changed; unchanged RIs keep their
   // RtInstances, RtLights and graphs. Every consumer owns what it points at, so nothing
   // global needs clearing.
   void invalidateChangedReplacements(const AssetChanges& changes);
-  void garbageCollection();
+  void garbageCollection(const Rc<DxvkContext>& ctx);
   // Creates the GPU-resident scene's dirty materials, which must happen before the frame's texture upload.
   void prepareSceneResources();
   void prepareSceneData(Rc<RtxContext> ctx, class DxvkBarrierSet& execBarriers);
@@ -288,7 +306,7 @@ public:
   void trackTexture(const TextureRef& inputTexture,
                     uint32_t& textureIndex,
                     bool hasTexcoords,
-                    bool async = true,
+                    bool withFeedback = true,
                     uint16_t* inout_samplerFeedbackStamp = nullptr);
   [[nodiscard]] SamplerIndex trackSampler(Rc<DxvkSampler> sampler);
 
@@ -397,6 +415,12 @@ private:
 
   void drawReplacements(Rc<DxvkContext> ctx, const DrawCallState* input, const std::shared_ptr<const ReplacementBucket>& pReplacements, MaterialData& renderMaterialData, ReplacementInstance* replacementInstance);
 
+  // The material that drawReplacements gives a replacement mesh, or nullptr if it keeps the one the previous meshes drew with.
+  static const MaterialData* getReplacementMeshMaterial(const AssetReplacement& replacement);
+
+  // Records with the BLAS build budget that the replacement geometry an instance draws has a BLAS in this frame.
+  void markReplacementGeometryResident(RtInstance& instance);
+
   // Build the per-replacement DrawCallState used by both the dynamic (drawReplacements) and
   // preserve (syncPreservedReplacementMeshesState) paths so they always feed the same input
   // into the BlasEntry / processDrawCallState. Returns std::nullopt for replacement types
@@ -405,6 +429,16 @@ private:
   static std::optional<DrawCallState> buildReplacementMeshDrawCallState(
       const DrawCallState& input,
       const AssetReplacement& replacement);
+
+  // A drawn replacement registers its host VB and a BLAS build/refit acquires the VRAM copy of it.
+  // Cached draw state keeps the host geometry, so AssetReplacements::garbageCollect() can demote the replacement.
+  void registerReplacement(const DrawCallState& state, const std::shared_ptr<MeshReplacement>& replacement);
+  // Returns the geometry with its vertex attributes in device local memory.
+  // Returns nullptr when the draw is not a registered replacement or its promotion fails.
+  std::shared_ptr<const RasterGeometry> promoteReplacement(const Rc<DxvkContext>& ctx, const DrawCallState& state);
+  // Keyed by the replacement's geometry, which the replacement draw call state points at.
+  // Cleared at the end of every frame.
+  std::unordered_map<const RasterGeometry*, std::shared_ptr<MeshReplacement>> m_geo2replacement;
 
   // Minimal per-frame work for the preserve path (unchanged / anti-culled draws).
   // When pInput is set (preserve replacement draw path), also runs the ray-portal refresh
@@ -453,6 +487,7 @@ private:
   // Hash/Cache's
   InstanceManager m_instanceManager;
   AccelManager m_accelManager;
+  BlasBuildBudget m_blasBuildBudget {};
   LightManager m_lightManager;
   GraphManager m_graphManager;
   RayPortalManager m_rayPortalManager;
@@ -468,6 +503,7 @@ private:
   std::unique_ptr<AssetReplacer> m_pReplacer;
 
   std::unique_ptr<TerrainBaker> m_terrainBaker;
+  std::unique_ptr<RtxSkyCompositor> m_skyCompositor;
 
   std::unique_ptr<GpuResidentScene> m_gpuResidentScene;
 
@@ -587,6 +623,7 @@ private:
 
   std::atomic_bool m_forceFreeTextureMemory = false;
   std::atomic_bool m_forceFreeUnusedDxvkAllocatorChunks = false;
+  std::atomic_bool m_clearRequested = false;
 
   uint32_t m_thinOpaqueCount = 0;
   uint32_t m_sssCount = 0;

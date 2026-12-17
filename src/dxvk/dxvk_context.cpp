@@ -1912,9 +1912,13 @@ namespace dxvk {
   }
 
 
+  // NV-DXVK start: sampler reduction and partial mip generation
   void DxvkContext::generateMipmaps(
     const Rc<DxvkImageView>& imageView,
-    VkFilter                  filter) {
+    VkFilter                  filter,
+    VkSamplerReductionMode    reductionMode,
+    std::optional<VkRect2D>   dirtyRect) {
+  // NV-DXVK end
     ScopedCpuProfileZone();
     if (imageView->info().numLevels <= 1)
       return;
@@ -1923,14 +1927,17 @@ namespace dxvk {
 
     m_execBarriers.recordCommands(m_cmd);
 
-    // Create the a set of framebuffers and image views
+    // NV-DXVK start: preserve untouched texels during partial mip generation
     const Rc<DxvkMetaMipGenRenderPass> mipGenerator
-      = new DxvkMetaMipGenRenderPass(m_device->vkd(), imageView);
+      = new DxvkMetaMipGenRenderPass(m_device->vkd(), imageView, dirtyRect.has_value());
+    // NV-DXVK end
 
     // Common descriptor set properties that we use to
     // bind the source image view to the fragment shader
     VkDescriptorImageInfo descriptorImage;
-    descriptorImage.sampler = m_common->metaBlit().getSampler(filter);
+    // NV-DXVK start: pass reduction mode to sampler selection
+    descriptorImage.sampler = m_common->metaBlit().getSampler(filter, reductionMode);
+    // NV-DXVK end
     descriptorImage.imageView = VK_NULL_HANDLE;
     descriptorImage.imageLayout = imageView->imageInfo().layout;
 
@@ -1956,9 +1963,13 @@ namespace dxvk {
     passInfo.clearValueCount = 0;
     passInfo.pClearValues = nullptr;
 
-    // Retrieve a compatible pipeline to use for rendering
+    // NV-DXVK start: use a pipeline compatible with the mip render pass
+    // Render pass compatibility includes the subpass dependencies, which depend on the image and load operation.
+    const auto& info = imageView->imageInfo();
     DxvkMetaBlitPipeline pipeInfo = m_common->metaBlit().getPipeline(
-      mipGenerator->viewType(), imageView->info().format, VK_SAMPLE_COUNT_1_BIT);
+      { mipGenerator->viewType(), imageView->info().format, VK_SAMPLE_COUNT_1_BIT, info.stages, info.access, dirtyRect.has_value() },
+      mipGenerator->renderPass());
+    // NV-DXVK end
 
     for (uint32_t i = 0; i < mipGenerator->passCount(); i++) {
       DxvkMetaBlitPass pass = mipGenerator->pass(i);
@@ -1985,6 +1996,23 @@ namespace dxvk {
       VkRect2D scissor;
       scissor.offset = { 0, 0 };
       scissor.extent = { passExtent.width, passExtent.height };
+
+      // NV-DXVK start: restrict mip generation to the changed region
+      if (dirtyRect) {
+        // The full viewport maps texel centers using the actual mip sizes.
+        // Round outward to cover both linear filter taps even when an odd dimension shrinks by more than half.
+        const auto projectRange = [](int32_t& offset, uint32_t& size, uint64_t src, uint64_t dst) {
+          const uint64_t end = divCeil((offset + size) * dst, src);
+          offset = int32_t(offset * dst / src);
+          size = uint32_t(end - offset);
+        };
+
+        const VkExtent3D srcExtent = imageView->mipLevelExtent(i);
+        projectRange(dirtyRect->offset.x, dirtyRect->extent.width, srcExtent.width, passExtent.width);
+        projectRange(dirtyRect->offset.y, dirtyRect->extent.height, srcExtent.height, passExtent.height);
+        scissor = *dirtyRect;
+      }
+      // NV-DXVK end
 
       // Set up render pass info
       passInfo.framebuffer = pass.framebuffer;
@@ -2528,7 +2556,8 @@ namespace dxvk {
           VkExtent3D                imageExtent,
     const void*                     data,
           VkDeviceSize              pitchPerRow,
-          VkDeviceSize              pitchPerLayer) {
+          VkDeviceSize              pitchPerLayer,
+          VkPipelineStageFlags      srcStages) {
     ScopedCpuProfileZone();
     this->spillRenderPass(true);
 
@@ -2574,7 +2603,7 @@ namespace dxvk {
       m_execAcquires.accessImage(
         image, subresourceRange,
         imageLayoutInitial,
-        VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
+        srcStages, 0,
         imageLayoutTransfer,
         VK_PIPELINE_STAGE_TRANSFER_BIT,
         VK_ACCESS_TRANSFER_WRITE_BIT);
@@ -3217,8 +3246,10 @@ namespace dxvk {
     m_cmd->cmdBeginRenderPass(&passInfo, VK_SUBPASS_CONTENTS_INLINE);
 
     // Bind pipeline
+    // NV-DXVK start: use a pipeline compatible with the mip render pass
     DxvkMetaBlitPipeline pipeInfo = m_common->metaBlit().getPipeline(
-      pass->viewType(), dstImage->info().format, dstImage->info().sampleCount);
+      { pass->viewType(), dstImage->info().format, dstImage->info().sampleCount });
+    // NV-DXVK end
 
     m_cmd->cmdBindPipeline(VK_PIPELINE_BIND_POINT_GRAPHICS, pipeInfo.pipeHandle);
 

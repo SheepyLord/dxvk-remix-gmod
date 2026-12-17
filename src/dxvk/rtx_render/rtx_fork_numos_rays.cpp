@@ -33,7 +33,7 @@ namespace dxvk {
                               bool eligible, bool haze, bool reset) {
     const auto& a = out.args;
     const auto detail = numosRayQuality(quality(), skyQuality);
-    const auto extent = scene.m_primaryLinearViewZ.view->imageInfo().extent;
+    const auto extent = scene.m_downscaled.primaryLinearViewZ.view->imageInfo().extent;
     NumosRayArgs p {};
     p.divisor = detail.divisor;
     p.steps = steps() > 0 ? steps() : detail.steps;
@@ -89,7 +89,7 @@ namespace dxvk {
     ctx.bindResourceBuffer(NUMOS_RAYS_FRAME, DxvkBufferSlice(ctx.getResourceManager().getConstantsBuffer()));
     ctx.bindResourceBuffer(NUMOS_RAYS_SKY, DxvkBufferSlice(skyBuffer, 0, sizeof(numos::AtmosphereArgs)));
     ctx.bindResourceBuffer(NUMOS_RAYS_CONTROLS, DxvkBufferSlice(m_controls, 0, sizeof(p)));
-    ctx.bindResourceView(NUMOS_RAYS_DEPTH, scene.m_primaryLinearViewZ.view, nullptr);
+    ctx.bindResourceView(NUMOS_RAYS_DEPTH, scene.m_downscaled.primaryLinearViewZ.view, nullptr);
     ctx.bindResourceView(NUMOS_RAYS_SUN_LUT, gpu.getView(out.transmittanceLut), nullptr);
     ctx.bindResourceView(NUMOS_RAYS_SHADOW, gpu.getView(out.cloudShadowMap), nullptr);
     ctx.bindResourceView(NUMOS_RAYS_BLUE_NOISE, ctx.getResourceManager().getBlueNoiseTexture(&ctx), nullptr);

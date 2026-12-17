@@ -38,35 +38,6 @@
 // See documentation/RemixApiChangelog.md for the rules every API change follows.
 namespace remixapi_version {
 
-constexpr uint64_t kVersion063 = REMIXAPI_VERSION_MAKE(0, 6, 3);
-
-// Holds the interface layout of 0.6.3, the only version that is not a prefix of the current one.
-// 0.6.4 moved SetCameraMediumMaterial from after SetupCamera to the end.
-struct remixapi_Interface_063 {
-  PFN_remixapi_Shutdown                   Shutdown;
-  PFN_remixapi_CreateMaterial             CreateMaterial;
-  PFN_remixapi_DestroyMaterial            DestroyMaterial;
-  PFN_remixapi_CreateMesh                 CreateMesh;
-  PFN_remixapi_DestroyMesh                DestroyMesh;
-  PFN_remixapi_SetupCamera                SetupCamera;
-  PFN_remixapi_SetCameraMediumMaterial    SetCameraMediumMaterial;
-  PFN_remixapi_DrawInstance               DrawInstance;
-  PFN_remixapi_CreateLight                CreateLight;
-  PFN_remixapi_DestroyLight               DestroyLight;
-  PFN_remixapi_DrawLightInstance          DrawLightInstance;
-  PFN_remixapi_SetConfigVariable          SetConfigVariable;
-  PFN_remixapi_dxvk_CreateD3D9            dxvk_CreateD3D9;
-  PFN_remixapi_dxvk_RegisterD3D9Device    dxvk_RegisterD3D9Device;
-  PFN_remixapi_dxvk_GetExternalSwapchain  dxvk_GetExternalSwapchain;
-  PFN_remixapi_dxvk_GetVkImage            dxvk_GetVkImage;
-  PFN_remixapi_dxvk_CopyRenderingOutput   dxvk_CopyRenderingOutput;
-  PFN_remixapi_dxvk_SetDefaultOutput      dxvk_SetDefaultOutput;
-  PFN_remixapi_pick_RequestObjectPicking  pick_RequestObjectPicking;
-  PFN_remixapi_pick_HighlightObjects      pick_HighlightObjects;
-  PFN_remixapi_Startup                    Startup;
-  PFN_remixapi_Present                    Present;
-};
-
 // Returns true when the runtime can serve a client built against clientVersion.
 // While the major version is 0, any client with the same minor works, because patches only append.
 // From 1.0 on, any client with an older or equal minor works.
@@ -89,8 +60,11 @@ constexpr uint64_t kForkMinor = 1000;
 // 0.1000.0 and 0.1000.1 clients hold the fork's interface up to GetGameValue.
 // 0.1000.2 appended SetWaterSim and AddWaterDisturbance.
 // 0.1000.3 appended SceneInstanceAdd, SceneInstanceUpdate, SceneInstanceRemove and UpdateMaterial.
+// 0.1000.4 appended upstream's 0.6.14 to 0.7.4 functions: SceneLightAdd, SceneLightUpdate, SceneLightRemove,
+// CreateTextureFromFile, AcquireConfigLayer, SetConfigLayerBlending, ReleaseConfigLayer, CreateTextureFromMemory,
+// UpdateTextureFromMemory and GetConfigVariableResolved. Upstream's DestroyTexture is the fork's own slot.
 // While the major version is 0, isClientVersionCompatible refuses every other minor, so this runtime never serves
-// the upstream 0.6.x layouts below. They stay for the bridge client, which keeps upstream's rules.
+// upstream's 0.6.x and 0.7.x layouts, which differ from the fork's: another minor gets the whole interface.
 constexpr size_t clientInterfaceSize(uint64_t clientVersion) {
   if (REMIXAPI_VERSION_GET_MINOR(clientVersion) == kForkMinor) {
     if (clientVersion < REMIXAPI_VERSION_MAKE(0, kForkMinor, 2)) {
@@ -99,58 +73,24 @@ constexpr size_t clientInterfaceSize(uint64_t clientVersion) {
     if (clientVersion < REMIXAPI_VERSION_MAKE(0, kForkMinor, 3)) {
       return offsetof(remixapi_Interface, SceneInstanceAdd);
     }
+    if (clientVersion < REMIXAPI_VERSION_MAKE(0, kForkMinor, 4)) {
+      return offsetof(remixapi_Interface, SceneLightAdd);
+    }
     return sizeof(remixapi_Interface);
-  }
-  if (clientVersion == kVersion063) {
-    return sizeof(remixapi_Interface_063);
-  }
-  if (clientVersion < REMIXAPI_VERSION_MAKE(0, 6, 4)) {
-    return offsetof(remixapi_Interface, SetCameraMediumMaterial);
-  }
-  if (clientVersion < REMIXAPI_VERSION_MAKE(0, 6, 11)) {
-    return offsetof(remixapi_Interface, SetWaterSim);
-  }
-  if (clientVersion < REMIXAPI_VERSION_MAKE(0, 6, 12)) {
-    return offsetof(remixapi_Interface, SceneInstanceAdd);
   }
   return sizeof(remixapi_Interface);
 }
 
-static_assert(sizeof(remixapi_Interface) == 47 * sizeof(void*), "Add a branch to clientInterfaceSize for the new interface");
+static_assert(sizeof(remixapi_Interface) == 57 * sizeof(void*), "Add a branch to clientInterfaceSize for the new interface");
 static_assert(offsetof(remixapi_Interface, SetWaterSim) == 41 * sizeof(void*),
               "0.1000.0 and 0.1000.1 clients hold the 41 functions up to GetGameValue");
 static_assert(offsetof(remixapi_Interface, SceneInstanceAdd) == 43 * sizeof(void*),
               "0.1000.2 clients hold the 43 functions up to AddWaterDisturbance");
+static_assert(offsetof(remixapi_Interface, SceneLightAdd) == 47 * sizeof(void*),
+              "0.1000.3 clients hold the 47 functions up to UpdateMaterial");
 
-// Writes only the part of the interface that the client's version knows, in that version's order.
+// Writes only the part of the interface that the client's version knows.
 inline void writeClientInterface(const remixapi_Interface& interf, uint64_t clientVersion, remixapi_Interface* pOut) {
-  if (clientVersion == kVersion063) {
-    remixapi_Interface_063 interf063 = {};
-    interf063.Shutdown = interf.Shutdown;
-    interf063.CreateMaterial = interf.CreateMaterial;
-    interf063.DestroyMaterial = interf.DestroyMaterial;
-    interf063.CreateMesh = interf.CreateMesh;
-    interf063.DestroyMesh = interf.DestroyMesh;
-    interf063.SetupCamera = interf.SetupCamera;
-    interf063.SetCameraMediumMaterial = interf.SetCameraMediumMaterial;
-    interf063.DrawInstance = interf.DrawInstance;
-    interf063.CreateLight = interf.CreateLight;
-    interf063.DestroyLight = interf.DestroyLight;
-    interf063.DrawLightInstance = interf.DrawLightInstance;
-    interf063.SetConfigVariable = interf.SetConfigVariable;
-    interf063.dxvk_CreateD3D9 = interf.dxvk_CreateD3D9;
-    interf063.dxvk_RegisterD3D9Device = interf.dxvk_RegisterD3D9Device;
-    interf063.dxvk_GetExternalSwapchain = interf.dxvk_GetExternalSwapchain;
-    interf063.dxvk_GetVkImage = interf.dxvk_GetVkImage;
-    interf063.dxvk_CopyRenderingOutput = interf.dxvk_CopyRenderingOutput;
-    interf063.dxvk_SetDefaultOutput = interf.dxvk_SetDefaultOutput;
-    interf063.pick_RequestObjectPicking = interf.pick_RequestObjectPicking;
-    interf063.pick_HighlightObjects = interf.pick_HighlightObjects;
-    interf063.Startup = interf.Startup;
-    interf063.Present = interf.Present;
-    memcpy(pOut, &interf063, sizeof(interf063));
-    return;
-  }
   memcpy(pOut, &interf, clientInterfaceSize(clientVersion));
 }
 

@@ -27,6 +27,13 @@
 
 #include "rtxdi/RtxdiParameters.h"
 
+layout(r32ui, binding = GBUFFER_BINDING_PRIMARY_SKY_ATTENUATION_OUTPUT)
+RWTexture2D<uint> PrimarySkyAttenuation;
+
+// Foreground radiance in front of the first surface, for the smooth view-distance fade.
+layout(r32ui, binding = GBUFFER_BINDING_VIEW_DISTANCE_FOREGROUND_OUTPUT)
+RWTexture2D<uint> ViewDistanceForeground;
+
 // Inputs
 
 layout(binding = GBUFFER_BINDING_LINEAR_WRAP_SAMPLER)
@@ -70,6 +77,10 @@ Texture2D<uint> RadianceCacheUpdateQueryReservoir;
 
 layout(binding = GBUFFER_BINDING_TILE_ACTIVE_COUNTS_INPUT)
 Texture2D<uint2> TileActiveCounts;
+
+// The disocclusion test reads this in Importance mode. It is bound null outside it.
+layout(binding = GBUFFER_BINDING_SPARSE_PREVIOUS_LINEAR_VIEW_Z_INPUT)
+Texture2D<float> SparsePreviousLinearViewZ;
 
 // Shared Outputs (Combined/Stochastic)
 // Note: Most of these buffers are stochastic, meaning one of the two mutually exclusive
@@ -228,6 +239,9 @@ RWTexture2D<float4> DlssNrControlMask;
 layout(rg32f, binding = GBUFFER_BINDING_SHARED_TEXTURE_COORD_OUTPUT)
 RWTexture2D<float2> SharedTextureCoord;
 
+layout(rgba16f, binding = GBUFFER_BINDING_SHARED_TEXTURE_COORD_BOUNDS_OUTPUT)
+RWTexture2D<float4> SharedTextureCoordBounds;
+
 layout(r32ui, binding = GBUFFER_BINDING_SHARED_SURFACE_INDEX_OUTPUT)
 RWTexture2D<uint> SharedSurfaceIndex;
 
@@ -258,6 +272,21 @@ RWTexture2D<float4> PrimaryWorldPositionWorldTriangleNormalCompacted;
 layout(r32ui, binding = GBUFFER_BINDING_PRIMARY_WORLD_SHADING_NORMAL_DENSE_OUTPUT)
 RWTexture2D<uint> PrimaryWorldShadingNormalDense;
 
+// The lean pass binds its quarter resolution mask here, and the full pass the full resolution one. See writesDisocclusion.
+layout(r8, binding = GBUFFER_BINDING_SPARSE_DISOCCLUSION_OUTPUT)
+RWTexture2D<float> SparseDisocclusion;
+
+// Only the full pass writes this, and only in Importance mode. See writesGuideLinearViewZ.
+layout(r32f, binding = GBUFFER_BINDING_SPARSE_GUIDE_LINEAR_VIEW_Z_OUTPUT)
+RWTexture2D<float> SparseGuideLinearViewZ;
+
+// Only the full pass writes this, and only while useNoiselessShare is set. See storeLayerTransmittance.
+layout(r8, binding = GBUFFER_BINDING_SPARSE_LAYER_TRANSMITTANCE_OUTPUT)
+RWTexture2D<float> SparseLayerTransmittance;
+
+layout(r8, binding = GBUFFER_BINDING_SPARSE_PSR_TRANSMITTANCE_OUTPUT)
+RWTexture2D<float> SparsePsrTransmittance;
+
 layout(rg16ui, binding = GBUFFER_BINDING_SHARED_SUBSURFACE_DATA_OUTPUT)
 RWTexture2D<uint2> SharedSubsurfaceData;
 
@@ -275,7 +304,7 @@ uniform struct AliasedData0
 } aliasedData0;
 
 // NOTE: these are split into 2x32 textures because they are all re-used for other data after the PSR pass is complete.
-// See rtx_resources.cpp's use of `m_gbufferPSRData` for details.
+// See rtx_resources.cpp's use of `gbufferPSRData` for details.
 layout(rg32ui, binding = GBUFFER_BINDING_REFLECTION_PSR_DATA_STORAGE_1)
 RWTexture2D<uint2> ReflectionPSRData1;     // Output/Input
 
@@ -343,6 +372,14 @@ RWTexture2D<float4> PrimaryNormalF32;
 // Opacity transmittance until composite replaces it with final coverage.
 layout(r32f, binding = GBUFFER_BINDING_PRIMARY_COVERAGE_OUTPUT)
 RWTexture2D<float> PrimaryCoverage;
+
+// These match PrimaryScreenSpaceMotionVector and PrimaryDepth.
+// PSR pixels hold the values of their first hit while rtx.dlfg.useFirstHitMotionAndDepth is on, see geometryResolverOutputDlfgMotion.
+layout(rg16f, binding = GBUFFER_BINDING_DLFG_SCREEN_SPACE_MOTION_OUTPUT)
+RWTexture2D<float2> DlfgScreenSpaceMotionVector;
+
+layout(r32f, binding = GBUFFER_BINDING_DLFG_DEPTH_OUTPUT)
+RWTexture2D<float> DlfgDepth;
 
 layout(binding = GBUFFER_BINDING_NRC_QUERY_PATH_INFO_OUTPUT)
 RWStructuredBuffer<NrcPackedQueryPathInfo> QueryPathInfo;

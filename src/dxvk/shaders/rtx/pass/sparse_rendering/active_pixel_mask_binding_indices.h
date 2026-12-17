@@ -31,8 +31,11 @@
 
 // Inputs
 
-// Upstream's 200-211 slots collide with the fork's atmosphere common bindings (200-215), so this range starts at 240.
-#define ACTIVE_PIXEL_MASK_BINDING_PIXEL_SAMPLING_RATE_INPUT            240
+// Upstream's 200-211 slots collide with the fork's atmosphere common bindings (200-222), so this range starts at 240.
+// Upstream's numbers here are 201-205: the inputs keep that order 40 slots up, the input-output and the outputs keep the fork's slots.
+// 240 was the pixel sampling rate input, which upstream's importance-driven sparse rendering removed.
+#define ACTIVE_PIXEL_MASK_BINDING_IMPORTANCE_REDUCTION_BUFFER_INPUT    241
+#define ACTIVE_PIXEL_MASK_BINDING_COMBINED_IMPORTANCE_INPUT            242
 
 // Input-Outputs
 
@@ -43,7 +46,7 @@
 #define ACTIVE_PIXEL_MASK_BINDING_ACTIVE_PIXEL_MASK_OUTPUT             250
 #define ACTIVE_PIXEL_MASK_BINDING_PIXEL_SAMPLING_RATE_OUTPUT           251
 
-#define ACTIVE_PIXEL_MASK_MIN_BINDING ACTIVE_PIXEL_MASK_BINDING_PIXEL_SAMPLING_RATE_INPUT
+#define ACTIVE_PIXEL_MASK_MIN_BINDING ACTIVE_PIXEL_MASK_BINDING_IMPORTANCE_REDUCTION_BUFFER_INPUT
 #define ACTIVE_PIXEL_MASK_MAX_BINDING ACTIVE_PIXEL_MASK_BINDING_PIXEL_SAMPLING_RATE_OUTPUT
 
 #if ACTIVE_PIXEL_MASK_MIN_BINDING <= COMMON_MAX_BINDING

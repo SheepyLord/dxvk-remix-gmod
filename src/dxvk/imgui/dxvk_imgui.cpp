@@ -20,12 +20,17 @@
 * DEALINGS IN THE SOFTWARE.
 */
 
+#include <algorithm>
 #include <cassert>
+#include <chrono>
+#include <mutex>
 #include <tuple>
 #include <string>
+#include <thread>
 #include <sstream>
 #include <iomanip>
 #include <optional>
+#include <vector>
 #include <filesystem>
 #include <array>
 #include <cctype>
@@ -51,6 +56,7 @@
 #include "rtx_render/rtx_utils.h"
 #include "rtx_render/rtx_camera.h"
 #include "rtx_render/rtx_context.h"
+#include "rtx_render/rtx_pathtracer_gbuffer.h"
 #include "rtx_render/rtx_options.h"
 #include "rtx_render/rtx_terrain_baker.h"
 #include "rtx_render/rtx_neural_radiance_cache.h"
@@ -71,6 +77,7 @@
 #include "../util/util_math.h"
 #include "../util/util_global_time.h"
 #include "rtx_render/rtx_opacity_micromap_manager.h"
+#include "rtx_render/rtx_accel_manager.h"
 #include "rtx_render/rtx_bridge_message_channel.h"
 #include "dxvk_imgui_about.h"
 #include "rtx_render/rtx_numos_ui.h"
@@ -176,7 +183,9 @@ namespace dxvk {
   std::unordered_map<XXH64_hash_t, ImGuiTexture> g_imguiTextureMap;
   fast_unordered_cache<FogState> g_imguiFogMap;
   XXH64_hash_t g_usedFogStateHash;
-  std::mutex g_imguiFogMapMutex; // protects g_imguiFogMap
+  // Protects the maps and hash above.
+  // D3D9 threads add and release textures while the render thread draws the UI.
+  std::mutex g_imguiGlobalVariablesMutex;
 
   struct RtxTextureOption {
     const char* uniqueId;
@@ -560,29 +569,85 @@ namespace dxvk {
     }
   }
 
-  ImGUI::~ImGUI() {
-    g_imguiTextureMap.clear();
+  void ImGUI::onDestroy() {
+    m_destroyed = true;
+
+    // Input events read the backend data that ImGui_ImplWin32_Shutdown() frees.
+    // The overlay thread dispatches them too, so it must be joined first.
+    m_inputStopped.store(true);
+    while (m_inputInFlight.load() != 0) {
+      std::this_thread::yield();
+    }
+
+    if (m_overlayWin.ptr() != nullptr) {
+      m_overlayWin->stop();
+      m_overlayWin = nullptr;
+    }
 
     ImGui::SetCurrentContext(m_context);
     ImPlot::SetCurrentContext(m_plotContext);
+
+    // The texture map is shared by all instances, so only the views of this device are released.
+    // This also applies when another instance owns the renderer or when keepTexturesForTagging is enabled.
+    std::unique_lock<std::mutex> lock(g_imguiGlobalVariablesMutex);
+    // NV-DXVK start: On-demand game render target backing.
+    // A render target's preview that only this map still holds belongs to a texture that is gone, as every texture of
+    // this device is by now, and its view can hold an image of this device: it goes with the device's views.
+    std::unordered_map<const RenderTargetPreview*, long> previewEntries;
+    for (const auto& [hash, texture] : g_imguiTextureMap) {
+      if (texture.preview != nullptr) {
+        ++previewEntries[texture.preview.get()];
+      }
+    }
+    std::unordered_set<const RenderTargetPreview*> orphanedPreviews;
+    for (const auto& [hash, texture] : g_imguiTextureMap) {
+      if (texture.preview != nullptr && texture.preview.use_count() == previewEntries[texture.preview.get()]) {
+        orphanedPreviews.insert(texture.preview.get());
+      }
+    }
+    // NV-DXVK end
+    for (auto it = g_imguiTextureMap.begin(); it != g_imguiTextureMap.end();) {
+      if ((it->second.imageView != nullptr && it->second.imageView->image()->device() == m_device) ||
+          orphanedPreviews.count(it->second.preview.get()) != 0) {
+        it = g_imguiTextureMap.erase(it);
+      } else {
+        ++it;
+      }
+    }
+    lock.unlock();
+
+    // The backend is shared by all instances too.
+    // Leave it alone when another instance's backend has replaced this one's.
+    // The IO then holds a dangling pointer to the freed backend.
+    const bool ownsBackend = ImGui_ImplDxvk::OwnsBackend(m_context);
 
     if(m_init) {
       ImGui_ImplWin32_Shutdown();
     }
 
     //add the destroy the imgui created structures
-    if(m_imguiPool != VK_NULL_HANDLE)
+    if(m_imguiPool != VK_NULL_HANDLE) {
       m_device->vkd()->vkDestroyDescriptorPool(m_device->handle(), m_imguiPool, nullptr);
+      m_imguiPool = VK_NULL_HANDLE;
+    }
 
     if (m_init) {
-      // FontView and FontImage will be released by m_fontTextureView and m_fontTexture later
-      ImGuiIO& io = ImGui::GetIO();
-      ImGui_ImplDxvk::Data* bd = (ImGui_ImplDxvk::Data*) io.BackendRendererUserData;
-      bd->FontView = VK_NULL_HANDLE;
-      bd->FontImage = VK_NULL_HANDLE;
+      if (ownsBackend) {
+        // FontView and FontImage will be released by m_fontTextureView and m_fontTexture later
+        ImGuiIO& io = ImGui::GetIO();
+        ImGui_ImplDxvk::Data* bd = (ImGui_ImplDxvk::Data*) io.BackendRendererUserData;
+        bd->FontView = VK_NULL_HANDLE;
+        bd->FontImage = VK_NULL_HANDLE;
 
-      ImGui_ImplDxvk::Shutdown();
+        ImGui_ImplDxvk::Shutdown();
+      }
       m_init = false;
+    }
+  }
+
+  ImGUI::~ImGUI() {
+    if (!m_destroyed) {
+      onDestroy();
     }
 
     // Destroy the ImGui and ImPlot context
@@ -595,6 +660,7 @@ namespace dxvk {
     ImGuiTexture entry;
     entry.preview = preview;
     entry.textureFeatureFlags = kTextureFlagsDefault;
+    const std::lock_guard<std::mutex> lock(g_imguiGlobalVariablesMutex);
     const bool inserted = g_imguiTextureMap.emplace(hash, entry).second;
     try {
       entry.textureFeatureFlags = kTextureFlagsRenderTarget;
@@ -608,6 +674,7 @@ namespace dxvk {
   }
 
   void ImGUI::AddTexture(const XXH64_hash_t hash, const Rc<DxvkImageView>& imageView, uint32_t textureFeatureFlags) {
+    const std::lock_guard<std::mutex> lock(g_imguiGlobalVariablesMutex);
     if (g_imguiTextureMap.find(hash) == g_imguiTextureMap.end()) {
       ImGuiTexture texture;
       texture.imageView = imageView; // Hold a refcount
@@ -623,6 +690,7 @@ namespace dxvk {
     }
     
     // Note: Erase will do nothing if the hash does not exist in the map, and erase it if it is.
+    const std::lock_guard<std::mutex> lock(g_imguiGlobalVariablesMutex);
     g_imguiTextureMap.erase(hash);
   }
 
@@ -632,6 +700,7 @@ namespace dxvk {
       return;
     }
 
+    const std::lock_guard<std::mutex> lock(g_imguiGlobalVariablesMutex);
     auto it = g_imguiTextureMap.find(hash);
     if (it != g_imguiTextureMap.end() && it->second.imageView != nullptr && it->second.imageView->image().ptr() == image) {
       g_imguiTextureMap.erase(it);
@@ -640,12 +709,22 @@ namespace dxvk {
   // NV-DXVK end
 
   void ImGUI::SetFogStates(const fast_unordered_cache<FogState>& fogStates, XXH64_hash_t usedFogHash) {
-    const std::lock_guard<std::mutex> lock(g_imguiFogMapMutex);
+    const std::lock_guard<std::mutex> lock(g_imguiGlobalVariablesMutex);
     g_imguiFogMap = fogStates;
     g_usedFogStateHash = usedFogHash;
   }
 
   void ImGUI::wndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    m_inputInFlight.fetch_add(1);
+    struct InFlightGuard {
+      std::atomic<uint32_t>& count;
+      ~InFlightGuard() { count.fetch_sub(1); }
+    } inFlightGuard { m_inputInFlight };
+
+    if (m_inputStopped.load()) {
+      return;
+    }
+
     fork_hooks::imguiContextPin(m_context, m_plotContext);
     if (m_overlayWin.ptr() != nullptr) {
       m_overlayWin->gameWndProcHandler(hWnd, msg, wParam, lParam);
@@ -740,6 +819,8 @@ namespace dxvk {
   void ImGUI::showMaterialOptions() {
     if (RemixGui::CollapsingHeader("Material Options (optional)", collapsingHeaderClosedFlags)) {
       ImGui::Indent();
+
+      RemixGui::Checkbox("Enable UV Bounds Looping", &MaterialOptions::enableUvBoundsLoopingObject());
 
       if (RemixGui::CollapsingHeader("Legacy Material Defaults", collapsingHeaderFlags)) {
         ImGui::Indent();
@@ -1277,11 +1358,42 @@ namespace dxvk {
   }
 
   struct HudMessage {
-    HudMessage(const std::string& text, const std::optional<std::string>& subText) : text{ text }, subText{ subText } {}
+    HudMessage(const std::string& text, const std::optional<std::string>& subText, bool animated = true)
+      : text{ text }, subText{ subText }, animated{ animated } {}
 
     std::string text;
     std::optional<std::string> subText;
+    // Animated messages end in a dot sequence that shows work in progress.
+    bool animated;
   };
+
+  namespace {
+    struct Toast {
+      std::string text;
+      std::string subText;
+      std::chrono::steady_clock::time_point expiry;
+    };
+
+    constexpr std::chrono::seconds kToastDuration { 10 };
+
+    std::mutex s_toastMutex;
+    std::vector<Toast> s_toasts;
+  }
+
+  void ImGUI::showToast(const std::string& text, const std::string& subText) {
+    const auto expiry = std::chrono::steady_clock::now() + kToastDuration;
+    std::lock_guard<std::mutex> lock(s_toastMutex);
+
+    for (Toast& toast : s_toasts) {
+      if (toast.text == text) {
+        toast.subText = subText;
+        toast.expiry = expiry;
+        return;
+      }
+    }
+
+    s_toasts.push_back(Toast { text, subText, expiry });
+  }
 
   void ImGUI::showHudMessages(const Rc<DxvkContext>& ctx) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -1370,6 +1482,20 @@ namespace dxvk {
       m_enhancementLoadingActive = false;
     }
 
+    // Add toasts that have not expired
+
+    {
+      const auto currentTime = std::chrono::steady_clock::now();
+      std::lock_guard<std::mutex> lock(s_toastMutex);
+
+      s_toasts.erase(std::remove_if(s_toasts.begin(), s_toasts.end(),
+        [&](const Toast& toast) { return toast.expiry <= currentTime; }), s_toasts.end());
+
+      for (const Toast& toast : s_toasts) {
+        hudMessages.emplace_back(toast.text, toast.subText, false);
+      }
+    }
+
     // Draw Hud Messages
 
     if (!hudMessages.empty()) {
@@ -1393,7 +1519,8 @@ namespace dxvk {
         std::chrono::duration_cast<std::chrono::milliseconds>(hudMessageDisplayDuration).count()
       };
       // Note: Generates a looping set of values in the range [1, 3] based on the time and the duration of each dot.
-      const auto dotSequenceLength{ (hudMessageDisplayMilliseconds / hudMessageAnimatedDotDurationMilliseconds()) % 3 + 1 };
+      const auto dotDurationMilliseconds{ std::max(1u, hudMessageAnimatedDotDurationMilliseconds()) };
+      const auto dotSequenceLength{ (hudMessageDisplayMilliseconds / dotDurationMilliseconds) % 3 + 1 };
 
       ImGui::SetNextWindowPos(ImVec2(0, viewport->Size.y), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
       // Note: 368 pixels chosen as a minimum width for the message box width to ensure the current length of text has enough space
@@ -1415,7 +1542,9 @@ namespace dxvk {
           constexpr auto dotSequence{ "..." };
           std::string animatedMessageText{ message.text };
 
-          animatedMessageText.append(dotSequence, dotSequenceLength);
+          if (message.animated) {
+            animatedMessageText.append(dotSequence, dotSequenceLength);
+          }
 
           // Add a large main text and smaller sub text for each message
 
@@ -1457,6 +1586,7 @@ namespace dxvk {
       return sceneManager.getAssetReplacer()->getReplacementMaterial(texHash) != nullptr;
     }
 
+    // The caller must hold g_imguiGlobalVariablesMutex.
     std::string makeTextureInfo(XXH64_hash_t texHash, bool isMaterialReplacement, bool includeLayerInfo = true) {
       auto iter = g_imguiTextureMap.find(texHash);
       if (iter == g_imguiTextureMap.end()) {
@@ -1673,6 +1803,8 @@ namespace dxvk {
       // Returns a texture hash that it holds, if the popup is opened.
       // Must be called every frame.
       std::optional<XXH64_hash_t> produce(SceneManager& sceneMgr) {
+        const std::lock_guard<std::mutex> lock(g_imguiGlobalVariablesMutex);
+
         // delayed open, if waiting async to set g_holdingTexture
         if (g_openWhenAvailable) {
           if (g_holdingTexture.load() != kEmptyHash || g_holdingMeshHash.load() != kEmptyHash) {
@@ -1990,16 +2122,16 @@ namespace dxvk {
     auto foundTextureHash = std::optional<XXH64_hash_t> {};
     auto highlightColor = HighlightColor::World;
 
-    for (auto& [texHash, texImgui] : g_imguiTextureMap) {
-      bool textureHasSelection = false;
+    // Returns whether this grid lists the texture, and sets whether a texture category selects it.
+    const auto listsTexture = [&](XXH64_hash_t texHash, const ImGuiTexture& texImgui, bool& textureHasSelection) {
+      textureHasSelection = false;
 
       if (isListFiltered) {
-        const auto& textureSet = listRtxOption.textureSetOption->get();
         textureHasSelection = listRtxOption.textureSetOption->containsHash(texHash);
 
         if ((listRtxOption.featureFlagMask & texImgui.textureFeatureFlags) != listRtxOption.featureFlagMask) {
           // If the list needs to be filtered by texture feature, skip it for this category.
-          continue;
+          return false;
         }
       } else {
         for (const auto rtxOption : rtxTextureOptions) {
@@ -2014,17 +2146,51 @@ namespace dxvk {
       // When showLegacyTextureGui() is false, we want to show ALL textures in the single grid
       if (showLegacyTextureGui() && legacyTextureGuiShowAssignedOnly()) {
         if (std::string_view { uniqueId } == Uncategorized) {
-          if (textureHasSelection) {
-            continue; // Currently handling the uncategorized texture tab and current texture is assigned to a category -> skip
-          }
-        } else {
-          if (!textureHasSelection) {
-            continue; // Texture is not assigned to this category -> skip
+          // Currently handling the uncategorized texture tab: a texture assigned to a category is skipped
+          return !textureHasSelection;
+        }
+        // A texture not assigned to this category is skipped
+        return textureHasSelection;
+      }
+      return true;
+    };
+
+    // NV-DXVK start: On-demand game render target backing.
+    // A render target's preview takes the target's lock, which D3D9 threads hold while they add textures to the map
+    // and release them, so the listed previews' views are taken before the map's lock is held for drawing.
+    std::unordered_map<XXH64_hash_t, Rc<DxvkImageView>> previewViews;
+    {
+      std::vector<std::pair<XXH64_hash_t, std::shared_ptr<RenderTargetPreview>>> previews;
+      {
+        const std::lock_guard<std::mutex> previewLock(g_imguiGlobalVariablesMutex);
+        for (const auto& [texHash, texImgui] : g_imguiTextureMap) {
+          bool textureHasSelection = false;
+          if (texImgui.preview != nullptr && listsTexture(texHash, texImgui, textureHasSelection)) {
+            previews.emplace_back(texHash, texImgui.preview);
           }
         }
       }
+      for (const auto& [texHash, preview] : previews) {
+        previewViews.emplace(texHash, preview->view());
+      }
+    }
+    // NV-DXVK end
 
-      const auto imageView = texImgui.preview ? texImgui.preview->view() : texImgui.imageView;
+    std::unique_lock<std::mutex> lock(g_imguiGlobalVariablesMutex);
+    for (auto& [texHash, texImgui] : g_imguiTextureMap) {
+      bool textureHasSelection = false;
+      if (!listsTexture(texHash, texImgui, textureHasSelection)) {
+        continue;
+      }
+
+      // NV-DXVK start: On-demand game render target backing.
+      // A preview listed since its view was taken is drawn from the next frame on.
+      Rc<DxvkImageView> imageView = texImgui.imageView;
+      if (texImgui.preview != nullptr) {
+        const auto previewView = previewViews.find(texHash);
+        imageView = previewView != previewViews.end() ? previewView->second : Rc<DxvkImageView>();
+      }
+      // NV-DXVK end
       if (imageView == nullptr) {
         continue;
       }
@@ -2125,6 +2291,7 @@ namespace dxvk {
         ImGui::SetCursorPosY(y + thumbnailSize + thumbnailSpacing + thumbnailPadding);
       }
     }
+    lock.unlock();
 
     // popup for texture selection from world / ui
     // Only the "active" category is allowed to control the texture popup and highlighting logic
@@ -2483,6 +2650,7 @@ namespace dxvk {
 
       float height = -1;
       uint32_t textureCount = 0;
+      const std::lock_guard<std::mutex> lock(g_imguiGlobalVariablesMutex);
       for (const auto& [texHash, texImgui] : g_imguiTextureMap) {
         if (selected) {
           if (!selected->containsHash(texHash)) {
@@ -2786,8 +2954,10 @@ namespace dxvk {
         RemixGui::Checkbox("Enable eye shading", &RtxOptions::Eye::enableObject());
         ImGui::BeginDisabled(!RtxOptions::Eye::enable());
         RemixGui::Checkbox("Detect texture-generation draw call as Eye", &RtxOptions::Eye::assumeViewTexgenModeAsEyeObject());
+        RemixGui::Checkbox("Eye Motion Vectors", &RtxOptions::Eye::enableMotionVectorsObject());
         RemixGui::DragFloat("Eye Whites Albedo Scale", &RtxOptions::Eye::eyeWhitesAlbedoScaleObject(), 0.01F);
         RemixGui::DragFloat("Roughness", &RtxOptions::Eye::roughnessObject(), 0.01F, 0.F, 1.F);
+        RemixGui::DragFloat("Base Reflectivity", &RtxOptions::Eye::baseReflectivityObject(), 0.001F, 0.04F, 0.2F);
         RemixGui::DragFloat("Normals: Eyeball Offset", &RtxOptions::Eye::eyeballSphereOffsetObject(), 0.001F);
         RemixGui::DragFloat("Normals: Cornea Offset", &RtxOptions::Eye::corneaSphereOffsetObject(), 0.001F);
         RemixGui::DragFloat("Iris Radius", &RtxOptions::Eye::irisRadiusObject(), 0.001F);
@@ -2835,7 +3005,7 @@ namespace dxvk {
         };
 
         {
-          const std::lock_guard<std::mutex> lock(g_imguiFogMapMutex);
+          const std::lock_guard<std::mutex> lock(g_imguiGlobalVariablesMutex);
           for (const auto& pair : g_imguiFogMap) {
             const std::string hashString = hashToString(pair.first);
             const char* replaced = ctx->getCommonObjects()->getSceneManager().getAssetReplacer()->getReplacementMaterial(pair.first) ? 
@@ -3200,6 +3370,10 @@ namespace dxvk {
       dlfgPresetCombo.getKey(&DxvkDLFG::litePresetObject());
     }
 
+    if (RtxOptions::showUI() == UIType::Advanced && ctx->getCommonObjects()->metaNGXContext().supportsDLFG()) {
+      RemixGui::Checkbox("Use First Hit Motion and Depth", &DxvkDLFG::useFirstHitMotionAndDepthObject());
+    }
+
     // Need to change Reflex in sync with DLFG, not on the next frame.
     if (dlfgChanged) {
       if (!supportsDLFG) {
@@ -3541,6 +3715,7 @@ namespace dxvk {
         RemixGui::Checkbox("Incident Transmission Approx Enabled", &RtxOptions::enablePSTRSecondaryIncidentSplitApproximationObject());
         RemixGui::DragFloat("Reflection PSR Normal Detail Threshold", &RtxOptions::psrrNormalDetailThresholdObject(), 0.001f, 0.f, 1.f);
         RemixGui::DragFloat("Transmission PSR Normal Detail Threshold", &RtxOptions::pstrNormalDetailThresholdObject(), 0.001f, 0.f, 1.f);
+        RemixGui::DragFloat("Transmission Guide Perceptual Roughness Threshold", &DxvkPathtracerGbuffer::transmissionGuidePerceptualRoughnessThresholdObject(), 0.001f, 0.f, 1.f);
 
         ImGui::Unindent();
       }
@@ -3612,9 +3787,6 @@ namespace dxvk {
         }
         ImGui::Unindent();
       }
-
-      const VkPhysicalDeviceProperties& props = m_device->adapter()->deviceProperties();
-      const NV_GPU_ARCHITECTURE_ID archId = RtxOptions::getNvidiaArch();
 
       // Shader Execution Reordering
       if (RtxOptions::isShaderExecutionReorderingSupported()) {
@@ -3703,6 +3875,36 @@ namespace dxvk {
             RemixGui::Checkbox("Enable PT Update Pass", &SharcOptions::enableUpdateObject());
             RemixGui::Checkbox("Enable Resolve", &SharcOptions::enableResolveObject());
             RemixGui::Checkbox("Combine Update and Query Dispatches", &SharcOptions::combineUpdateAndQueryObject());
+            RemixGui::Checkbox(
+              "Query SHaRC for Thin Opaque in Primary View",
+              &SharcOptions::queryForThinOpaquePrimaryViewObject());
+            // NV-DXVK start: Query-only filtering for primary thin-opaque surfaces.
+            ImGui::BeginDisabled(!SharcOptions::queryForThinOpaquePrimaryView());
+            ImGui::Indent();
+            RemixGui::Checkbox("Primary Query Spatial Jitter", &SharcOptions::primaryQuerySpatialJitterObject());
+            ImGui::BeginDisabled(!SharcOptions::primaryQuerySpatialJitter());
+            RemixGui::SliderFloat("Spatial Jitter Radius (Voxels)", &SharcOptions::primaryQuerySpatialJitterRadiusObject(), 0.f, 1.f, "%.2f", sliderFlags);
+            ImGui::EndDisabled();
+            RemixGui::Checkbox("Primary Query LOD Jitter", &SharcOptions::primaryQueryLodJitterObject());
+            ImGui::BeginDisabled(!SharcOptions::primaryQueryLodJitter());
+            RemixGui::SliderFloat("LOD Transition Width", &SharcOptions::primaryQueryLodJitterWidthObject(), 0.f, 1.f, "%.2f", sliderFlags);
+            ImGui::EndDisabled();
+            ImGui::BeginDisabled(!SharcOptions::enableResolve());
+            RemixGui::Combo("Primary Cell Filter", &SharcOptions::cellFilterModeObject(), "Off\0Spatial\0Spatiotemporal\0");
+            ImGui::BeginDisabled(!SharcOptions::cellFilterMode());
+            RemixGui::SliderFloat("Cell Spatial Strength", &SharcOptions::cellFilterSpatialStrengthObject(), 0.f, 1.f, "%.2f", sliderFlags);
+            ImGui::BeginDisabled(SharcOptions::cellFilterMode() != 2);
+            RemixGui::SliderFloat("Cell Temporal Feedback", &SharcOptions::cellFilterFeedbackObject(), 0.f, 0.95f, "%.2f", sliderFlags);
+            ImGui::EndDisabled();
+            ImGui::TextWrapped("Experimental: thin-opaque primary queries only. Filtering leaves the raw cache unchanged. Incompatible or mixed cells are skipped. Allocates about 262 MiB.");
+            ImGui::EndDisabled();
+            ImGui::BeginDisabled(!SharcOptions::cellFilterMode());
+            RemixGui::SliderFloat("Cell Normal Cosine", &SharcOptions::cellFilterNormalCosineObject(), 0.f, 0.99f, "%.2f", sliderFlags);
+            ImGui::EndDisabled();
+            ImGui::EndDisabled();
+            ImGui::Unindent();
+            ImGui::EndDisabled();
+            // NV-DXVK end
 
             SpatiallyHashedRadianceCache& sharc = common->metaSpatiallyHashedRadianceCache();
             const uint32_t numberOfUpdateRecords = sharc.getNumberOfUpdateRecords();
@@ -3758,10 +3960,10 @@ namespace dxvk {
             ImGui::Text("Update Dimension Height Active (Max): %u (%u)", activeUpdateDimensions.height, maxUpdateDimensions.height);
 
             RemixGui::DragFloat("Voxel Size", &SharcOptions::voxelSizeObject(), 0.001f, 0.0001f, 10.f, "%.4f", sliderFlags);
-            RemixGui::DragInt("Max Frames to Accumulate", &SharcOptions::maxNumFramesToAccumulateObject(), 1.f, 1, 100, "%d", sliderFlags);
-            RemixGui::DragInt("Stale Frame Number", &SharcOptions::staleFrameNumberObject(), 1.f, 8, 100, "%d", sliderFlags);
+            RemixGui::DragInt("Max Frames to Accumulate", &SharcOptions::maxNumFramesToAccumulateObject(), 1.f, 1, 1000, "%d", sliderFlags);
+            RemixGui::DragInt("Stale Frame Number", &SharcOptions::staleFrameNumberObject(), 1.f, 8, 1000, "%d", sliderFlags);
             RemixGui::DragFloat("Perceptual Roughness Threshold", &SharcOptions::perceptualRoughnessThresholdObject(), 0.01f, 0.f, 1.f, "%.3f", sliderFlags);
-            RemixGui::DragFloat("Firefly Clamp Multiplier", &SharcOptions::fireflyClampMultiplierObject(), 0.1f, 0.f, 100.f, "%.1f", sliderFlags);
+            RemixGui::DragFloat("Firefly Clamp Multiplier", &SharcOptions::fireflyClampMultiplierObject(), 0.1f, 0.f, 1000.f, "%.1f", sliderFlags);
             RemixGui::DragInt("Jitter Sequence Length", &SharcOptions::jitterSequenceLengthObject(), 1.f, 0, 1024, "%d", sliderFlags);
             ImGui::PopID();
             ImGui::Unindent();
@@ -3810,6 +4012,11 @@ namespace dxvk {
       ImGui::Indent();
 
       RemixGui::Checkbox("Enable Thin Opaque", &RtxOptions::SubsurfaceScattering::enableThinOpaqueObject());
+      ImGui::BeginDisabled(!RtxOptions::SubsurfaceScattering::enableThinOpaque());
+      RemixGui::Checkbox(
+        "Disable Thin Opaque in Secondary Rays",
+        &RtxOptions::SubsurfaceScattering::disableThinOpaqueInSecondaryRaysObject());
+      ImGui::EndDisabled();
       RemixGui::Checkbox("Enable Texture Maps", &RtxOptions::SubsurfaceScattering::enableTextureMapsObject());
 
       RemixGui::Checkbox("Enable Diffusion Profile SSS", &RtxOptions::SubsurfaceScattering::enableDiffusionProfileObject());
@@ -3989,6 +4196,10 @@ namespace dxvk {
       RemixGui::DragInt("Max Prims in Merged BLAS", &RtxOptions::maxPrimsInMergedBLASObject(), 1.f, 100, 0);
       RemixGui::Checkbox("Force Merge All Meshes", &RtxOptions::forceMergeAllMeshesObject());
       RemixGui::Checkbox("Minimize BLAS Merging", &RtxOptions::minimizeBlasMergingObject());
+      RemixGui::Checkbox("Static BLASes", &AccelManager::StaticBlasOptions::enableObject());
+      RemixGui::DragInt("Min Static Frames for Static BLAS", &AccelManager::StaticBlasOptions::minStaticFramesObject(), 1.f, 1, 1000);
+      RemixGui::DragInt("Static BLAS Compaction Budget (MB)", &AccelManager::StaticBlasOptions::compactionBudgetMBObject(), 1.f, 0, 4096);
+      common->getSceneManager().getBlasBuildBudget().showImguiSettings();
       RemixGui::Separator();
       RemixGui::Checkbox("Portals: Virtual Instance Matching", &RtxOptions::useRayPortalVirtualInstanceMatchingObject());
       RemixGui::Checkbox("Portals: Fade In Effect", &RtxOptions::enablePortalFadeInEffectObject());
@@ -4018,9 +4229,8 @@ namespace dxvk {
         ImGui::TextColored(ImVec4{ 250 / 255.F, 176 / 255.F, 50 / 255.F, 1.F }, "Hot-reloading active.");
         ImGui::Dummy({ 0, 2 });
       }
-      ImGui::BeginDisabled(!RtxOptions::TextureManager::samplerFeedbackEnable());
       {
-        if (RtxOptions::TextureManager::fixedBudgetEnable() && RtxOptions::TextureManager::samplerFeedbackEnable()) {
+        if (RtxOptions::TextureManager::fixedBudgetEnable()) {
           if (RemixGui::DragFloatMB_showGB("Texture Budget##1",
                                         &RtxOptions::TextureManager::fixedBudgetMiBObject(),
                                         0.5f, 1.f, 32.f, "%.1f GB", ImGuiSliderFlags_NoRoundToFormat)) {
@@ -4029,20 +4239,24 @@ namespace dxvk {
         } else {
           // always disabled drag float just to show the available texture cache budget
           ImGui::BeginDisabled(true);
-          const char* formatstr = RtxOptions::TextureManager::samplerFeedbackEnable()
-            ? "%.1f GB"
-            : "UNB%0.0fUND";
           static float s_dummy{};
-          s_dummy = RtxOptions::TextureManager::samplerFeedbackEnable()
-            ? float(g_streamedTextures_budgetBytes) / 1024.F / 1024.F / 1024.F
-            : 0.F;
-          RemixGui::DragFloat("Texture Cache##2", &s_dummy, 0.5f, 1.f, 32.f, formatstr, ImGuiSliderFlags_NoRoundToFormat);
+          s_dummy = float(g_streamedTextures_budgetBytes) / 1024.F / 1024.F / 1024.F;
+          RemixGui::DragFloat("Texture Cache##2", &s_dummy, 0.5f, 1.f, 32.f, "%.1f GB", ImGuiSliderFlags_NoRoundToFormat);
           ImGui::EndDisabled();
         }
       }
-      {
-        ImGui::BeginDisabled(RtxOptions::TextureManager::fixedBudgetEnable());
-        if (RemixGui::DragInt("of VRAM is dedicated to Textures",
+      // The budget controls, strongest first: a fixed budget overrides the other two,
+      // and the GPU memory limit caps the VRAM percentage (the lower of the two applies)
+      if (RemixGui::Checkbox("Force Fixed Texture Budget", &RtxOptions::TextureManager::fixedBudgetEnableObject())) {
+        // budgeting technique changed => ask DXVK to return unused VRAM chunks to OS to better represent consumption
+        ctx->getCommonObjects()->getSceneManager().requestVramCompaction();
+      }
+      if (!RtxOptions::TextureManager::fixedBudgetEnable()) {
+        if (RemixGui::Checkbox("Limit Texture Budget by GPU Memory",
+                               &RtxOptions::TextureManager::limitBudgetByGpuMemoryObject())) {
+          ctx->getCommonObjects()->getSceneManager().requestVramCompaction();
+        }
+        if (RemixGui::DragInt("VRAM Dedicated to Textures",
                             &RtxOptions::TextureManager::budgetPercentageOfAvailableVramObject(),
                             10.F,
                             10,
@@ -4050,18 +4264,14 @@ namespace dxvk {
                             "%d%%")) {
           ctx->getCommonObjects()->getSceneManager().requestVramCompaction();
         }
-        ImGui::EndDisabled();
       }
-      if (RemixGui::Checkbox("Force Fixed Texture Budget", &RtxOptions::TextureManager::fixedBudgetEnableObject())) {
-        // budgeting technique changed => ask DXVK to return unused VRAM chunks to OS to better represent consumption
-        ctx->getCommonObjects()->getSceneManager().requestVramCompaction();
-      }
-      ImGui::EndDisabled();
 
       ImGui::Dummy({ 0, 2 });
       if (RemixGui::CollapsingHeader("Advanced##texstream", collapsingHeaderClosedFlags)) {
         ImGui::Indent();
         ImGui::Text("Streamed Texture VRAM usage: %.1f GB", float(g_streamedTextures_usedBytes) / 1024.F / 1024.F / 1024.F);
+        RemixGui::DragInt("Max Texture Resolution", &RtxOptions::TextureManager::maxResolutionObject(),
+                          256.f, 0, 1 << 16, "%d", ImGuiSliderFlags_Logarithmic);
         ImGui::Dummy({ 0, 2 });
         RemixGui::Separator();
         ImGui::Dummy({ 0, 2 });
@@ -4073,7 +4283,7 @@ namespace dxvk {
         ImGui::Dummy({ 0, 2 });
         RemixGui::Separator();
         ImGui::Dummy({ 0, 2 });
-        if (ImGui::Button("Demote All Textures")) {
+        if (ImGui::Button("Clear Texture Cache")) {
           ctx->getCommonObjects()->getSceneManager().requestTextureVramFree();
         }
         RemixGui::Checkbox("Reload Textures on Window Resize", &RtxOptions::reloadTextureWhenResolutionChangedObject());
@@ -4313,7 +4523,11 @@ namespace dxvk {
 
     ImGui::NewFrame();
 
-    update(ctx);
+    {
+      // The menus read and edit layer values without the update mutex, so API writes wait for them.
+      std::lock_guard<std::mutex> apiWriteLock(RtxOptionManager::getApiWriteMutex());
+      update(ctx);
+    }
 
     ImGui_ImplDxvk::RenderDrawData(ImGui::GetDrawData(), ctx.ptr(), surfaceSize.width, surfaceSize.height);
   }

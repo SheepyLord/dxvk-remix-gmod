@@ -207,6 +207,9 @@ dxvk_src = files([
   'rtx_render/rtx_bindless_buffer_mirror.h',
   'rtx_render/rtx_bindless_resource_manager.cpp',
   'rtx_render/rtx_bindless_resource_manager.h',
+  'rtx_render/rtx_blas_build_budget.cpp',
+  'rtx_render/rtx_blas_build_budget.h',
+  'rtx_render/rtx_blas_build_budget_planner.h',
   'rtx_render/rtx_bloom.cpp',
   'rtx_render/rtx_bloom.h',
   'rtx_render/rtx_bridge_message_channel.h',
@@ -219,6 +222,8 @@ dxvk_src = files([
   'rtx_render/rtx_composite.h',
   'rtx_render/rtx_context.cpp',
   'rtx_render/rtx_context.h',
+  'rtx_render/rtx_crash_report_tags.cpp',
+  'rtx_render/rtx_crash_report_tags.h',
   'rtx_render/rtx_gpu_crash.cpp',
   'rtx_render/rtx_gpu_crash.h',
   'rtx_render/rtx_debug_view.cpp',
@@ -405,6 +410,7 @@ dxvk_src = files([
   'rtx_render/rtx_reflex.cpp',
   'rtx_render/rtx_reflex.h',
   'rtx_render/rtx_remix_api.cpp',
+  'rtx_render/rtx_remix_api_buffer.h',
   'rtx_render/rtx_resources.cpp',
   'rtx_render/rtx_resources.h',
   'rtx_render/rtx_restir_gi_rayquery.cpp',
@@ -419,6 +425,8 @@ dxvk_src = files([
   'rtx_render/rtx_shader_manager.cpp',
   'rtx_render/rtx_shader_manager.h',
   'rtx_render/rtx_skipping_writer.h',
+  'rtx_render/rtx_sky_compositor.cpp',
+  'rtx_render/rtx_sky_compositor.h',
   'rtx_render/rtx_sky_utils.h',
   'rtx_render/rtx_sparse_unique_cache.h',
   'rtx_render/rtx_spatially_hashed_radiance_cache.cpp',
@@ -434,6 +442,8 @@ dxvk_src = files([
   'rtx_render/rtx_texture_category_memo.h',
   'rtx_render/rtx_texture_manager.cpp',
   'rtx_render/rtx_texture_manager.h',
+  'rtx_render/rtx_texture_streaming.cpp',
+  'rtx_render/rtx_texture_streaming.h',
   'rtx_render/rtx_tone_mapping.cpp',
   'rtx_render/rtx_tone_mapping.h',
   'rtx_render/rtx_types.cpp',
@@ -474,6 +484,9 @@ dxvk_src = files([
   'rtx_render/rtx_particle_system.cpp',
   'rtx_render/rtx_particle_system.h',
   'shaders/rtx/pass/particles/particle_screen_size.h',
+
+  'rtx_render/rtx_geometry_initializer.cpp',
+  'rtx_render/rtx_geometry_initializer.h',
 
   'rtx_render/rtx_point_instancer_system.cpp',
   'rtx_render/rtx_point_instancer_system.h',
@@ -637,12 +650,24 @@ numos_host_headers = custom_target(
             join_paths(numos_root, 'shaders'), numos_host_dir, '@OUTPUT@']
 )
 
+# The runtime prefers the debug shaders, so every build of rtx_shaders also refreshes them.
+rtx_shaders_depends = []
+if get_option('enable_shader_debug_info')
+  rtx_shaders_depends += custom_target(
+    'rtx_shaders_debug',
+    build_by_default: true,
+    output: ['_built_shaders_debug.txt'],
+    command: [ python_interpreter ] + rtx_shaders_debug_command_arguments,
+    depends: numos_host_headers
+  )
+endif
+
 rtx_shaders = custom_target(
   'rtx_shaders',
   build_by_default: true,
   output: ['_built_shaders.txt'],
-  depends: numos_host_headers,
-  command: [ python_interpreter ] + rtx_shaders_command_arguments
+  command: [ python_interpreter ] + rtx_shaders_command_arguments,
+  depends: [ numos_host_headers ] + rtx_shaders_depends
 )
 
 

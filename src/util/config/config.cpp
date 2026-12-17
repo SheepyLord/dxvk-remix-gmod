@@ -1040,10 +1040,15 @@ namespace dxvk {
   // NV-DXVK start: Configuration parsing logic moved out for sharing between multiple configuration loading functions
   // *loaded reports a complete read. A file that does not exist is a complete, empty configuration;
   // one that exists but cannot be opened or read is not.
-  static Config parseConfigFile(std::string filePath, bool* loaded = nullptr) {
+  // *fileRead reports that the whole file was read: false for a missing file too, so a layer that needs its
+  // file can tell a missing or unreadable file apart from a valid empty config.
+  static Config parseConfigFile(std::string filePath, bool* loaded = nullptr, bool* fileRead = nullptr) {
     Config config;
     if (loaded) {
       *loaded = false;
+    }
+    if (fileRead) {
+      *fileRead = false;
     }
     
     // Open the file if it exists
@@ -1081,12 +1086,17 @@ namespace dxvk {
     while (std::getline(stream, line)) {
       parseUserConfigLine(config, ctx, line);
     }
-    if (stream.bad()) {
+    // getline sets failbit at the end of the file too, so only eofbit without badbit marks a complete read.
+    // A file read only in part gives nothing: its layer must not be saved over (see *loaded).
+    if (stream.bad() || !stream.eof()) {
       Logger::err(str::format("Failed to read config file: ", filePath));
       return {};
     }
     if (loaded) {
       *loaded = true;
+    }
+    if (fileRead) {
+      *fileRead = true;
     }
     
     Logger::info("Parsed config file.");
@@ -1493,9 +1503,9 @@ namespace dxvk {
   }
 
   // NV-DXVK start: Config file loading
-  Config Config::getOptionLayerConfig(const std::string& configPath, bool* loaded) {
+  Config Config::getOptionLayerConfig(const std::string& configPath, bool* loaded, bool* fileRead) {
     Logger::info(str::format("Attempting to parse option layer: ", configPath, "..."));
-    return parseConfigFile(configPath, loaded);
+    return parseConfigFile(configPath, loaded, fileRead);
   }
   // NV-DXVK end 
 

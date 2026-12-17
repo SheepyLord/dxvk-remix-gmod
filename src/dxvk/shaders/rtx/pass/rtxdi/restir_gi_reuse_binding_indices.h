@@ -25,6 +25,7 @@
 
 // Inputs
 
+// The fork numbers these inputs from 22, so upstream's BINDING_EYE_DATA_BUFFER (21) needs no move of the world shading normal.
 #define RESTIR_GI_REUSE_BINDING_WORLD_SHADING_NORMAL_INPUT  22
 #define RESTIR_GI_REUSE_BINDING_PERCEPTUAL_ROUGHNESS_INPUT  23
 #define RESTIR_GI_REUSE_BINDING_HIT_DISTANCE_INPUT          24

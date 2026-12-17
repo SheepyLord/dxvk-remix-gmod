@@ -231,7 +231,15 @@ SpawnSample sampleSpawnPoint(const GpuSpawnContext spawnCtx, const GpuParticleSy
   
   SpawnSample result;
   result.initialVelocity = worldSpawnVelocity * particleSystem.desc.initialVelocityFromMotion + dir * particleSystem.desc.initialVelocityFromNormal * particleCb.sceneScale;
-  result.spawnPosition = lerp(worldPosition, prevWorldPosition, randSeed);
+
+  // Upstream's per-emitter subframe spawning (6a14cd21b), applied to every candidate the shelter relocation draws.
+  const float spawnTimeFraction = sampleParticleRandom(randSeed, ParticleRandomSample::SpawnTime);
+  result.spawnPosition = lerp(worldPosition, prevWorldPosition, spawnTimeFraction);
+  if (particleSystem.desc.spawnBurstDuration <= 0.f) {
+    // Reuse the emitter interpolation fraction as the time since spawn.
+    const float spawnTimeOffsetSecs = spawnTimeFraction * particleCb.deltaTimeSecs;
+    result.spawnPosition += result.initialVelocity * spawnTimeOffsetSecs;
+  }
   result.uvMinMax = uvMinMax;
   result.color = color;
   result.randSeed = randSeed;

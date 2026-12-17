@@ -9,8 +9,10 @@ namespace dxvk {
 
   void RtxContext::updateSkyResidency() {
     auto& enhanced = m_common->metaNumos();
+    // API sky layers drawn this frame or the last keep the raster sky targets they draw into.
+    const bool apiSkyLayers = m_apiSkyFrame != kInvalidFrameIndex && m_device->getCurrentFrameId() - m_apiSkyFrame <= 1u;
     const auto expired = m_skyResidency.onPresent(RtxAtmosphere::releaseInactiveSky(), m_common->skyMode(),
-      enhanced.replacesGameSky(), m_common->metaDebugView().usesStandardSky(), SkyResidency::Clock::now());
+      enhanced.replacesGameSky(), m_common->metaDebugView().usesStandardSky(), SkyResidency::Clock::now(), apiSkyLayers);
     if (expired.standard) {
       m_common->metaAtmosphere().releaseResources(*this);
     }
@@ -28,6 +30,11 @@ namespace dxvk {
         plane = nullptr;
       }
       m_skyProbeImage = nullptr;
+      // The API sky layers' copy of the probe and its planes go with it; prepareApiSkyTargets makes them again.
+      for (auto& plane : m_apiSkyProbeCubePlanes) {
+        plane = nullptr;
+      }
+      m_apiSkyProbeImage = nullptr;
     }
   }
 

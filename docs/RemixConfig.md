@@ -68,7 +68,45 @@ For numeric settings (like brightness or exposure), layers can **blend** togethe
 
 This enables smooth transitions. For example, when entering a dark cave, a "cave lighting" layer can gradually fade in from 0% to 100% over a few seconds, creating a seamless visual transition rather than an abrupt change.
 
-For on/off settings (like enabling a feature), blending works differently. These settings use a "threshold", so they only take effect once the blend strength crosses a certain percentage.
+For on/off settings (like enabling a feature), blending works differently. These settings use a "threshold", so they only take effect once the blend strength reaches a certain percentage.
+
+### Runtime Control Through the Remix API
+
+Applications can control conf-file layers through `AcquireConfigLayer`, `SetConfigLayerBlending`, and `ReleaseConfigLayer`.
+
+- When no matching layer is cached, `AcquireConfigLayer` parses the file synchronously and creates it disabled at blend strength 0. Its `blendThreshold` argument sets the layer's initial threshold for non-float values. It must be finite and is clamped to [0,1]. Absolute paths are recommended. Relative paths are resolved against the process working directory.
+- A layer is identified by its clamped priority and path. Acquiring the same layer again returns the cached handle without reading the file and increments its reference count; every successful acquire must have a matching release.
+- Priorities must be finite. They are rounded and clamped to the dynamic range 100 through 10,000,000. Higher-priority layers override or blend on top of lower-priority layers. At the same priority, paths sort alphabetically, with the alphabetically first path taking precedence for non-blended values. Priority 10,000 is the Remix Logic default, so applications should use another priority unless sharing that ordering is intentional.
+- `SetConfigLayerBlending` requests a strength and threshold. Both must be finite and are clamped to [0,1]. Float and vector values interpolate using the strength; non-float values become active when strength is greater than or equal to the threshold. Requests take effect during option resolution and then persist until changed. If a layer receives several requests between resolves, it uses the maximum requested strength and minimum requested threshold.
+- Missing or unreadable files fail initial acquisition. A readable file with no options, including a comments-only stub, succeeds as a no-op layer. To pick up file edits, release all references and acquire the layer again.
+- `ReleaseConfigLayer` removes one reference. The final release removes the layer, invalidates its handle, and causes affected options to update during the next option-resolution pass.
+
+These functions require a registered Remix device. A native application registers it with `Startup`. Through the 32-bit bridge, the application's D3D9 device is registered when it is created, and `Startup` is not available. With otherwise valid arguments, calls made before the Remix device is registered return `REMIXAPI_ERROR_CODE_REMIX_DEVICE_WAS_NOT_REGISTERED`. They may be called from any application thread. `AcquireConfigLayer` waits for its CS-thread operation because it returns a handle and file status, while blend and release requests are queued in call order. A handle must not be used after its final release. Natively, blend and release calls with such a handle return `REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS`.
+
+Through the 32-bit bridge:
+
+- `AcquireConfigLayer` waits for the runtime's result, so it reports a missing file and invalid arguments as it does without the bridge.
+- Each successful `AcquireConfigLayer` returns a new handle, even when the runtime returns its cached layer. Each handle holds one reference, so release every handle once.
+- A relative path resolves against the working directory of the bridge server process, not of the application. Use absolute paths.
+- `SetConfigLayerBlending` and `ReleaseConfigLayer` return before the runtime runs them. The client rejects non-finite values itself, and an unknown handle appears only in the bridge server log.
+
+#### Writing Option Values
+
+`SetConfigVariable` accepts a key and value in config-file syntax. The runtime checks both immediately. It returns `REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS` for a null argument, an empty key, a malformed dynamic key or a value the option parser rejects. Unknown keys return `REMIXAPI_ERROR_CODE_GENERAL_FAILURE`. Static options use the usual config parsers. [Dynamic namespaces](#dynamic-option-namespaces) have stricter rules.
+
+- Writes go to User Settings. Options and namespaces flagged `NoSave` go to Derived Settings so later menu changes can replace them.
+- The first option update applies pending startup writes in order. After that, a static option's layer changes immediately and the value resolves at the next update. The call can wait while the runtime resolves options or updates menus.
+- Dynamic writes wait for the next update. Reloading, clearing, disabling or releasing the target layer first discards a pending edit.
+- The 32-bit bridge rejects null arguments locally. Otherwise it returns success without waiting for the runtime, even for an empty key or a value the runtime rejects. Some parse errors appear in the server log.
+
+#### Reading Option Values
+
+`GetConfigVariableResolved` reads the value the renderer uses after combining all layers. An unset key in a registered dynamic namespace reads as the namespace default. The call returns `REMIXAPI_ERROR_CODE_NOT_INITIALIZED` until the runtime loads its configuration. Invalid and unknown keys have the same errors as native writes.
+
+- Most changes resolve on the render thread at the end of a frame. A read immediately after a write can still return the previous value. An update can also run between reads, so several reads need not describe the same frame.
+- Values use config-file text. Booleans read as `True` or `False`, enums as integers and vectors as comma-separated components. Floats use six significant digits, so writing them back can lose precision.
+- In C, call `remixapi_ConfigVariableResolvedInfo_init()` and set `key`. A null `value` queries the size in bytes, including the terminator. Supply a buffer in `value` and its capacity in `valueSize`. If the value grows, `REMIXAPI_ERROR_CODE_BUFFER_TOO_SMALL` leaves the buffer untouched and updates `valueSize`. Resize and retry. The C++ wrapper retries automatically.
+- The 32-bit bridge waits for the runtime's reply. The key and returned text must each fit in a single bridge message. Transfers above the bridge limit (about half the corresponding data queue) return `REMIXAPI_ERROR_CODE_GENERAL_FAILURE`.
 
 ### Debugging Layers
 
@@ -301,6 +339,8 @@ void onExposureChanged(DxvkDevice* device) {
 
 Use `if (device == nullptr) { return; }` at the start of callbacks that require a valid device and don't need to run during initialization.
 
+Callbacks run while the API write mutex is held, so they must not call the Remix API's `SetConfigVariable`. See [RtxOptionManager](#rtxoptionmanager).
+
 #### Option Flags
 
 Flags control how options behave and which layer they belong to:
@@ -332,6 +372,13 @@ Don't add option-specific logic here. That belongs in `RtxOption`.
 - **Cross-layer operations**: Managing the layer registry, resolving values across all layers
 - **Frame lifecycle**: Applying pending changes, invoking callbacks at end-of-frame
 - **Global state**: The dirty option tracking system, layer acquisition/release
+
+`SetConfigVariable` writes static option values from application threads under the update mutex. The runtime also reads or edits layer values without that mutex. `RtxOptionManager::getApiWriteMutex()` blocks API writes during those operations.
+
+- `applyPendingValues` holds it while options resolve and onChange callbacks run, so no write arrives between resolve passes.
+- The menus hold it while they update, which covers saving, reloading and comparing layers.
+
+Code that holds the API write mutex must not call `SetConfigVariable`. The mutex is taken before the layer and update mutexes.
 
 ### RtxOptionLayerTarget
 
@@ -365,8 +412,9 @@ The actual layer that receives changes is determined by **both** the edit target
 - Options **without** `UserSetting` flag → **Derived Settings** layer
 
 **Override Rules:**
-- Options with `NoSave` flag **always** go to **Derived Settings** layer, regardless of edit target
-- Explicit layer specifications bypass these rules (used for testing and migration)
+- Options with `NoSave` flag **always** go to **Derived Settings** layer, regardless of edit target or explicit layer
+- Explicit layer specifications bypass the edit-target rules above (used for testing and migration)
+- The Remix API's `SetConfigVariable` names **User Settings** as an explicit layer, so `NoSave` options such as `rtx.showUI` still go to **Derived Settings**, where the runtime's menus write them too
 
 This design ensures that:
 - User preferences always go to `user.conf` when the user makes changes (via any UI)
@@ -388,7 +436,7 @@ This design ensures that:
 | User Settings | 0xFFFFFFFE | user.conf |
 | Quality Presets | 0xFFFFFFFF | Highest priority |
 
-Dynamic layers use priorities in the range 100 to 0xFFFFFFFF - 100.
+Dynamic layers use priorities in the range 100 to 10,000,000.
 
 ## Creating Dynamic Layers
 
@@ -444,7 +492,7 @@ auto entries = RtxOptionManager::enumerateDynamicOptions("rtx.example.", /* with
 - `setDynamicValue` and `clearDynamicValue` edit a key the same way RtxOption setters do: without an explicit layer, the namespace flags and the active `RtxOptionLayerTarget` choose the layer. Changes are validated immediately and applied at the next frame's option update. Clearing a key also drops an invalid line for it from that layer, so saving removes it. Edits to a disabled layer are rejected, and an edit is dropped if its layer is reloaded, cleared, disabled, or released before the edit is applied.
 - Removing redundant values keeps a dynamic value unless a weaker layer other than the default layer resolves to the same value, because consumers can tell an explicit value from the namespace default.
 - Dynamic options are not listed in [RtxOptions.md](../RtxOptions.md).
-- `remixapi_Interface::SetConfigVariable` validates keys in a registered namespace immediately. It returns `REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS` for an invalid key or value, and `REMIXAPI_ERROR_CODE_GENERAL_FAILURE` for a key that no option or namespace owns. Accepted values are written to the user layer at the next frame's option update, or at the first update after startup if the call happens earlier. A value is dropped if the user layer is reloaded or cleared first. Through the 32-bit bridge the call always reports success, so rejections appear only in the log.
+- `remixapi_Interface::SetConfigVariable` writes namespace keys as [Writing Option Values](#writing-option-values) describes, with the strict value rules above. A `NoSave` namespace writes to Derived Settings.
 
 Saving any layer keeps `rtx.` keys that no option manages, such as keys for a namespace that registers later.
 

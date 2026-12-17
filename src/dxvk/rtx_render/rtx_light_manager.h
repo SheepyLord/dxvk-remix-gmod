@@ -126,7 +126,15 @@ public:
   const Rc<DxvkBuffer> getLightIdentityBuffer() const { return m_lightIdentityBuffer; }
   bool isLightIdentityTableBuilt() const { return !m_lightIdentityData.empty(); }
   const uint32_t getActiveCount() const { return m_currentActiveLightCount; }
-  const DomeLightArgs& getDomeLightArgs();
+  // NV-DXVK start: the API dome light the fork's persistent and batched lights activated this frame (one at most), for
+  // the sky compositor, which draws the API sky layers. Valid from prepareSceneData to the next frame's.
+  const DomeLight* getFrameDomeLight(remixapi_LightHandle* handleOut = nullptr) const {
+    if (handleOut != nullptr) {
+      *handleOut = m_frameDomeLightHandle;
+    }
+    return m_frameDomeLightHandle != nullptr ? &m_frameDomeLight : nullptr;
+  }
+  // NV-DXVK end
 
   void clear();
   void clearFromUIThread();
@@ -150,6 +158,7 @@ public:
   void addExternalDomeLight(remixapi_LightHandle handle, const DomeLight& domeLight);
   void removeExternalLight(remixapi_LightHandle handle);
   void addExternalLightInstance(remixapi_LightHandle enabledLight);
+  const DomeLight* getExternalDomeLight(remixapi_LightHandle handle) const;
   // Remix API integration helpers
   void registerPersistentExternalLight(remixapi_LightHandle handle);
   void unregisterPersistentExternalLight(remixapi_LightHandle handle);
@@ -175,10 +184,16 @@ private:
   // lights provided from the application.
   std::optional<RtLight> m_fallbackLight{};
   std::unordered_map<remixapi_LightHandle, RtLight> m_externalLights;
+  // Keeps lights removed since the last light buffer update, so a light created again keeps its RTXDI history.
+  std::unordered_map<remixapi_LightHandle, RtLight> m_removedExternalLights;
   std::unordered_map<remixapi_LightHandle, DomeLight> m_externalDomeLights;
   std::unordered_set<remixapi_LightHandle> m_externalActiveLightList;
+  // NV-DXVK start: the active API dome light (flushPendingLightMutations sets it each frame), and a copy of it for the
+  // rest of the frame (prepareSceneData resets the active one)
   remixapi_LightHandle m_externalActiveDomeLight = nullptr;
-  DomeLightArgs m_gpuDomeLightArgs;
+  remixapi_LightHandle m_frameDomeLightHandle = nullptr;
+  DomeLight m_frameDomeLight;
+  // NV-DXVK end
 
   // Pending external light mutations to be applied at the start of the frame
   std::vector<remixapi_LightHandle> m_pendingExternalLightErases{};
@@ -207,7 +222,9 @@ private:
   mutable std::mutex m_lightUIMutex;
   std::unique_lock<std::mutex> m_lightDebugUILock = std::unique_lock<std::mutex>(m_lightUIMutex, std::defer_lock);
 
+  // NV-DXVK start
   bool getActiveDomeLight(DomeLight& lightOut);
+  // NV-DXVK end
 
   void garbageCollectionInternal();
 

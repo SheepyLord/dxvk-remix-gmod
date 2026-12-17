@@ -33,6 +33,7 @@
 #include "rtx_fork_hooks.h"
 #include "rtx_weather.h"
 #include "rtx_scene_manager.h"
+#include "rtx_sky_compositor.h"
 #include "rtx_opacity_micromap_manager.h"
 #include "dxvk_device.h"
 #include "dxvk_context.h"
@@ -46,6 +47,7 @@
 #include "rtx_texture_manager.h"
 #include "rtx_texture.h"
 #include "rtx_xess.h"
+#include "rtx_geometry_initializer.h"
 
 #include <assert.h>
 
@@ -263,6 +265,7 @@ namespace dxvk {
     , m_bindlessResourceManager(device)
     , m_pReplacer(new AssetReplacer())
     , m_terrainBaker(new TerrainBaker())
+    , m_skyCompositor(new RtxSkyCompositor(device))
     , m_gpuResidentScene(gpuResidentScene() ? std::make_unique<GpuResidentScene>(device) : nullptr)
     , m_cameraManager(device)
     , m_uniqueObjectSearchDistance(RtxOptions::uniqueObjectDistance()) {
@@ -311,6 +314,13 @@ namespace dxvk {
       : m_accelManager.getSurfaceMappingBuffer();
   }
 
+  Rc<DxvkBuffer> SceneManager::getEyeDataBuffer() const {
+    // GPU-resident scene surfaces are never eyes.
+    return m_gpuResidentScene != nullptr
+      ? gpuResidentSceneGetEmptyBuffer(*m_gpuResidentScene)
+      : m_accelManager.getEyeDataBuffer();
+  }
+
   Rc<DxvkBuffer> SceneManager::getCurrentFramePrimitiveIDPrefixSumBuffer() const {
     return m_gpuResidentScene != nullptr
       ? gpuResidentSceneGetCurrentPrimitiveIDPrefixSumBuffer(*m_gpuResidentScene)
@@ -336,9 +346,13 @@ namespace dxvk {
   }
 
   bool SceneManager::hasRenderableScene() const {
-    return m_gpuResidentScene != nullptr
-      ? gpuResidentSceneHasRenderableSurfaces(*m_gpuResidentScene)
-      : m_accelManager.getSurfaceBuffer() != nullptr;
+    if (m_gpuResidentScene != nullptr) {
+      return gpuResidentSceneHasRenderableSurfaces(*m_gpuResidentScene);
+    }
+
+    // Surfaces with a zero instance mask can exist without any TLAS instances, which leaves the TLAS unbuilt.
+    return m_accelManager.getSurfaceBuffer() != nullptr &&
+           m_device->getCommon()->getResources().getTLAS(Tlas::Opaque).accelStructure != nullptr;
   }
 
   bool SceneManager::isPreviousFrameSceneAvailable() const {
@@ -498,6 +512,9 @@ namespace dxvk {
     // (this function could be debug only, but this isn't a hot path.) 
     verifyAndReleaseBufferCache();
 
+    m_geo2replacement.clear();
+    m_blasBuildBudget.onSceneCleared();
+
     // We still need to clear caches even if the scene wasn't rendered
     m_bindlessResourceManager.releaseBufferDescriptors(ctx, needWfi);
     m_bufferCache.clear();
@@ -519,7 +536,7 @@ namespace dxvk {
     // dirty check would dereference those (now-freed) pointers. The per-instance
     // onInstanceDestroyed -> removeInstanceFromBucketCache hook only patches the index
     // map, not the vectors, so a bulk reset must drop the cache wholesale.
-    m_accelManager.clear();
+    m_accelManager.clear(ctx.ptr());
 
     // Instance destruction fires onInstanceDestroyed -> releaseSurfaceMaterial for every
     // game-submitted instance, decrementing texture ref counts and feature counts.
@@ -544,7 +561,6 @@ namespace dxvk {
       assert(false && "SceneManager::clear: thin-opaque count non-zero after instance destruction");
       m_thinOpaqueCount = 0;
     }
-    textureManager.releaseFullDetailFeedback();
     textureManager.assertAllRefCountsZero();
 
     // Now safe to clear material caches; all ref counts have been released.
@@ -606,7 +622,7 @@ namespace dxvk {
     }
   }
 
-  void SceneManager::garbageCollection() {
+  void SceneManager::garbageCollection(const Rc<DxvkContext>& ctx) {
     ScopedCpuProfileZone();
 
     // BlasEntry GC: remove entries not touched recently.
@@ -619,7 +635,7 @@ namespace dxvk {
         if (iter->second.frameLastTouched < oldestFrame &&
             iter->second.getLinkedInstances().empty()) {
           unregisterGeometryBuffers(iter->second.modifiedGeometryData);
-          m_accelManager.retireDynamicBlas(iter->second);
+          m_accelManager.retireDynamicBlas(ctx, iter->second);
           iter = m_drawCallCache.erase(iter);
         } else {
           ++iter;
@@ -638,6 +654,8 @@ namespace dxvk {
     m_accelManager.garbageCollection();
     m_lightManager.garbageCollection(getCamera());
     m_rayPortalManager.garbageCollection();
+
+    m_pReplacer->garbageCollect(m_device->getCurrentFrameId());
   }
 
   void SceneManager::onDestroy() {
@@ -735,11 +753,17 @@ namespace dxvk {
       output.smoothNormalsApplied = false;
     }
 
-    // If forceNormals is true, we can't use the fast "already interleaved" path since
-    // we need to change the layout to include normal space.
-    const size_t vertexStride = (input.isVertexDataInterleaved() && input.areFormatsGpuFriendly() && !forceNormals)
-      ? input.positionBuffer.stride()
-      : RtxGeometryUtils::computeOptimalVertexStride(input, forceNormals);
+    const bool copiesVertices = result == ObjectCacheState::KBuildBVH || result == ObjectCacheState::kUpdateBVH;
+    const std::shared_ptr<const RasterGeometry> vramGeometry = copiesVertices ? promoteReplacement(ctx, drawCallState) : nullptr;
+    const RasterGeometry& vertexSource = vramGeometry != nullptr ? *vramGeometry : input;
+    const bool isSkinned = output.lastBoneHash != 0;
+    // Shared with the BLAS build budget's estimate of a first build's memory.
+    const RtxGeometryUtils::BlasInputLayout layout = RtxGeometryUtils::getBlasInputLayout(input, vertexSource, forceNormals);
+    const size_t vertexStride = layout.vertexStride;
+
+    auto memoryCategory = drawCallState.isGeometryOverriden()
+      ? DxvkMemoryStats::Category::RTXReplacementGeometry
+      : DxvkMemoryStats::Category::RTXAccelerationStructure;
 
     switch (result) {
       case ObjectCacheState::KBuildBVH: {
@@ -749,34 +773,45 @@ namespace dxvk {
         const size_t vertexBufferSize = output.vertexCount * vertexStride;
 
         // Set up the ideal index params
-        output.indexCount = input.isTopologyRaytraceReady() ? input.indexCount : RtxGeometryUtils::getOptimalTriangleListSize(input);
-        const VkIndexType indexBufferType = input.isTopologyRaytraceReady() ? input.indexBuffer.indexType() : RtxGeometryUtils::getOptimalIndexFormat(output.vertexCount);
+        output.indexCount = RtxGeometryUtils::getBlasIndexCount(input, layout);
+        const VkIndexType indexBufferType = RtxGeometryUtils::getBlasIndexType(input, layout);
         const size_t indexStride = (indexBufferType == VK_INDEX_TYPE_UINT16) ? 2 : 4;
 
         // Make sure we're not stomping something else...
         assert(output.indexCacheBuffer == nullptr && output.historyBuffer[0] == nullptr);
 
-        // Create a index buffer and vertex buffer we can use for raytracing.
         DxvkBufferCreateInfo info;
         info.usage = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
         info.stages = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_RAY_TRACING_SHADER_BIT_KHR;
         info.access = VK_ACCESS_TRANSFER_WRITE_BIT;
 
-        info.size = align(output.indexCount * indexStride, CACHE_LINE_SIZE);
-        output.indexCacheBuffer = m_device->createBuffer(info, memoryProperty, DxvkMemoryStats::Category::RTXAccelerationStructure, "Index Cache Buffer");
+        if (!RtxGeometryUtils::firstBuildCopiesIndices(layout, vramGeometry != nullptr)) {
+          // The BLAS reads the promoted indices directly.
+          const RasterBuffer& indices = vramGeometry->indexBuffer;
+          output.indexCacheBuffer = indices.buffer();
+          output.indexBuffer = RaytraceBuffer(DxvkBufferSlice(indices), indices.offsetFromSlice(), indices.stride(), indices.indexType());
+        } else {
+          info.size = align(output.indexCount * indexStride, CACHE_LINE_SIZE);
+          output.indexCacheBuffer = m_device->createBuffer(info, memoryProperty, memoryCategory, "Index Cache Buffer");
 
-        if (!RtxGeometryUtils::cacheIndexDataOnGPU(ctx, input, output)) {
-          ONCE(Logger::err("processGeometryInfo: failed to cache index data on GPU"));
-          return ObjectCacheState::kInvalid;
+          if (!RtxGeometryUtils::cacheIndexDataOnGPU(ctx, input, output)) {
+            ONCE(Logger::err("processGeometryInfo: failed to cache index data on GPU"));
+            return ObjectCacheState::kInvalid;
+          }
+
+          output.indexBuffer = RaytraceBuffer(DxvkBufferSlice(output.indexCacheBuffer), 0, indexStride, indexBufferType);
         }
 
-        output.indexBuffer = RaytraceBuffer(DxvkBufferSlice(output.indexCacheBuffer), 0, indexStride, indexBufferType);
+        if (!RtxGeometryUtils::firstBuildCopiesVertices(layout, vramGeometry != nullptr, isSkinned)) {
+          // The BLAS reads the promoted vertices directly.
+          output.historyBuffer[0] = vramGeometry->positionBuffer.buffer();
+          RtxGeometryUtils::processGeometryBuffers(*vramGeometry, output);
+        } else {
+          info.size = align(vertexBufferSize, CACHE_LINE_SIZE);
+          output.historyBuffer[0] = m_device->createBuffer(info, memoryProperty, memoryCategory, "Geometry Buffer");
 
-        info.size = align(vertexBufferSize, CACHE_LINE_SIZE);
-        output.historyBuffer[0] = m_device->createBuffer(info, memoryProperty, DxvkMemoryStats::Category::RTXAccelerationStructure, "Geometry Buffer");
-
-        RtxGeometryUtils::cacheVertexDataOnGPU(ctx, input, output, forceNormals);
-
+          RtxGeometryUtils::cacheVertexDataOnGPU(ctx, vertexSource, output, forceNormals);
+        }
         break;
       }
       case ObjectCacheState::kUpdateBVH: {
@@ -786,7 +821,7 @@ namespace dxvk {
         if (output.historyBuffer[0]->info().size != align(vertexStride * input.vertexCount, CACHE_LINE_SIZE)) {
           auto desc = output.historyBuffer[0]->info();
           desc.size = align(vertexStride * input.vertexCount, CACHE_LINE_SIZE);
-          output.historyBuffer[0] = m_device->createBuffer(desc, memoryProperty, DxvkMemoryStats::Category::RTXAccelerationStructure, "Geometry Buffer");
+          output.historyBuffer[0] = m_device->createBuffer(desc, memoryProperty, memoryCategory, "Geometry Buffer");
 
           // Invalidate the current buffer
           output.historyBuffer[1] = nullptr;
@@ -800,10 +835,10 @@ namespace dxvk {
 
         if (output.historyBuffer[0].ptr() == nullptr) {
           // First frame this object has been dynamic need to allocate a 2nd frame of data to preserve history.
-          output.historyBuffer[0] = m_device->createBuffer(output.historyBuffer[1]->info(), memoryProperty, DxvkMemoryStats::Category::RTXAccelerationStructure, "Geometry Buffer");
+          output.historyBuffer[0] = m_device->createBuffer(output.historyBuffer[1]->info(), memoryProperty, memoryCategory, "Geometry Buffer");
         } 
 
-        RtxGeometryUtils::cacheVertexDataOnGPU(ctx, input, output, forceNormals);
+        RtxGeometryUtils::cacheVertexDataOnGPU(ctx, vertexSource, output, forceNormals);
 
         // Sometimes, we need to invalidate history, do that here by copying the current buffer to the previous..
         if (invalidateHistory) {
@@ -843,6 +878,8 @@ namespace dxvk {
 
     if (m_gpuResidentScene != nullptr) {
       manageTextureVram(ctx);
+      m_geo2replacement.clear();
+
       gpuResidentSceneEndFrame(*m_gpuResidentScene, *this);
       m_cameraManager.onFrameEnd();
       if (raytracedThisFrame) {
@@ -861,6 +898,8 @@ namespace dxvk {
     releaseReplacedGameTextures();
 
     manageTextureVram(ctx);
+
+    m_geo2replacement.clear();
 
     // Update graphs before applying any hot-reload: invalidateChangedReplacements runs
     // below and marks GraphInstances for GC in the same frame-end, but garbageCollection
@@ -882,6 +921,12 @@ namespace dxvk {
       invalidateChangedReplacements(changes);
     }
 
+    // After the clear above, so that a cleared scene plans from scratch.
+    // Only a ray-traced frame builds BLASes. Planning on other frames would grant work that the next scene pass builds all at once.
+    if (raytracedThisFrame) {
+      m_blasBuildBudget.planNextFrame(*m_device, m_accelManager, m_device->getCurrentFrameId(), m_cameraManager.getLastCameraCutFrameId());
+    }
+
     m_cameraManager.onFrameEnd();
     // The exporter is skipped on a cleared frame, because clear() emptied the instance table
     // and an empty snapshot would look like a camera that sees nothing.
@@ -893,7 +938,7 @@ namespace dxvk {
                                       m_device->getCurrentFrameId());
     }
     m_instanceManager.onFrameEnd();
-    m_previousFrameSceneAvailable = raytracedThisFrame && RtxOptions::enablePreviousTLAS();
+    m_previousFrameSceneAvailable = raytracedThisFrame && !sceneCleared && RtxOptions::enablePreviousTLAS();
 
     if (raytracedThisFrame) {
       std::lock_guard lock { m_drawCallMeta.mutex };
@@ -1120,8 +1165,12 @@ namespace dxvk {
       logReplacementLookup(input, activeReplacementHash, pReplacements != nullptr);
     }
 
+    // A rigid part is moved by its bone in its own instance transform (RasterGeometry::rigidBone).
+    // Its motion vectors come from that instance's previous transform, so each draw must keep its own instance.
+    // Instances of a skinned mesh can share one objectToWorld and differ only in their bones, so the bones decide between them.
+    const std::vector<uint32_t>* pRigidBones = pReplacements != nullptr && !pReplacements->rigidBones.empty() ? &pReplacements->rigidBones : nullptr;
     ReplacementInstance* replacementInstance = m_drawCallTracker.findOrCreateReplacementInstance(
-        input, m_rayPortalManager, overrideMaterialData);
+        input, m_rayPortalManager, overrideMaterialData, pRigidBones);
 
     if (collectInstrumentation) {
       if (pReplacements) {
@@ -1148,6 +1197,48 @@ namespace dxvk {
 
     const uint32_t currentFrameId = m_device->getCurrentFrameId();
     const bool secondSubmissionThisFrame = (replacementInstance->frameLastSeen == currentFrameId);
+
+    if (pReplacements && !pReplacements->stale) {
+      auto& geometryInitializer = m_device->getCommon()->getGeometryInitializer();
+
+      // Check if replacement geometries are ready
+      for (auto& replacement : pReplacements->replacements) {
+        if (!replacement.geometry) {
+          continue;
+        }
+
+        GeometryInitializer::setLastUsedFrame(replacement.geometry, currentFrameId);
+
+        if (!geometryInitializer.isReady(replacement.geometry)) {
+          // Not ready yet - schedule replacement geometry initialization
+          geometryInitializer.scheduleInitialize(replacement.geometry);
+          pReplacements = nullptr;
+        }
+      }
+    }
+
+    // A ready replacement keeps drawing its original mesh until the BLAS build budget admits it.
+    // Skinned draws, such as view models and characters, are not budgeted: they build or refit their BLASes every frame anyway.
+    // Only meshes that draw with a material that is not ignored build a BLAS, with the materials drawReplacements gives them.
+    // A mesh that this replacement still has an instance of, for example one kept alive by anti-culling, keeps its BLAS.
+    if (pReplacements && !pReplacements->stale && input.getSkinningState().boneHash == 0 &&
+        m_blasBuildBudget.needsAdmission(*pReplacements, currentFrameId)) {
+      const MaterialData drawMaterial = determineMaterialData(overrideMaterialData, input);
+      const MaterialData* pMaterial = &drawMaterial;
+      const bool active = replacementInstance->activeReplacements == pReplacements;
+      std::vector<bool> buildsGeometry(pReplacements->replacements.size());
+      for (size_t i = 0; i < buildsGeometry.size(); ++i) {
+        const AssetReplacement& replacement = pReplacements->replacements[i];
+        if (const MaterialData* pReplacementMaterial = getReplacementMeshMaterial(replacement)) {
+          pMaterial = pReplacementMaterial;
+        }
+        const bool instanced = active && i < replacementInstance->prims.size() && replacementInstance->prims[i].getInstance() != nullptr;
+        buildsGeometry[i] = replacement.geometry != nullptr && !pMaterial->getIgnored() && !instanced;
+      }
+      if (!m_blasBuildBudget.admit(pReplacements, buildsGeometry, input, currentFrameId)) {
+        pReplacements = nullptr;
+      }
+    }
 
     // Preserve path: L1 means this draw still matches the same ReplacementInstance by identity; replacer reload is
     // expected to clear the draw-call tracker (see SceneManager::clear), so we do not re-verify mesh prims or
@@ -1179,11 +1270,8 @@ namespace dxvk {
     const bool overrideMaterialHasParticles = overrideMaterialData != nullptr
         && overrideMaterialData->getParticleSystemDesc() != nullptr;
 
-    // The RI's prims must already be wired up for this exact replacements bucket.
-    // drawReplacements re-initializes prims when activeReplacements changes (e.g. async
-    // replacement load completes after the RI was created without replacements, hot-reload
-    // swaps the bucket, or a variant toggle changes the lookup key). The preserve path has
-    // no equivalent reinitialization, so fall back to dynamic for that transition.
+    // Preserve can only reuse prims from the current bucket. The dynamic path
+    // installs the new bucket before processing any of its children.
     const bool activeReplacementsMatch =
         replacementInstance->activeReplacements.get() == pReplacements.get();
 
@@ -1210,7 +1298,7 @@ namespace dxvk {
 
     const bool usePreservePath =
         RtxOptions::enablePreservePath() &&
-        !replacementInstance->prims.empty() &&
+        replacementInstance->root.getInstance() != nullptr &&
         replacementInstance->dirtyFlags.isClear() &&
         !RtxOptionManager::isDrawcallTranslationInvalid() &&
         !secondSubmissionThisFrame &&
@@ -1231,7 +1319,7 @@ namespace dxvk {
       RTX_OPTION_INVALIDATION_SCOPE(RtxOptionFlags::InvalidatesDrawcallTranslation);
       MaterialData renderMaterialData = determineMaterialData(overrideMaterialData, input);
       if (!activeReplacementsMatch) {
-        replacementInstance->clear();
+        replacementInstance->setup({}, pReplacements ? pReplacements->replacements.size() : 0, pReplacements);
       }
 
       // Recompute dynamic-feature bits on each dynamic update.
@@ -1422,8 +1510,12 @@ namespace dxvk {
       // model still need the source piece's bone attachment. This commonly
       // occurs when several original viewmodel parts are consolidated into a
       // single static replacement mesh.
+      // A rigid part split off a skinned replacement names its own bone (RasterGeometry::rigidBone),
+      // which the bake below applies instead.
       if (replacement.geometry->data.numBonesPerVertex == 0) {
-        newDrawCallState->bakeRigidSkinningIntoTransforms();
+        if (replacement.geometry->data.rigidBone < 0) {
+          newDrawCallState->bakeRigidSkinningIntoTransforms();
+        }
       } else {
         const uint32_t requiredBoneCount =
           replacement.geometry->data.numBonesReferenced;
@@ -1453,10 +1545,126 @@ namespace dxvk {
       newDrawCallState->overrideGeometryData(
         std::shared_ptr<const RasterGeometry>(replacement.geometry, &replacement.geometry->data));
       newDrawCallState->modifyCategoryFlags() = replacement.categories.applyCategoryFlags(newDrawCallState->getCategoryFlags());
+      newDrawCallState->isReplacementMesh = true;
+
+      // rtx.bakeRigidReplacementSkinning: static geometry that follows one bone of a skinned draw is moved by that bone.
+      // A draw without bones already has its one bone in objectToWorld (see finalizeSkinningData).
+      // A bone the draw lacks has a zero matrix, and a bone that collapses some axes keeps the others.
+      // A bone that stays singular, such as a rank-two matrix with no short axis, is nudged to an invertible matrix that keeps its other dimensions.
+      // Skinning would flatten the part onto a plane, which a rigid transform cannot do, so the part is squeezed almost flat instead.
+      // Only a bone with non-finite axes shrinks the part to a point.
+      SkinningData& skinning = newDrawCallState->getSkinningStateMutable();
+      const int32_t rigidBone = replacement.geometry->data.rigidBone;
+      if (rigidBone >= 0 && skinning.numBones > 0) {
+        const uint32_t boneCount = std::min(skinning.numBones, uint32_t(skinning.pBoneMatrices.size()));
+        Matrix4 bone = uint32_t(rigidBone) < boneCount ? skinning.pBoneMatrices[rigidBone] : Matrix4(0.f);
+
+        // Skinning writes only the position's xyz, so the next transform sees a point with w = 1: the bone is affine, whatever its homogeneous row holds.
+        // A bone the draw lacks, or with a non-finite translation, has no translation.
+        bone[0].w = bone[1].w = bone[2].w = 0.f;
+        bone[3].w = 1.f;
+        if (!std::isfinite(bone[3].x) || !std::isfinite(bone[3].y) || !std::isfinite(bone[3].z)) {
+          bone[3] = Vector4(0.f, 0.f, 0.f, 1.f);
+        }
+
+        // A bone needs repair only when both it and the placed part fail the test.
+        // So a nearly singular bone that the placement makes up for is kept, and so is a sound bone under a thin placement.
+        // The determinant is compared to the product of the axis lengths, so a large scale of one axis does not read as a collapse.
+        const Matrix3 placement3(transforms.objectToWorld);
+        const auto isInvertible = [](const Matrix3& m) {
+          const float axisVolume = length(m[0]) * length(m[1]) * length(m[2]);
+          return std::abs(dot(cross(m[0], m[1]), m[2])) > 1e-6f * axisVolume;
+        };
+        const auto needsRepair = [&](const Matrix4& b) {
+          return !isInvertible(Matrix3(b)) && !isInvertible(placement3 * Matrix3(b));
+        };
+        const auto isFinite = [](const Matrix3& m) {
+          for (uint32_t axis = 0; axis < 3; ++axis) {
+            if (!std::isfinite(m[axis].x) || !std::isfinite(m[axis].y) || !std::isfinite(m[axis].z)) {
+              return false;
+            }
+          }
+          return true;
+        };
+
+        constexpr float kCollapsed = 1e-4f;
+        if (!isFinite(Matrix3(bone))) {
+          bone[0] = Vector4(kCollapsed, 0.f, 0.f, 0.f);
+          bone[1] = Vector4(0.f, kCollapsed, 0.f, 0.f);
+          bone[2] = Vector4(0.f, 0.f, kCollapsed, 0.f);
+        }
+
+        // Only the bone is repaired, as only it can be at fault when the placement is invertible.
+        // A singular placement, such as one that scales an object to nothing to hide it, is drawn as it is, like any draw with that placement.
+        if (needsRepair(bone) && isInvertible(placement3)) {
+          // Only the axes the bone collapses are shrunk, so the dimensions it keeps survive
+          const float maxBoneAxis = std::max({ length(bone[0].xyz()), length(bone[1].xyz()), length(bone[2].xyz()) });
+          for (uint32_t axis = 0; axis < 3; ++axis) {
+            if (length(bone[axis].xyz()) <= 1e-6f * maxBoneAxis) {
+              bone[axis] = Vector4(axis == 0 ? kCollapsed : 0.f, axis == 1 ? kCollapsed : 0.f, axis == 2 ? kCollapsed : 0.f, 0.f);
+            }
+          }
+
+          if (needsRepair(bone)) {
+            // Adding a small multiple of the identity leaves the bone's other axes almost unchanged and makes it invertible
+            const Matrix4 singularBone = bone;
+            const float singularMaxBoneAxis = std::max({ length(bone[0].xyz()), length(bone[1].xyz()), length(bone[2].xyz()) });
+            for (float nudge = kCollapsed; nudge <= 1.f && needsRepair(bone); nudge *= 4.f) {
+              bone = singularBone;
+              for (uint32_t axis = 0; axis < 3; ++axis) {
+                bone[axis][axis] += nudge * singularMaxBoneAxis;
+              }
+            }
+          }
+
+          if (needsRepair(bone)) {
+            bone[0] = Vector4(kCollapsed, 0.f, 0.f, 0.f);
+            bone[1] = Vector4(0.f, kCollapsed, 0.f, 0.f);
+            bone[2] = Vector4(0.f, 0.f, kCollapsed, 0.f);
+          }
+        }
+
+        // Normals are turned as skinning turns them: by the bone, then by the inverse transpose of the placement.
+        // That needs no inverse of the bone, which can be nearly singular.
+        // A singular placement has no inverse, so its cofactor matrix turns the normals instead.
+        // That is the inverse transpose scaled by the determinant, and it keeps the normal of a placement that flattens the object.
+        Matrix3 normalPlacement = transpose(inverse(placement3));
+        if (!isFinite(normalPlacement)) {
+          const float determinant = dot(cross(placement3[0], placement3[1]), placement3[2]);
+          normalPlacement = Matrix3(cross(placement3[1], placement3[2]), cross(placement3[2], placement3[0]), cross(placement3[0], placement3[1]));
+          normalPlacement = determinant < 0.f ? normalPlacement * -1.f : normalPlacement;
+        }
+        const Matrix3 normalObjectToWorld = normalPlacement * Matrix3(bone);
+
+        transforms.objectToWorld = transforms.objectToWorld * bone;
+        transforms.objectToView = transforms.objectToView * bone;
+        // Only a placement with non-finite axes, which no normal matrix can turn, keeps the default.
+        if (isFinite(normalObjectToWorld)) {
+          transforms.normalObjectToWorld = normalObjectToWorld;
+        }
+        skinning = SkinningData();
+      }
       return newDrawCallState;
     }
 
     return std::nullopt;
+  }
+
+  void SceneManager::registerReplacement(const DrawCallState& state, const std::shared_ptr<MeshReplacement>& replacement) {
+    if (replacement == nullptr) {
+      return;
+    }
+
+    m_geo2replacement.try_emplace(&state.getGeometryData(), replacement);
+  }
+
+  std::shared_ptr<const RasterGeometry> SceneManager::promoteReplacement(const Rc<DxvkContext>& ctx, const DrawCallState& state) {
+    auto it = m_geo2replacement.find(&state.getGeometryData());
+    if (it == m_geo2replacement.end()) {
+      return nullptr;
+    }
+
+    return m_device->getCommon()->getGeometryInitializer().promoteToDeviceLocal(ctx, it->second);
   }
 
   void SceneManager::drawReplacements(Rc<DxvkContext> ctx, const DrawCallState* input, const std::shared_ptr<const ReplacementBucket>& pReplacements, MaterialData& renderMaterialData, ReplacementInstance* replacementInstance) {
@@ -1489,15 +1697,16 @@ namespace dxvk {
         }
       });
 
-    // If the index contains an RtInstance, get a pointer to it.
-    auto getExistingInstance = [replacementInstance](size_t idx) -> RtInstance* {
-      if (replacementInstance->prims.size() <= idx) {
-        return nullptr;
-      }
-      return replacementInstance->prims[idx].getInstance();
-    };
-
     const std::vector<AssetReplacement>& replacements = pReplacements->replacements;
+    if (replacementInstance->prims.size() != replacements.size()) {
+      ONCE(Logger::err(str::format(
+        "SceneManager::drawReplacements: Expected ", replacements.size(),
+        " replacement slots, found ", replacementInstance->prims.size(),
+        " for mesh hash 0x", std::hex, input->getHash(RtxOptions::geometryAssetHashRule()), ".")));
+      assert(false && "Replacement slot count does not match the replacement bucket");
+      return;
+    }
+
     for (size_t i = 0; i < replacements.size(); i++) {
       auto& replacement = replacements[i];
       RtInstance* instance = nullptr;
@@ -1506,27 +1715,28 @@ namespace dxvk {
       if (newDrawCallState.has_value()) {
         newDrawCallState->suppressLegacyEmissiveOutput =
           input->suppressLegacyEmissiveOutput || replacementHasAuthoredEmissiveTexture;
+        if (!replacement.includeOriginal) {
+          registerReplacement(*newDrawCallState, replacement.geometry);
+        }
 
         // Note: Material Data replaced if a replacement is specified in the Mesh Replacement.
         // Only meaningful when geometry is replaced (eMesh); the includeOriginal branch keeps the
         // game's original material data.
-        if (!replacement.includeOriginal && replacement.type == AssetReplacement::eMesh && replacement.materialData != nullptr) {
-          renderMaterialData = *replacement.materialData;
+        if (const MaterialData* pReplacementMaterial = getReplacementMeshMaterial(replacement)) {
+          renderMaterialData = *pReplacementMaterial;
         }
 
         const RtxParticleSystemDesc* pParticleSystemDesc = replacement.particleSystem.has_value() ? &replacement.particleSystem.value() : nullptr;
-        instance = processDrawCallState(ctx, *newDrawCallState, renderMaterialData, *replacementInstance, getExistingInstance(i), pParticleSystemDesc);
+        RtInstance* existingInstance = replacementInstance->prims[i].getInstance();
+        instance = processDrawCallState(ctx, *newDrawCallState, renderMaterialData, *replacementInstance, existingInstance, pParticleSystemDesc);
       }
 
       if (instance != nullptr) {
-        if (replacementInstance->root.getUntyped() == nullptr) {
-          // This is the first time this replacementInstance is used, and the first mesh drawn
-          //  as part of this replacementInstance, so invoke setup and set the root.
-          replacementInstance->setup(PrimInstance(instance, PrimInstance::Type::Instance), replacements.size(), pReplacements);
-          instance->getPrimInstanceOwner().setReplacementInstance(replacementInstance, i, instance, PrimInstance::Type::Instance);
-        } else if (replacementInstance->prims[i].getUntyped() != instance) {
+        if (replacementInstance->prims[i].getUntyped() != instance) {
           instance->getPrimInstanceOwner().setReplacementInstance(replacementInstance, i, instance, PrimInstance::Type::Instance);
         }
+        replacementInstance->promoteMeshRoot(i);
+        markReplacementGeometryResident(*instance);
       }
     }
 
@@ -1636,6 +1846,7 @@ namespace dxvk {
     updateSlot(geo.normalBuffer,           geo.normalBufferIndex);
     updateSlot(geo.color0Buffer,           geo.color0BufferIndex);
     updateSlot(geo.texcoordBuffer,         geo.texcoordBufferIndex);
+    updateSlot(geo.texcoordBoundsBuffer,   geo.texcoordBoundsBufferIndex);
     updateSlot(geo.positionBuffer,         geo.positionBufferIndex);
     updateSlot(geo.previousPositionBuffer, geo.previousPositionBufferIndex);
     updateSlot(geo.particlePickingBuffer,  geo.particlePickingBufferIndex);
@@ -1662,6 +1873,7 @@ namespace dxvk {
     releaseSlot(geo.normalBufferIndex);
     releaseSlot(geo.color0BufferIndex);
     releaseSlot(geo.texcoordBufferIndex);
+    releaseSlot(geo.texcoordBoundsBufferIndex);
     releaseSlot(geo.positionBufferIndex);
     releaseSlot(geo.previousPositionBufferIndex);
     releaseSlot(geo.particlePickingBufferIndex);
@@ -1675,6 +1887,23 @@ namespace dxvk {
       ONCE(Logger::err(str::format("RetainedBufferTable: ", m_bufferCache.getActiveCount(),
                                    " buffer slot(s) still registered after scene clear — registration/release imbalance")));
       ONCE(assert(false && "RetainedBufferTable: detected possible buffer leak."));
+    }
+  }
+
+  const MaterialData* SceneManager::getReplacementMeshMaterial(const AssetReplacement& replacement) {
+    return !replacement.includeOriginal && replacement.type == AssetReplacement::eMesh ? replacement.materialData.get() : nullptr;
+  }
+
+  void SceneManager::markReplacementGeometryResident(RtInstance& instance) {
+    const PrimInstanceOwner& owner = instance.getPrimInstanceOwner();
+    const ReplacementInstance* pReplacementInstance = owner.getReplacementInstance();
+    if (pReplacementInstance == nullptr || pReplacementInstance->activeReplacements == nullptr) {
+      return;
+    }
+    const std::vector<AssetReplacement>& replacements = pReplacementInstance->activeReplacements->replacements;
+    const size_t index = owner.getReplacementIndex();
+    if (index < replacements.size() && replacements[index].geometry != nullptr) {
+      m_blasBuildBudget.markResident(*replacements[index].geometry, m_device->getCurrentFrameId());
     }
   }
 
@@ -1715,6 +1944,7 @@ namespace dxvk {
     }
 
     pBlas->frameLastTouched = m_device->getCurrentFrameId();
+    markReplacementGeometryResident(instance);
 
     const uint32_t surfaceMatIdx = instance.surface.surfaceMaterialIndex;
 
@@ -1726,6 +1956,15 @@ namespace dxvk {
         surfaceMatIdx < m_surfaceMaterialCache.getTotalCount()) {
       const RtSurfaceMaterial& surfaceMaterial = m_surfaceMaterialCache.getObjectTable()[surfaceMatIdx];
       if (surfaceMaterial.getType() == RtSurfaceMaterialType::RayPortal) {
+        // The masks decide where the portal is and have no sampler feedback: track them every frame it is drawn
+        const RtRayPortalSurfaceMaterial& portal = surfaceMaterial.getRayPortalSurfaceMaterial();
+        const std::vector<TextureRef>& textures = m_device->getCommon()->getTextureManager().getTextureTable();
+        for (uint32_t maskIndex : { portal.getMaskTextureIndex(), portal.getMaskTextureIndex2() }) {
+          if (maskIndex < textures.size()) {
+            const TextureRef mask = textures[maskIndex];
+            trackTexture(mask, maskIndex, true, false);
+          }
+        }
         m_rayPortalManager.processRayPortalData(instance, surfaceMaterial);
       }
     }
@@ -2022,7 +2261,7 @@ namespace dxvk {
   void SceneManager::trackTexture(const TextureRef& inputTexture,
                                   uint32_t& textureIndex,
                                   bool hasTexcoords,
-                                  bool async,
+                                  bool withFeedback,
                                   uint16_t* inout_samplerFeedbackStamp) {
     if (!hasTexcoords) {
       ONCE(Logger::info(str::format("[RTX-Compatibility-Info] Trying to bind a texture to a mesh without UVs.  Was this intended?")));
@@ -2035,7 +2274,7 @@ namespace dxvk {
 
     const uint16_t stamp = inout_samplerFeedbackStamp != nullptr ? *inout_samplerFeedbackStamp : SAMPLER_FEEDBACK_INVALID;
     auto& textureManager = m_device->getCommon()->getTextureManager();
-    textureManager.addTexture(inputTexture, stamp, async, textureIndex);
+    textureManager.addTexture(inputTexture, stamp, withFeedback, textureIndex);
   }
 
   RtInstance* SceneManager::processDrawCallState(const Rc<DxvkContext>& ctx, const DrawCallState& drawCallState, const MaterialData& renderMaterialData, ReplacementInstance& replacementInstance, RtInstance* existingInstance, const RtxParticleSystemDesc* pParticleSystemDesc) {
@@ -2107,7 +2346,15 @@ namespace dxvk {
         drawCallState.getGeometryData().numBonesPerVertex > 0 &&
         drawCallState.getGeometryData().blendWeightBuffer.defined() &&
         (result == ObjectCacheState::KBuildBVH || result == ObjectCacheState::kUpdateBVH)) {
-      m_device->getCommon()->metaGeometryUtils().dispatchSkinning(drawCallState, pBlas->modifiedGeometryData);
+      // Skinned replacement uses its device memory copy and the cached draw state keeps its host verts
+      const std::shared_ptr<const RasterGeometry> vramGeometry = promoteReplacement(ctx, drawCallState);
+      if (vramGeometry != nullptr) {
+        DrawCallState skinningState = drawCallState;
+        skinningState.overrideGeometryData(vramGeometry);
+        m_device->getCommon()->metaGeometryUtils().dispatchSkinning(skinningState, pBlas->modifiedGeometryData);
+      } else {
+        m_device->getCommon()->metaGeometryUtils().dispatchSkinning(drawCallState, pBlas->modifiedGeometryData);
+      }
       pBlas->markGeometryUpdated(pBlas->frameLastTouched);
       m_instanceManager.notifySceneChanged();
     }
@@ -2159,7 +2406,7 @@ namespace dxvk {
       const RtInstance* instance,
       const ReplacementInstance* replacementInstance) {
     const bool objectPickingActive = m_device->getCommon()->getResources().getRaytracingOutput()
-      .m_primaryObjectPicking.isValid();
+      .m_downscaled.primaryObjectPicking.isValid();
     if (!objectPickingActive) {
       return;
     }
@@ -2396,7 +2643,7 @@ namespace dxvk {
 
     std::optional<RtSurfaceMaterial> surfaceMaterial;
 
-    if (renderMaterialDataType == MaterialDataType::Opaque || drawCallState.isUsingRaytracedRenderTarget) {
+    if (renderMaterialDataType == MaterialDataType::Opaque) {
       uint32_t albedoOpacityTextureIndex = kSurfaceMaterialInvalidTextureIndex;
       uint32_t secondaryTextureIndex = kSurfaceMaterialInvalidTextureIndex;
       uint32_t normalTextureIndex = kSurfaceMaterialInvalidTextureIndex;
@@ -3319,6 +3566,8 @@ namespace dxvk {
       }
       {
         ScopedCpuProfileZoneN("GPU Resident Scene Light Buffers");
+        // Erases removed retained lights and releases the light debug UI lock.
+        m_lightManager.garbageCollection(getCamera());
         m_lightManager.prepareSceneData(ctx, m_cameraManager);
       }
       gpuResidentScenePrepare(*m_gpuResidentScene, ctx, execBarriers);
@@ -3335,7 +3584,7 @@ namespace dxvk {
     // Needs to happen before garbageCollection to avoid destroying dynamic lights
     m_lightManager.dynamicLightMatching();
 
-    garbageCollection();
+    garbageCollection(ctx);
 
     // Correct instance identification within clusters of interchangeable
     // instances now that every draw call for the frame has been submitted.
@@ -3378,6 +3627,11 @@ namespace dxvk {
 
       // Clear the ray portal data before the next frame
       m_rayPortalManager.clear();
+
+      // No TLAS build tracks the pooled BLASes this frame, so track them here before they are released.
+      m_accelManager.trackBlases(ctx);
+      // Cached BLASes are released in the merge but if there are no instances then the merge won't be run
+      m_accelManager.clear(ctx.ptr());
       return;
     }
 
@@ -3505,8 +3759,7 @@ namespace dxvk {
         Logger::info("[RTX] Opacity Micromap: enabled");
       }
     } else if (m_opacityMicromapManager.get()) {
-      m_accelManager.invalidateOpacityMicromapBindings();
-      m_instanceManager.notifySceneChanged();
+      invalidateOpacityMicromapBindings();
       m_instanceManager.removeEventHandler(m_opacityMicromapManager.get());
       m_opacityMicromapManager = nullptr;
       Logger::info("[RTX] Opacity Micromap: disabled");
@@ -3760,6 +4013,11 @@ namespace dxvk {
         std::make_shared<const std::vector<Matrix4>>(std::move(state.gpuInstancingTransforms));
     }
 
+    if (state.categories.test(InstanceCategories::Sky)) {
+      static_cast<RtxContext*>(ctx.ptr())->queueExternalSkyDraw(std::move(state));
+      return;
+    }
+
     const XXH64_hash_t meshHash = reinterpret_cast<XXH64_hash_t>(state.mesh);
 
     // Fetch submeshes once — they drive both the replacement path (needs submeshes[0]
@@ -3797,6 +4055,11 @@ namespace dxvk {
       replacementGeometry.externalMaterial = nullptr;
 
       MaterialData renderMaterialData = LegacyMaterialData().as<OpaqueMaterialData>();
+      // drawReplacements fills the slots of the bucket that the replacement instance holds and sets no bucket itself,
+      // so the bucket is installed here, as the draw call path does.
+      if (replacementInstance->activeReplacements != pReplacements) {
+        replacementInstance->setup({}, pReplacements->replacements.size(), pReplacements);
+      }
       drawReplacements(ctx, &replacementDrawCall, pReplacements, renderMaterialData, replacementInstance);
       return;
     }
@@ -3984,6 +4247,16 @@ namespace dxvk {
           replacementInstance->dirtyFlags.set(ReplacementInstance::DirtyFlag::TextureReleased);
         }
       }
+    }
+  }
+
+  void SceneManager::requestClear() {
+    m_clearRequested.store(true);
+  }
+
+  void SceneManager::clearIfRequested(const Rc<DxvkContext>& ctx) {
+    if (ifTrue_andThenSetFalse(m_clearRequested)) {
+      clear(ctx, /* needWfi = */ ctx != nullptr);
     }
   }
 

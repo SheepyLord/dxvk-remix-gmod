@@ -51,6 +51,7 @@
 #include "../dxvk_util.h"                 // util::computeMipLevelExtent, computeImageDataSize
 #include "../imgui/dxvk_imgui.h"          // ImGUI::switchMenu, ImGUI::AddTexture
 #include "rtx_scene_manager.h"            // SceneManager::requestVramCompaction, requestTextureVramFree
+#include "rtx_asset_replacer.h"           // AssetReplacer: the texture handles of CreateTextureFromFile/FromMemory
 
 #include "../../d3d9/d3d9_device.h"       // D3D9DeviceEx, LockDevice, EmitCs, GetDXVKDevice
 #include "../../d3d9/d3d9_texture.h"      // D3D9CommonTexture, GetCommonTexture
@@ -161,6 +162,14 @@ namespace fork_hooks {
       const uint64_t hash = std::stoull(pathStr, nullptr, 16);
       if (hash == 0) {
         return false;
+      }
+      // A texture handle of CreateTextureFromFile or CreateTextureFromMemory (0.1000.4, upstream 0.7) is a hash too,
+      // registered with the asset replacer. It comes first: it was registered under this value on purpose.
+      const TextureRef external = ctx.getCommonObjects()->getSceneManager().getAssetReplacer()->accessExternalTexture(
+        reinterpret_cast<remixapi_TextureHandle>(static_cast<uintptr_t>(hash)));
+      if (external.isValid()) {
+        outRef = external;
+        return true;
       }
       const auto& textureTable = ctx.getCommonObjects()->getTextureManager().getTextureTable();
       for (const auto& ref : textureTable) {
@@ -678,6 +687,15 @@ namespace fork_hooks {
     auto devLock = remixDevice->LockDevice();
 
     remixDevice->EmitCs([cHash = reinterpret_cast<uint64_t>(handle)](DxvkContext* ctx) {
+      // A handle of CreateTextureFromFile or CreateTextureFromMemory (0.1000.4, upstream 0.7) releases one of its
+      // calls, as upstream's DestroyTexture does; the fork's slot serves both kinds of handle.
+      auto& assets = ctx->getCommonObjects()->getSceneManager().getAssetReplacer();
+      const auto externalHandle = reinterpret_cast<remixapi_TextureHandle>(static_cast<uintptr_t>(cHash));
+      if (assets->hasExternalTexture(externalHandle)) {
+        assets->destroyExternalTexture(externalHandle);
+        return;
+      }
+
       auto& textureManager = ctx->getCommonObjects()->getTextureManager();
 
       // Find the texture entry registered for this hash and release it via

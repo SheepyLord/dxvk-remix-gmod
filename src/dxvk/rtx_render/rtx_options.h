@@ -54,11 +54,6 @@
 #include "rtx_hashing.h"
 #include "rtx_mod_manager.h"
 
-enum _NV_GPU_ARCHITECTURE_ID;
-typedef enum _NV_GPU_ARCHITECTURE_ID NV_GPU_ARCHITECTURE_ID;
-enum _NV_GPU_ARCH_IMPLEMENTATION_ID;
-typedef enum _NV_GPU_ARCH_IMPLEMENTATION_ID NV_GPU_ARCH_IMPLEMENTATION_ID;
-
 // RTX specific options
 
 namespace dxvk {
@@ -523,6 +518,8 @@ namespace dxvk {
     RTX_OPTION_FLAG("rtx", bool, minimizeBlasMerging, false, RtxOptionFlags::NoSave, "Minimize BLAS merging to the minimum possible, this option tries to give all meshes their own BLAS.  This is generally not desirable forperformance, but can be a useful debugging tool.");
 
     RTX_OPTION_ENV("rtx", bool, enableAlwaysCalculateAABB, false, "RTX_ALWAYS_CALCULATE_AABB", "Calculate an Axis Aligned Bounding Box for every draw call.\n This may improve instance tracking across frames for skinned and vertex shaded calls.");
+    RTX_OPTION("rtx", bool, skinnedReplacementsInHostMemory, true, "Keep the vertices of skinned replacement meshes in host memory, like static replacement meshes: a drawn mesh skins from a VRAM copy of them, dropped rtx.assetReplacement.numFramesToKeepDeviceLocalGeometry frames after it was last drawn, so an undrawn one takes no VRAM. Read at load.");
+    RTX_OPTION("rtx", bool, bakeRigidReplacementSkinning, false, "Load the parts of skinned replacement meshes that follow one bone as static meshes, moved by that bone's matrix, instead of skinning their vertices and refitting their BLAS every frame. A skinned submesh whose triangles mostly follow single bones is split into one static part per bone and one skinned part. A mesh emitter on a part that follows a bone with a reflection launches its particles along the reflected outward normal, where the skinned mesh launched them inward. Read at load.");
     RTX_OPTION("rtx", bool, assumeWorldSpaceSkinnedBones, false, "Treat skinned draw calls as having WORLD-SPACE bone matrices (world placement baked into the bones), as produced by a fixed-function indexed-blend skinning path. When enabled: (1) objectToWorld for skinned draws collapses to identity instead of being reconstructed from the last-set camera, and (2) the draw-call cache pairs same-mesh instances across frames by a representative bone's world position instead of the bind-pose centroid (which is identical for every instance under identity objectToWorld, so the default tiebreaker cannot disambiguate a crowd of same-type meshes). Leave off for games that upload object-space bones.");
 
     // Camera
@@ -586,8 +583,8 @@ namespace dxvk {
     RTX_OPTION_ARGS("rtx", float, resolutionScale, 0.75f, "",
                     args.flags = RtxOptionFlags::UserSetting);
     RTX_OPTION("rtx", bool, forceCameraJitter, false, "Force enables camera jitter frame to frame.");
-    RTX_OPTION("rtx", bool, forceStaticSceneMotionVectors, false, "Forces primary screen-space motion vectors to assume the scene geometry is static, ignoring per-object/skinned (virtual) motion. Camera motion is still fully accounted for."
-               "This reprojects the current pixel directly into the previous frame instead of reprojecting the absolute world-space hit position. This is mainly for testing purposes to detect issues due to world space position reprojection errors vs using translated world space which would be the solution.");
+    RTX_OPTION("rtx", bool, forceStaticSceneMotionVectors, false, "Forces primary screen-space motion vectors to assume the scene geometry is static, ignoring per-object/skinned (virtual) motion. Camera motion is still fully accounted for. "
+               "This reprojects the current pixel from its NDC and depth with the camera matrices alone, where the normal path reprojects the camera-relative hit position together with its surface motion. This is mainly for testing purposes, to compare the two reprojections; a difference between them does not by itself identify its cause.");
     RTX_OPTION("rtx", uint32_t, cameraJitterSequenceLength, 64, "Sets a camera jitter sequence length [number of frames]. It will loop around once the length is reached.");
     RTX_OPTION("rtx", bool, enableDirectLighting, true, "Enables direct lighting (lighting directly from lights on to a surface) on surfaces when set to true, otherwise disables it.");
     RTX_OPTION("rtx", bool, enableSecondaryBounces, true, "Enables indirect lighting (lighting from diffuse/specular bounces to one or more other surfaces) on surfaces when set to true, otherwise disables it.");
@@ -977,6 +974,11 @@ namespace dxvk {
       friend class ImGUI;
 
       RTX_OPTION("rtx.subsurface", bool, enableThinOpaque, true, "Enable thin opaque material. The materials withthin opaque properties will fallback to normal opaque material.");
+      RTX_OPTION("rtx.subsurface", bool, disableThinOpaqueInSecondaryRays, false,
+                 "Treat thin-opaque materials as ordinary opaque materials in secondary paths. "
+                 "This can stabilize projects whose thin-opaque indirect transport is too noisy.\n"
+                 "NRC and SHaRC primary cache queries do not require this option. "
+                 "SHaRC's shared first BSDF sample retains thin-opaque transport for training regardless of this setting.");
       RTX_OPTION("rtx.subsurface", bool, enableTextureMaps, true, "Enable texture maps such as thickness map or scattering albedo map. The corresponding subsurface properties will fallback to per-material constants if this is disabled.");
       RTX_OPTION("rtx.subsurface", float, surfaceThicknessScale, 1.0f, "Scalar of the subsurface thickness.");
       RTX_OPTION("rtx.subsurface", bool, enableDiffusionProfile, true, "Enable subsurface material. Solve subsurface rendering equation with (burley/SOTO) diffusion profile.");
@@ -1244,11 +1246,23 @@ namespace dxvk {
                  "this budget, then those textures will be loaded at lower quality.  Important note, it's impossible to perfectly "
                  "match the budget while maintaining reasonable quality levels, so use this as more of a guideline.  If the "
                  "replacements assets are simply too large for the target GPUs available vid mem, we may end up going overbudget "
-                 "regularly.  Defaults to 50% of the available VRAM.");
+                 "regularly.  Defaults to 50% of the available VRAM; "
+                 "rtx.texturemanager.limitBudgetByGpuMemory caps it.");
+      RTX_OPTION("rtx.texturemanager", bool, limitBudgetByGpuMemory, true,
+                 "Limits the texture budget by the GPU's memory size: 512 MiB up to 6 GiB, 1 GiB up to 8 GiB, 2 GiB up to 10 GiB, "
+                 "3 GiB up to 12 GiB, 4 GiB up to 16 GiB, 6 GiB up to 24 GiB, a quarter of the memory above.\n"
+                 "The available VRAM counts neither the memory other applications take later nor the geometry a new scene loads, "
+                 "so a percentage of it can fill a smaller GPU.\n"
+                 "Not used with rtx.texturemanager.fixedBudgetEnable.");
       RTX_OPTION("rtx.texturemanager", bool, fixedBudgetEnable, false, "If true, rtx.texturemanager.fixedBudgetMiB is used instead of rtx.texturemanager.budgetPercentageOfAvailableVram.");
       RTX_OPTION_ARGS("rtx.texturemanager", int, fixedBudgetMiB, 2048, "Fixed-size VRAM budget for replacement textures. In mebibytes. To use, set rtx.texturemanager.fixedBudgetEnable to True.",
                       args.minValue = 256,
                       args.maxValue = 1024 * 32);
+      RTX_OPTION_ARGS("rtx.texturemanager", int, maxResolution, 0,
+                      "Largest mip of a streamed replacement texture kept in VRAM, in texels (2048 drops the 4096 mip "
+                      "of 4K textures). 0 = no limit, or 2048 on a low-memory GPU (rtx.lowMemoryGpu).",
+                      args.minValue = 0,
+                      args.maxValue = 1 << 16);
       RTX_OPTION_ENV("rtx.texturemanager", bool, samplerFeedbackEnable, true, "DXVK_TEXTURES_SAMPLER_FEEDBACK_ENABLE",
                  "Enable texture sampler feedback. If true, a texture prioritization logic considers the amount of mip-levels that was sampled by a GPU while rendering a scene."
                  "(For example, if a texture is in the distance, it will have a lower priority compared to a texture rendered just in front of the camera).");
@@ -1351,6 +1365,11 @@ namespace dxvk {
                "world geometry as sky (due to shared camera positions), causing that geometry to become invisible. "
                "Only effective when Sky Auto-Detect and Reproject Sky to Main Camera are both enabled.");
 
+    RTX_OPTION("rtx", bool, skyReprojectDepthBufferedQuads, false,
+               "When enabled, opaque sky quads that use the depth buffer, meaning depth test and depth write are both on, are reprojected to main camera space instead of being rasterized to the sky cubemap. "
+               "Useful when a 3D skybox contains many small world-like quads, such as ocean tiles, that would otherwise each be rasterized and stall the CPU. "
+               "Real skybox faces normally do not write depth, so they are still rasterized. "
+               "Only effective when Reproject Sky to Main Camera is enabled.");
     RTX_OPTION("rtx", SkyMode, skyMode, SkyMode::SkyboxRasterization,
                "Sky rendering mode. 0 uses the game sky, 1 the Standard atmosphere, and 2 the Enhanced NUMOS sky. VR uses Standard for mode 2.");
 
@@ -1379,6 +1398,9 @@ namespace dxvk {
                       "Enable shader code for eye drawing (eyeball normals, iris blending).");
       RTX_OPTION("rtx.eye", bool, assumeViewTexgenModeAsEye, true,
                  "Used to detect eyes and its vectors, by assuming that a draw call with D3DTSS_TCI_CAMERASPACEPOSITION and specific texture transform is an eye draw call.");
+      RTX_OPTION("rtx.eye", bool, enableMotionVectors, true,
+                 "Adds the movement of the eye texture to the motion vectors of eye surfaces. "
+                 "Games rotate an eye by moving its texture rather than its geometry, so without this, DLSS and other temporal passes ghost irises when characters move their eyes.");
       RTX_OPTION("rtx.eye", float, eyeballSphereOffset, 0.5F,
                  "Radius of the sphere used to calculate eye normals on the whites, in world units. "
                  "The larger the value, the more pronounced the ambient shadowing is on an eyeball, to better ground the eyes on a face.");
@@ -1388,6 +1410,10 @@ namespace dxvk {
       RTX_OPTION("rtx.eye", float, eyeWhitesAlbedoScale, 0.5F, "Brightness multiplier for the eye whites.");
       RTX_OPTION_ARGS("rtx.eye", float, roughness, 0.F,
                       "Perceptual roughness of the eye surface; 0 is a mirror that reflects the scene but not analytic lights.",
+                      args.minValue = 0.F, args.maxValue = 1.F);
+      RTX_OPTION_ARGS("rtx.eye", float, baseReflectivity, 0.04F,
+                      "Reflectivity of the eye surface at normal incidence (F0). "
+                      "0.04 is the value of other non-metal materials; larger values make the eye's reflections brighter.",
                       args.minValue = 0.F, args.maxValue = 1.F);
       RTX_OPTION("rtx.eye", float, irisRadius, 0.165F,
                  "Size of an iris in the iris texture. "
@@ -1430,6 +1456,7 @@ namespace dxvk {
 
   public:
     LegacyMaterialDefaults legacyMaterial;
+    MaterialOptions materialOptions;
     OpaqueMaterialOptions opaqueMaterialOptions;
     TranslucentMaterialOptions translucentMaterialOptions;
     ViewDistanceOptions viewDistanceOptions;
@@ -1522,8 +1549,6 @@ namespace dxvk {
     static void updateUpscalerFromTaauPreset();
     static void updateUpscalerFromXeSSPreset();
     static void updatePresetFromUpscaler();
-    static NV_GPU_ARCHITECTURE_ID getNvidiaArch();
-    static NV_GPU_ARCH_IMPLEMENTATION_ID getNvidiaChipId();
     static void updateGraphicsPresets(DxvkDevice* device);
     static void updateLightingSetting();
     static void updatePathTracerPreset(PathTracerPreset preset);
@@ -1545,13 +1570,16 @@ namespace dxvk {
     }
 
     static bool getRayPortalTextureIndex(const XXH64_hash_t& h, std::size_t& index) {
-      const auto findResult = std::find(rayPortalModelTextureHashes().begin(), rayPortalModelTextureHashes().end(), h);
+      // A stronger layer can override the trimmed list from the change callback.
+      const auto& hashes = rayPortalModelTextureHashes();
+      const auto end = hashes.begin() + std::min<std::size_t>(hashes.size(), maxRayPortalCount);
+      const auto findResult = std::find(hashes.begin(), end, h);
 
-      if (findResult == rayPortalModelTextureHashes().end()) {
+      if (findResult == end) {
         return false;
       }
 
-      index = std::distance(rayPortalModelTextureHashes().begin(), findResult);
+      index = std::distance(hashes.begin(), findResult);
 
       return true;
     }

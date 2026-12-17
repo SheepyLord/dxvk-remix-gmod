@@ -165,3 +165,40 @@ a `0.1000.2` client is written only the interface it knows (the 43 functions up 
 ### Added on 2026-11-27
 
 - `rtx.atmosphere.numos.nightSkyImage` selects the Night sky editor's image or the NUMOS catalogue for the Enhanced camera sky and perfect reflections. [Enhanced sky options](RemixNumosAPI.md)
+
+## [0.1000.4]
+
+Merges upstream dxvk-remix `main` of 2026-12-17 (upstream API `0.7.4`). Additive on the fork's line: a `0.1000.3`
+client is written only the interface it knows (the 47 functions up to `UpdateMaterial`), `0.1000.2` and older clients
+as before, so their binaries keep working unchanged. Upstream 0.7's breaking changes are **not** taken on this line:
+material and dome light textures stay file paths, and `CreateMesh` keeps the caller's `hash` as the handle (unless
+`rtx.gpuResidentScene` is on).
+
+### Added
+- remixapi_SceneLightHandle and remixapi_Interface.SceneLightAdd, SceneLightUpdate and SceneLightRemove (upstream
+  0.6.14): retained lights, lit until removed.
+- remixapi_Interface.CreateTextureFromFile, CreateTextureFromMemory and UpdateTextureFromMemory (upstream 0.7.0, 0.7.2,
+  0.7.3), with remixapi_ImageFormat, remixapi_TexturePurpose, remixapi_TextureFromMemoryInfo (struct type 35),
+  remixapi_TexturePatch, remixapi_TextureBatchEntry and remixapi_TexturePatchInfo (struct type 36). Upstream's
+  `DestroyTexture` is the fork's `DestroyTexture` slot, which also releases these handles one call at a time. A
+  material or dome light names such a texture with the path `"0x<handle in hex>"`, as it names a `CreateTexture`
+  upload.
+- remixapi_ConfigLayerHandle and remixapi_Interface.AcquireConfigLayer, SetConfigLayerBlending and
+  ReleaseConfigLayer (upstream 0.7.1). See [RemixConfig.md](RemixConfig.md#runtime-control-through-the-remix-api).
+- remixapi_Interface.GetConfigVariableResolved, remixapi_ConfigVariableResolvedInfo (struct type 37) and
+  `REMIXAPI_ERROR_CODE_BUFFER_TOO_SMALL` (upstream 0.7.4): the effective value of an option as config text.
+- remixapi_LightInfoDomeEXT.opacity and .blendType (upstream 0.7.0): how the dome is drawn over the sky. They are read
+  only from `0.1000.4` clients; an older client's dome gets opacity 1 and alpha blending, so it replaces the sky as it
+  did before. The C++ wrapper sets the opacity to 1.
+- API dome lights and meshes of the `Sky` category are drawn into the sky matte and probe as layers (upstream 0.7.0's
+  sky compositor), the domes of `CreateLightBatched` and persistent lights included, and the sky modes give way to them
+  as they gave way to the API dome light. Their light comes from the sky probe and is scaled by `rtx.skyBrightness`.
+- remixapi_MeshInfoSurfaceTriangles.flags and .reserved, REMIXAPI_MESH_INFO_SURFACE_TRIANGLES_BIT_TEXCOORD_BOUNDS and
+  remixapi_HardcodedVertex.texcoordBounds (upstream 0.7.0). A `0.1000.3` or older client's surfaces are read at their
+  own size (88 bytes), with no flags. `CreateMeshBatched` copies no texture coordinate bounds.
+
+### Changed
+- `REMIXAPI_VERSION` is now `0.1000.4` (was `0.1000.3`). Upstream's struct types 34 to 36 are 35 to 37 here.
+- `SetConfigVariable` takes upstream's write path: writes before `Startup` are kept, options the runtime never saves go
+  to Derived Settings, and the call can wait while options resolve or the menus update. A value that fails to parse
+  returns `REMIXAPI_ERROR_CODE_INVALID_ARGUMENTS`; an empty value still changes nothing and returns success.

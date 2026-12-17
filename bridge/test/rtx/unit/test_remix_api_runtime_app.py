@@ -1,6 +1,8 @@
 """
 Runs a 32-bit test app against the bridge client, the 64-bit server and the Remix runtime,
 with rtx.gpuResidentScene enabled, and checks the colors of the app's panels in a screenshot.
+With --defaultScene, rtx.gpuResidentScene stays disabled, and only the retained-light panels are checked.
+UV bounds looping is left out of rtx.conf, because the app enables it with a config layer.
 
 The client and server come from a regular bridge build, and the runtime from a regular runtime build (_output).
 The test is skipped when they are missing.
@@ -27,8 +29,8 @@ TREX_DIR = ".trex"
 # The runtime files that the test does not need, which are skipped to keep the deployment small.
 SKIPPED_RUNTIME_EXTENSIONS = (".pdb", ".lib", ".exp")
 
-RTX_CONF = """rtx.gpuResidentScene = True
-rtx.bloom.enable = False
+GPU_RESIDENT_CONF = "rtx.gpuResidentScene = True\n"
+RTX_CONF = """rtx.bloom.enable = False
 rtx.autoExposure.enabled = False
 """
 
@@ -39,16 +41,24 @@ PANEL_SPACING_X = 5.0
 PANEL_SPACING_Y = 3.5
 PANEL_HALF_SIZE = 1.2
 
-# Each probe is (name, column, row, horizontal offset within the panel in panel half sizes, expectation).
+# Each probe is (name, column, row, horizontal and vertical offset within the panel in panel half sizes, expectation).
 PROBES = [
-    ("retained instance", 0, 0, 0.0, "green"),
-    ("instance moved by SceneInstanceUpdate", 1, 0, 0.0, "blue"),
-    ("removed instance", 2, 0, 0.0, "dark"),
-    ("material changed by UpdateMaterial", 0, 1, 0.0, "green"),
-    ("frame-local instance", 1, 1, 0.0, "blue"),
-    ("emissive texture, left half", 2, 1, -0.5, "red"),
-    ("emissive texture, right half", 2, 1, 0.5, "blue"),
-    ("re-created mesh and material", 2, 2, 0.0, "green"),
+    ("retained instance, first patch upload part", 0, 0, -0.5, 0.5, "blue"),
+    ("retained instance, overlapping second patch", 0, 0, 0.5, 0.5, "green"),
+    ("retained instance, second patch upload part", 0, 0, 0.0, -0.5, "red"),
+    ("instance moved by SceneInstanceUpdate", 1, 0, 0.0, 0.0, "blue"),
+    ("removed instance", 2, 0, 0.0, 0.0, "dark"),
+    ("material changed by UpdateMaterial", 0, 1, 0.0, 0.0, "green"),
+    ("frame-local instance, left half wrapped to the blue half by UV bounds, which a config layer enables", 1, 1, -0.5, 0.0, "blue"),
+    ("emissive texture from memory, first upload part, left half", 2, 1, -0.5, 0.5, "green"),
+    ("emissive texture from memory, second entry of the patch batch", 2, 1, 0.5, 0.5, "blue"),
+    ("emissive texture from memory, second upload part", 2, 1, 0.0, -0.5, "blue"),
+    ("re-created mesh and material, with a second handle of a texture after DestroyTexture of the first", 2, 2, -0.5, 0.0, "red"),
+]
+# The retained-light panels, which are the only ones the app draws with --defaultScene.
+LIGHT_PROBES = [
+    ("retained light updated by SceneLightUpdate", 0, 2, 0.0, 0.0, "green"),
+    ("panel of a light removed by SceneLightRemove", 1, 2, 0.0, 0.0, "dark"),
 ]
 
 parser = argparse.ArgumentParser(allow_abbrev=False)
@@ -59,6 +69,8 @@ parser.add_argument("--bridgeDir", required=True,
 parser.add_argument("--runtimeDir", required=True, help="Folder with the Remix runtime from a runtime build, usually _output.")
 parser.add_argument("--artifactDir", required=True)
 parser.add_argument("--screenshotFrame", type=int, default=60)
+parser.add_argument("--defaultScene", action="store_true",
+                    help="Leave rtx.gpuResidentScene disabled, and check only the retained-light panels.")
 parser.add_argument("--timeout", type=int, default=600, help="Seconds before a hung run is killed.")
 args = parser.parse_args()
 
@@ -80,7 +92,7 @@ def deploy(run_dir, test_exe, client_dll, server_exe):
     with open(os.path.join(trex_dir, "bridge.conf"), "w") as conf:
         conf.write("exposeRemixApi = True\n")
     with open(os.path.join(run_dir, "rtx.conf"), "w") as conf:
-        conf.write(RTX_CONF)
+        conf.write(RTX_CONF if args.defaultScene else GPU_RESIDENT_CONF + RTX_CONF)
 
 
 def remove_deployed_binaries(run_dir):
@@ -138,11 +150,11 @@ def read_dds(path):
     return width, height, lambda x, y: unpack(offset + (y * width + x) * stride)
 
 
-def probe_color(width, height, pixel, column, row, offset):
+def probe_color(width, height, pixel, column, row, offset_x, offset_y):
     tan_half_fov = math.tan(math.radians(FOV_Y_DEGREES) * 0.5)
     aspect = width / height
-    center_x = (column - 1.0) * PANEL_SPACING_X + offset * PANEL_HALF_SIZE
-    center_y = (1.0 - row) * PANEL_SPACING_Y
+    center_x = (column - 1.0) * PANEL_SPACING_X + offset_x * PANEL_HALF_SIZE
+    center_y = (1.0 - row) * PANEL_SPACING_Y + offset_y * PANEL_HALF_SIZE
     half_size = PANEL_HALF_SIZE * 0.3
     x0 = int(((center_x - half_size) / (PANEL_DISTANCE * tan_half_fov * aspect) * 0.5 + 0.5) * width)
     x1 = int(((center_x + half_size) / (PANEL_DISTANCE * tan_half_fov * aspect) * 0.5 + 0.5) * width)
@@ -173,8 +185,8 @@ def check_screenshot(run_dir):
         return False
     width, height, pixel = read_dds(max(screenshots, key=os.path.getmtime))
     passed = True
-    for name, column, row, offset, expectation in PROBES:
-        color = probe_color(width, height, pixel, column, row, offset)
+    for name, column, row, offset_x, offset_y, expectation in (LIGHT_PROBES if args.defaultScene else PROBES + LIGHT_PROBES):
+        color = probe_color(width, height, pixel, column, row, offset_x, offset_y)
         ok = matches(color, expectation)
         passed = passed and ok
         print("{}: {} expected {}, got ({:.3f}, {:.3f}, {:.3f})".format(
@@ -224,6 +236,8 @@ def run(test_exe, client_dll, server_exe):
     env["RTX_AUTOMATION_DISABLE_BLOCKING_DIALOG_BOXES"] = "1"
     env["RTX_ASYNC_SHADER_PREWARMING"] = "0"
     env["RTX_ENABLE_ASYNC_COMPILATION"] = "0"
+    if args.defaultScene:
+        env["REMIX_TEST_DEFAULT_SCENE"] = "1"
 
     # Write to a file instead of a pipe, so a server that inherited the handle cannot hold the run open.
     log_path = os.path.join(run_dir, "test.log")

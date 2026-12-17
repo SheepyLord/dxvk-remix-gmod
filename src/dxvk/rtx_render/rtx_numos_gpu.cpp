@@ -506,12 +506,14 @@ namespace dxvk {
     if (lower) {
       slots.push_back({ NUMOS_LOWER_TILE_INPUT, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_IMAGE_VIEW_TYPE_2D });
     }
+    // The key hashes the uncompressed SPIR-V (upstream's generateShaderKey(code)).
+    const SpirvCodeBuffer code(lower ? uint32_t(embedded.words) : uint32_t(words.size()), lower ? embedded.data : words.data());
     shader = new DxvkShader(VK_SHADER_STAGE_COMPUTE_BIT, uint32_t(slots.size()), slots.data(),
                               { 0u, 0u, 0u, info.pushConstantSize },
-                              SpirvCodeBuffer(lower ? uint32_t(embedded.words) : uint32_t(words.size()), lower ? embedded.data : words.data()),
+                              code,
                               DxvkShaderOptions(), DxvkShaderConstData());
     shader->setDebugName(info.name);
-    shader->generateShaderKey();
+    shader->generateShaderKey(code);
     m_pDevice->registerShader(shader, true);
     return shader;
   }

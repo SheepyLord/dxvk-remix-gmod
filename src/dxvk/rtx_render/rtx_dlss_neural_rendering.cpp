@@ -104,11 +104,11 @@ namespace dxvk {
     }
 
     const Resources::Resource* pMotionVectorInput = useRayReconstructionGuides
-      ? &rtOutput.m_primaryScreenSpaceMotionVectorDLSSRR
-      : &rtOutput.m_primaryScreenSpaceMotionVector;
+      ? &rtOutput.m_downscaled.primaryScreenSpaceMotionVectorDLSSRR
+      : &rtOutput.m_downscaled.primaryScreenSpaceMotionVector;
     const Resources::Resource* pDepthInput = useRayReconstructionGuides
-      ? &rtOutput.m_primaryDepthDLSSRR.resource(Resources::AccessType::Read)
-      : &rtOutput.m_primaryDepth;
+      ? &rtOutput.m_downscaled.primaryDepthDLSSRR.resource(Resources::AccessType::Read)
+      : &rtOutput.m_downscaled.primaryDepth;
     {
       float jitterOffset[2];
       device()->getCommon()->getSceneManager().getCamera().getJittering(jitterOffset);
@@ -286,5 +286,6 @@ namespace dxvk {
     Logger::err(pReason);
     mRecreate = false;
     DlssNeuralRendering::enable.setDeferred(false);
+    showNGXFeatureFailure(m_device, "DLSS 3D-Guided Neural Rendering failed", "Remix turned DLSS 3D-Guided Neural Rendering off.");
   }
 } // namespace dxvk

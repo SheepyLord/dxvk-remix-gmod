@@ -49,6 +49,7 @@
 #define BINDING_VALUE_NOISE_SAMPLER              18
 #define BINDING_SAMPLER_READBACK_BUFFER          19
 #define BINDING_LIGHT_IDENTITY_BUFFER            20
+#define BINDING_EYE_DATA_BUFFER                  21
 
 // Atmosphere LUTs use high binding slots to avoid conflicts with pass-specific bindings
 #define BINDING_ATMOSPHERE_TRANSMITTANCE_LUT     200
@@ -143,6 +144,10 @@
 // The night sky editor (fork — the GMod native loader's ADR 0227): the constellations' bright stars,
 // a layer of their own beside the nebula. Collision audit 2026-11-15: no pass binds 222-239 (the
 // sparse-rendering passes start at 240).
+// Collision audit 2026-12-17 (upstream merge 17d630c1e): upstream's importance-driven sparse rendering added
+// passes that bind COMMON_RAYTRACING_BINDINGS with their own bindings from 220. Those passes' own ranges
+// were moved above this range (clamping sums, importance reduction and sample rate debug stats start at 280,
+// the active pixel mask at 240), so no pass binds its own resources in 200-222 or 400-417.
 #define BINDING_ATMOSPHERE_STAR_MAP_CONSTELLATIONS 222
 
 // Fork atmosphere/cloud bindings occupy a contiguous range ABOVE COMMON_MAX_BINDING
@@ -151,7 +156,7 @@
 #define BINDING_ATMOSPHERE_MIN                   BINDING_ATMOSPHERE_TRANSMITTANCE_LUT
 #define BINDING_ATMOSPHERE_MAX                   BINDING_ATMOSPHERE_STAR_MAP_CONSTELLATIONS
 
-#define COMMON_MAX_BINDING                       BINDING_LIGHT_IDENTITY_BUFFER
+#define COMMON_MAX_BINDING                       BINDING_EYE_DATA_BUFFER
 #define COMMON_NUM_BINDINGS                      (COMMON_MAX_BINDING + 1)
 
 // The sky bindings sit above every pass's own bindings, so they are not part of COMMON_MAX_BINDING.
@@ -188,10 +193,14 @@
 
 #define SAMPLER_FEEDBACK_INVALID           uint16_t(0xFFFF)
 #define SAMPLER_FEEDBACK_MAX_TEXTURE_COUNT uint16_t(0xFFFF)
+#define SAMPLER_FEEDBACK_REFERENCE_SIZE_LOG2 15 // levels are relative to a 32768 texture, the largest one streamed
+#define SAMPLER_FEEDBACK_LEVEL_COUNT (SAMPLER_FEEDBACK_REFERENCE_SIZE_LOG2 + 1) // per texture a sample count per level
 
-// Note: Light array may only be up to a size of 2^16-1, allowing the last index to be
+// Note: Light array may only be up to a size of 2^16-2, allowing the last index to be
 // used for an invalid index similar to the max binding index for materials.
 #define LIGHT_INDEX_INVALID (0xFFFF)
+// The index before the invalid index is reserved for the environment light in volumetric ReSTIR reservoirs.
+#define LIGHT_INDEX_ENVIRONMENT (0xFFFE)
 
 #ifdef __cplusplus
 
@@ -216,6 +225,7 @@
   SAMPLER3D(BINDING_VALUE_NOISE_SAMPLER)                            \
   RW_STRUCTURED_BUFFER(BINDING_SAMPLER_READBACK_BUFFER)             \
   STRUCTURED_BUFFER(BINDING_LIGHT_IDENTITY_BUFFER)                  \
+  STRUCTURED_BUFFER(BINDING_EYE_DATA_BUFFER)                        \
   TEXTURE2D(BINDING_ATMOSPHERE_TRANSMITTANCE_LUT)                   \
   TEXTURE2D(BINDING_ATMOSPHERE_MULTISCATTERING_LUT)                 \
   TEXTURE2D(BINDING_ATMOSPHERE_SKY_VIEW_LUT)                        \

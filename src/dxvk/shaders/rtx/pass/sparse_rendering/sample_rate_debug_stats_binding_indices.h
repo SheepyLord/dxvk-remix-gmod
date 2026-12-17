@@ -1,0 +1,53 @@
+/*
+* Copyright (c) 2026, NVIDIA CORPORATION. All rights reserved.
+*
+* Permission is hereby granted, free of charge, to any person obtaining a
+* copy of this software and associated documentation files (the "Software"),
+* to deal in the Software without restriction, including without limitation
+* the rights to use, copy, modify, merge, publish, distribute, sublicense,
+* and/or sell copies of the Software, and to permit persons to whom the
+* Software is furnished to do so, subject to the following conditions:
+*
+* The above copyright notice and this permission notice shall be included in
+* all copies or substantial portions of the Software.
+*
+* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+* IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+* FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+* THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+* LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+* FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+* DEALINGS IN THE SOFTWARE.
+*/
+#pragma once
+
+#include "rtx/pass/common_binding_indices.h"
+
+#define SAMPLE_RATE_DEBUG_STATS_THREADGROUP_SIZE_WIDTH   16
+#define SAMPLE_RATE_DEBUG_STATS_THREADGROUP_SIZE_HEIGHT  16
+#define SAMPLE_RATE_DEBUG_STATS_THREADGROUP_SIZE \
+  (SAMPLE_RATE_DEBUG_STATS_THREADGROUP_SIZE_WIDTH * SAMPLE_RATE_DEBUG_STATS_THREADGROUP_SIZE_HEIGHT)
+#define SAMPLE_RATE_DEBUG_STATS_MAX_WAVES_PER_THREADGROUP \
+  ((SAMPLE_RATE_DEBUG_STATS_THREADGROUP_SIZE + 31) / 32)
+
+// Inputs
+
+// Upstream numbers these 220-221. The pass binds COMMON_RAYTRACING_BINDINGS, whose fork atmosphere bindings
+// hold 200-222, so the range keeps its order 60 slots up.
+#define SAMPLE_RATE_DEBUG_STATS_BINDING_ACTIVE_PIXEL_MASK_INPUT          280
+
+// Outputs
+
+#define SAMPLE_RATE_DEBUG_STATS_BINDING_BUFFER_OUTPUT                    281
+
+#define SAMPLE_RATE_DEBUG_STATS_MIN_BINDING SAMPLE_RATE_DEBUG_STATS_BINDING_ACTIVE_PIXEL_MASK_INPUT
+#define SAMPLE_RATE_DEBUG_STATS_MAX_BINDING SAMPLE_RATE_DEBUG_STATS_BINDING_BUFFER_OUTPUT
+
+#if SAMPLE_RATE_DEBUG_STATS_MIN_BINDING <= COMMON_MAX_BINDING
+#error "Increase the base index of Sample Rate Debug Stats bindings to avoid overlap with common bindings!"
+#endif
+
+#if (SAMPLE_RATE_DEBUG_STATS_MIN_BINDING <= BINDING_ATMOSPHERE_MAX && SAMPLE_RATE_DEBUG_STATS_MAX_BINDING >= BINDING_ATMOSPHERE_MIN) || \
+    (SAMPLE_RATE_DEBUG_STATS_MIN_BINDING <= BINDING_SKY_FAR_TRANSMITTANCE && SAMPLE_RATE_DEBUG_STATS_MAX_BINDING >= BINDING_SKY_ARGS)
+#error "Move the Sample Rate Debug Stats bindings to avoid overlap with the fork's atmosphere and sky common bindings!"
+#endif

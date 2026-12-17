@@ -95,21 +95,13 @@ struct NeeCacheArgs {
   uint enableSpatialReuse;
 };
 
-struct DomeLightArgs {
-  mat4 worldToLightTransform;
-
-  vec3 radiance;
-  uint active;
-
-  uint3 pad0;
-  uint textureIndex;
-};
-
 struct SssArgs {
   uint enableThinOpaque;
+  uint disableThinOpaqueInSecondaryRays;
   uint enableDiffusionProfile;
   float diffusionProfileScale;
   u16vec2 diffusionProfileDebuggingPixel;
+  uvec3 padding;
 };
 
 // Linear transforms only: positions are relative to the transported eye origin.
@@ -129,6 +121,10 @@ struct EyeArgs {
   float irisDepthScale;
   float limbalRingScale;
   float roughness;
+
+  float baseReflectivity;
+  uint  enableMotionVectors;
+  uint2 pad0;
 
   // One real viewmodel space and the single supported virtual portal space.
   EyeCorrectionArgs corrections[2];
@@ -178,7 +174,6 @@ struct RaytraceArgs {
 
   TerrainArgs terrainArgs;
   NeeCacheArgs neeCacheArgs;
-  DomeLightArgs domeLightArgs;
   NrcArgs nrcArgs;
   SharcArgs sharcArgs;
   SssArgs sssArgs;
@@ -307,6 +302,7 @@ struct RaytraceArgs {
   uint enablePlayerModelPrimaryShadows;
   uint enablePreviousTLAS;
   uint useIntersectionBillboardsOnPrimaryRays;
+  uint enableUvBoundsLooping;
 
   uint enableRtxdi;
   uint enableRtxdiPermutationSampling;
@@ -413,6 +409,10 @@ struct RaytraceArgs {
   uint enableFirstHitSurfaceIndex;
   uint rawAovMask;
   uint enableCoverageAov;
+  // True only while the frame generation motion vector and depth images exist this frame.
+  uint enableDlfgMotionOutput;
+  // Keeps the first hit in those images at PSR pixels, see rtx.dlfg.useFirstHitMotionAndDepth.
+  uint enableDlfgFirstHitMotion;
 
   DisplacementMode pomMode;
   uint pomEnableDirectLighting;
@@ -486,6 +486,10 @@ struct RaytraceArgs {
   uint skyProviderActive;
   // Converts the pre-exposed radiance of the sky provider to the renderer's radiance.
   float skyRadianceUnscale;
+  // Set while the Remix API's sky layers (its dome light, sky meshes) were rasterized this frame. They replace every
+  // sky mode's sky: upstream draws them into the sky matte and the sky probe, which the misses then sample.
+  // Replaces the fork's use of the DomeLightArgs that upstream's Remix API 0.7 removed.
+  uint skyHostOverride;
 
   // NOTE: Add structs to the top section of RaytraceArgs, not the bottom.
   // NOTE: bool does not work in debug builds, use uint instead.
